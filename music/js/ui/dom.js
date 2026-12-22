@@ -1,0 +1,34 @@
+// Small DOM helpers shared by the shell and the feature modules.
+
+// An art icon as an <svg> element, with optional extra classes.
+export function iconEl(art, name, cls = '') {
+  const t = document.createElement('template');
+  t.innerHTML = art.iconSVG(name).trim();
+  const svg = t.content.firstElementChild;
+  if (svg && cls) svg.classList.add(...cls.split(' ').filter(Boolean));
+  return svg;
+}
+
+// Fills a sticker button (.btn) with its face and one icon, or two for an off/on pair
+// (the second shows when the matching body class is set; see app.css).
+export function fillBtn(art, btn, name, onName = null) {
+  const face = document.createElement('span');
+  face.className = 'face';
+  face.append(iconEl(art, name, onName ? 'i-a' : ''));
+  if (onName) face.append(iconEl(art, onName, 'i-b'));
+  btn.append(face);
+  return face;
+}
+
+// Restart a one-shot CSS animation class.
+export function kick(el, cls, ms = 0) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  if (ms) {
+    clearTimeout(el[`_${cls}`]);
+    el[`_${cls}`] = setTimeout(() => el.classList.remove(cls), ms);
+  }
+}
+
+export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));

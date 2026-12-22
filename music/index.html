@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2B1055">
+<title>Scraggle Band</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/stage.css">
+<link rel="stylesheet" href="css/tools.css">
+<link rel="stylesheet" href="css/voice.css">
+<link rel="stylesheet" href="css/face.css">
+<link rel="stylesheet" href="css/chain.css">
+</head>
+<body>
+
+<!-- Wobbly ink edge for sticker chrome. Only ever applied to still backgrounds that sit on their
+     own layer (see "wob" in app.css); never to anything that animates. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="wobUI" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5"/>
+      <feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- Mount points (app.els in js/main.js). No words anywhere a kid can see: aria-labels only. -->
+<div id="app">
+  <!-- els.stage: owned by js/stage -->
+  <section id="stage" class="stage" aria-label="Stage"></section>
+
+  <div class="mid">
+    <!-- els.chainView: owned by js/chain. The song strip: one row above the sequencer while the song lock is open. -->
+    <div id="chainView" class="chain-view" aria-label="Songs" hidden></div>
+    <!-- the sequencer, with the grid tool belt (js/tools) beside it while the grid lock is open -->
+    <div class="board">
+      <!-- els.seq: owned by js/ui/sequencer.js -->
+      <main id="seq" class="seq" aria-label="Sequencer"></main>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="tray" aria-label="Sticker library">
+      <div class="bg wob"></div>
+      <!-- els.tray: owned by js/ui/tray.js -->
+      <div id="tray" class="tray-scroll"></div>
+    </div>
+    <!-- els.toolsDrawer: owned by js/tools. Collapses to nothing while empty. -->
+    <div id="toolsDrawer" class="tools-drawer" aria-label="Power tools"></div>
+    <!-- els.lockShelf: owned by js/tools. The four group padlocks. -->
+    <div id="lockShelf" class="lock-shelf" aria-label="Locks"></div>
+    <!-- els.transport and the five buttons: icons are filled in by js/ui/transport.js -->
+    <div id="transport" class="transport">
+      <button id="btnMic" class="btn mic" aria-label="Record your voice" style="--c:var(--sky);--r:-3deg"></button>
+      <button id="btnCamera" class="btn camera" aria-label="Take a face photo" style="--c:var(--tan);--r:2deg"></button>
+      <button id="btnPlay" class="btn play" aria-label="Play or stop" style="--c:var(--yel);--r:-2deg"></button>
+      <button id="btnMovie" class="btn movie" aria-label="Music video" style="--c:var(--lil);--r:3deg"></button>
+      <button id="btnLock" class="btn lock" aria-label="Lock or unlock power tools" style="--c:var(--pink);--r:-2deg"></button>
+    </div>
+  </div>
+</div>
+
+<!-- els.overlay: full-screen layer for feature pop-ups (voice recorder, face camera, instrument card).
+     It ignores taps and takes no space while empty; whatever a feature appends gets pointer events. -->
+<div id="overlay" class="overlay"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
