@@ -124,6 +124,7 @@ export function createLights({ geo, audio, reduced = () => false, cfg = () => ({
   function paintBall(d, bw, px) {
     ballSize = d;
     const s = Math.max(16, Math.round(d * px));
+    if (ballTex) ballTex.width = ballTex.height = 0;       // the old one is emptied, not left for the collector
     ballTex = tex(s, s);
     const c = ballTex.getContext('2d'), r = s / 2, lw = bw * (s / d);
     c.save();

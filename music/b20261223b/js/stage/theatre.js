@@ -53,6 +53,7 @@ export function createTheatre({ geo, reduced = () => false }) {
     const nk = clamp(Math.ceil(scale * 2), 2, 6), nkey = `${nk}|${cw.toFixed(1)}|${vd.toFixed(1)}|${bw}`;
     if (nkey === key) return;
     key = nkey; k = nk;
+    for (const t of [folds, vfolds, scallop, dots]) if (t) t.c.width = t.c.height = 0;      // the old tiles are emptied, not left for the collector
     folds = tile(cw * 0.31, 4, (x) => { x.fillStyle = 'rgba(26,16,35,.3)'; x.fillRect(cw * 0.25, 0, cw * 0.06, 4); });
     vfolds = tile(vd * 1.3, 4, (x) => { x.fillStyle = 'rgba(26,16,35,.26)'; x.fillRect(vd * 1.1, 0, vd * 0.2, 4); });
     scallop = tile(vd * 1.7, vd, (x) => {

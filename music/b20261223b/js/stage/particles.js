@@ -185,7 +185,7 @@ export function createParticles({ reduced = () => false, cfg = () => ({ cap: 420
     const key = `${color}|${two ? 2 : 1}|${S}`;
     let st = stamps.get(key);
     if (!st) {
-      if (stamps.size > 90) stamps.clear();
+      if (stamps.size > 90) { for (const old of stamps.values()) old.cv.width = old.cv.height = 0; stamps.clear(); }
       const lw = Math.max(1.2, S * 0.18), pad = Math.ceil(lw * 1.6) + 2;
       const cv = document.createElement('canvas');
       cv.width = Math.ceil((two ? 3.3 : 2.2) * S) + pad * 2;

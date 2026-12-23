@@ -12,15 +12,37 @@
 // What is baked into a clip: the voice, the instrument's pitch shift (and the master one, which
 // also works by retuning notes), crunch, underwater, wobble, echo and reverb. What is not: the
 // instrument's volume (a gain node per instrument) and the master effects (live, see fx.js).
+//
+// Echo and reverb tails are most of what a clip weighs (a long echo is seconds of stereo for
+// every pitch at every tempo). When the clips a project needs would not fit the cache, the bank
+// goes "lean": clips are rendered without echo and reverb, and the mixer sends each instrument
+// to one echo and one room shared by the whole band instead (Tails in fx.js). It sounds the
+// same, since both are linear, and costs a fraction of the memory.
 
 import { presetFor, ladderSemis, midiHz, fxRatio } from './presets.js';
 import { trigger, triggerSample, measure, effDur, sampleSeconds, rng, hashKey } from './voices.js';
 import {
   Rig, Strip, ReverbBank, NOMINAL, UNDERWATER_HZ, WOBBLE_HZ, ECHO_REPEATS, REVERB_SECONDS, echoTime,
-  clamp, level, offlineContext, startRendering,
+  clamp, level, offlineContext, offlineSlot, startRendering,
 } from './fx.js';
 
-export const CLIP_CAP_BYTES = 24 * 1024 * 1024;
+const MB = 1024 * 1024;
+export const CLIP_CAP_BYTES = 24 * MB;       // a modest phone
+// How much memory the clips may take on this device. Chrome says roughly how much memory there
+// is (navigator.deviceMemory: 0.25 .. 8); Safari and Firefox do not, so a phone or tablet there
+// (which is every iPhone) is taken to be a modest one.
+export function clipBudget() {
+  const nav = globalThis.navigator;
+  const gb = nav ? Number(nav.deviceMemory) : 0;
+  if (gb > 0) return (gb >= 8 ? 64 : gb >= 4 ? 32 : gb >= 2 ? 20 : 12) * MB;
+  let touch = false;
+  try { touch = !!(globalThis.matchMedia && globalThis.matchMedia('(pointer: coarse)').matches); } catch (e) { /* no */ }
+  return touch || !nav ? CLIP_CAP_BYTES : 48 * MB;
+}
+const TRIMMED = 0.75;              // a clip ends up about this much of the room set aside for it
+const LEAN_ON = 0.9;               // go lean when the baked clips would need more than this much of the cache...
+const LEAN_OFF = 0.5;              // ...and back only once they would need less than this (no flip-flopping)
+const RANK_STRAY = 98;             // a clip nobody in the project needs (a preset being auditioned)
 const MAX_CLIP_SECONDS = 6;        // a long echo at a slow tempo is cut (and faded) here
 const BATCH_SECONDS = 12;          // reverb clips are rendered a few at a time, up to this much audio
 const BATCH_CLIPS = 6;
@@ -45,6 +67,13 @@ function idle(fn) {
   else setTimeout(fn, 4);
 }
 
+function stepsOf(song) {
+  const n = song && Array.isArray(song.steps) ? song.steps.length : 0;
+  const bars = Number(song && song.bars);
+  return bars > 0 ? Math.min(n, Math.round(bars) * 4) : n;
+}
+const stepDurOf = (song) => 60 / clamp(Number(song && song.tempo) || 200, 30, 600);
+
 /* ------------------------------------------------------------ one note's recipe */
 
 /**
@@ -55,18 +84,23 @@ function idle(fn) {
  * at a few points of its sweep so that successive notes differ the way they do live, and the
  * random bubble preset gets a few different takes. `keys[v]` is the key of variant v; a sliding
  * preset adds "|g<cents>" for where the slide starts.
+ *
+ * lean: leave echo and reverb out of the clip (the mixer adds them live, shared by the band).
+ * d.e and d.r are what is baked in; d.sendE and d.sendR what is left to the mixer.
  */
-export function describe(inst, pitch, cellDur, stepDur, masterPitch = 0, sampleGen = 0) {
+export function describe(inst, pitch, cellDur, stepDur, masterPitch = 0, sampleGen = 0, lean = false) {
   const fx = inst.fx || NOFX;
-  const e = level(fx.echo), r = level(fx.reverb), c = level(fx.crunch), u = level(fx.underwater), w = level(fx.wobble);
+  const c = level(fx.crunch), u = level(fx.underwater), w = level(fx.wobble);
+  const sendE = lean ? level(fx.echo) : 0, sendR = lean ? level(fx.reverb) : 0;
+  const e = lean ? 0 : level(fx.echo), r = lean ? 0 : level(fx.reverb);
   const ratio = clamp(fxRatio(fx.pitch) * fxRatio(masterPitch), 0.25, 4);
   const hasFx = e + r + c + u + w > 0;
   const d = {
     sample: null, preset: null, f: 0, rate: 1, tilt: 1, dur: 0.3, nominal: 0.3,
-    e, r, hasFx, fx: hasFx ? { echo: e, reverb: r, crunch: c, underwater: u, wobble: w } : null,
+    e, r, sendE, sendR, hasFx, fx: hasFx ? { echo: e, reverb: r, crunch: c, underwater: u, wobble: w } : null,
     stepDur, echo: e ? echoTime(stepDur) : 0,
     V: 1, lfoHz: u ? UNDERWATER_HZ[u] : w ? WOBBLE_HZ[w] : 0,
-    slide: false, direct: false, base: '', keys: [], hits: null, stepK: 0,
+    slide: false, direct: false, base: '', keys: [], seeds: [], hits: null, stepK: 0,
   };
   let head, durPart = '', random = false;
   if (inst.kind === 'sample') {
@@ -104,7 +138,10 @@ export function describe(inst, pitch, cellDur, stepDur, masterPitch = 0, sampleG
   const levels = hasFx ? `|x${e}${r}${c}${u}${w}` : '';
   d.base = head + levels;
   const stem = head + durPart + (hasFx ? `${levels}@${Math.round(d.echo * 1e5)}` : '');
-  for (let v = 0; v < d.V; v++) d.keys.push(`${stem}|v${v}`);
+  // What a voice's randomness is drawn from: the key the clip has without echo and reverb, so
+  // that a note is the same take whether its tail is baked in or added by the mixer.
+  const seed = head + durPart + (c + u + w > 0 ? `|x00${c}${u}${w}@0` : '');
+  for (let v = 0; v < d.V; v++) { d.keys.push(`${stem}|v${v}`); d.seeds.push(`${seed}|v${v}`); }
   d.hits = new Array(d.V).fill(null);
   return d;
 }
@@ -124,6 +161,7 @@ export function slideFrom(d, lastFreq, lastTime, t) {
 }
 
 export const clipKey = (d, v, from) => (from == null ? d.keys[v] : `${d.keys[v]}|g${from}`);
+export const seedKey = (d, v, from) => (from == null ? d.seeds[v] : `${d.seeds[v]}|g${from}`);
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -132,7 +170,7 @@ function clipSeconds(sr, req, sample) {
   const { d } = req;
   let voice;
   if (d.sample) voice = sample ? sampleSeconds(sample.buffer, d.rate) + 0.01 : 1;
-  else voice = measure(sr, d.f, d.preset, { dur: d.dur, from: req.from, rand: rng(hashKey(req.key)) });
+  else voice = measure(sr, d.f, d.preset, { dur: d.dur, from: req.from, rand: rng(hashKey(seedKey(d, req.v, req.from))) });
   const tail = d.hasFx ? Math.max(ECHO_REPEATS[d.e] * d.echo, REVERB_SECONDS[d.r]) + 0.04 : 0;
   return voice + tail + 0.02;
 }
@@ -146,7 +184,17 @@ function clipSeconds(sr, req, sample) {
  * main thread and this way it happens once for all of them. Each clip gets its own strip and
  * starts on a render-block edge, so it comes out exactly as it would alone.
  */
-async function renderClips(sr, jobs) {
+async function renderClips(sr, jobs, timing) {
+  const free = await offlineSlot();
+  try {
+    return await renderNow(sr, jobs, timing);
+  } finally {
+    free();
+  }
+}
+
+async function renderNow(sr, jobs, timing) {
+  const t0 = nowMs();
   let total = 0, stereo = false;
   for (const j of jobs) {
     j.at = total;
@@ -171,10 +219,11 @@ async function renderClips(sr, jobs) {
     }
     if (d.sample) triggerSample(rig, dest, t, j.sample.buffer, d.rate, j.sample.gain);
     else {
-      const voice = trigger(rig, dest, t, d.f, d.preset, { dur: d.dur, from, rand: rng(hashKey(key)) });
+      const voice = trigger(rig, dest, t, d.f, d.preset, { dur: d.dur, from, rand: rng(hashKey(seedKey(d, v, from))) });
       if (d.tilt !== 1) voice.out.gain.value *= d.tilt;
     }
   }
+  if (timing) timing.ms += nowMs() - t0;           // building the graph is the main-thread part
   const rendered = await startRendering(ctx);
 
   // cut each clip out and trim the silence off its end
@@ -210,8 +259,9 @@ export class ClipBank {
    * ctx: the context the clips will play in (its sample rate is the clips' sample rate).
    * getSample(key) -> { buffer, gain } once decoded, else null.  loadSample(key) -> Promise.
    * genOf(key) -> how many times that recording has been replaced.
+   * cap: bytes the clips may take (default: what suits this device, see clipBudget).
    */
-  constructor(ctx, { getSample = () => null, loadSample = async () => null, genOf = () => 0, cap = CLIP_CAP_BYTES } = {}) {
+  constructor(ctx, { getSample = () => null, loadSample = async () => null, genOf = () => 0, cap = clipBudget() } = {}) {
     this.ctx = ctx;
     this.sr = ctx.sampleRate;
     this.enabled = !!(globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext);
@@ -225,7 +275,7 @@ export class ClipBank {
     this.bytes = 0;
     this.clock = 0;                  // counts plays; clip.used is the clock at its last play
 
-    this.wanted = new Map();         // key -> request { key, d, v, from }: what the project needs
+    this.wanted = new Map();         // key -> request { key, d, v, from, rank }: what the project needs
     this.queue = [];                 // the wanted clips still to render, most urgent first
     this.qi = 0;
     this.urgent = [];                // misses and previews jump the queue
@@ -233,8 +283,12 @@ export class ClipBank {
     this.inflight = new Map();       // key -> Promise
     this.reserved = 0;               // bytes the clips in flight will need (an upper bound)
     this.failed = new Set();
+    this.sizes = new Map();          // key -> seconds a clip may run to (working it out costs a little)
+    // never more than two offline contexts at once, and one on a small machine
     this.maxInflight = ((globalThis.navigator && navigator.hardwareConcurrency) || 4) > 4 ? 2 : 1;
 
+    this.lean = false;               // echo and reverb are left to the mixer (the clips would not fit otherwise)
+    this.need = 0;                   // bytes the project's clips would take with everything baked in (an estimate)
     this.sigA = -1;                  // hash of the project's notes, sounds and effects
     this.sigB = -1;                  // hash of its tempos
     this.tmpA = 0;
@@ -244,7 +298,8 @@ export class ClipBank {
     this.holdUntil = 0;              // the tempo is still moving: nothing renders before this
     this.paused = false;             // page hidden
     this.kicked = false;
-    this.stats = { renders: 0, batches: 0, renderMs: 0, plays: 0, stale: 0, fallbacks: 0, evictions: 0, skipped: 0, scans: 0, failed: 0 };
+    this.rushed = false;
+    this.stats = { renders: 0, batches: 0, renderMs: 0, plays: 0, stale: 0, fallbacks: 0, waited: 0, caught: 0, evictions: 0, skipped: 0, scans: 0, failed: 0, flips: 0 };
   }
 
   /* ---- noticing changes ---- */
@@ -274,6 +329,7 @@ export class ClipBank {
     }
     a = mix(a, (p.masterFx && p.masterFx.pitch) | 0);
     a = mix(a, this.idOf(p.currentSongId));
+    a = mix(a, p.chainOn ? 2 : 1);
     const songs = p.songs;
     if (Array.isArray(songs)) {
       for (let s = 0; s < songs.length; s++) {
@@ -308,43 +364,70 @@ export class ClipBank {
 
   /**
    * Call often (a few times a second, and from the step clock). Notices a changed project and
-   * queues the clips it now needs. where = { songId, step } while playing, else null.
+   * queues the clips it now needs.
+   * where = { songId, step, chainIndex, chain } while playing (chain: walking the chain), else null.
+   * now: true when it cannot wait (play was pressed): a tempo that just moved counts as settled.
    */
-  sync(p, where) {
+  sync(p, where, now = false) {
     if (!this.enabled || this.paused || !p) return;
     this.signature(p);
-    const now = nowMs();
+    const t = nowMs();
     if (this.tmpA !== this.sigA) {
       this.dirty = true;
     } else if (this.tmpB !== this.sigB) {
       // only the tempo moved (a slider being dragged): let it settle, the old clips play meanwhile
       this.dirty = true;
-      this.holdUntil = now + TEMPO_SETTLE_MS;
+      this.holdUntil = t + TEMPO_SETTLE_MS;
     }
     this.sigA = this.tmpA;
     this.sigB = this.tmpB;
-    if (this.dirty && now >= this.holdUntil) {
+    if (now) { this.holdUntil = 0; if (this.pending()) this.dirty = true; }
+    if (this.dirty && t >= this.holdUntil) {
       this.dirty = false;
       this.scan(p, where);
     }
   }
 
-  /** Walk the project and list every clip it needs: the song being played first. */
+  /**
+   * Walk the project and list every clip it needs, in the order they will be needed: the song
+   * that plays (or will play) first, from the step it is on; then the rest of what the play
+   * button plays (the chain, when chain playback is on); then the other songs.
+   *
+   * Every request gets a rank, and they are rendered in that order: 0 the notes the play button
+   * plays (one clip of each), 1 each instrument's plain note (for tapping its sticker), 2 and 3
+   * the other takes of those two, 4 and 5 the other songs. When the cache is too small for
+   * everything, a clip may only push out one of a higher rank number than its own, so what is
+   * playing is never thrown out for what is not, and two clips of the same rank never push each
+   * other out (which would mean rendering them again and again).
+   */
   scan(p, where) {
     this.stats.scans++;
+    let plan = this.collect(p, where, false);
+    this.need = Math.round(plan.bytes * TRIMMED);
+    const lean = this.need > this.cap * (this.lean ? LEAN_OFF : LEAN_ON);
+    if (lean) plan = this.collect(p, where, true);
+    if (lean !== this.lean) { this.lean = lean; this.stats.flips++; }
+    this.wanted = plan.wanted;
+    this.queue = plan.queue;
+    this.qi = 0;
+    this.kick();
+  }
+
+  collect(p, where, lean) {
     const insts = Array.isArray(p.instruments) ? p.instruments : [];
     const byId = new Map();
     for (const x of insts) if (x) byId.set(x.id, x);
     const masterPitch = (p.masterFx && p.masterFx.pitch) || 0;
     const wanted = new Map();
-    const tiers = [[], [], [], []];     // by variant: every sound gets one clip before any gets a second
+    const tiers = [[], [], [], [], [], []];     // by rank
     const memo = new Map();
+    let part = 0, bytes = 0;            // part: 0 what the play button plays, 1 sticker taps, 2 the other songs
 
     const want = (inst, pitch, cellDur, stepDur, lastF, lastT, t) => {
       const mk = `${inst.id}|${pitch}|${Math.round(cellDur * 1e5)}|${Math.round(stepDur * 1e5)}`;
       let d = memo.get(mk);
       if (d === undefined) {
-        d = describe(inst, pitch, cellDur, stepDur, masterPitch, inst.kind === 'sample' ? this.genOf(inst.sample) : 0);
+        d = describe(inst, pitch, cellDur, stepDur, masterPitch, inst.kind === 'sample' ? this.genOf(inst.sample) : 0, lean);
         memo.set(mk, d);
         if (d && d.sample && !this.getSample(d.sample)) this.loadSample(d.sample);
       }
@@ -353,19 +436,14 @@ export class ClipBank {
       for (let v = 0; v < d.V; v++) {
         const key = clipKey(d, v, from);
         if (wanted.has(key)) continue;
-        const req = { key, d, v, from };
+        const req = { key, d, v, from, rank: part === 2 ? (v ? 5 : 4) : part + (v ? 2 : 0), bytes: null, seconds: 0 };
         wanted.set(key, req);
-        tiers[v].push(req);
+        tiers[req.rank].push(req);
+        bytes += this.size(req);
       }
       return d;
     };
 
-    const stepsOf = (song) => {
-      const n = song && Array.isArray(song.steps) ? song.steps.length : 0;
-      const bars = Number(song && song.bars);
-      return bars > 0 ? Math.min(n, Math.round(bars) * 4) : n;
-    };
-    const stepDurOf = (song) => 60 / clamp(Number(song && song.tempo) || 200, 30, 600);
     const walk = (song, start) => {
       const len = stepsOf(song);
       if (!len) return;
@@ -400,34 +478,98 @@ export class ClipBank {
     };
 
     const songs = Array.isArray(p.songs) ? p.songs.filter((s) => s && stepsOf(s) > 0) : [];
-    const current = (where && songs.find((s) => s.id === where.songId)) || songs.find((s) => s.id === p.currentSongId) || songs[0] || null;
-    if (current) walk(current, where && where.songId === current.id ? where.step % stepsOf(current) : 0);
-    // each instrument's plain note, so tapping a sticker is instant
-    const tapDur = stepDurOf(songs.find((s) => s.id === p.currentSongId) || songs[0]);
-    for (const inst of insts) if (inst) want(inst, 0, tapDur, tapDur, 0, 0, 0);
-    const done = new Set(current ? [current.id] : []);
-    const rest = (Array.isArray(p.chain) ? p.chain.map((id) => songs.find((s) => s.id === id)) : []).concat(songs);
-    for (const song of rest) {
-      if (!song || done.has(song.id)) continue;
-      done.add(song.id);
-      walk(song, 0);
-    }
+    const bySong = (id) => songs.find((s) => s.id === id) || null;
+    const current = bySong(p.currentSongId) || songs[0] || null;
+    const chain = (Array.isArray(p.chain) ? p.chain : []).map(bySong);
+    const linked = chain.some(Boolean);
+    const inChain = linked && (where ? !!where.chain : !!p.chainOn);
+    // the song that plays first: the link of the chain that is playing; else the head of the chain;
+    // else the song on screen (which is also what is playing when the chain is not being walked,
+    // from the next step on, even if the kid has just switched songs)
+    let first = where && where.chain ? bySong(where.songId) : null;
+    if (!first) first = (inChain && !where && chain.find(Boolean)) || current;
+    const at = where && first ? (Number(where.step) || 0) % stepsOf(first) : 0;
+    const done = new Set();
+    const take = (song, start = 0) => { if (song && !done.has(song.id)) { done.add(song.id); walk(song, start); } };
 
-    this.wanted = wanted;
-    this.queue = tiers[0].concat(tiers[1], tiers[2], tiers[3]);
-    this.qi = 0;
-    this.kick();
+    take(first, at);
+    if (inChain) {
+      // the rest of the chain, from the link after the one that is playing
+      const from = where && where.chain ? (Number(where.chainIndex) || 0) + 1 : 1;
+      for (let k = 0; k < chain.length; k++) take(chain[(from + k) % chain.length]);
+    }
+    part = 1;                           // each instrument's plain note, so tapping a sticker is instant
+    const tapDur = stepDurOf(current);
+    for (const inst of insts) if (inst) want(inst, 0, tapDur, tapDur, 0, 0, 0);
+    part = 2;                           // songs the play button does not play
+    take(current);
+    for (const song of chain) take(song);
+    for (const song of songs) take(song);
+
+    return { wanted, queue: [].concat(...tiers), bytes };
+  }
+
+  /**
+   * Will the next `count` steps of `song`, from `step`, play from clips? Used to hold a start for
+   * a moment instead of falling back to live voices. Whatever is missing jumps the queue.
+   */
+  ready(p, song, step = 0, count = 4) {
+    if (!this.enabled || !p || !song) return true;
+    const len = stepsOf(song);
+    if (!len) return true;
+    const insts = Array.isArray(p.instruments) ? p.instruments : [];
+    const masterPitch = (p.masterFx && p.masterFx.pitch) || 0;
+    const stepDur = stepDurOf(song);
+    const last = new Map();             // sliding instruments: where their latest note was
+    let ok = true;
+    for (let k = 0; k < count && k < len; k++) {
+      const st = song.steps[(step + k) % len];
+      const cells = st && Array.isArray(st.cells) && st.cells.length ? st.cells : EMPTY_CELLS;
+      const n = Math.min(cells.length, 4), cellDur = stepDur / n;
+      for (let c = 0; c < n; c++) {
+        const cell = cells[c], ct = k * stepDur + c * cellDur;
+        if (!Array.isArray(cell)) continue;
+        let seen = 0;
+        for (const note of cell) {
+          if (seen >= 4 || !note) continue;
+          let inst = null;
+          for (let i = 0; i < insts.length; i++) if (insts[i] && insts[i].id === note.inst) { inst = insts[i]; break; }
+          if (!inst) continue;
+          seen++;
+          const d = describe(inst, Number(note.pitch) || 0, cellDur, stepDur, masterPitch, inst.kind === 'sample' ? this.genOf(inst.sample) : 0, this.lean);
+          if (!d) continue;
+          if (d.sample && !this.getSample(d.sample)) { this.loadSample(d.sample); ok = false; continue; }
+          if (d.direct) continue;
+          let from = null;
+          if (d.slide) {
+            const l = last.get(inst.id);
+            if (l) from = slideFrom(d, l.f, l.t, ct);
+            last.set(inst.id, { f: d.f, t: ct });
+          }
+          let have = false;
+          for (let v = 0; v < d.V && !have; v++) have = this.map.has(clipKey(d, v, from));
+          const key = clipKey(d, 0, from);
+          if (have || this.failed.has(key)) continue;
+          const req = this.wanted.get(key) || { key, d, v: 0, from, rank: RANK_STRAY, bytes: null, seconds: 0 };
+          if (this.inflight.has(key)) { ok = false; continue; }
+          if (!this.fits(req)) continue;           // no room for it: waiting would not help
+          ok = false;
+          this.miss(d, 0, from, key);
+        }
+      }
+    }
+    return ok;
   }
 
   /* ---- the cache ---- */
 
-  /** A note wanted a clip that is not there. Never renders here: it only joins the queue. */
+  /** A note wanted a clip that is not there. Never renders here: it only jumps the queue. */
   miss(d, v, from, key) {
     if (!this.enabled || this.asked.has(key) || nowMs() < this.holdUntil) return;
-    if (this.inflight.has(key) || this.failed.has(key) || this.wanted.has(key)) return;
+    if (this.inflight.has(key) || this.failed.has(key)) return;
     this.asked.add(key);
-    this.urgent.push({ key, d, v, from });
-    this.kick();
+    this.urgent.push(this.wanted.get(key) || { key, d, v, from, rank: RANK_STRAY, bytes: null, seconds: 0 });
+    this.kick(true);
   }
 
   insert(key, base, buffer) {
@@ -448,36 +590,54 @@ export class ClipBank {
     if (this.latest.get(clip.base) === clip) this.latest.delete(clip.base);
   }
 
-  // Least recently played first; clips the project still needs go last.
+  rankOf(key) {
+    const req = this.wanted.get(key);
+    return req ? req.rank : RANK_STRAY + 1;
+  }
+
+  // Over the limit: clips the project does not need go first (least recently played first),
+  // then the ones it needs least.
   evict(keep) {
     while (this.bytes > this.cap) {
-      let victim = null, spare = null;
+      let victim = null, worst = -1;
       for (const clip of this.map.values()) {
         if (clip === keep) continue;
-        if (this.wanted.has(clip.key)) { if (!spare || clip.used < spare.used) spare = clip; }
-        else if (!victim || clip.used < victim.used) victim = clip;
+        const rank = this.rankOf(clip.key);
+        if (rank > worst || (rank === worst && clip.used < victim.used)) { victim = clip; worst = rank; }
       }
-      victim = victim || spare;
       if (!victim) break;
       this.remove(victim);
       this.stats.evictions++;
     }
   }
 
-  // Is there room for this clip without throwing out one the project needs?
-  fits(req) {
-    if (req.bytes == null) {
-      const seconds = Math.min(MAX_CLIP_SECONDS, clipSeconds(this.sr, req, req.d.sample ? this.getSample(req.d.sample) : null));
-      req.seconds = seconds;
-      req.bytes = Math.ceil(seconds * this.sr) * (req.d.r ? 8 : 4);
+  // How long (and so how big) a clip may turn out: an upper bound, before trimming.
+  size(req) {
+    if (req.bytes != null) return req.bytes;
+    let seconds = this.sizes.get(req.key);
+    if (seconds === undefined) {
+      const sample = req.d.sample ? this.getSample(req.d.sample) : null;
+      seconds = Math.min(MAX_CLIP_SECONDS, clipSeconds(this.sr, req, sample));
+      if (!req.d.sample || sample) {                 // (a recording still loading is a guess: ask again later)
+        if (this.sizes.size > 5000) this.sizes.clear();
+        this.sizes.set(req.key, seconds);
+      }
     }
+    req.seconds = seconds;
+    req.bytes = Math.ceil(seconds * this.sr) * (req.d.r ? 8 : 4);
+    return req.bytes;
+  }
+
+  // Is there room for this clip without throwing out one the project needs as much or more?
+  fits(req) {
+    const need = this.size(req);
     const used = this.bytes + this.reserved;       // counting the clips being rendered right now
-    if (used + req.bytes <= this.cap) return true;
+    if (used + need <= this.cap) return true;
     let free = this.cap - used;
     for (const clip of this.map.values()) {
-      if (this.wanted.has(clip.key)) continue;
+      if (this.rankOf(clip.key) <= req.rank) continue;
       free += clip.bytes;
-      if (free >= req.bytes) return true;
+      if (free >= need) return true;
     }
     return false;
   }
@@ -485,6 +645,7 @@ export class ClipBank {
   /** Drop every clip whose key starts with `prefix` (a recording was replaced). */
   forget(prefix) {
     for (const clip of [...this.map.values()]) if (clip.key.startsWith(prefix)) this.remove(clip);
+    for (const key of [...this.sizes.keys()]) if (key.startsWith(prefix)) this.sizes.delete(key);
     this.dirty = true;
   }
 
@@ -497,8 +658,23 @@ export class ClipBank {
 
   /* ---- the render queue ---- */
 
-  kick() {
-    if (this.kicked || this.paused || !this.enabled) return;
+  /** The page went out of sight (nothing renders there) or came back. */
+  pause(on) {
+    if (this.paused === !!on) return;
+    this.paused = !!on;
+    if (!on) { this.dirty = true; this.kick(); }
+  }
+
+  // fast: a note is waiting for this clip, so do not wait for an idle moment
+  kick(fast = false) {
+    if (this.paused || !this.enabled) return;
+    if (fast) {
+      if (this.rushed) return;
+      this.rushed = true;
+      setTimeout(() => { this.rushed = false; this.pump(); }, 0);
+      return;
+    }
+    if (this.kicked) return;
     this.kicked = true;
     idle(() => { this.kicked = false; this.pump(); });
   }
@@ -511,16 +687,20 @@ export class ClipBank {
     while (this.urgent.length) {
       const req = this.urgent.shift();
       this.asked.delete(req.key);
-      if (this.needs(req) && this.fits(req)) return req;
+      if (this.needs(req) && this.fits(req)) { req.alone = true; return req; }
     }
     if (nowMs() < this.holdUntil) return null;
     while (this.qi < this.queue.length) {
       const req = this.queue[this.qi++];
       if (!this.needs(req)) continue;
-      if (this.fits(req)) return req;
-      // the cache is full of clips this project needs: the rest keep playing live
-      this.stats.skipped += this.queue.length - this.qi + 1;
-      this.qi = this.queue.length;
+      if (this.fits(req)) { req.alone = false; return req; }
+      // The clips being rendered usually come out smaller than the room held for them: ask again
+      // when they are done.
+      if (this.reserved > 0) { this.qi--; return null; }
+      // No room, and the cache is full of clips this project needs as much: this one keeps
+      // playing live. (Nothing is thrown out to make room for an equal, so nothing is ever
+      // rendered twice over.) Smaller ones further down may still fit.
+      this.stats.skipped++;
     }
     return null;
   }
@@ -532,7 +712,7 @@ export class ClipBank {
     while (this.inflight.size < this.maxInflight) {
       const req = this.next();
       if (!req) return;
-      this.start(req);
+      this.start(req, req.alone);
     }
   }
 
@@ -557,13 +737,14 @@ export class ClipBank {
 
   start(first, alone = false) {
     const reqs = alone ? [first] : this.batch(first);
-    const fail = () => { for (const r of reqs) if (!this.map.has(r.key)) { this.failed.add(r.key); this.stats.failed++; } };
+    // a render that died because the page went to sleep is not the clip's fault: it is tried again
+    const fail = () => { if (this.paused) return; for (const r of reqs) if (!this.map.has(r.key)) { this.failed.add(r.key); this.stats.failed++; } };
     let bytes = 0;
-    for (const r of reqs) bytes += r.bytes || 0;
+    for (const r of reqs) bytes += this.size(r);
     this.reserved += bytes;
     const job = this.render(reqs).catch(fail);
     for (const r of reqs) this.inflight.set(r.key, job);
-    job.then(() => { this.reserved -= bytes; for (const r of reqs) this.inflight.delete(r.key); this.kick(); });
+    job.then(() => { this.reserved -= bytes; for (const r of reqs) this.inflight.delete(r.key); this.kick(this.urgent.length > 0); });
     return job;
   }
 
@@ -579,10 +760,8 @@ export class ClipBank {
       jobs.push({ req, sample });
     }
     if (!jobs.length) return;
-    const t0 = nowMs();
-    const rendering = renderClips(this.sr, jobs);    // builds the graph now, renders on another thread
-    this.stats.renderMs += nowMs() - t0;
-    const outs = await rendering;
+    const timing = { ms: 0 };
+    const outs = await renderClips(this.sr, jobs, timing);    // builds the graph, then renders on another thread
     const t1 = nowMs();
     for (let k = 0; k < jobs.length; k++) {
       const out = outs[k], { key, d } = jobs[k].req;
@@ -597,7 +776,7 @@ export class ClipBank {
       this.stats.renders++;
     }
     this.stats.batches++;
-    this.stats.renderMs += nowMs() - t1;
+    this.stats.renderMs += timing.ms + nowMs() - t1;
   }
 
   /** Render a clip now if it is missing. Resolves to the clip or null. (Tests and offline use.) */
@@ -605,6 +784,7 @@ export class ClipBank {
     const have = this.map.get(req.key);
     if (have) return have;
     if (!this.enabled || this.failed.has(req.key)) return null;
+    if (req.rank == null) req.rank = this.rankOf(req.key);
     await (this.inflight.get(req.key) || this.start(req, true));
     return this.map.get(req.key) || null;
   }
@@ -613,7 +793,7 @@ export class ClipBank {
   async settled(timeoutMs = 30000) {
     const end = nowMs() + timeoutMs;
     while (nowMs() < end) {
-      if (!this.dirty && !this.pending() && !this.inflight.size && !this.kicked) return true;
+      if (!this.dirty && !this.pending() && !this.inflight.size && !this.kicked && !this.rushed) return true;
       await new Promise((r) => setTimeout(r, 25));
     }
     return false;
@@ -631,7 +811,7 @@ export class ClipBank {
     return {
       ...this.stats, renderMs: +this.stats.renderMs.toFixed(1), count: this.map.size, bytes: this.bytes, cap: this.cap,
       wanted: this.wanted.size, missing, pending: this.pending(), inflight: this.inflight.size, dirty: this.dirty,
-      held: nowMs() < this.holdUntil,
+      held: nowMs() < this.holdUntil, lean: this.lean, need: this.need, paused: this.paused,
     };
   }
 }

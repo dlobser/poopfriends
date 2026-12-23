@@ -110,10 +110,24 @@ export function init(app) {
 
   function sprite(src, w, h, prio) {
     const e = raster.sprite(src, w, h, prio);
-    if (e.state !== 'ready') raster.ready(e).then(wake);
+    if (e.state !== 'ready' && e.state !== 'failed') raster.ready(e).then(wake);
     return e;
   }
   const usable = (e) => (e && e.state === 'ready' && e.bmp ? e : null);
+  // A bitmap that would not come out is resting (js/ui/raster.js): ask for it again when it has rested,
+  // and look in on it until then, so that nothing stays missing for good.
+  let restTimer = 0;
+  function nudge(e) {
+    if (!e || e.state !== 'failed') return;
+    if (raster.again(e)) raster.ready(e).then(wake);
+    else if (!restTimer) restTimer = setTimeout(() => { restTimer = 0; wake(); }, 1500);
+  }
+  // The same for one the cache has let go: it is made again (at the size it came out at last time).
+  function renew(e, prio = 4) {
+    if (e && e.state === 'gone') return sprite(e.src, e.w, e.h, prio);
+    nudge(e);
+    return e;
+  }
 
   function wantBack(i, full, prio) {
     const b = backs[i];
@@ -133,6 +147,7 @@ export function init(app) {
     const e = usable(b.hi) ?? usable(b.was) ?? usable(b.lo);
     if (e) raster.touch(e);
     if (usable(b.hi)) b.was = null;
+    else if (i === shown) { b.hi = renew(b.hi, 5); if (!e) b.lo = renew(b.lo, 5); }      // the one on show is never left without a picture
     return e;
   }
 
@@ -145,7 +160,7 @@ export function init(app) {
   const svgOf = [];
   function planPatch(shot) {
     if (patch.next) { raster.release(patch.next.e); patch.next = null; }
-    const budget = cfg().patch, base = shown >= 0 ? backBitmap(shown) : null;
+    const budget = Math.min(cfg().patch, raster.LIMIT.patch), base = shown >= 0 ? backBitmap(shown) : null;
     if (!geo.movie || !shot || !budget || patch.off || !base || move.how !== 'none') return;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, zMax = 0;
     for (const u of [0, 0.5, 1]) {                         // where the shot looks, from its start to its end
@@ -275,8 +290,9 @@ export function init(app) {
   // A slot shows one bitmap and may be waiting for a better one.
   // A bitmap that is already there (or on its way) is kept when it is near enough the size wanted: a
   // quality step or a small resize must not send the whole band back to be redrawn in the middle of a song.
+  // (aw is the width that was asked for: a bitmap that had to be made smaller than that is not asked for again)
   const alive = (e) => !!e && e.state !== 'gone' && e.state !== 'failed';
-  const near = (e, px, lo = 0.85, hi = 1.7) => alive(e) && e.w >= px * lo && e.w <= px * hi;
+  const near = (e, px, lo = 0.85, hi = 1.7) => alive(e) && e.aw >= px * lo && e.aw <= px * hi;
   function aim(a, name, kind, px, prio) {
     const slot = a.spr[name][kind], w = slot.want;
     if (near(w, px)) { raster.hurry(w, prio); return; }
@@ -286,6 +302,7 @@ export function init(app) {
     const w = slot.want;
     if (w && w.state === 'ready') slot.have = w;
     else if (w && w.state === 'gone') slot.want = always ? sprite(w.src, w.w, w.h, 4) : null;      // the cache let it go: a wide one is made again, a close-up when the camera next comes near
+    else if (w && w.state === 'failed') { if (always) nudge(w); else slot.want = null; }           // it would not come out: a wide one is tried again after a rest
     if (slot.have && slot.have.state !== 'ready') slot.have = null;          // the cache let it go
     return slot.have;
   }
@@ -301,7 +318,7 @@ export function init(app) {
     const a = actors.get(id), g = geo.actors.get(id);
     if (!a || !g || !geo.movie) return;
     const need = Math.min(geo.W / 0.95, (geo.H / 0.8) * RATIO);        // as wide as a head-and-shoulders close-up shows it
-    const px = Math.min(raster.posePx(need * 0.9, scale), raster.ladderBelow(cfg().close));
+    const px = Math.min(raster.posePx(need * 0.9, scale), raster.ladderBelow(Math.min(cfg().close, raster.LIMIT.close)));
     if (px <= a.px * 1.15) return;
     for (const name of POSES) if (!only || name === only) aim(a, name, 'close', px, name === a.pose ? prio + 1 : prio);
   }
@@ -468,7 +485,7 @@ export function init(app) {
     if (!faces.size) return;
     const live = new Set();
     for (const inst of p.instruments) for (const key of inst.faces ?? []) live.add(key);
-    for (const key of [...faces.keys()]) if (!live.has(key)) faces.delete(key);
+    for (const [key, f] of [...faces]) if (!live.has(key)) { if (f.cv) f.cv.width = f.cv.height = 0; faces.delete(key); }      // (emptied, not just dropped: a phone counts a canvas until it is collected)
   }
   // Which snapshot shows: idle the first; with two or more, the play poses cycle through the others.
   function faceIndex(a) {
@@ -524,7 +541,7 @@ export function init(app) {
     const k = Math.max(set.w / 1600, set.h / 900), iw = 1600 * k, ih = 900 * k;
     const top = Math.min(0, Math.max(set.h - ih, set.h * FLOOR_AT - 640 * k));
     Object.assign(back, { x: set.x + (set.w - iw) / 2, y: set.y + top, w: iw, h: ih });
-    backPx = clamp(Math.ceil(iw * px / 160) * 160, 480, 2080);
+    backPx = clamp(Math.ceil(iw * px / 160) * 160, 480, Math.min(2080, raster.LIMIT.back));
     if (shown >= 0) wantBack(shown, true, 6);
     backs.forEach((b, i) => { if (i !== shown && !movie) wantBack(i, false, 0); });
     const fy = top + 640 * k;
@@ -617,6 +634,10 @@ export function init(app) {
   }
 
   let frameNo = 0;               // counts frames drawn; each actor remembers the last one it was in (for testers)
+  function anyPose(a, px) {
+    for (const name of POSES) { const e = bitmap(a, name, px); if (e) return e; }
+    return null;
+  }
   function drawActor(c, a, now) {
     const x = a.x.at(now), feet = a.feet.at(now), w = a.w.at(now), h = w / RATIO;
     const zoom = camera ? camera.z : 1, px = w * zoom * scale;
@@ -628,6 +649,7 @@ export function init(app) {
     let from = a, e = bitmap(a, a.pose, px) ?? bitmap(a, 'idle', px);
     if (e) a.ghost = null;
     else if (a.ghost) { from = a.ghost; e = bitmap(from, a.pose, px) ?? bitmap(from, 'idle', px); }
+    if (!e) { from = a; e = anyPose(a, px); }                 // neither has come out (yet): any picture of it is better than none
     if (!e) return;                                           // not drawn yet: it steps on when its picture is ready
     if (!a.seen) { a.seen = true; if (a.hopIn && started) { a.move = 'enter'; a.moveAt = now; } }
     // close to the camera with only a small bitmap: ask for the big one
@@ -693,6 +715,7 @@ export function init(app) {
       else { const e = SLIDE(u); drawBack(c, move.prev, -move.dir * e, 1); drawBack(c, shown, move.dir * (1 - e), 1); moving = true; }
       if (u < 1) moving = true;
     } else { drawBack(c, shown, 0, 1); if (camera) drawPatch(c, now); }
+    if (floor.want && !usable(floor.want)) floor.want = renew(floor.want, 5);
     const fl = usable(floor.want) ?? usable(floor.have), fy = geo.floorY, fh = set.y + set.h - fy;
     if (fl) { raster.touch(fl); c.drawImage(fl.bmp, set.x, fy, set.w, fh); }
     else { c.fillStyle = TAN; c.fillRect(set.x, fy, set.w, fh); }
@@ -723,6 +746,7 @@ export function init(app) {
     // the theatre around the picture
     lights.drawBall(c, now, scale * (camera ? camera.z : 1));
     if (crowd && crowd.state === 'ready') raster.touch(crowd);
+    else if (crowd) crowd = renew(crowd, 2);
     let pros = true;
     if (camera) {                                             // a close shot that sees no curtain, valance or footlight skips them
       const hw = geo.W / (2 * camera.z), hh = geo.H / (2 * camera.z), reach = camera.r ? Math.hypot(hw, hh) : 0, rx = reach || hw, ry = reach || hh;
@@ -910,7 +934,11 @@ export function init(app) {
     }
     hit(inst, 320);
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = 0; wake(); } });
+  // Back on show. A phone short of memory may have emptied our pictures while we were away: look, and
+  // have the empty ones made again (the frame that follows asks for whatever is missing).
+  const back2 = () => { if (document.hidden) return; raster.verify(); last = 0; wake(); };
+  document.addEventListener('visibilitychange', back2);
+  addEventListener('pageshow', (e) => { if (e.persisted) back2(); });
 
   playing = !!audio.isPlaying?.();
   showBack(savedBack(), 'none');

@@ -6,17 +6,20 @@
 //          -> compressor -> makeup -> soft-clip ceiling -> analyser -> out
 //
 // Notes are pre-rendered, effects and all, by the ClipBank (clips.js), so playing one is a
-// buffer source into a gain node that already exists. The first time a sound is needed before
-// its clip has been rendered it is synthesised live instead, exactly as it would be rendered.
+// buffer source into a gain node that already exists. A note whose clip is still being rendered
+// waits for it for as long as it can (it is scheduled a little ahead of time); only if the clip
+// is not there by then is the sound synthesised live instead, exactly as it would be rendered.
+// When a project is too big for its echo and reverb tails to be baked in, the instrument volume
+// nodes also feed one shared echo and room (Tails in fx.js; `bank.lean`).
 // The master effects are live but only in the graph while switched on (fx.js).
 
 import { PRESETS } from './presets.js';
 import { trigger, triggerSample, rng, hashKey } from './voices.js';
 import {
-  Rig, Strip, ReverbBank, MasterFx, SAMPLE_PEAK, COMP_MAKEUP_GUESS, COMP_LOOKAHEAD,
-  applyComp, getClipCurve, calibrateComp, clamp,
+  Rig, Strip, ReverbBank, MasterFx, Tails, SAMPLE_PEAK, COMP_MAKEUP_GUESS, COMP_LOOKAHEAD,
+  applyComp, getClipCurve, calibrateComp, clamp, level,
 } from './fx.js';
-import { ClipBank, describe, variantAt, slideFrom, clipKey } from './clips.js';
+import { ClipBank, describe, variantAt, slideFrom, clipKey, seedKey } from './clips.js';
 
 export { COMP_LOOKAHEAD };
 
@@ -25,6 +28,7 @@ const MAX_CLIPS = 72;             // clips sounding at once; echo tails make the
 const MASTER_LEVEL = 1.0;         // after the ceiling, so it must stay at or below 1
 const BAND_GAIN = 1.25;           // level of the whole band going into the master effects
 const IDLE_SECONDS = 15;          // an unused strip or a deleted instrument's volume node goes after this
+const MAX_WAITING = 64;            // notes that may wait for their clip at once
 const PREVIEW_ID = '\u0000preview';
 const NOFX = Object.freeze({ echo: 0, reverb: 0, crunch: 0, underwater: 0, wobble: 0, pitch: 0 });
 
@@ -61,6 +65,8 @@ class Bus {
     // the instrument settings the routes were worked out for
     this.kind = ''; this.preset = null; this.sample = null; this.character = null; this.gen = 0;
     this.fx = null; this.e = 0; this.r = 0; this.c = 0; this.u = 0; this.w = 0; this.p = 0; this.mp = 0;
+    // lean clips: which shared echo and room this instrument feeds (Tails.route)
+    this.lean = false; this.se = 0; this.sr = 0; this.send = null;
   }
 }
 
@@ -101,6 +107,9 @@ export class Mixer extends Rig {
     this.master = new MasterFx(this, this.sum, this.pre);
 
     this.bank2 = null;             // reverb rooms shared by every live strip, made when first needed
+    this.tails = new Tails(this, this.sum);   // echo and room shared by every instrument, while the bank is lean
+    this.waiting = [];             // notes whose clip is being rendered: { b, inst, d, v, from, key, t }
+    this.deferBy = 0;              // seconds before its time at which a waiting note stops waiting; 0: never wait
     this.buses = new Map();
     this.strips = new Map();
     this.voices = new Set();       // live voices (synthesised, or a recording played as it is)
@@ -136,6 +145,10 @@ export class Mixer extends Rig {
       b.p = fx.pitch; b.mp = this.masterPitch; b.gen = gen;
       b.routes.clear();
     }
+    const lean = this.useClips && this.bank.lean;
+    if (lean !== b.lean) { b.lean = lean; b.routes.clear(); }
+    const se = lean ? level(fx.echo) : 0, sr = lean ? level(fx.reverb) : 0;
+    if (se !== b.se || sr !== b.sr) this.tails.route(b, se, sr);
     const g = clamp(Number.isFinite(inst.gain) ? inst.gain : 1, 0, 2);
     if (g !== b.g) { b.g = g; this.ramp(b.node.gain, g); }
     b.used = this.ctx.currentTime;
@@ -148,7 +161,7 @@ export class Mixer extends Rig {
     const rk = (Math.round(pitch) + 64) * 4194304 + Math.round(dur * 1e5);
     let d = b.routes.get(rk);
     if (d === undefined || (d && d.stepK !== stepK)) {
-      d = describe(inst, pitch, dur, this.stepDur, this.masterPitch, b.gen);
+      d = describe(inst, pitch, dur, this.stepDur, this.masterPitch, b.gen, b.lean);
       if (d) d.stepK = stepK;
       if (b.routes.size > 96) b.routes.clear();
       b.routes.set(rk, d);
@@ -161,6 +174,7 @@ export class Mixer extends Rig {
     if (stepDur > 0) this.stepDur = stepDur;
     this.masterPitch = (fx && fx.pitch) || 0;
     this.master.update(fx, this.stepDur);
+    this.tails.tempo(this.stepDur);
     if (this.active.length) this.sweep(this.ctx.currentTime);
   }
 
@@ -181,17 +195,51 @@ export class Mixer extends Rig {
         const key = clipKey(d, v, from);
         clip = this.bank.map.get(key);
         if (clip) { if (from === null) d.hits[v] = clip; } else {
-          // Not rendered yet. Ask for it, and meanwhile play the nearest thing: the same sound
-          // at the old tempo if there is one, else the live voice.
+          // Not rendered yet. Ask for it (it jumps the queue). A note that is still some way
+          // off waits for it; one that is due now plays the nearest thing.
           this.bank.miss(d, v, from, key);
-          clip = this.bank.latest.get(d.base);
-          if (clip && clip.buffer) this.bank.stats.stale++;
-          else { this.bank.stats.fallbacks++; return this.playLive(inst, d, t, v, from); }
+          if (this.deferBy > 0 && t - this.ctx.currentTime > this.deferBy + 0.01 && this.waiting.length < MAX_WAITING) {
+            const w = { b, inst, d, v, from, key, t };
+            this.waiting.push(w);
+            this.bank.stats.waited++;
+            return w;
+          }
+          return this.nearest(b, inst, d, v, from, t);
         }
       }
       return this.playClip(b, clip, t);
     }
     return this.playLive(inst, d, t, v, from);
+  }
+
+  // No clip in time: the same sound at the old tempo if there is one, else the live voice.
+  nearest(b, inst, d, v, from, t) {
+    const clip = this.bank.latest.get(d.base);
+    if (clip && clip.buffer) { this.bank.stats.stale++; return this.playClip(b, clip, t); }
+    this.bank.stats.fallbacks++;
+    return this.playLive(inst, d, t, v, from);
+  }
+
+  /**
+   * Call from the step clock, every time it wakes up: starts the waiting notes whose clips have
+   * arrived (at exactly the time they were meant for) and gives up on the ones that are due.
+   */
+  settle(now) {
+    const a = this.waiting;
+    if (!a.length) return;
+    let n = 0;
+    for (let i = 0; i < a.length; i++) {
+      const w = a[i];
+      const clip = this.bank.map.get(w.key);
+      const t = w.t > now + 0.002 ? w.t : now + 0.002;
+      if (clip) {
+        if (w.from === null) w.d.hits[w.v] = clip;
+        this.bank.stats.caught++;
+        this.playClip(w.b, clip, t);
+      } else if (w.t - now <= this.deferBy) this.nearest(w.b, w.inst, w.d, w.v, w.from, t);
+      else a[n++] = w;
+    }
+    a.length = n;
   }
 
   /** Play a bare preset with no effects (the library audition). */
@@ -244,7 +292,7 @@ export class Mixer extends Rig {
     strip.used = this.ctx.currentTime;
     if (d.sample) return this.playSample(strip.in, d, t);
     this.steal();
-    const rand = this.seeded ? rng(hashKey(clipKey(d, v, from))) : undefined;
+    const rand = this.seeded ? rng(hashKey(seedKey(d, v, from))) : undefined;
     const voice = trigger(this, strip.in, t, d.f, d.preset, { dur: d.dur, from, rand });
     if (d.tilt !== 1) voice.out.gain.value *= d.tilt;
     return this.track(voice);
@@ -318,6 +366,7 @@ export class Mixer extends Rig {
   /** Cut every note that has been scheduled but has not sounded yet (used by stop). */
   killPending() {
     const now = this.ctx.currentTime;
+    this.waiting.length = 0;
     for (const v of [...this.voices]) if (v.t > now) v.kill(now);
     const a = this.active;
     let n = 0;
@@ -342,13 +391,20 @@ export class Mixer extends Rig {
     }
     if (!this.strips.size && this.bank2) { this.bank2.release(0); this.bank2.release(1); }
     for (const [id, b] of this.buses) {
-      if (id === PREVIEW_ID || now - b.used < IDLE_SECONDS) continue;
-      let alive = false;
-      if (Array.isArray(insts)) for (let i = 0; i < insts.length; i++) if (insts[i] && insts[i].id === id) { alive = true; break; }
-      if (alive) continue;
+      let alive = false, inst = null;
+      if (Array.isArray(insts)) for (let i = 0; i < insts.length; i++) if (insts[i] && insts[i].id === id) { alive = true; inst = insts[i]; break; }
+      // an instrument whose echo or reverb was switched off (or that is baked again) lets go of the shared ones
+      if (inst && (b.se || b.sr)) {
+        const lean = this.useClips && this.bank.lean, fx = inst.fx || NOFX;
+        const se = lean ? level(fx.echo) : 0, sr = lean ? level(fx.reverb) : 0;
+        if (se !== b.se || sr !== b.sr) this.tails.route(b, se, sr);
+      }
+      if (alive || id === PREVIEW_ID || now - b.used < IDLE_SECONDS) continue;
+      this.tails.route(b, 0, 0);
       try { b.node.disconnect(); } catch (e) { /* fine */ }
       this.buses.delete(id);
     }
+    this.tails.prune(now);
   }
 
   /* ---- recordings ---- */
@@ -394,7 +450,8 @@ export class Mixer extends Rig {
     return {
       makeup: +this.makeup.gain.value.toFixed(4), voices: this.voices.size + this.active.length, live: this.voices.size,
       started: this.started, strips: this.strips.size, buses: this.buses.size, samples: this.samples.size,
-      strings: this.shared.strings.size, master: this.master.active(), clips: this.bank.report(),
+      strings: this.shared.strings.size, master: this.master.active(), tails: this.tails.active(), waiting: this.waiting.length,
+      clips: this.bank.report(),
     };
   }
 }

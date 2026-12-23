@@ -21,7 +21,7 @@
 // els.toolsDrawer never takes any room: it is a zero-height anchor for the tempo pop-out.
 // Styles: css/tools.css (the shelf's three shapes: row, panel behind the transport, rail).
 
-import { fillBtn, iconEl, kick } from '../ui/dom.js';
+import { fillBtn, iconEl, kick, setInert } from '../ui/dom.js';
 import * as seq from '../ui/sequencer.js';
 import { changeBars } from './actions.js';
 import { createCard } from './card.js';
@@ -101,7 +101,7 @@ export function init(app) {
     drawer.classList.toggle('open', !!on);
     speed.classList.toggle('on', !!on);
     speed.setAttribute('aria-expanded', !!on);
-    tempoBox.inert = !roomy && !on;
+    setInert(tempoBox, !roomy && !on);
   };
   const place = () => {                       // beside the padlocks when there is room, else in the pop-out
     roomy = !mq.land.matches && (mq.wide.matches ? mq.panel.matches : mq.row.matches);
@@ -188,16 +188,16 @@ export function init(app) {
   function render() {
     const p = store.get();
     const song = model.currentSong(p);
-    shelf.inert = !p.masterUnlocked;
+    setInert(shelf, !p.masterUnlocked);
     for (const b of locks.children) {
       const open = !!p.locks[b.dataset.lock];
       b.classList.toggle('open', open);
       b.setAttribute('aria-pressed', open);
       b.setAttribute('aria-label', `${b._label}: ${open ? 'unlocked' : 'locked'}`);
     }
-    songTools.inert = !p.locks.song;
+    setInert(songTools, !p.locks.song);
     if (!p.locks.song) showTempo(false);
-    belt.inert = !p.locks.grid;
+    setInert(belt, !p.locks.grid);
     if (!sliding) tempo.value = song.tempo;
     tempo.style.setProperty('--t', ((song.tempo - model.TEMPO.min) / (model.TEMPO.max - model.TEMPO.min)).toFixed(3));
     speed.classList.toggle('quick', song.tempo >= model.TEMPO.def);

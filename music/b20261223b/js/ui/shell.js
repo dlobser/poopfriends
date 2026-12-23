@@ -32,6 +32,13 @@ export function init(app) {
   });
 
   // No long-press menus or image dragging: this is a toy, not a web page. (Mouse right-click still works.)
-  addEventListener('contextmenu', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') e.preventDefault(); });
+  // Only Chromium says on the menu event what kind of pointer asked for it; for the others it is the
+  // kind that last went down.
+  let lastPointer = 'mouse';
+  addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse'; }, true);
+  addEventListener('contextmenu', (e) => { if ((e.pointerType || lastPointer) !== 'mouse') e.preventDefault(); });
   addEventListener('dragstart', (e) => e.preventDefault());
+  // Two fingers never zoom the page (touch-action: none at the root sees to that, see css/app.css;
+  // this is the same for a Safari that sends its own gesture events).
+  addEventListener('gesturestart', (e) => e.preventDefault());
 }

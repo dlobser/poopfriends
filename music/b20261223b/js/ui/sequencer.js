@@ -32,6 +32,7 @@
 //
 // Pages: four bars a page, or two when four would squeeze the stage under STAGE_FLOOR on an upright
 // phone (see fitPages; the cards then carry .duo). Use showBar(bar) to turn to the page a bar is on.
+// <body> carries seq-paged / seq-duo / seq-many to match (see shape()); the layout reads those.
 //
 // Exports: init(app), setZoom(barIndex | null), getZoom(), setPage(n), showBar(bar), spotEl(step, cell),
 //          setTool(name | null), getTool(), visibleBar(), spotHit(x, y, held)
@@ -215,9 +216,9 @@ function fitPages() {
     // How high would the stage be with four? (Asked without its slide, which would answer with the
     // height it has now. Only an upright screen stacks the stage on the sequencer.)
     const was = cards.classList.contains('duo');
-    if (was) { stage.style.transition = 'none'; cards.classList.remove('duo'); }
+    if (was) { stage.style.transition = 'none'; cards.classList.remove('duo'); shape(); }
     want = innerHeight >= innerWidth && stage.offsetHeight < STAGE_FLOOR ? DUO : QUAD;
-    if (was) { cards.classList.add('duo'); void stage.offsetHeight; stage.style.transition = ''; }
+    if (was) { cards.classList.add('duo'); shape(); void stage.offsetHeight; stage.style.transition = ''; }
     if (shapes.size > 40) shapes.clear();
     shapes.set(key, want);
   }
@@ -329,6 +330,7 @@ function render() {
     const t = document.createElement('template');
     t.innerHTML = zoomed ? zoomHTML(song) : (pages > 1 ? pagerHTML(song, pages) : '') + cardsHTML(song, gridOpen);
     root.insertBefore(t.content, lits[0].el);
+    shape();
     index();
     moved = true;
   } else if (zoomed && +root.querySelector('.zoom').dataset.bar !== zoomBar) {
@@ -341,6 +343,17 @@ function render() {
   // Stickers coming and going never move a spot, so the bug is only put back when the view changed.
   if (moved) stale();
   if (moved || same) placeBug(0);
+}
+
+// Tell the page what the sequencer is showing: a pager row, two cards a page, five to eight bars. The
+// layout in css/app.css follows these three classes on <body>. (It used to ask with :has(), which
+// Safari before 15.4 and Firefox before 121 do not know: there the stage and the plates got the wrong
+// sizes.) Called after every re-build, and by fitPages when it tries a page without .duo.
+function shape() {
+  const cards = root.querySelector('.cards'), list = document.body.classList;
+  list.toggle('seq-paged', !!root.querySelector('.seq-pager'));
+  list.toggle('seq-duo', !!cards?.classList.contains('duo'));
+  list.toggle('seq-many', !!cards?.classList.contains('many'));
 }
 
 // Note what is in the DOM after a re-build.
@@ -406,7 +419,7 @@ function cardsHTML(song, gridOpen) {
 }
 
 function pagerHTML(song, pages) {
-  let html = '<div class="seq-pager">';
+  let html = `<div class="seq-pager${pages >= 3 ? ' pg3' : ''}">`;      // three pages or more: narrower tabs
   for (let g = 0; g < pages; g++) {
     html += `<button class="pg" data-page="${g}" aria-label="Bars ${g * perPage + 1} to ${Math.min(song.bars, (g + 1) * perPage)}">`;
     for (let b = g * perPage; b < Math.min(song.bars, (g + 1) * perPage); b++) html += `<i style="--c:${barColor(b)}"></i>`;

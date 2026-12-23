@@ -11,11 +11,14 @@ import { offlineContext, startRendering } from './fx.js';
  *        path, and what the engine did before clips); true pre-renders each note to a clip and
  *        plays that, exactly as the app does.
  * seeded: live voices take their randomness from the clip key, so the two ways can be compared.
+ * lean: with clips, leave echo and reverb out of them and run one shared echo and room instead
+ *       (what the app does when a project's clips would not fit the cache).
  * Returns the rendered AudioBuffer (stereo).
  */
-export async function renderOffline({ events = [], masterFx = null, stepDur = 0.3, seconds = 3, sampleRate = 44100, loadBlob = null, clips = false, seeded = false } = {}) {
+export async function renderOffline({ events = [], masterFx = null, stepDur = 0.3, seconds = 3, sampleRate = 44100, loadBlob = null, clips = false, seeded = false, lean = false } = {}) {
   const ctx = offlineContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const mixer = new Mixer(ctx, { loadBlob, instant: true, clips, seeded });
+  mixer.bank.lean = !!(clips && lean);
   mixer.out.connect(ctx.destination);
   await mixer.ready;
   for (const e of events) {
@@ -32,6 +35,9 @@ export async function renderOffline({ events = [], masterFx = null, stepDur = 0.
     if (v) played++;
   }
   const clipList = [...mixer.bank.map.values()].map((c) => ({ key: c.key, seconds: c.dur, bytes: c.bytes, channels: c.buffer.numberOfChannels }));
+  const stats = mixer.stats();
+  const t0 = performance.now();
   const buffer = await startRendering(ctx);
-  return { buffer, played, stats: mixer.stats(), clipList };
+  // renderMs: how long the mix itself took, which is what the audio thread would have to do live
+  return { buffer, played, stats, clipList, renderMs: performance.now() - t0 };
 }

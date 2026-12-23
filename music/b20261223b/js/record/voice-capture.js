@@ -24,6 +24,21 @@ function loadWorklet(ctx) {
   return workletReady.get(ctx);
 }
 
+// iPhone and iPad: the sound engine keeps the page's audio session at 'playback', so that the
+// ring/silent switch does not mute the band (js/audio/engine.js). A session of that type may not
+// record (https://w3c.github.io/audio-session/ ends the microphone's tracks), so it is
+// 'play-and-record' for as long as the microphone is open, and afterwards what it was before.
+// Browsers without navigator.audioSession are not touched.
+function setSession(type) {
+  try {
+    const session = navigator.audioSession;
+    if (!session || !type) return null;
+    const was = session.type;
+    if (was !== type) session.type = type;
+    return was;
+  } catch { return null; }
+}
+
 async function askForMic() {
   const media = navigator.mediaDevices;
   if (!media?.getUserMedia) throw Object.assign(new Error('no microphone access here'), { name: 'NotSupportedError' });
@@ -45,7 +60,9 @@ function join(chunks, total) {
 }
 
 export async function openMic(ctx) {
-  const stream = await askForMic();
+  const sessionWas = setSession('play-and-record');
+  let stream;
+  try { stream = await askForMic(); } catch (err) { setSession(sessionWas); throw err; }
   let closed = false;
   let chunks = [], total = 0, recording = false;
   let done = null;                       // resolves when the worklet has flushed after 'stop'
@@ -86,6 +103,7 @@ export async function openMic(ctx) {
     }
   } catch (err) {
     stopTracks();
+    setSession(sessionWas);
     throw err;
   }
 
@@ -115,6 +133,7 @@ export async function openMic(ctx) {
       closed = true;
       recording = false;
       stopTracks();
+      setSession(sessionWas);
       try { tap?.port.postMessage('close'); } catch { /* gone */ }
       if (proc) proc.onaudioprocess = null;
       for (const node of [source, analyser, tap, proc, mute]) { try { node?.disconnect(); } catch { /* fine */ } }

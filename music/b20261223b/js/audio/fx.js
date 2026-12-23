@@ -69,11 +69,39 @@ export function offlineContext(channels, frames, sampleRate) {
   return OAC ? new OAC(channels, frames, sampleRate) : null;
 }
 
+// Phones (iOS above all) do not like many offline contexts at once, so every render in the app
+// takes one of two places first: `const free = await offlineSlot(); try { ... } finally { free(); }`.
+const MAX_OFFLINE = 2;
+const slotQueue = [];
+let slotsTaken = 0;
+export function offlineSlot() {
+  const release = () => {
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const next = slotQueue.shift();
+      if (next) next(release()); else slotsTaken--;
+    };
+  };
+  if (slotsTaken < MAX_OFFLINE) { slotsTaken++; return Promise.resolve(release()); }
+  return new Promise((res) => slotQueue.push(res));
+}
+export const offlineBusy = () => slotsTaken;
+
+// Old Safari has no promise here, only the `complete` event; and a render that never comes back
+// (a page put to sleep in the middle of one) must not hold its place for ever.
+const RENDER_TIMEOUT_MS = 20000;
 export function startRendering(ctx) {
   return new Promise((res, rej) => {
-    ctx.oncomplete = (e) => res(e.renderedBuffer);
-    const p = ctx.startRendering();
-    if (p && p.then) p.then(res, rej);
+    const timer = setTimeout(() => rej(new Error('offline render timed out')), RENDER_TIMEOUT_MS);
+    const done = (buf) => { clearTimeout(timer); res(buf); };
+    const fail = (err) => { clearTimeout(timer); rej(err); };
+    ctx.oncomplete = (e) => done(e.renderedBuffer);
+    try {
+      const p = ctx.startRendering();
+      if (p && p.then) p.then(done, fail);
+    } catch (err) { fail(err); }
   });
 }
 
@@ -83,6 +111,7 @@ let compCal = null;
 export function calibrateComp() {
   if (!compCal) {
     compCal = (async () => {
+      const free = await offlineSlot();
       try {
         const sr = 44100, amp = 0.02;
         const c = offlineContext(1, sr / 2, sr);
@@ -97,6 +126,8 @@ export function calibrateComp() {
         return Number.isFinite(gain) && gain > 0.2 && gain <= 1.2 ? gain : COMP_MAKEUP_GUESS;
       } catch (e) {
         return COMP_MAKEUP_GUESS;
+      } finally {
+        free();
       }
     })();
   }
@@ -266,7 +297,7 @@ function makeWobble(ctx, ramp, phase, t0 = 0) {
   };
 }
 
-function makeEcho(ctx, ramp, dest) {
+export function makeEcho(ctx, ramp, dest) {
   const send = ctx.createGain(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter();
   const delay = ctx.createDelay(1.6), fb = ctx.createGain();
   send.gain.value = 0; fb.gain.value = 0;
@@ -308,7 +339,7 @@ export class ReverbBank {
   }
 }
 
-const REVERB_SEND = [[0, 0], [0.45, 0], [0, 0.55]];           // level -> [room, cave]
+export const REVERB_SEND = [[0, 0], [0.45, 0], [0, 0.55]];           // level -> [room, cave]
 const MODULES = { crunch: makeCrunch, underwater: makeUnderwater, wobble: makeWobble };
 const ORDER = ['crunch', 'underwater', 'wobble'];
 
@@ -382,6 +413,105 @@ export class Strip {
     for (const name of ORDER) if (this.mods[name]) { this.mods[name].stop(); try { this.mods[name].out.disconnect(); } catch (e) { /* fine */ } }
     if (this.echo) this.echo.stop();
     for (const s of this.sends) if (s) { try { s.disconnect(); } catch (e) { /* fine */ } }
+  }
+}
+
+/* ------------------------------------------------------------- shared tails */
+//
+// Echo and reverb are sends: the note goes on dry, and a copy of it goes into a delay loop or a
+// room. Both are linear, so it makes no difference to the sound whether each note carries its own
+// echo and reverb (baked into its clip, the normal way) or every instrument that has them on
+// feeds one echo and one room shared by the whole band. The second way needs no memory for the
+// tails, which is most of what a clip weighs: the mixer switches to it when a project's clips
+// would not fit the cache (see ClipBank.lean in clips.js).
+//
+//   instrument volume --> band                       (always)
+//                    \--> echo 1 or 2 --> band       one delay loop per echo level
+//                    \--> send --> room or cave      one convolver per room
+//
+// Nothing here exists until an instrument asks for it, and it goes again once nobody has used
+// it for a while.
+
+const TAIL_LINGER = 12;             // seconds an unused echo or room stays, to ring out
+
+export class Tails {
+  constructor(rig, dest) {
+    this.rig = rig;
+    this.dest = dest;
+    this.echo = [null, null, null];             // by echo level
+    this.echoUsers = [0, 0, 0];
+    this.echoIdle = [0, 0, 0];
+    this.rooms = new ReverbBank(rig, dest);
+    this.roomUsers = [0, 0];
+    this.roomIdle = [0, 0];
+    this.stepK = 0;
+  }
+
+  /** Point one instrument's volume node at the echo and room it needs now (levels 0..2). */
+  route(b, e, r) {
+    const ctx = this.rig.ctx;
+    if (e !== b.se) {
+      if (b.se && this.echo[b.se]) { try { b.node.disconnect(this.echo[b.se].in); } catch (err) { /* fine */ } this.echoUsers[b.se]--; }
+      if (e) {
+        if (!this.echo[e]) {
+          this.echo[e] = makeEcho(ctx, this.rig.ramp, this.dest);
+          this.echo[e].set(e, this.rig.stepDur);
+        }
+        b.node.connect(this.echo[e].in);
+        this.echoUsers[e]++;
+        this.echoIdle[e] = 0;
+      }
+      b.se = e;
+    }
+    if (r !== b.sr) {
+      const room = r === 1 ? 0 : r === 2 ? 1 : -1, old = b.sr === 1 ? 0 : b.sr === 2 ? 1 : -1;
+      if (b.send) {
+        try { b.node.disconnect(b.send); b.send.disconnect(); } catch (err) { /* fine */ }
+        b.send = null;
+        this.roomUsers[old]--;
+      }
+      if (room >= 0) {
+        const s = ctx.createGain();
+        s.gain.value = REVERB_SEND[r][room];
+        b.node.connect(s);
+        s.connect(this.rooms.input(room));
+        b.send = s;
+        this.roomUsers[room]++;
+        this.roomIdle[room] = 0;
+      }
+      b.sr = r;
+    }
+  }
+
+  /** The echo time follows the tempo. */
+  tempo(stepDur) {
+    const k = Math.round(stepDur * 1e5);
+    if (k === this.stepK) return;
+    this.stepK = k;
+    for (let l = 1; l < 3; l++) if (this.echo[l]) this.echo[l].set(l, stepDur);
+  }
+
+  /** Housekeeping: take out what nobody has fed for a while. now: context time. */
+  prune(now) {
+    for (let l = 1; l < 3; l++) {
+      if (!this.echo[l] || this.echoUsers[l] > 0) continue;
+      if (!this.echoIdle[l]) this.echoIdle[l] = now;
+      else if (now - this.echoIdle[l] > TAIL_LINGER) { this.echo[l].stop(); this.echo[l] = null; this.echoIdle[l] = 0; }
+    }
+    for (let i = 0; i < 2; i++) {
+      if (!this.rooms.convs[i] || this.roomUsers[i] > 0) continue;
+      if (!this.roomIdle[i]) this.roomIdle[i] = now;
+      else if (now - this.roomIdle[i] > TAIL_LINGER) { this.rooms.release(i); this.roomIdle[i] = 0; }
+    }
+  }
+
+  /** What is in the graph right now (for the test page). */
+  active() {
+    const on = [];
+    for (let l = 1; l < 3; l++) if (this.echo[l]) on.push('echo' + l);
+    if (this.rooms.convs[0]) on.push('room');
+    if (this.rooms.convs[1]) on.push('cave');
+    return on;
   }
 }
 

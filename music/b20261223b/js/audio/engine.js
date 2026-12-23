@@ -1,6 +1,10 @@
 // Scraggle Band sound engine: the live AudioContext, the step clock and the public functions.
 // js/audio/index.js re-exports the contract from here. Nothing in this file touches `window`,
 // `document` or AudioContext until init()/unlock() is called.
+//
+// Start-up: a moment after init() (once the page has loaded and is idle) the AudioContext is
+// made, still asleep, and the clips the current song needs are rendered, so the first press of
+// play finds them ready. Rendering needs no tap; only making a sound does, and that is unlock().
 
 import { Mixer, COMP_LOOKAHEAD } from './mixer.js';
 import { PRESETS } from './presets.js';
@@ -9,7 +13,10 @@ const START_DELAY = 0.06;      // first step lands this long after play()
 const SILENT_AFTER_MS = 350;   // no running AudioContext by then: step silently so the UI still moves
 const HIDDEN_SUSPEND_MS = 5000;
 const WATCH_MS = 250;          // how often the project is checked for changes (clips to pre-render)
-const IDLE_WATCH_MS = 400;     // the same check while nothing is playing
+const IDLE_WATCH_MS = 250;     // the same check while nothing is playing
+const START_HOLD_MS = 400;     // play waits at most this long for the first bar's clips
+const START_HOLD_STEPS = 4;    // "the first bar"
+const WARM_AFTER_MS = 1500;    // the context is made at the first idle moment after load, or by then
 const PRUNE_SECONDS = 4;
 const EMPTY = [];
 const EMPTY_CELLS = [EMPTY];
@@ -32,6 +39,9 @@ let listening = false;
 
 let ctx = null;
 let mixer = null;
+let opened = false;            // unlock() has been called: from then on context() and analyser() answer
+let holding = false;           // play was pressed and the first step is waiting for its clips
+let hush = null;               // old iPhones: the silent <audio> that keeps the mute switch from muting us
 
 let playing = false;
 let mode = 'song';
@@ -66,6 +76,7 @@ export function init({ getProject, emit, loadBlob } = {}) {
     listening = true;
     document.addEventListener('visibilitychange', onVisibility);
     globalThis.addEventListener('pagehide', onHide);
+    globalThis.addEventListener('pageshow', () => { if (!document.hidden) onShow(); });
     try {
       if (globalThis.matchMedia && globalThis.matchMedia('(pointer: coarse)').matches) {
         tickMs = 40;
@@ -73,7 +84,22 @@ export function init({ getProject, emit, loadBlob } = {}) {
         latencyHint = 'balanced';
       }
     } catch (e) { /* keep the desktop settings */ }
+    const later = () => {
+      if (typeof globalThis.requestIdleCallback === 'function') globalThis.requestIdleCallback(warm, { timeout: WARM_AFTER_MS });
+      else setTimeout(warm, 300);
+    };
+    if (document.readyState === 'complete') later();
+    else globalThis.addEventListener('load', later, { once: true });
   }
+}
+
+// Make the context (asleep until a tap) and start rendering the clips the project needs.
+// An OfflineAudioContext needs no tap, so this can happen as soon as the page is idle.
+function warm() {
+  if (ctx || (typeof document !== 'undefined' && document.hidden)) return;
+  if (!ensureContext()) return;
+  preloadSamples();
+  watch(nowMs());
 }
 
 function project() {
@@ -93,6 +119,10 @@ function ensureContext() {
   }
   mixer = new Mixer(ctx, { loadBlob: (key) => cfg.loadBlob(key) });
   mixer.out.connect(ctx.destination);
+  // a note whose clip is not ready waits for it until this long before its time: two wake-ups
+  // of the clock and a little, so the fallback is never scheduled late
+  mixer.deferBy = (2 * tickMs + 20) / 1000;
+  if (ctx.state === 'running') runningSince = nowMs();
   ctx.addEventListener('statechange', onStateChange);
   startWatching();
   return true;
@@ -102,13 +132,31 @@ function ensureContext() {
 
 // Look at the project (a cheap hash, no allocation) and, if it changed, queue the clips it now
 // needs. The rendering itself happens in the background, never here.
-function watch(wall) {
+function watch(wall, now = false) {
   watched = wall;
   if (!mixer) return;
   const p = project();
   if (!p) return;
-  mixer.bank.sync(p, playing ? pos : null);
+  mixer.bank.sync(p, whereNow(p), now);
   if (ctx.currentTime - mixer.pruned > PRUNE_SECONDS) mixer.prune(p.instruments);
+}
+
+// The song that play() starts with.
+function firstSong(p) {
+  if (!p) return null;
+  if (mode === 'chain') {
+    const i = validChainIndex(p, 0);
+    if (i >= 0) return songById(p, p.chain[i]);
+  }
+  return currentSong(p);
+}
+
+// Where the music is, for the clip bank (it renders what comes next first). null when stopped.
+function whereNow(p) {
+  if (!playing) return null;
+  if (pos.songId !== null) return { songId: pos.songId, step: pos.step, chainIndex: pos.chainIndex, chain: mode === 'chain' };
+  const song = firstSong(p);               // play was pressed and the first step has not been scheduled yet
+  return song ? { songId: song.id, step: 0, chainIndex: mode === 'chain' ? Math.max(0, validChainIndex(p, 0)) : 0, chain: mode === 'chain' } : null;
 }
 
 function idleWatch() {
@@ -127,13 +175,64 @@ function wake() {
     muted = false;
     mixer.out.gain.setTargetAtTime(mixer.level, ctx.currentTime, 0.02);
   }
+  if (!opened) return;                     // never tapped yet: only unlock() may start the context
+  claimPlayback();
   if (ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* later */ } }
+}
+
+/* ------------------------------------------------- the iPhone's silent switch */
+
+// On an iPhone or iPad the ring/silent switch mutes Web Audio, because the browser files it
+// under "ambient" sound, like a game's beeps. Where the Audio Session API exists (Safari on
+// iOS 17 and later; https://w3c.github.io/audio-session/) the page says it plays music, which the
+// switch leaves alone. A session of that type may not record, so the voice recorder asks for
+// 'play-and-record' while the microphone is open and hands back 'playback' afterwards
+// (js/record/voice-capture.js); that is why only 'auto', the untouched default, is changed here.
+// Older iOS has no such switch for a page, but it treats a playing <audio> element as media,
+// so there a short silent one loops while the page is in view. Other browsers are not touched.
+function claimPlayback() {
+  const nav = globalThis.navigator;
+  if (!nav) return;
+  try {
+    const session = nav.audioSession;
+    if (session) {
+      if (session.type === 'auto') session.type = 'playback';
+      return;
+    }
+  } catch (e) { return; }
+  const iOS = /iP(hone|ad|od)/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  if (!iOS || typeof document === 'undefined' || document.hidden) return;
+  try {
+    if (!hush) {
+      // a quarter of a second of silence: 8-bit mono WAV, 8000 samples a second
+      const n = 2000, wav = new Uint8Array(44 + n), v = new DataView(wav.buffer);
+      const text = (at, str) => { for (let i = 0; i < str.length; i++) wav[at + i] = str.charCodeAt(i); };
+      text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+      v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
+      wav.fill(128, 44);
+      hush = document.createElement('audio');
+      hush.loop = true;
+      hush.preload = 'auto';
+      hush.setAttribute('playsinline', '');
+      hush.setAttribute('x-webkit-airplay', 'deny');
+      hush.disableRemotePlayback = true;
+      hush.src = 'data:audio/wav;base64,' + btoa(String.fromCharCode.apply(null, wav));
+    }
+    if (hush.paused) { const p = hush.play(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { /* no silent loop then: the switch mutes us, as before */ }
+}
+
+function dropHush() {
+  try { if (hush && !hush.paused) hush.pause(); } catch (e) { /* fine */ }
 }
 
 /** Create/resume the AudioContext. Call inside a user gesture; safe to call again and again. */
 export async function unlock() {
-  const fresh = !ctx;
+  const fresh = !opened;
   if (!ensureContext()) return false;
+  opened = true;
+  claimPlayback();
   if (muted) wake();
   if (ctx.state !== 'running') {
     let p = null;
@@ -168,10 +267,11 @@ function onVisibility() {
 
 function onHide() {
   stop();
+  dropHush();
   if (!ctx) return;
   clearInterval(watchTimer);
   watchTimer = null;
-  mixer.bank.paused = true;                    // no rendering in the background
+  mixer.bank.pause(true);                      // no rendering in the background
   muted = true;
   mixer.out.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
   clearTimeout(hiddenTimer);
@@ -184,11 +284,9 @@ function onHide() {
 
 function onShow() {
   clearTimeout(hiddenTimer);
-  if (mixer) {
-    mixer.bank.paused = false;
-    mixer.bank.kick();
-    startWatching();
-  }
+  if (!ctx) { warm(); return; }                // the page was loaded out of sight
+  mixer.bank.pause(false);
+  startWatching();
   wake();
 }
 
@@ -199,7 +297,7 @@ export function isPlaying() { return playing; }
 export function play(m = 'song') {
   if (playing) halt();
   mode = m === 'chain' ? 'chain' : 'song';
-  if (!ctx) unlock(); else wake();
+  if (!opened) unlock(); else wake();
   preloadSamples();
   playing = true;
   clock = 'audio';
@@ -210,6 +308,10 @@ export function play(m = 'song') {
   pos = { songId: null, chainIndex: 0, step: 0, fresh: true };
   const p = project();
   if (mode === 'chain' && !validChainIndex(p, 0, true)) mode = 'song';
+  // the clips of the first bar come first now, whatever was being rendered; and the first step
+  // waits for them a moment (see tick) instead of being played by live voices
+  holding = !!(mixer && mixer.useClips);
+  watch(playedAt, true);
   emit('transport', { playing: true, mode });
   timer = setInterval(tick, tickMs);
   tick();
@@ -223,6 +325,7 @@ export function stop() {
 
 function halt() {
   playing = false;
+  holding = false;
   clearInterval(timer);
   timer = null;
   clearTimeout(queueTimer);
@@ -247,7 +350,16 @@ function tick() {
     clock = 'silent';
     needSync = true;
   }
+  if (holding) {
+    // The first bar's clips are still being rendered (play came right after a load, a new
+    // tempo, an effect or a song change). They are a few milliseconds each, so wait for them,
+    // but never long: after START_HOLD_MS the music starts with whatever is there.
+    const p = project();
+    if (clock !== 'audio' || wall - playedAt >= START_HOLD_MS || mixer.bank.ready(p, firstSong(p), 0, START_HOLD_STEPS)) holding = false;
+    else return;
+  }
   const now = clock === 'audio' ? ctx.currentTime : wall / 1000;
+  if (clock === 'audio') mixer.settle(now);      // notes that were waiting for their clips
   if (needSync || nextTime < now - 0.08) {       // first step, or we fell far behind: do not machine-gun
     nextTime = now + START_DELAY;
     needSync = false;
@@ -440,7 +552,7 @@ export function preview(instrumentId, pitch = 0) {
   const p = project();
   const inst = p && Array.isArray(p.instruments) ? p.instruments.find((x) => x && x.id === instrumentId) : null;
   if (!inst) return;
-  if (!ctx) unlock(); else wake();
+  if (!opened) unlock(); else wake();
   if (!ctx) return;
   const dur = stepSeconds(p);
   const fire = () => {
@@ -459,7 +571,7 @@ export function preview(instrumentId, pitch = 0) {
 
 export function previewPreset(presetId, pitch = 0) {
   if (!PRESETS[presetId]) return;
-  if (!ctx) unlock(); else wake();
+  if (!opened) unlock(); else wake();
   if (!ctx) return;
   const p = project();
   const dur = stepSeconds(p);
@@ -473,13 +585,15 @@ export function invalidateSample(key) {
   if (mixer) mixer.invalidateSample(key);
 }
 
-export function analyser() { return mixer ? mixer.analyser : null; }
-export function context() { return ctx; }
+export function analyser() { return mixer && opened ? mixer.analyser : null; }
+export function context() { return opened ? ctx : null; }
 
 /** For the test page only: voice and clip-cache counts, the clock in use and its cost. */
 export function debugStats() {
   return {
-    ...(mixer ? mixer.stats() : {}), playing, mode, clock, queued: queue.length, state: ctx ? ctx.state : 'none', muted,
+    ...(mixer ? mixer.stats() : {}), playing, mode, clock, queued: queue.length, state: ctx ? ctx.state : 'none', muted, opened, holding,
+    session: (() => { try { return (globalThis.navigator && navigator.audioSession && navigator.audioSession.type) || null; } catch (e) { return null; } })(),
+    hush: hush ? (hush.paused ? 'paused' : 'playing') : null,
     sched: { steps: sched.steps, ms: +sched.ms.toFixed(2), max: +sched.max.toFixed(2) },
     tuning: { tickMs, lookahead, latencyHint },
   };

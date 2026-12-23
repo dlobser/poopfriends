@@ -10,7 +10,7 @@
 //
 // createCard(app) -> { open(target), close(), isOpen() }
 
-import { fillBtn, iconEl, kick } from '../ui/dom.js';
+import { fillBtn, iconEl, kick, setInert } from '../ui/dom.js';
 import { headBox, instSig } from '../ui/sticker.js';
 import { shapeSVG } from './glyphs.js';
 
@@ -104,6 +104,7 @@ export function createCard(app) {
   sure.style.setProperty('--r', '4deg');
   fillBtn(art, sure, 'check');
   trashBox.append(bin, sure);
+  setInert(sure, true);                 // until the bin has been tapped once
 
   // ---------- what the card is about ----------
   const instOf = (p) => (target?.inst ? model.getInstrument(p, target.inst) : null);
@@ -160,11 +161,11 @@ export function createCard(app) {
     }, 'fx');
     if (by) kick(by, changed ? 'hop' : 'no', 320);
   });
-  const disarm = () => { clearTimeout(armTimer); trashBox.classList.remove('armed'); sure.inert = true; };
+  const disarm = () => { clearTimeout(armTimer); trashBox.classList.remove('armed'); setInert(sure, true); };
   bin.addEventListener('click', () => {
     if (trashBox.classList.contains('armed')) { disarm(); return; }
     trashBox.classList.add('armed');                  // step one: the bin rattles and a tick pops out
-    sure.inert = false;
+    setInert(sure, false);
     clearTimeout(armTimer);
     armTimer = setTimeout(disarm, 3500);
   });

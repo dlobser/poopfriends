@@ -27,6 +27,21 @@ export function init(app) {
     audio.play(p.chainOn && p.chain?.length ? 'chain' : 'song');
   };
   els.btnPlay.addEventListener('click', toggle);
+
+  // Play can take a moment to make its first sound (the sound engine waits up to 0.4 s for the first
+  // bar's clips, and a phone's audio can be slow to wake). If nothing has been heard after a short
+  // while the button pulses until the first step sounds, so the tap is seen to have worked.
+  let waiting = null, pulsing = false;
+  const settle = () => {
+    clearTimeout(waiting);
+    waiting = null;
+    if (pulsing) { pulsing = false; els.btnPlay.classList.remove('pulse'); }
+  };
+  app.bus.on('transport', (e) => {
+    settle();
+    if (e?.playing) waiting = setTimeout(() => { waiting = null; pulsing = true; els.btnPlay.classList.add('pulse'); }, 250);
+  });
+  app.bus.on('step', () => { if (waiting || pulsing) settle(); });
   addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || e.repeat || e.target.closest?.('button,input,textarea,select')) return;
     e.preventDefault();

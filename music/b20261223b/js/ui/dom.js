@@ -51,3 +51,21 @@ export function noRoom(art) {
 }
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+// Take a part of the page out of play, or put it back: no taps, no keyboard focus, nothing for a
+// screen reader. Where the browser knows the `inert` attribute (Safari 15.5, Firefox 112, Chrome 102)
+// that does it all. Everywhere, so that the others get the same: aria-hidden, the class .is-inert
+// (css/app.css: no pointer events) and, below, focus that lands inside is given straight back.
+const NATIVE_INERT = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
+let focusGuard = false;
+export function setInert(el, off) {
+  off = !!off;
+  if (!el || el.classList.contains('is-inert') === off) return;
+  if (off && el.contains(document.activeElement)) document.activeElement.blur();
+  el.classList.toggle('is-inert', off);
+  if (off) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden');
+  if (NATIVE_INERT) { el.inert = off; return; }
+  if (focusGuard) return;
+  focusGuard = true;
+  document.addEventListener('focusin', (e) => { if (e.target.closest?.('.is-inert')) e.target.blur(); });
+}
