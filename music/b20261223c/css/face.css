@@ -1,0 +1,138 @@
+/* Face snapshots (js/record/face*.js). The photo booth mounts into #overlay.
+   Layout: viewfinder, four snapshot slots, preview animal + shutter, then which of my animals, then
+   which animal to be. The bin for the whole animal sits in the top left corner, the tick top right.
+   Phone portrait stacks them; wide screens put the viewfinder on the left. */
+
+.fc-veil{position:absolute;inset:0;display:grid;place-items:center;padding:30px 0 8px;background:rgba(26,16,35,.74);opacity:0;transition:opacity .15s;
+  touch-action:manipulation}
+.fc-veil.open{opacity:1}
+.fc-pop{--c:var(--lil);position:relative;width:min(94vw,500px);padding:14px 20px 20px 14px;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"cam cam" "slots slots" "prev shot" "cats cats" "kinds kinds";
+  gap:10px;justify-items:center;align-items:center;
+  transform:scale(.5) rotate(-8deg);transition:transform .25s cubic-bezier(.3,1.7,.5,1)}
+.fc-veil.open .fc-pop{transform:rotate(-1deg)}
+.fc-pop>.wob::before,.fc-pop>.wob::after{inset:0 6px 7px 0;border-radius:26px 34px 24px 36px/32px 24px 36px 26px}
+.fc-pop>.wob::before{border-width:5px;box-shadow:6px 7px 0 var(--ink)}
+.fc-pop>.wob::after{background:repeating-linear-gradient(-58deg,transparent 0 5px,rgba(26,16,35,.3) 5px 6.2px);
+  -webkit-mask-image:linear-gradient(135deg,transparent 70%,#000 106%);mask-image:linear-gradient(135deg,transparent 70%,#000 106%)}
+.fc-pop>*{position:relative}
+.fc-pop>.wob{position:absolute}
+
+/* ---------- viewfinder ---------- */
+.fc-cam{grid-area:cam;width:min(100%,38vh);width:min(100%,38vh);width:min(100%,38dvh);aspect-ratio:1;overflow:hidden;background:var(--vio);border:4px solid var(--ink);
+  border-radius:30px 22px 32px 24px/24px 32px 22px 30px;box-shadow:3px 4px 0 var(--ink);cursor:pointer}
+.fc-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none}
+.fc-tint{position:absolute;inset:0;pointer-events:none}
+.fc-guide,.fc-over{position:absolute;display:block;max-width:none;aspect-ratio:1;pointer-events:none}
+.fc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.fc-flash.go{animation:fc-flash .45s ease-out}
+@keyframes fc-flash{0%{opacity:.96}100%{opacity:0}}
+/* camera refused or missing: a camera with a cross on it (tap to try again) */
+.fc-nocam{position:absolute;inset:0;display:none;place-items:center;background:var(--paper)}
+.fc-noic{position:relative;width:46%;aspect-ratio:1;transform:rotate(-4deg)}
+.fc-noic svg{position:absolute;inset:0;width:100%;height:100%}
+.fc-noic svg.fc-x{inset:auto -16% -12% auto;width:54%;height:54%}
+.fc-nocam.no .fc-noic{animation:shake .3s}
+.fc-veil[data-cam="none"] .fc-nocam{display:grid}
+.fc-veil[data-cam="none"] :is(video,.fc-tint,.fc-guide,.fc-over){display:none}
+.fc-veil[data-cam="wait"] video{visibility:hidden}
+
+/* ---------- the four snapshots ---------- */
+.fc-slots{grid-area:slots;display:flex;gap:10px;justify-content:center}
+.fc-slot{position:relative;flex:0 0 auto;width:64px;height:64px;display:grid;place-items:center;border-radius:50% 46% 52% 48%;
+  border:3px dashed rgba(26,16,35,.6);background:rgba(255,248,231,.5);transition:transform .12s cubic-bezier(.3,1.9,.5,1)}
+.fc-slot:nth-child(odd){transform:rotate(-4deg)}.fc-slot:nth-child(even){transform:rotate(3deg)}
+.fc-slot>svg{width:80%;height:80%;opacity:.62;pointer-events:none}
+.fc-slot.next{border-color:var(--ink);background:var(--yel);animation:fc-next 1.1s ease-in-out infinite}
+.fc-slot.next>svg{opacity:1}
+@keyframes fc-next{50%{transform:scale(1.12) rotate(5deg)}}
+.fc-slot.full{border:3.5px solid var(--ink);background:var(--paper);box-shadow:2px 3px 0 var(--ink)}
+.fc-slot>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none}
+.fc-slot>img:not([src]){visibility:hidden}
+/* every photo shows a little bin: it can be thrown away. Tapped once, a tick covers it: tap again. */
+.fc-bin{position:absolute;right:-9px;bottom:-9px;width:30px;height:30px;display:none;place-items:center;border-radius:50%;
+  background:var(--lil);border:2.5px solid var(--ink);box-shadow:1px 2px 0 var(--ink);pointer-events:none}
+.fc-slot.full .fc-bin{display:grid}
+.fc-bin svg{width:80%;height:80%}
+.fc-yes{position:absolute;inset:0;display:none;place-items:center;border-radius:inherit;background:rgba(255,79,163,.82);pointer-events:none}
+.fc-yes svg{width:66%;height:66%}
+.fc-slot.arm{animation:fc-wob .3s ease-in-out infinite}
+.fc-slot.arm .fc-yes{display:grid}
+.fc-slot.arm .fc-bin{background:var(--pink)}
+@keyframes fc-wob{25%{transform:rotate(-10deg) scale(1.08)}75%{transform:rotate(10deg) scale(1.08)}}
+.fc-slot.popping{animation:pop .45s}
+.fc-slots.no{animation:shake .3s}
+
+/* ---------- the result, and the shutter ---------- */
+.fc-prev{grid-area:prev;height:128px;aspect-ratio:200/260}
+.fc-prev::before{content:'';position:absolute;left:-20%;right:-20%;bottom:-5%;height:30%;border-radius:50%;background:var(--yel);border:3px solid var(--ink);
+  box-shadow:2px 3px 0 var(--ink)}
+.fc-prev .pose{height:100%}
+.fc-shot{grid-area:shot;width:96px;height:96px}
+.fc-shot .face{border-width:5px}
+.fc-shot.full .face,.fc-veil:not([data-cam="on"]) .fc-shot .face{background:var(--paper);opacity:.5}
+
+/* ---------- which cat ---------- */
+.fc-cats{grid-area:cats;display:flex;gap:6px;max-width:100%;padding:6px 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
+.fc-cats::-webkit-scrollbar{display:none}
+.fc-cat{position:relative;flex:0 0 60px;width:60px;height:60px;transition:transform .12s cubic-bezier(.3,1.9,.5,1)}
+.fc-cat .hd{position:relative;z-index:1;width:100%;pointer-events:none}
+.fc-cat::before{content:'';position:absolute;inset:1px;border-radius:50% 46% 52% 48%;background:var(--mint);border:3.5px solid var(--ink);opacity:0;transition:opacity .1s}
+.fc-cat.in{transform:scale(1.08) rotate(3deg)}
+.fc-cat.in::before{opacity:1}
+
+.fc-pop>.fc-ok{position:absolute;right:4px;top:-24px;width:66px;height:66px}
+
+/* ---------- which animal to be (a recorded voice only) ---------- */
+.fc-kinds{grid-area:kinds;display:flex;gap:4px;max-width:100%;padding:4px 8px 6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;
+  border-top:3px dashed rgba(26,16,35,.35)}
+.fc-kinds::-webkit-scrollbar{display:none}
+.fc-kind{position:relative;flex:0 0 60px;width:60px;height:60px;transition:transform .12s cubic-bezier(.3,1.9,.5,1)}
+.fc-kind .hd{position:relative;z-index:1;width:100%;pointer-events:none}
+.fc-kind::before{content:'';position:absolute;inset:1px;border-radius:48% 52% 46% 54%;background:var(--yel);border:3.5px solid var(--ink);opacity:0;transition:opacity .1s}
+.fc-kind.in{transform:scale(1.08) rotate(-3deg)}
+.fc-kind.in::before{opacity:1}
+.fc-kind.popping{animation:pop .45s}
+.fc-kinds[hidden],.fc-cats[hidden],.fc-trash[hidden]{display:none}
+
+/* ---------- throw the whole animal away: bin, then a tick pops out beside it ---------- */
+.fc-pop>.fc-trash{position:absolute;left:-6px;top:-24px;display:flex;gap:6px;align-items:center}
+.fc-trash>.btn{width:62px;height:62px}
+.fc-trash .fc-sure{transform:scale(0) rotate(-30deg);opacity:0;transition:transform .2s cubic-bezier(.3,1.8,.5,1),opacity .1s}
+.fc-trash.armed .fc-sure{transform:none;opacity:1}
+.fc-trash.armed .fc-bin-all{animation:fc-wob .3s ease-in-out infinite}
+
+@media (max-width:350px){ .fc-slots{gap:4px} .fc-pop{padding-left:12px;padding-right:18px} }
+/* short phones (360x640 and the like): with both rows of animals the stacked booth is taller than the
+   screen, so the preview animal and the shutter move up beside a smaller viewfinder. Every target
+   stays 60px or more. */
+@media (max-height:760px) and (max-aspect-ratio:1/1){
+  .fc-veil{padding-top:26px}
+  .fc-pop{gap:8px;padding-top:14px;grid-template-columns:auto auto;grid-template-areas:"cam prev" "cam shot" "slots slots" "cats cats" "kinds kinds"}
+  .fc-cam{width:min(58vw,34vh);width:min(58vw,34vh);width:min(58vw,34dvh)}
+  .fc-prev{height:min(108px,16vh);height:min(108px,16dvh);margin-top:22px}
+  .fc-shot{width:80px;height:80px}
+  .fc-cats{padding:4px 8px}
+  .fc-kinds{padding:4px 8px 2px}
+}
+
+/* ---------- wide screens: viewfinder on the left, everything else beside it ---------- */
+@media (min-width:600px) and (min-aspect-ratio:1/1){
+  .fc-pop{--s:clamp(72px,9.5vh,100px);width:auto;padding:18px 28px 28px 20px;gap:12px 22px;
+    grid-template-columns:auto auto auto;grid-template-areas:"cam prev shot" "cam slots slots" "cam cats cats" "cam kinds kinds"}
+  .fc-cam{width:min(62vh,46vw,620px);width:min(62vh,46vw,620px);width:min(62dvh,46vw,620px)}
+  .fc-prev{height:clamp(104px,30vh,290px)}
+  .fc-slot{width:var(--s);height:var(--s)}
+  .fc-shot{width:calc(var(--s) * 1.55);height:calc(var(--s) * 1.55)}
+  .fc-cats,.fc-kinds{max-width:calc(var(--s) * 4 + 34px);gap:8px}
+  .fc-cat{flex-basis:var(--s);width:var(--s);height:var(--s)}
+}
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  .fc-veil{padding:26px 0 4px}
+  .fc-pop{--s:62px;padding:12px 22px 18px 14px;gap:6px 16px}
+  .fc-prev{height:min(84px,22vh);height:min(84px,22dvh)}
+  .fc-shot{width:72px;height:72px}
+  .fc-cam{width:min(58vh,40vw);width:min(58vh,40vw);width:min(58dvh,40vw)}
+  .fc-cats{padding:3px 8px}
+  .fc-kinds{padding:3px 8px 0}
+}
