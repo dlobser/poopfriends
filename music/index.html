@@ -6,12 +6,11 @@
 <meta name="theme-color" content="#2B1055">
 <title>Scraggle Band</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="b20261223c/css/app.css">
-<link rel="stylesheet" href="b20261223c/css/stage.css">
-<link rel="stylesheet" href="b20261223c/css/tools.css">
-<link rel="stylesheet" href="b20261223c/css/voice.css">
-<link rel="stylesheet" href="b20261223c/css/face.css">
-<link rel="stylesheet" href="b20261223c/css/chain.css">
+<link rel="stylesheet" href="b20261224/css/app.css">
+<link rel="stylesheet" href="b20261224/css/stage.css">
+<link rel="stylesheet" href="b20261224/css/tools.css">
+<link rel="stylesheet" href="b20261224/css/studio.css">
+<link rel="stylesheet" href="b20261224/css/chain.css">
 </head>
 <body>
 
@@ -32,8 +31,8 @@
   <section id="stage" class="stage" aria-label="Stage"></section>
 
   <div class="mid">
-    <!-- els.chainView: owned by js/chain. The song strip: one row above the sequencer while the song lock is open. -->
-    <div id="chainView" class="chain-view" aria-label="Songs" hidden></div>
+    <!-- els.chainView: owned by js/chain. The part strip: one row above the sequencer while the song lock is open. -->
+    <div id="chainView" class="chain-view" aria-label="Parts" hidden></div>
     <!-- the sequencer, with the grid tool belt (js/tools) beside it while the grid lock is open -->
     <div class="board">
       <!-- els.seq: owned by js/ui/sequencer.js -->
@@ -49,12 +48,11 @@
     </div>
     <!-- els.toolsDrawer: owned by js/tools. Collapses to nothing while empty. -->
     <div id="toolsDrawer" class="tools-drawer" aria-label="Power tools"></div>
-    <!-- els.lockShelf: owned by js/tools. The four group padlocks. -->
+    <!-- els.lockShelf: owned by js/tools. The row of padlocks: three groups and lock everything. -->
     <div id="lockShelf" class="lock-shelf" aria-label="Locks"></div>
-    <!-- els.transport and the five buttons: icons are filled in by js/ui/transport.js -->
+    <!-- els.transport and its four buttons: icons are filled in by js/ui/transport.js (btnStudio: js/record/studio.js) -->
     <div id="transport" class="transport">
-      <button id="btnMic" class="btn mic" aria-label="Record your voice" style="--c:var(--sky);--r:-3deg"></button>
-      <button id="btnCamera" class="btn camera" aria-label="Take a face photo" style="--c:var(--tan);--r:2deg"></button>
+      <button id="btnStudio" class="btn studio" aria-label="My animals: make your own, or change one" style="--c:var(--sky);--r:-3deg"></button>
       <button id="btnPlay" class="btn play" aria-label="Play or stop" style="--c:var(--yel);--r:-2deg"></button>
       <button id="btnMovie" class="btn movie" aria-label="Music video" style="--c:var(--lil);--r:3deg"></button>
       <button id="btnLock" class="btn lock" aria-label="Lock or unlock power tools" style="--c:var(--pink);--r:-2deg"></button>
@@ -62,10 +60,10 @@
   </div>
 </div>
 
-<!-- els.overlay: full-screen layer for feature pop-ups (voice recorder, face camera, instrument card).
+<!-- els.overlay: full-screen layer for feature pop-ups (the my-animals studio, instrument card).
      It ignores taps and takes no space while empty; whatever a feature appends gets pointer events. -->
 <div id="overlay" class="overlay"></div>
 
-<script type="module" src="b20261223c/js/main.js"></script>
+<script type="module" src="b20261224/js/main.js"></script>
 </body>
 </html>
