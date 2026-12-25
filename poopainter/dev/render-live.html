@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>render live</title>
+<!-- the real page in a frame, driven by hand: rAF is captured, step(n) runs n frames at 60 Hz -->
+<style>html,body{margin:0;overflow:hidden}iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0}</style>
+<iframe id="f"></iframe>
+<script type="module">
+const f = document.getElementById('f'), q = new URLSearchParams(location.search);
+f.src = '../index.html?debug&mods=' + (q.get('mods') || 'render,gas,sim');
+let t = 0, cb = null;
+await new Promise((r) => { const poll = () => (f.contentWindow && f.contentWindow.app && f.contentWindow.app.sim && !f.contentWindow.app.sim.stub ? r() : setTimeout(poll, 50)); poll(); });
+const w = f.contentWindow; await new Promise((r) => setTimeout(r, 600));
+w.requestAnimationFrame = (g) => { cb = g; return 1; };
+await new Promise((r) => { const poll = () => (cb ? r() : setTimeout(poll, 50)); poll(); });
+t = w.performance.now() + 30;
+window.app = w.app;
+window.step = (n) => { for (let i = 0; i < n; i++) { t += 16.67; const g = cb; g(t); } return JSON.stringify([app.renderer.stats, app.gl.getError()]); };
+/** three tubes, a splatter that runs, bouncing pellets */
+window.demo = (frames = 240, dy = 0) => { const s = app.sim, r = Math.random; let F = 0; const M = app.catalog.MATERIALS;
+  const off = app.bus.on('frame', () => { if (++F > frames) { off(); return; } const t = F / frames;
+    for (let k = 0; k < 3; k++) { const m = [3, 1, 2][k], R = 4 * M[m].size, x = 120 + t * 1100, y = 150 + dy + k * 150 + Math.sin(t * 9 + k) * 45; for (let j = -2; j <= 2; j++) s.emit({ x: x + r() * 2, y: y + j * R * 1.1, z: 4, vz: -40, mat: m, color: [[.36, .22, .11], [.45, .3, .12], [.2, .11, .06]][k] }); }
+    for (let j = 0; j < 5; j++) { const a = r() * 6.28, d = Math.sqrt(r()) * 60; s.emit({ x: 300 + t * 800 + Math.cos(a) * d, y: 680 + Math.sin(a) * d, z: 60, vz: -100, vx: 200 * (r() - .5), mat: j % 2 ? 6 : 5, color: [.42, .26, .1] }); }
+    if (F % 6 === 0) s.emit({ x: 200 + r() * 900, y: 560, z: 80, vz: 0, vx: 300, mat: 0, color: [.3, .2, .1] }); }); };
+window.ready = true;
+</script>

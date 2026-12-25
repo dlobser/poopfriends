@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>gas harness</title>
+<style>body{margin:0;background:#333;overflow:hidden}canvas{display:block;width:100vw;height:100vh;touch-action:none}pre{position:fixed;left:8px;bottom:0;color:#234;font:12px monospace;pointer-events:none}</style>
+<canvas id="gl"></canvas><pre id="s"></pre>
+<script type="module">
+// Drag = fart paint, right-drag = wisps, shift-drag = erase. ?low ?cpu ?aspect=
+import { createDoc } from '../js/core/doc.js';
+import { createBus } from '../js/core/bus.js';
+import { init } from '../js/gas/index.js';
+const q = new URLSearchParams(location.search), cv = document.getElementById('gl');
+const doc = createDoc(+(q.get('aspect') || 16 / 9), { screenPixels: +(q.get('px') || 2.07e6) });
+cv.width = doc.pw; cv.height = doc.ph;
+const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance', desynchronized: true });
+const app = { gl, doc, bus: createBus(), store: { state: { env: { nbodyG: 0 } } } };
+const gas = init(app, { low: q.has('low') || undefined, forceCpu: q.has('cpu'), timer: true });
+const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+const pr = gl.createProgram();
+gl.attachShader(pr, mk(gl.VERTEX_SHADER, `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p*2.-1.,0.,1.); }`));
+gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; uniform sampler2D uP, uW; uniform vec2 uR; out vec4 o;
+void main(){ vec2 uv = gl_FragCoord.xy/uR, t = abs(fract(gl_FragCoord.xy/180.)-.5); vec3 c = mix(vec3(.95,.95,.93), vec3(.78,.77,.74), smoothstep(.485,.492,max(t.x,t.y)));
+ vec4 p = texture(uP, uv), w = texture(uW, uv); c = c*(1.-p.a)+p.rgb; c = c*(1.-w.a)+w.rgb; o = vec4(c,1.); }`));
+gl.linkProgram(pr);
+const vao = gl.createVertexArray();
+function draw() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, doc.pw, doc.ph); gl.useProgram(pr); gl.bindVertexArray(vao);
+  [['uP', gas.paintTex], ['uW', gas.wispTex]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(gl.getUniformLocation(pr, n), i); });
+  gl.uniform2f(gl.getUniformLocation(pr, 'uR'), doc.pw, doc.ph); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+}
+const COL = [[.45, .62, .12], [.62, .25, .55], [.95, .62, .1], [.12, .45, .6], [.5, .28, .1], [.85, .2, .25]];
+let T = 0;
+/** one frame of a fake fart stroke along f(t) -> [x, y] */
+function stroke(f, t, dt, col, r = 55, a = .12) {
+  const [x, y] = f(t), [x0, y0] = f(t - dt), vx = (x - x0) / dt, vy = (y - y0) / dt, n = Math.max(1, Math.ceil(Math.hypot(x - x0, y - y0) / (r * .4)));
+  for (let i = 1; i <= n; i++) gas.splat(x0 + (x - x0) * i / n, y0 + (y - y0) * i / n, vx * .7, vy * .7 - 40, r, { paint: [...col, a / Math.sqrt(n)] });
+}
+const S = .45; // hand speed
+const paths = [
+  (t) => [doc.w * (.5 + .36 * Math.sin(t * 1.7 * S)), doc.h * (.55 + .3 * Math.sin(t * 2.6 * S + 1))],
+  (t) => [doc.w * (.5 + .38 * Math.cos(t * 1.3 * S)), doc.h * (.5 + .34 * Math.sin(t * 1.9 * S))],
+  (t) => [doc.w * (.1 + .8 * ((t * .35 * S) % 1)), doc.h * (.5 + .22 * Math.sin(t * 5 * S))],
+];
+const run = window.__run = (frames = 60, o = {}) => {
+  const dt = o.dt || 1 / 60;
+  for (let i = 0; i < frames; i++) {
+    T += dt;
+    if (o.paint) { const k = Math.floor(T / 3); stroke(paths[k % 3], T, dt, o.color || COL[k % COL.length], o.r, o.a); }
+    if (o.wisp) for (const fx of [.25, .5, .75]) if (Math.random() < .5) gas.splat(doc.w * fx + Math.random() * 60, doc.h * .75, 0, -30, 26, { wisp: [.55, .6, .25, .05] });
+    if (o.each) o.each(T, dt);
+    gas.step(dt, { paintLive: o.live ?? !!o.paint }); app.bus.emit('frame');
+  }
+  draw(); return gl.getError();
+};
+window.__shot = (w = 1100, crop) => { draw(); const c = document.createElement('canvas'); const [x, y, cw, ch] = crop || [0, 0, 1, 1]; c.width = w; c.height = Math.round(w * doc.ph * ch / (doc.pw * cw)); c.getContext('2d').drawImage(cv, x * doc.pw, y * doc.ph, cw * doc.pw, ch * doc.ph, 0, 0, c.width, c.height); return c; };
+Object.assign(window, { gas, doc, gl, app, draw, stroke, COL });
+window.sum = () => { const e = gas.exportPaint(); if (!e) return null; const d = e.data; let a = 0, s = 0, m = 0, v = 0; for (let i = 0; i < d.length; i += 4) { const A = d[i + 3] / 255; a += A; v += A * A; s += A * (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255; m = Math.max(m, A); } return { mass: Math.round(a), sat: +(s / a).toFixed(3), max: +m.toFixed(2), typical: +(v / a).toFixed(3) }; };
+window.hash = () => { const e = gas.exportPaint(); let h = 0; if (e) for (let i = 0; i < e.data.length; i++) h = (h * 31 + e.data[i]) | 0; return h; };
+/** how much divergence the projection leaves: rms before / after, cells/s per cell, no gas source */
+window.divergence = () => { const { R } = gas._dev, rd = (t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); const d = new Float32Array(t.w * t.h * 4); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return d; };
+  const D = rd(R.levels[0].div), V = rd(R.vel.a), w = R.vw, h = R.vh; let b = 0, a = 0, sp = 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, q = (i + 1 < w ? V[k + 4] : 0) - V[k] + (j + 1 < h ? V[k + w * 4 + 1] : 0) - V[k + 1]; a += q * q; b += D[k] * D[k]; sp = Math.max(sp, Math.hypot(V[k], V[k + 1])); }
+  return { before: Math.sqrt(b / w / h), after: Math.sqrt(a / w / h), maxCells: sp }; };
+window.gpu = async (o, n = 150) => { gas.stats.gpuMs = 0; for (let i = 0; i < n; i++) { run(1, o); await new Promise((r) => setTimeout(r, 12)); } return +gas.stats.gpuMs.toFixed(2); };
+/** the long stir: seconds of continuous stirring over the whole sheet */
+window.stirAll = (sec) => run(sec * 60, { live: true, each: (t) => gas.splat(800 + 500 * Math.sin(t), 450 + 250 * Math.sin(t * 1.7), 350 * Math.cos(t), 300 * Math.cos(t * 1.7), 50, null) });
+let down = 0, px = 0, py = 0, x = 0, y = 0, ci = 0, last = 0;
+const at = (e) => { x = e.clientX / innerWidth * doc.w; y = e.clientY / innerHeight * doc.h; };
+cv.onpointerdown = (e) => { at(e); px = x; py = y; down = e.shiftKey ? 3 : e.button === 2 ? 2 : 1; ci++; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = at; cv.onpointerup = () => { down = 0; }; cv.oncontextmenu = (e) => e.preventDefault();
+window.auto = !q.has('manual');
+requestAnimationFrame(function loop(n) {
+  requestAnimationFrame(loop); const dt = Math.min(.05, (n - last) / 1000); last = n; if (!window.auto || !(dt > 0)) return;
+  if (down === 1) { const n = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 22)); for (let i = 1; i <= n; i++) gas.splat(px + (x - px) * i / n, py + (y - py) * i / n, (x - px) / dt * .7, (y - py) / dt * .7 - 40, 55, { paint: [...COL[ci % 6], .12 / Math.sqrt(n)] }); }
+  if (down === 2) gas.splat(x, y, 0, -30, 26, { wisp: [.55, .6, .25, .05] });
+  if (down === 3) gas.erase(x, y, 60, 1);
+  px = x; py = y; gas.step(dt, { paintLive: down === 1 }); app.bus.emit('frame'); draw();
+  document.getElementById('s').textContent = JSON.stringify(gas.stats);
+});
+window.ready = 1;
+</script>

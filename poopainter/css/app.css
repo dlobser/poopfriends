@@ -1,0 +1,15 @@
+/* Poopainter: the page and the painting. The chrome is in ui.css (js/ui). */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#1d130c;color:#fff}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:none;
+  background:radial-gradient(120% 120% at 50% 40%,#3a2616 0%,#1d130c 70%)}
+/* js/main.js sets left, top, width and height (the document, fitted in the window) */
+#sheet{position:absolute;box-shadow:0 12px 60px rgba(0,0,0,.55)}
+#sheet canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlay{pointer-events:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui > *{pointer-events:auto}
+/* shown by main if the page cannot start at all */
+.pp-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
+  font:600 18px/1.4 system-ui,sans-serif;background:#1d130c;color:#f6e7d0;z-index:99}

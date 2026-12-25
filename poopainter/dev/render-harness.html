@@ -1,0 +1,147 @@
+<!doctype html><meta charset="utf-8"><title>render harness</title>
+<style>html,body{margin:0;background:#2b1d12;overflow:hidden}canvas{position:absolute;left:0;top:0;width:100vw;display:block}</style>
+<canvas id="gl"></canvas>
+<script type="module">
+import { PSTRIDE, P, MAT, FX } from '../js/core/consts.js';
+import * as catalog from '../js/core/catalog.js';
+import { createBus } from '../js/core/bus.js';
+import { createStore } from '../js/core/store.js';
+import { createDoc } from '../js/core/doc.js';
+import { createRng } from '../js/core/rng.js';
+import { init } from '../js/render/index.js';
+const q = new URLSearchParams(location.search);
+const doc = createDoc(16 / 9, { maxPixels: +q.get('px') || 2.1e6, screenPixels: +q.get('px') || 2.1e6 });
+const cv = document.getElementById('gl'); cv.width = doc.pw; cv.height = doc.ph;
+const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+{ // ?patch=[["from","to"],...] : try a shader edit without touching the module
+  const list = JSON.parse(q.get('patch') || '[]'), src = gl.shaderSource.bind(gl); if (list.length) gl.shaderSource = (s, t) => { for (const [a, b] of list) t = t.split(a).join(b); src(s, t); }; }
+const store = createStore();
+const app = { gl, doc, store, bus: createBus(), catalog, rng: createRng(7), els: { gl: cv } };
+const R = init(app); app.renderer = R;
+const rng = createRng(42);
+const M = catalog.MATERIALS;
+class Buf { constructor() { this.a = new Float32Array(PSTRIDE * 30000); this.n = 0; }
+  add(x, y, o = {}) { const mat = o.mat ?? 3, i = this.n++ * PSTRIDE, a = this.a, c = o.c || [.36, .22, .11], j = 1 + rng.signed() * .08;
+    a[i] = x; a[i + 1] = y; a[i + 2] = o.z || 0; a[i + P.R] = 4 * M[mat].size * (o.k || 1); a[i + 4] = c[0] * j; a[i + 5] = c[1] * j; a[i + 6] = c[2] * j;
+    a[i + P.MAT] = mat; a[i + P.FX] = o.fx || 0; a[i + P.SEED] = rng.next(); a[i + P.VX] = o.vx || 0; a[i + P.VY] = o.vy || 0; a[i + P.A] = o.a ?? 1; return this; } }
+/** a fat rope of particles along pts, half width hw */
+function tube(b, pts, hw, o = {}) { const r = 4 * M[o.mat ?? 3].size * (o.k || 1), sp = r * 1.35; 
+  for (let s = 0; s < pts.length - 1; s++) { const [ax, ay] = pts[s], [bx, by] = pts[s + 1], L = Math.hypot(bx - ax, by - ay), tx = (bx - ax) / L, ty = (by - ay) / L;
+    for (let d = 0; d < L; d += sp) for (let w = -hw + r * .6; w <= hw - r * .6 + .01; w += sp) { const jx = rng.signed() * r * .25, jy = rng.signed() * r * .25; b.add(ax + tx * d - ty * w + jx, ay + ty * d + tx * w + jy, o); } } return b; }
+const curve = (f, n = 40) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+function blob(b, x, y, R0, o = {}) { const r = 4 * M[o.mat ?? 3].size * (o.k || 1), sp = r * 1.35; for (let j = -R0; j <= R0; j += sp * .87) for (let i = -R0; i <= R0; i += sp) if (i * i + j * j < R0 * R0) b.add(x + i + rng.signed() * r * .3, y + j + rng.signed() * r * .3, o); return b; }
+function spray(b, x, y, R0, n, o = {}) { for (let i = 0; i < n; i++) { const a = rng.next() * 6.283, d = R0 * Math.sqrt(rng.next()); b.add(x + Math.cos(a) * d, y + Math.sin(a) * d, { ...o, k: (o.k || 1) * rng.range(.4, 1.3) }); } return b; }
+let live = new Buf(), time = 0, gas = null;
+function run(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) { time += dt; R.render(live.a, live.n, { time, dt, gas }); } return { t: time, err: gl.getError(), stats: { ...R.stats } }; }
+function bake(b, chunks = 6) { const per = Math.ceil(b.n / chunks); for (let i = 0; i < b.n; i += per) { R.bake(b.a.subarray(i * PSTRIDE, Math.min(b.n, i + per) * PSTRIDE), Math.min(per, b.n - i)); run(2); } run(5); }
+const pass = (s) => { while (s > 0) { run(1, .5); s -= .5; } };
+Object.assign(window, { R, gl, doc, app, Buf, tube, blob, spray, curve, bake, pass, MAT, FX, P, PSTRIDE, M, rng, __run: run, setLive: (b) => { live = b || new Buf(); }, setGas: (g) => { gas = g; }, catalog });
+const D = Object.fromEntries(catalog.DIETS.map((d) => [d.id, d]));
+/** one of everything, on one sheet */
+window.scene = () => { R.clear();
+  for (let m = 0; m < 7; m++) { const x = 120 + m * 225, c = m === 0 ? [.3, .2, .1] : [.36, .22, .11];
+    if (m === 0) { const b = new Buf(); for (let i = 0; i < 16; i++) b.add(x - 40 + (i % 4) * 22 + rng.signed() * 5, 70 + Math.floor(i / 4) * 24 + rng.signed() * 5, { mat: 0, c, k: rng.range(1, 1.5) }); bake(b); continue; }
+    bake(tube(new Buf(), curve((t) => [x - 75 + t * 150, 105 + Math.sin(t * 5) * 38]), 17, { mat: m, c })); }
+  // an old tube, then a new one across it
+  bake(tube(new Buf(), curve((t) => [80 + t * 420, 330 + Math.sin(t * 7) * 40]), 24, { c: D.caramel.color })); pass(6);
+  bake(tube(new Buf(), curve((t) => [200 + Math.sin(t * 6) * 50, 220 + t * 260]), 20, { c: D.choc.color })); pass(5);
+  bake(tube(new Buf(), curve((t) => [320 + t * 130, 220 + t * 250]), 20, { c: D.spinach.color }));
+  // splatter
+  bake(spray(new Buf(), 700, 340, 110, 260, { mat: 6 })); bake(blob(new Buf(), 700, 340, 30, { mat: 6 }));
+  // corny blob, cubes, seeds
+  const g = blob(new Buf(), 960, 330, 62, { mat: 4, c: D.corndog.color }); for (let i = 0; i < 9; i++) g.add(960 + rng.signed() * 45, 330 + rng.signed() * 45, { mat: 8, c: [.95, .75, .2] }); for (let i = 0; i < 6; i++) g.add(960 + rng.signed() * 45, 330 + rng.signed() * 45, { mat: 10, c: [.13, .09, .05] }); bake(g);
+  const cu = new Buf(); for (let i = 0; i < 7; i++) cu.add(1110 + (i % 3) * 30 + rng.signed() * 6, 290 + Math.floor(i / 3) * 32, { mat: 9, c: [.27, .2, .12], k: 1.2 }); bake(cu);
+  // colours
+  bake(tube(new Buf(), curve((t) => [1260 + t * 320, 260 + Math.sin(t * 6) * 25]), 16, { c: D.nuclear.color, fx: FX.GLOW }));
+  bake(tube(new Buf(), curve((t) => [1260 + t * 320, 340 + Math.sin(t * 6) * 25]), 16, { c: D.gold.color, fx: FX.SPARKLE }));
+  bake(tube(new Buf(), curve((t) => [1260 + t * 320, 420 + Math.sin(t * 6) * 25]), 16, { c: D.ghost.color }));
+  // a swirl pile from the side
+  for (const [y, w, h] of [[800, 95, 27], [755, 68, 25], [715, 42, 22], [682, 18, 16]]) { bake(tube(new Buf(), curve((t) => [260 - w + t * 2 * w, y - Math.sin(t * 3.14) * -10]), h, { mat: 3 })); pass(4); }
+  // same goo, alive
+  const l = new Buf(); tube(l, curve((t) => [480 + t * 260, 640 + Math.sin(t * 8) * 30]), 20, {}); blob(l, 860, 640, 45, { mat: 6, c: D.beets.color });
+  for (let i = 0; i < 40; i++) l.add(960 + rng.next() * 200, 560 + rng.next() * 150, { mat: i % 5 === 0 ? 0 : 6, z: rng.range(5, 220), vx: 600, vy: -200, k: rng.range(.6, 1.4) });
+  blob(l, 1250, 640, 40, { mat: 7 }); blob(l, 1420, 640, 45, { mat: 5, c: D.slushie.color });
+  setLive(l); 
+  bake(tube(new Buf(), curve((t) => [480 + t * 1040, 800]), 34, { mat: 2 }));
+  return run(3); };
+/** look closely: put world point x,y at the window's middle, k CSS px per canvas px (0 = whole sheet) */
+window.look = (x, y, k = 1) => { cv.style.cssText = k ? `width:${doc.pw * k}px;left:${innerWidth / 2 - x * doc.pxPerUnit * k}px;top:${innerHeight / 2 - y * doc.pxPerUnit * k}px` : ''; run(1); };
+window.ready = true;
+</script>
+<script type="module">
+const { R, Buf, tube, blob, spray, curve, bake, pass, __run: run, catalog, MAT, FX, rng } = window;
+const col = (id) => catalog.DIETS.find((d) => d.id === id).color;
+const drag = (pts, r, s = 1, op = 'smudge') => { for (let i = 1; i < pts.length; i++) R.brush(op, pts[i][0], pts[i][1], r, s, pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); };
+/** the finger on fresh thick, fresh thin, and dry paint */
+window.smudges = () => { R.clear(); setLive(null);
+  const lay = () => { bake(tube(new Buf(), [[80, 160], [620, 160]], 30, { c: col('choc') })); bake(tube(new Buf(), [[80, 270], [620, 270]], 26, { c: col('caramel') }));
+    bake(spray(new Buf(), 350, 420, 60, 420, { mat: 6, c: col('beets'), k: .8 })); };
+  lay(); for (const x of [180, 300, 420, 540]) drag(curve((t) => [x + Math.sin(t * 6) * 12, 90 + t * 420], 30), 24);
+  const L2 = (dx) => { bake(tube(new Buf(), [[720 + dx, 160], [1200 + dx, 160]], 30, { c: col('choc') })); bake(tube(new Buf(), [[720 + dx, 270], [1200 + dx, 270]], 26, { c: col('caramel') })); bake(spray(new Buf(), 960 + dx, 420, 60, 420, { mat: 6, c: col('beets'), k: .8 })); };
+  L2(0); for (let i = 0; i < 40; i++) R.brush('dry', 960, 290, 420, 1);
+  for (const x of [800, 920, 1040, 1160]) drag(curve((t) => [x + Math.sin(t * 6) * 12, 90 + t * 420], 30), 24);
+  bake(blob(new Buf(), 1420, 250, 90, { c: col('slushie') })); drag(curve((t) => [1420 + Math.cos(t * 15) * 70 * t, 250 + Math.sin(t * 15) * 70 * t], 90), 26);
+  bake(blob(new Buf(), 200, 720, 80, {})); for (let i = 0; i < 4; i++) drag(curve((t) => [120 + t * 200, 680 + i * 25], 12), 22, .35, 'erase');
+  bake(blob(new Buf(), 460, 720, 80, {})); for (let i = 0; i < 4; i++) drag(curve((t) => [380 + t * 160, 680 + i * 25], 12), 26, 1, 'erase');
+  bake(blob(new Buf(), 720, 720, 80, {})); for (let i = 0; i < 25; i++) R.brush('wash', 740, 720, 50, .5);
+  bake(blob(new Buf(), 980, 720, 80, { mat: 2 })); for (let i = 0; i < 45; i++) R.brush('dry', 980, 720, 95, 1);
+  bake(blob(new Buf(), 1240, 720, 80, { c: col('spinach') })); bake(tube(new Buf(), [[1380, 640], [1560, 800]], 24, { mat: 2 })); 
+  return run(3); };
+</script>
+<script type="module">
+const { gl, setGas } = window;
+/** two stand-in gas textures: a frozen fart painting and thin wisps */
+window.fakeGas = (on) => { if (!on) return setGas(null); const mk = (f) => { const c = new OffscreenCanvas(512, 288), g = c.getContext('2d'); f(g); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null); return t; };
+  const puff = (g, x, y, r, c) => { const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, c); k.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = k; g.fillRect(0, 0, 512, 288); };
+  setGas({ paintTex: mk((g) => { for (let i = 0; i < 260; i++) { const t = i / 260, a = t * 12; puff(g, 330 + Math.cos(a) * 110 * t, 140 + Math.sin(a) * 80 * t, 10 + 16 * t, `rgba(${120 + 90 * t | 0},${190 - 60 * t | 0},${40 + 120 * t | 0},.5)`); } }),
+    wispTex: mk((g) => { for (let i = 0; i < 40; i++) puff(g, 120 + Math.sin(i * .4) * 22, 260 - i * 6, 14, 'rgba(160,170,70,.10)'); }) }); };
+</script>
+<script type="module">
+const { R, gl, doc, Buf, tube, blob, spray, curve, bake, pass, setLive, setGas, __run: run, PSTRIDE, P, catalog, MAT, FX } = window;
+const grab = () => { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+const shot = () => { run(1); return grab(); };
+const diff = (a, b) => { let m = 0, s = 0, big = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > m) m = d; if (d > 24) big++; s += d; } return { max: m, mean: +(s / (a.length / 4)).toFixed(3), over24: big }; };
+Object.assign(window, { grab, shot, diff });
+/** round trips, as numbers */
+window.tests = () => { const out = {}; setGas(null); R.setSurface('paper'); R.clear(); setLive(null); run(1);
+  // does a particle pop when it dries? half of a tube dries while the other half stays loose
+  const b = tube(new Buf(), curve((t) => [300 + t * 700, 450 + Math.sin(t * 7) * 90]), 26, {}); spray(b, 1250, 450, 120, 300, { mat: 6 });
+  for (let i = 0; i < 25; i++) b.add(300 + i * 30, 200 + (i % 3) * 20, { mat: i % 2 ? 0 : 9 }); for (let i = 0; i < 12; i++) b.add(350 + i * 50, 450, { mat: 8, c: [.95, .75, .2] });
+  setLive(b); const A = shot(), A2 = shot(); out.noise = diff(A, A2);
+  const odd = new Buf(), even = new Buf(); for (let i = 0; i < b.n; i++) { const q = i % 2 ? odd : even; q.a.set(b.a.subarray(i * PSTRIDE, (i + 1) * PSTRIDE), q.n++ * PSTRIDE); }
+  R.bake(odd.a, odd.n); setLive(even); run(5); out.popHalf = diff(A, shot()); R.bake(even.a, even.n); setLive(null); run(5); out.popAll = diff(A, shot());
+  pass(8); // undo
+  const S0 = shot(), h = R.snapshot(), h2 = R.snapshot(); R.brush('erase', 600, 450, 120, 1); R.brush('smudge', 900, 450, 40, 1, 60, 0); run(1); out.edited = diff(S0, shot());
+  R.restore(h); run(1); out.undo = diff(S0, shot()); out.undoMB = R.stats.undoMB; out.max = R.maxSnapshots; R.release(h); R.release(h2); run(1); out.afterRelease = R.stats.undoMB;
+  const t0 = performance.now(), e = R.exportLayers(); out.exportMs = Math.round(performance.now() - t0); out.rect = e.rect; const S1 = shot(); R.clear(); run(1); out.cleared = diff(S1, shot()); R.importLayers(e); run(1); out.import = diff(S1, shot());
+  let c = R.exportImage({}), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, y = 0; for (let i = 3; i < x.length; i += 4) y += x[i] < 255; out.exportOpaqueHoles = y;
+  c = R.exportImage({ transparent: true }); x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let z = 0, f = 0; for (let i = 3; i < x.length; i += 4) { z += x[i] === 0; f += x[i] === 255; } out.transparent = { clear: +(z / x.length * 4).toFixed(3), solid: +(f / x.length * 4).toFixed(3), size: [c.width, c.height] };
+  pass(1); run(2); out.lift = null; const L = R.lift(640, 450, 70, 600); if (L) { const mats = {}; for (let i = 0; i < L.count; i++) mats[L.buf[i * PSTRIDE + P.MAT]] = (mats[L.buf[i * PSTRIDE + P.MAT]] || 0) + 1; out.lift = { n: L.count, mats }; const l = new Buf(); l.a.set(L.buf.subarray(0, L.count * PSTRIDE)); l.n = L.count; setLive(l); }
+  out.err = gl.getError(); return out; };
+/** ms per frame, GPU included */
+window.bench = (n = 12000, frames = 40) => { const b = new Buf(); for (let i = 0; i < n; i++) b.add(60 + Math.random() * (doc.w - 120), 60 + Math.random() * (doc.h - 120), { mat: i % 7, z: i % 9 ? 0 : 40 }); setLive(b); const px = new Uint8Array(4); run(5); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let t = performance.now(); for (let i = 0; i < frames; i++) { run(1); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const live = (performance.now() - t) / frames;
+  t = performance.now(); for (let i = 0; i < frames; i++) { R.bake(b.a.subarray(i * 60 * PSTRIDE), 60); run(1); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const bk = (performance.now() - t) / frames;
+  setLive(null); run(5); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t = performance.now(); for (let i = 0; i < frames; i++) run(1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const idle = (performance.now() - t) / frames;
+  const e = gl.getExtension('WEBGL_debug_renderer_info'); return { live, bakeToo: bk, idle, gpu: e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL) }; };
+</script>
+<script type="module">
+const { R, gl, doc, Buf, setLive, __run: run } = window;
+/** what each kind of load costs, ms per frame */
+window.profile = () => { const out = {}, px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const time = (k, b, f = 40) => { setLive(b); run(4); sync(); const t = performance.now(); run(f); sync(); out[k] = +((performance.now() - t) / f).toFixed(2); };
+  const all = (n, o, m) => { const b = new Buf(); for (let i = 0; i < n; i++) b.add(40 + Math.random() * (doc.w - 80), 40 + Math.random() * (doc.h - 80), { ...o, mat: typeof m === 'function' ? m(i) : m }); return b; };
+  const clump = (n, m) => { const b = new Buf(); for (let i = 0; i < n; i++) b.add(500 + Math.random() * 500, 300 + Math.random() * 300, { mat: m }); return b; };
+  R.clear(); time('empty', null); time('goo50_alltiles', all(50, {}, 3)); time('goo12k', all(12000, {}, 3)); time('goo12k_air', all(12000, { z: 40 }, 3)); time('solid12k', all(12000, {}, 0)); time('solid2k', all(2000, {}, 0)); time('clump12k', clump(12000, 4)); time('crackle12k', all(12000, {}, 2)); setLive(null); return out; };
+</script>
+<script type="module">
+/** GPU time per program (timer queries), averaged over some frames: await gpu(bufOrNull) */
+window.gpu = async (b, f = 20) => { const gl = window.gl, ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return 'no timer'; window.setLive(b); window.__run(5);
+  const names = new Map(), qs = []; let cur = '?'; const use = gl.useProgram.bind(gl), dr = {};
+  gl.useProgram = (p) => { cur = p && (p.__n || (p.__n = [...gl.getAttachedShaders(p)].length + ':' + (gl.getActiveUniform(p, 0) || {}).name + '/' + gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS))); use(p); };
+  for (const k of ['drawArrays', 'drawArraysInstanced', 'clear']) { const o = gl[k].bind(gl); dr[k] = o; gl[k] = (...a) => { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); o(...a); gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push([k === 'clear' ? 'clear' : cur, q]); }; }
+  window.__run(f); delete gl.useProgram; for (const k in dr) delete gl[k];
+  await new Promise((r) => setTimeout(r, 600)); for (const [n, q] of qs) { names.set(n, (names.get(n) || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6 / f); gl.deleteQuery(q); }
+  return Object.fromEntries([...names].map(([k, v]) => [k, +v.toFixed(2)])); };
+</script>

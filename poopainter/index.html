@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#3b2414">
+<meta name="description" content="Poopainter: a painting tool where the paint is poo and the physics are real.">
+<title>Poopainter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- The painting. #stage fills the window and takes every pointer that is not on a control.
+     #sheet is the document, fitted inside it; both canvases cover the sheet exactly.
+       #gl       WebGL2: the paint, the gas, the surface (js/render, js/gas)
+       #overlay  2D: flies, eyes, stink lines, the brush cursor (js/life, js/tools) -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+  </div>
+</div>
+
+<!-- All the chrome. Built by js/ui. Ignores pointers itself; its children take them. -->
+<div id="ui"></div>
+
+<noscript>Poopainter needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
