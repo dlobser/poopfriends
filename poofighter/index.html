@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#3b2414">
+<meta name="description" content="Poofighter: a two-player fighting game where the only weapon is what you ate.">
+<title>Poofighter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- The arena. #stage fills the window; #sheet is the 16:9 playing field fitted inside it.
+       #gl       WebGL2: backdrop, fighters (as a texture), poo, gas (js/render, js/gas)
+       #overlay  2D, on top of everything in the world: pop-up scores, markers, stars (js/art) -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <!-- Screens and the HUD. Built by js/ui. Sized with the sheet, so it scales with the game. -->
+    <div id="ui"></div>
+  </div>
+</div>
+
+<noscript>Poofighter needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
