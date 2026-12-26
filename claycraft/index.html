@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clayCraft loading</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+<header id="topbar"><span class="brand">clayCraft</span></header>
+<div id="layout">
+  <nav id="toolbar" aria-label="Tools"></nav>
+  <aside id="left" aria-label="Layers"></aside>
+  <div class="vsplit" data-split="left"></div>
+  <main id="center">
+    <div id="optbar" aria-label="Tool options"></div>
+    <div id="viewport"><canvas id="gl"></canvas><canvas id="overlay"></canvas></div>
+  </main>
+  <div class="vsplit" data-split="right"></div>
+  <aside id="right" aria-label="Properties"></aside>
+</div>
+<footer id="statusbar"><span id="status-text">Starting</span></footer>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

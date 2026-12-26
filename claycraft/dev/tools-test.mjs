@@ -1,0 +1,89 @@
+// node dev/tools-test.mjs : the parts of js/tools that need no page (pressure, line widths, preview samples, turning a sun, lights, baked paint)
+import * as U from '../js/tools/util.js';
+import * as G from '../js/geom/path.js';
+import * as F from '../js/core/field.js';
+import * as Doc from '../js/core/doc.js';
+import * as LG from '../js/tools/lightgeo.js';
+import { createLight } from '../js/tools/light.js';
+const { sunAngles, toLocal } = Doc;
+let fails = 0, n = 0; const ok = (c, m, i = '') => { n++; if (!c) { fails++; console.log('FAIL', m, i); } }, near = (a, b, e, m) => ok(Math.abs(a - b) <= e, m, `${a} vs ${b}`);
+
+// the pen: a lifting pen (0) keeps its last pressure, during a press only
+{ const k = U.createInk(); near(k.read(1, 0), 1, 0, 'hover'); k.press(1, 0.3); near(k.read(1, 0), 0.3, 0, 'first'); near(k.read(1, 0.6), 0.6, 0, 'moves'); near(k.read(1, 0), 0.6, 0, 'keeps'); near(k.read(1, 0), 0.6, 0, 'keeps on'); ok(k.down && k.is(1) && !k.is(2), 'down'); k.lift(2); ok(k.down, 'another pointer up'); k.lift(1); ok(!k.down, 'up'); k.press(1, 0); ok(k.read(1, 0) < 0.05, 'a start without force is light, and not the last press'); }
+// width
+for (const a of [0, 0.35, 0.7, 1]) for (const p of [0, 0.2, 1]) near(U.penWidth(p, a), 1 - a + a * p, 1e-12, 'width'); near(U.penWidth(0.5), 0.65, 1e-12, 'default'); near(U.penWidth(3, 0.7), 1, 1e-12, 'never above 1');
+
+// widths of fitted lines: straight, wavy, and a figure of eight that passes its crossing twice
+const shapes = { straight: t => [t * 600, t * 90], wave: t => [t * 600, Math.sin(t * 12) * 60], eight: t => [Math.sin(t * 6.283) * 200, Math.sin(t * 12.566) * 100] };
+const press = { swell: t => Math.sin(t * Math.PI) ** 2, ramp: t => t, steady: () => 0.4, dip: t => 1 - 0.9 * Math.exp(-(((t - 0.4) / 0.08) ** 2)) };
+for (const s in shapes) for (const p in press) for (const a of [0.7, 1]) {
+  const pts = Array.from({ length: 400 }, (_, i) => [...shapes[s](i / 399), press[p](i / 399)]), clean = U.cleanStroke(pts, 2, 4, false), w = clean.map(q => U.penWidth(q[2], a));
+  const nodes = G.fitCurve(clean.map(q => [q[0], q[1]]), { tolerance: 3, closed: false }), out = U.penNodes(G, nodes, clean, w, 0.1), path = { closed: false, nodes: out };
+  ok(out.every(q => q.w >= 0 && q.w <= 1), 'never above 1'); let e = 0, off = 0; const S = G.samplePath(path, 0.2), L = G.pathLength(path); let d = 0;
+  S.forEach((q, i) => { if (i) d += Math.hypot(q.x - S[i - 1].x, q.y - S[i - 1].y); const j = Math.min(clean.length - 1, Math.round(d / L * (clean.length - 1))); e = Math.max(e, Math.abs(q.w - w[j])); off = Math.max(off, G.nearestOnPath({ closed: false, nodes }, q.x, q.y).dist); });
+  ok(e < 0.2, `${s} ${p} a ${a}: width follows`, e.toFixed(3) + ' with ' + out.length + ' nodes'); ok(off < 0.05, 'the curve stays', off); if (p === 'steady') ok(out.length === nodes.length, 'no extra nodes for an even pressure'); ok(out.length < nodes.length + 16, 'few nodes', out.length);
+}
+// preview samples: the same coverage as the real tube, for every cap
+for (const caps of ['round', 'flat', 'taper']) for (const W of [[1, 1], [0.3, 1]]) for (const len of [30, 300]) {
+  const N = (x, y, w) => ({ x, y, ix: 0, iy: 0, ox: 0, oy: 0, c: 1, w }), width = 40, s = U.tubeSamples([[0, 0, W[0]], [len, 0, W[1]]], width, caps, 0.25), poly = G.tubePolygon({ closed: false, nodes: [N(0, 0, W[0]), N(len, 0, W[1])] }, width, caps, 0.02);
+  let worst = 0, step = 0; for (let i = 1; i < s.length; i++) step = Math.max(step, Math.abs(s[i][2] - s[i - 1][2])); for (let i = 0; i < poly.length; i += 2) { const x = poly[i], y = Math.abs(poly[i + 1]); if (x <= 0 || x >= len) continue; const k = s.findIndex(q => q[0] >= x), a = s[k - 1], b = s[k]; worst = Math.max(worst, Math.abs(a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0]) - y)); }
+  ok(worst < 0.8, `preview = tube, ${caps} ${W} ${len}`, worst); ok(step <= 1, 'fine steps', step); ok(s.every((q, i) => q.every(Number.isFinite) && (!i || q[0] >= s[i - 1][0])), 'in order');
+}
+ok(U.tubeSamples([[5, 5, 1], [5, 5, 1]], 20, 'taper', 0.5).every(q => q.every(Number.isFinite)), 'no length');
+{ const p = Array.from({ length: 4000 }, (_, i) => [i, Math.sin(i / 50) * 90, 0.5 + 0.5 * Math.sin(i / 9)]), t = performance.now(); let k = 0; for (let i = 0; i < 20; i++) k = U.tubeSamples(p, 40, 'taper', 0.5).length; console.log('4000 points:', ((performance.now() - t) / 20).toFixed(2), 'ms,', k, 'samples'); }
+
+// turning a sun
+{ const c = { w: 1280, h: 720 }, l = { x: 1100, y: 500, z: 500 }, a = sunAngles(l, c); for (let i = 0; i < 24; i++) { const g = i / 24 * 6.283, q = [640 + Math.cos(g) * (20 + i * 40), 360 + Math.sin(g) * (20 + i * 40)], v = U.turnSun(l, c, l.x, l.y, ...q), b = sunAngles({ ...l, ...v }, c); near(b.dist, a.dist, 1e-9, 'dist'); near(b.elev, a.elev, 1e-9, 'elev'); near(Math.cos((b.dir + 180) * U.D2R - g), 1, 1e-9, 'dir follows the pointer'); }
+  ok(U.turnSun(l, c, l.x, l.y, 640, 360).x === l.x, 'pointer on the centre'); ok(U.turnSun({ x: 640, y: 360, z: 9 }, c, 641, 360, 0, 0).x === 640, 'overhead'); }
+
+// ---- lights ----
+// the height: through zero both ways, never between -1 and 1, never stuck, within the limits
+{ for (const dy of [-100, -3, -1200]) { let z = -300, k = 0, crossed = false; while (z < 300 && k++ < 2000) { const b = LG.wheelZ(z, dy); ok(b > z && Math.abs(b) >= 1 && Number.isInteger(b), 'wheel up rises', [z, b]); crossed ||= z < 0 && b > 0; z = b; } ok(crossed && z >= 300, 'wheel up crosses zero', [dy, z]);
+    k = 0; crossed = false; while (z > -300 && k++ < 2000) { const b = LG.wheelZ(z, -dy); ok(b < z && Math.abs(b) >= 1, 'wheel down falls', [z, b]); crossed ||= z > 0 && b < 0; z = b; } ok(crossed && z <= -300, 'wheel down crosses zero', [dy, z]); }
+  near(LG.wheelZ(1000, -100), 1062, 1, 'a factor per step far out'); near(LG.wheelZ(-1000, 100), -1062, 1, 'and behind'); ok(LG.wheelZ(5000, -100) === 5000 && LG.wheelZ(-5000, 100) === -5000 && LG.wheelZ(7, 0) === 7, 'limits');
+  for (const z0 of [320, 5, 1, -1, -40]) { let last = Infinity; for (let d = 400; d >= -400; d--) { const z = LG.dragZ(z0, d); ok(Math.abs(z) >= 1 && z <= last && (last === Infinity || last - z <= 2), 'drag passes zero smoothly', [z0, d, z]); last = z; } ok(LG.dragZ(z0, 0) === z0, 'no drag'); } }
+// reach
+{ const P = { type: 'point', x: 0, y: 0, z: 300, range: 500 }; near(LG.reachRadius(P), 400, 1e-9, 'reach'); near(LG.reachRadius({ ...P, z: -300 }), 400, 1e-9, 'reach from behind'); ok(LG.reachRadius({ ...P, range: null }) === null && LG.reachRadius({ ...P, range: 300 }) === null && LG.reachRadius({ ...P, range: 200 }) === null && LG.reachRadius({ ...P, type: 'sun' }) === null, 'no circle');
+  for (const z of [1, -1, 300, -300, 5000]) for (const r of [0, 3, 80, 900, 1e6]) { const range = LG.reachRange({ ...P, z }, r), c = LG.reachRadius({ ...P, z, range }); ok(range >= 10 && range <= 20000 && c !== null, 'a drag always leaves a circle', [z, r]); if (r >= 80 && r < 1e5) near(c, r, z > 1000 ? 25 : 4, 'the circle follows'); } }
+// the cone's footprint
+{ const ang = (l, q) => { const s = l.z < 0 ? -1 : 1, a = [l.tx - l.x, l.ty - l.y, -l.z * s], b = [q[0] - l.x, q[1] - l.y, -l.z * s]; return Math.atan2(Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / U.D2R * 2; };
+  let open = 0, closed = 0; for (const z of [400, -400, 30, 1]) for (const [tx, ty] of [[200, 100], [500, 100], [-300, 900], [1500, 90]]) for (const cone of [1, 20, 50, 90, 140, 170]) {
+    const l = { x: 200, y: 100, z, tx, ty, cone }, f = LG.footprint(l), tilt = Math.atan2(Math.hypot(tx - 200, ty - 100), Math.abs(z)) / U.D2R; f.closed ? closed++ : open++; let e = 0; for (const q of f.pts) e = Math.max(e, Math.abs(ang(l, q) - cone));
+    ok(f.pts.length > 60 && f.pts.every(q => q.every(Number.isFinite)) && e < 1e-4, 'footprint lies on the cone and the plane', [z, tx, ty, cone, e]); if (tilt + cone / 2 > 90.01) ok(!f.closed, 'open when part misses'); if (tilt + cone / 2 < 85) ok(f.closed, 'closed when all lands', [tilt, cone]);
+    const r = LG.coneRail(l), k = [r.x + r.vx * r.d, r.y + r.vy * r.d]; near(ang(l, k), cone, 1e-4, 'the cone handle lies on the footprint'); near(Math.hypot(r.vx, r.vy), 1, 1e-9, 'rail'); ok(LG.coneAt(r.L, r.d) === cone, 'and dragging it there gives the cone back');
+  }
+  ok(open > 10 && closed > 10, 'both kinds occur', [open, closed]); ok(LG.coneAt(100, -5) === 1 && LG.coneAt(100, 1e9) === 170, 'cone limits');
+  for (const z of [320, -320]) for (const cone of [10, 50, 120]) { const f = LG.footprint({ x: 7, y: 9, z, tx: 7, ty: 9, cone }), R = 320 * Math.tan(cone / 2 * U.D2R); ok(f.closed && f.pts.every(q => Math.abs(Math.hypot(q[0] - 7, q[1] - 9) - R) < 1e-6), 'straight down: a circle'); }
+  // smooth to the eye: the polyline stays with a much finer one, round the tips of a long ellipse and along an open one too
+  for (const cone of [34, 36.5, 60]) { const l = { x: 0, y: 0, z: 100, tx: 300, ty: 0, cone }, p = LG.footprint(l).pts, fine = LG.footprint(l, 5000).pts.filter(q => Math.hypot(...q) < 3000); let e = 0; for (const q of fine) { let d = Infinity; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], t = U.clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); d = Math.min(d, Math.hypot(a[0] + dx * t - q[0], a[1] + dy * t - q[1])); } e = Math.max(e, d); } ok(e < 0.5, 'a smooth footprint, cone ' + cone, e); } }
+// the mark at the edge of the view
+{ const w = 900, h = 600; ok(LG.edgeMark(0, 0, w, h) === null && LG.edgeMark(450, 300, w, h) === null, 'in view: no mark'); for (let i = 0; i < 48; i++) for (const R of [800, 40000]) { const a = i / 48 * 6.2832, s = [450 + Math.cos(a) * R, 300 + Math.sin(a) * R], m = LG.edgeMark(...s, w, h);
+    const edge = Math.min(Math.abs(m.x - 14), Math.abs(m.x - w + 14), Math.abs(m.y - 14), Math.abs(m.y - h + 14)); ok(edge < 1e-6 && m.x > 13.99 && m.y > 13.99 && m.x < w - 13.99 && m.y < h - 13.99, 'on the border', [m.x, m.y]); near((m.x - 450) * Math.sin(a) - (m.y - 300) * Math.cos(a), 0, 1e-6, 'on the line'); ok(Math.hypot(m.x - 450, m.y - 300) < R && m.ux * Math.cos(a) + m.uy * Math.sin(a) > 0.999999, 'toward the light'); }
+  const same = Array.from({ length: 6 }, () => LG.edgeMark(3000, 2000, w, h)), sp = LG.spreadMarks(same, w, h); ok(sp.length === 6 && sp[0].x === same[0].x && sp.every((a, i) => sp.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 23.9)) && sp.every(m => m.x >= 13.9 && m.x <= w - 13.9 && m.y >= 13.9 && m.y <= h - 13.9), 'marks make room for each other', sp.map(m => [m.x | 0, m.y | 0])); }
+// the gizmo's gestures, with a stand-in for the page
+{ const make = lights => { const view = { x: 0, y: 0, zoom: 1 }, calls = []; const S = { doc: Doc.normalizeDoc({ canvas: { w: 1280, h: 720 }, lights }), ui: { overlays: true, light: null, view }, selectLight(id) { S.ui.light = id; } }, edit = fn => { const d = structuredClone(S.doc); fn(d); S.doc = Doc.normalizeDoc(d); };
+    const app = { toScreen: (x, y) => [(x - view.x) * view.zoom, (y - view.y) * view.zoom], toCanvas: (x, y) => [x / view.zoom + view.x, y / view.zoom + view.y], viewSize: () => [1280, 720], status: () => calls.push('status'), cmd: { editLight: (id, l, fn) => edit(d => fn(d.lights.find(i => i.id === id))) } };
+    const o = new Proxy({ C: {} }, { get: (t, k) => k in t ? t[k] : (...a) => { if (a.flat(3).some(v => typeof v === 'number' && !Number.isFinite(v))) calls.push('NaN ' + String(k)); calls.push(k === 'label' ? 'label ' + a[2] : k); } });
+    const T = { app, S, D: Doc, o, step: (l, fn) => edit(fn), neat: (dx, dy, lock) => { if (lock) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; } return [Math.round(dx), Math.round(dy)]; } }, L = createLight(T), pt = (x, y, m) => { const s = app.toScreen(x, y); return { x, y, sx: s[0], sy: s[1], ...m }; };
+    const drag = (a, b, m) => { const p = pt(...a, m), g = L.down(p); if (g.start) g.start(p); for (let i = 1; i <= 4; i++) { g.move(pt(a[0] + (b[0] - a[0]) * i / 4, a[1] + (b[1] - a[1]) * i / 4, m)); L.draw(true); } g.up(p, true); }, at = part => { const h = L.handles().find(q => q.part === part && q.id === (S.ui.light || q.id)); return h && [h.x, h.y]; };
+    return { S, L, drag, at, pt, view, calls, l: (i = 0) => S.doc.lights[i], draw() { calls.length = 0; L.draw(true); L.draw(true, S.ui.light); return calls; } }; };
+  { const g = make([{ id: 'a', name: 'Key', type: 'spot', x: 300, y: 200, z: 300, tx: 600, ty: 300, cone: 40, range: 700 }]); g.S.selectLight('a'); const was = g.l(); g.drag([600, 300], [650, 340]); ok(g.l().tx === 650 && g.l().ty === 340 && JSON.stringify({ ...g.l(), tx: 600, ty: 300 }) === JSON.stringify(was), 'the target alone', g.l());
+    g.drag([300, 200], [320, 230]); ok(g.l().x === 320 && g.l().y === 230 && g.l().tx === 650, 'the light alone'); g.drag([320, 230], [330, 250], { shift: true }); ok(g.l().x === 330 && g.l().y === 250 && g.l().tx === 660 && g.l().ty === 360, 'both', g.l());
+    const c = g.at('cone'), r = g.at('reach'), rail = LG.coneRail(g.l()), side = Math.sign((c[0] - rail.x) * rail.vx + (c[1] - rail.y) * rail.vy); g.drag(c, [c[0] + rail.vx * side * 60, c[1] + rail.vy * side * 60]); near(g.l().cone, LG.coneAt(rail.L, rail.d + 60), 1, 'cone'); ok(g.l().cone > 40 && g.l().tx === 660, 'wider');
+    g.drag(r, [330 + (r[0] - 330) * 0.7, 250 + (r[1] - 250) * 0.7]); near(LG.reachRadius(g.l()), Math.hypot(r[0] - 330, r[1] - 250) * 0.7, 3, 'reach'); g.drag([330, 250], [330, 550], { alt: true }); ok(g.l().z === -300 && g.l().x === 330, 'alt-drag goes behind', g.l().z); const d = g.draw(); ok(d.includes('label Key   z -300 (behind)') && !d.some(q => String(q).startsWith('NaN')), 'says so', d.filter(q => /label|NaN/.test(q))); }
+  { const g = make([{ id: 'a', type: 'spot', x: 300, y: 200, z: 300 }]); g.S.selectLight('a'); const t = g.at('target'); ok(Math.hypot(t[0] - 300, t[1] - 200) > 20, 'a target under its light is held out', t); g.drag(t, [500, 400]); ok(g.l().tx === 500 && g.l().ty === 400 && g.l().x === 300, 'and can be taken', g.l()); }
+  { const g = make([{ id: 'a', name: 'Far', x: 3000, y: 200, z: 300 }, { id: 'b', name: 'Fill', type: 'sun', x: 340, y: 660, z: -350 }]); const m = g.L.handles().find(h => h.part === 'mark'); ok(m && m.id === 'a', 'a mark for the light out of view'); g.L.down(g.pt(m.x, m.y)).up({}, false); ok(g.S.ui.light === 'a' && g.l().x === 3000, 'a click on it selects'); ok(g.draw().includes('label Far   z 300'), 'its name', g.calls); g.drag([m.x, m.y], [m.x - 100, m.y + 50]); near(g.l().x, m.x - 100, 1, 'a drag brings it'); near(g.l().y, m.y + 50, 1, 'here');
+    ok(!g.L.handles().some(h => h.part === 'mark'), 'no mark left'); g.S.selectLight('b'); ok(g.draw().includes('label Fill   direction 315°   elevation -40° (behind)'), 'a sun behind', g.calls.filter(q => /label/.test(q))); g.S.selectLight('a'); const z = g.l().z; ok(g.L.wheel(g.pt(g.l().x, g.l().y), 100) && g.l().z < z, 'wheel'); g.S.ui.overlays = false; g.calls.length = 0; g.L.down(g.pt(5, 5)); ok(g.calls.includes('status'), 'hidden handles: say so'); }
+}
+
+// baked paint in a rectangle: against the field itself, for a turned and scaled item
+{ const f = F.newField(2); let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 60; i++) F.stampBlob(f, rnd() * 300 - 150, rnd() * 200 - 100, 3 + rnd() * 6, 200, 90, 10);
+  const item = { x: 400, y: 300, rot: 33, scale: 1.4 }; let hits = 0; for (let k = 0; k < 400; k++) { const x = 150 + rnd() * 500, y = 80 + rnd() * 440, r = { x0: x, y0: y, x1: x + 1 + rnd() * 40, y1: y + 1 + rnd() * 40 }; let sure = false, maybe = false; for (let a = 0; a <= 1.0001; a += 0.04) for (let b = 0; b <= 1.0001; b += 0.04) { const p = toLocal(item, r.x0 + (r.x1 - r.x0) * a, r.y0 + (r.y1 - r.y0) * b), W = F.fieldSample(f, p[0], p[1])[4]; if (W > 0.6) sure = true; if (W > 0.25) maybe = true; }
+    const got = U.fieldInRect(f, item, r, toLocal); if (got) hits++; ok(!(sure && !got) && !(got && !maybe), 'in rectangle', [k, sure, maybe, got]); } ok(hits > 40 && hits < 360, 'both answers occur', hits); ok(!U.fieldInRect(null, item, { x0: 0, y0: 0, x1: 9, y1: 9 }, toLocal), 'no field'); }
+// stretching baked paint: what was at p is at L p, mass grows with the size
+{ const f = F.newField(2); for (let i = 0; i < 40; i++) F.stampBlob(f, i * 6 - 120, Math.sin(i) * 50, 9, 200, 90, 10); const before = F.fieldSample(f, 10, 20).slice();
+  for (const L of [[1.7, 0, 0, 1], [1, 0, 0, 0.5], [-1.3, 0, 0, 1], [1.1, 0.4, -0.3, 0.9]]) for (const quick of [false, true]) { const g = U.stretchField(f, [...L, 0, 0], quick), k = Math.sqrt(Math.abs(L[0] * L[3] - L[1] * L[2])); let e = 0, m = 0; for (let i = 0; i < 300; i++) { const x = (i * 37) % 260 - 130, y = (i * 53) % 120 - 60, a = F.fieldSample(f, x, y).slice(), b = F.fieldSample(g, L[0] * x + L[2] * y, L[1] * x + L[3] * y); e = Math.max(e, Math.abs(a[4] - b[4]), Math.abs(a[0] - b[0])); if (a[4] > 0.3) m = Math.max(m, Math.abs(b[5] / b[4] / (a[5] / a[4]) / k - 1)); } ok(e < (quick ? 0.2 : 0.06) && m < 0.1, 'stretch ' + L + (quick ? ' quick' : ''), [e, m]); }
+  ok(F.fieldSample(f, 10, 20).every((v, i) => v === before[i]), 'the source is untouched');
+  const big = F.newField(2); for (let y = -350; y < 350; y += 16) for (let x = -500; x < 500; x += 16) F.stampBlob(big, x, y, 12, 9, 9, 9); for (const q of [true, false]) { const t = performance.now(), o = U.stretchField(big, [1.2, 0, 0, 1, 0, 0], q); console.log(`stretch 1000 x 700 px, ${big.tiles.size} tiles${q ? ', quick' : ''}:`, (performance.now() - t).toFixed(0), 'ms'); }
+  const huge = U.stretchField(big, [50, 0, 0, 1, 0, 0], true); console.log('stretched 50 times:', huge.tiles.size, 'tiles at res', huge.res); }
+console.log(fails ? `${fails} of ${n} FAILED` : `tools: all ${n} passed`); process.exit(fails ? 1 : 0);

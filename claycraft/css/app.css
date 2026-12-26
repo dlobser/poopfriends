@@ -1,0 +1,48 @@
+/* clayCraft base: tokens, page frame and the plain controls. Same family as meshcrusher. Panels and widgets: ui.css. */
+:root {
+  --bg: #15171a; --panel: #1d2024; --panel2: #24282d; --field: #121417; --line: #31363d; --line2: #4a515a;
+  --text: #d6d9de; --muted: #858c96; --accent: #ffcc44; --accent2: #5aa0ff; --danger: #ff6655; --ok: #6ad38a;
+  --on-bg: #4a3f1c; --on-line: #8a7330; --on-text: #ffe7a0; --sel: #33301f; --sel2: #4a3d1c; --stage: #17191c;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 12px; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+body { display: flex; flex-direction: column; }
+button, select, input, textarea { font: inherit; color: var(--text); }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--line2); background: #2b3036; }
+button:active { background: #33393f; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: #3a5f2f; border-color: #4f7d40; }
+button.primary:hover { background: #46713a; }
+button.danger:hover { border-color: var(--danger); color: var(--danger); }
+:focus-visible { outline: 1px solid var(--accent2); outline-offset: 1px; }
+select, input[type=text], input[type=number] { background: var(--field); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; min-width: 0; }
+input[type=number].num { width: 64px; }
+input[type=range] { flex: 1; min-width: 40px; accent-color: var(--accent); }
+input[type=color] { width: 36px; height: 20px; padding: 0; border: 1px solid var(--line); background: none; }
+input:disabled, select:disabled { opacity: .4; }
+label { white-space: nowrap; }
+.segs { display: inline-flex; }
+.segs .seg { border-radius: 0; margin-left: -1px; }
+.segs .seg:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+.segs .seg:last-child { border-radius: 0 3px 3px 0; }
+.seg.on, button.on { background: var(--on-bg); border-color: var(--on-line); color: var(--on-text); }
+
+#topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 30px; }
+#topbar .brand { font-weight: 700; color: var(--accent); letter-spacing: .5px; }
+#layout { --left-w: 240px; --right-w: 300px; flex: 1; display: grid; grid-template-columns: 40px var(--left-w) 5px minmax(200px, 1fr) 5px var(--right-w); min-height: 0; }
+#toolbar { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; }
+#left, #right { background: var(--panel); overflow-y: auto; min-width: 0; min-height: 0; }
+.vsplit { background: var(--line); cursor: col-resize; touch-action: none; }
+.vsplit:hover, .vsplit.dragging { background: var(--line2); }
+body.col-resizing { cursor: col-resize; user-select: none; }
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#optbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 30px; }
+#viewport { position: relative; flex: 1; min-height: 0; background: var(--stage); overflow: hidden; touch-action: none; }
+#viewport canvas { position: absolute; left: 0; top: 0; display: block; }
+#overlay { pointer-events: none; }
+#statusbar { display: flex; align-items: center; gap: 12px; padding: 2px 8px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); min-height: 22px; }
+#status-text[data-level=warn] { color: var(--accent); }
+#status-text[data-level=error] { color: var(--danger); }
+#status-text[data-level=ok] { color: var(--ok); }
