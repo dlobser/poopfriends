@@ -4,7 +4,10 @@
 //   ao        how much sky every pixel sees                              shadow   one light, marched through the heights
 //   bounce    small picture of the light leaving everything              light    the lit picture: clay, and background
 //   view      canvas, checkerboard, reference and zoom
+// Materials with a tiling picture (TEX): detail also lays the pictures, and normal tilts the surface by them. See textures.js.
 // See-through materials add: glass (what gets through every pixel, and how far it is bent) and variants of most passes behind CLEAR and UNDER. See stage.js.
+
+import { TEXTURED } from './textures.js';
 
 /** Everything about the look that is not a setting of the document. */
 export const LOOK = {
@@ -15,6 +18,8 @@ export const LOOK = {
   SPECKLE: 0.30,      // its effect on the colour
   MOTTLE_DARK: 0.55,  // the shade mottling goes to when there is no second colour
   SLOPE_EASE: 0.30,   // steep walls are turned a little toward the viewer so that their colour is not lost
+  BUMP_EASE: 0.03,    // the steepest bumps of a normal picture are held back a little
+  BUMP_WALL: 0.12,    // and no bump turns the surface further away from the viewer than this (z of the normal)
   // light
   GAIN: 0.80,         // all lights
   REACH: 800,         // document px at which a point light has fallen to half
@@ -266,23 +271,45 @@ void main(){ vec2 p=gl_FragCoord.xy/uT,q=p*${TILE}.;
 export const DETAIL = `${K}
 uniform sampler2D uS0,uS1,uS2,uPal,uTile; uniform float uS,uTq,uOn; uniform vec2 uOrg;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; // height | colour, cover | rough spec coat sss
-vec3 A; vec4 M; float H;
+vec3 A; vec4 M; float H;${TEXTURED}
 void one(float slot,vec2 P,vec4 pc,float wet){ int i=int(slot*255.+.5); vec4 a=texelFetch(uPal,ivec2(i,0),0),b=texelFetch(uPal,ivec2(i,1),0),m=texelFetch(uPal,ivec2(i,2),0),d=texelFetch(uPal,ivec2(i,3),0);
   vec3 col=mix(a.rgb,pc.rgb/max(pc.a,.01),pc.a); float ds=b.a; vec4 n=vec4(0.);
+#ifdef TEX
+  col=paper(i,P,col); B*=1.-.55*wet*.9;
+#endif
   if(uOn>.5&&dot(d,vec4(1.))>0.){ vec2 u=P/(${TILE}.*ds); float l=log2(uTq/(ds*uS)); n=textureLod(uTile,u,l);
     vec3 to=a.a>.5?b.rgb:col*mix(vec3(1.),vec3(.96,.9,.98)*MOTTLE_DARK,.9); float k=smoothstep(-.12,.55,n.a); col=mix(col,to,k*d.w); if(a.a<.5)col+=col*(1.-col)*smoothstep(.05,-.6,n.a)*d.w*.5;
     col*=1.+n.b*d.z*SPECKLE; col*=1.+n.r*d.x*.05; }
   A=col; M=m; H=(n.r*d.x*LUMP*ds+n.g*d.y*PRINT*ds)+n.b*d.z*GRAIN*min(ds,1.5);
   M.x=clamp(M.x+n.g*d.y*.05,0.,1.); wet*=.9; M.x=mix(M.x,min(M.x,.12),wet); M.y=mix(M.y,max(M.y,.7),wet); M.z=mix(M.z,max(M.z,.9),wet); H*=1.-.55*wet; }
-void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0); o0=vec4(s.x); o1=vec4(0.); o2=vec4(0.); if(s.y<=0.)return;
+void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0); o0=vec4(s.x); o1=vec4(0.); o2=vec4(0.);
+#ifdef TEX
+  o3=vec4(0.);
+#endif
+  if(s.y<=0.)return;
   vec4 g=texelFetch(uS1,i,0),c=texelFetch(uS2,i,0); vec2 P=gl_FragCoord.xy/uS+uOrg;
-  one(g.r,P,c,g.a); vec3 a=A; vec4 m=M; float h=H; if(g.b>.003){ one(g.g,P,c,g.a); a=mix(a,A,g.b); m=mix(m,M,g.b); h=mix(h,H,g.b); }
+  one(g.r,P,c,g.a); vec3 a=A; vec4 m=M; float h=H;
+#ifdef TEX
+  o3.rg=B;
+#endif
+  if(g.b>.003){ one(g.g,P,c,g.a); a=mix(a,A,g.b); m=mix(m,M,g.b); h=mix(h,H,g.b);
+#ifdef TEX
+    o3.rg=mix(o3.rg,B,g.b);
+#endif
+  }
   o0=vec4(s.x+h*smoothstep(0.,7.,s.x)*s.y); o1=vec4(clamp(a,0.,1.),s.y); o2=m; }`;
 export const NORMAL = `${K}
+#ifdef TEX
+uniform sampler2D uBp;
+#endif
 uniform sampler2D uH; uniform float uS,uDepth; uniform vec2 uOrg,uDoc; out vec4 o; // normal, hollowness (positive in creases)
 float c; float h(ivec2 i){ float v=texelFetch(uH,clamp(i,ivec2(0),textureSize(uH,0)-1),0).r; return v==0.?c:v; } // where there is no clay the surface is taken to go on: its rim is cut, not bent down
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy); c=texelFetch(uH,i,0).r; float l=h(i-ivec2(1,0)),r=h(i+ivec2(1,0)),u=h(i-ivec2(0,1)),d=h(i+ivec2(0,1)),e=h(i+ivec2(1,1)),f=h(i-ivec2(1,1)),q=h(i+ivec2(1,-1)),t=h(i+ivec2(-1,1));
-  vec2 g=(vec2(r-l,d-u)*.28+vec2(e-f+q-t,e-f-q+t)*.11)*uS*uDepth; g/=1.+length(g)*SLOPE_EASE; o=vec4(normalize(vec3(-g,1.)),clamp((l+r+u+d-4.*c)*uS*.5,-2.,2.)); }`;
+  vec2 g=(vec2(r-l,d-u)*.28+vec2(e-f+q-t,e-f-q+t)*.11)*uS*uDepth; g/=1.+length(g)*SLOPE_EASE; o=vec4(normalize(vec3(-g,1.)),clamp((l+r+u+d-4.*c)*uS*.5,-2.,2.));
+#ifdef TEX
+  vec2 b=texelFetch(uBp,i,0).rg; if(b.x!=0.||b.y!=0.){ b/=1.+dot(b,b)*BUMP_EASE; vec3 t=o.xyz+vec3(0.,0.,1.),v=normalize(vec3(-b,1.)); t=t*(dot(t,v)/t.z)-v; o.xyz=normalize(vec3(t.xy,max(t.z,BUMP_WALL))); } // the picture's normal turned as the surface under it is; never away from the viewer
+#endif
+}`;
 
 /** For see-through clay, per pixel. o0: rgb what gets through (tinted; 0 = solid), a its level. o1: xy how far from here what is seen through it lies (document px), z how much of the body's own
  *  colour shows, w how clear it is below. o2, for shadows: rgb what gets through everything here down to the canvas or to solid clay, a the height of that solid clay. */

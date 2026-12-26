@@ -7,6 +7,7 @@ import { cellGrid, cellOwners, buildParticles, PARTICLE_FIELDS } from './grid.js
 import { packRects } from './pack.js';
 import { reliefMesh, toOBJ, toMTL } from './mesh.js';
 import { toProjectBlob } from './project.js';
+import { drawnItems, STROKE_ID } from '../core/doc.js';
 
 const json = o => new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' });
 const bin = a => new Blob([a], { type: 'application/octet-stream' });
@@ -18,9 +19,31 @@ const LAYERS = { key: 'layers', label: 'Layers', type: 'choice', default: 'merge
 const RANGE = { key: 'heightRange', label: 'Relief height range (px)', description: 'Height that becomes 1.0 in the alpha of the relief picture. The game expects 40.', type: 'number', default: RELIEF_RANGE, min: 1, max: 1000, step: 1 };
 
 // ---- the scene, for whoever wants to relight the maps ----
-const lightsOf = doc => doc.lights.filter(l => l.on).map(l => ({ id: l.id, name: l.name, type: l.type, x: l.x, y: l.y, z: l.z, radius: l.size, color: linear(l.color), hex: l.color, power: l.power, shadows: l.shadows }));
+const lightsOf = doc => doc.lights.filter(l => l.on).map(l => ({ id: l.id, name: l.name, type: l.type, x: l.x, y: l.y, z: l.z, radius: l.size, color: linear(l.color), hex: l.color, power: l.power, shadows: l.shadows,
+  highlight: l.highlight, range: l.range, ...(l.type === 'spot' ? { target: [l.tx, l.ty], cone: l.cone, blend: l.blend } : {}) }));   // highlight, range: null = follows the radius / the natural falloff only
 const ambientOf = doc => linear(doc.render.ambient.color).map(v => +(v * doc.render.ambient.power).toFixed(5));
-const materialsOf = doc => doc.materials.map((m, index) => ({ index, ...m }));
+/** The materials as data. A texture names its pictures by what they are, not by our ids. files: asset id -> name in the export, when the pictures go along. */
+const materialsOf = (app, files = new Map()) => {
+  const pic = id => { const a = id && app.store.assets.get(id); return a ? { name: a.name, w: a.w, h: a.h, file: files.get(id) || null } : null; };
+  return app.store.doc.materials.map((m, index) => ({ index, ...m, texture: m.texture ? { ...m.texture, color: pic(m.texture.color), normal: pic(m.texture.normal), height: pic(m.texture.height) } : null }));
+};
+const MATERIAL_NOTES = 'texture: a picture that repeats over the canvas from its top left corner, one tile `size` canvas px wide, turned `rot` degrees clockwise. color, normal, height: its pictures (null = none, or it could not be read), file = the picture in this export, if it was asked for. It is already in the exported pictures (its colours in albedo and lit, its bumps in normal and relief): do not lay it on again.';
+/** The pictures of every material's texture, each once: { files: [{ name, blob }], names: Map asset id -> file name }. */
+async function texturesOf(app) {
+  const files = [], names = new Map();
+  for (const m of app.store.doc.materials) if (m.texture) for (const k of ['color', 'normal', 'height']) {
+    const id = m.texture[k], a = id && app.store.assets.get(id); if (!a || names.has(id)) continue;
+    const blob = await (await fetch(a.dataURL)).blob(), ext = (/^image\/([a-z0-9]+)/i.exec(blob.type) || [, 'png'])[1].toLowerCase().replace('jpeg', 'jpg'), name = `texture_${files.length + 1}_${fileName(a.name.replace(/\.[a-z0-9]{2,5}$/i, ''))}.${ext}`;
+    names.set(id, name); files.push({ name, blob });
+  }
+  return { files, names };
+}
+/** What a layer is made of, bottom first, as data: a stroke is an entry of its own (type tube, owner = its shape), as in the pictures. */
+const itemsOf = (layer, mat) => drawnItems(layer).filter(i => i.visible).map(i => ({
+  id: i.id, name: i.name, type: i.type, op: i.op, material: mat.get(i.material) ?? 0, color: i.color, x: i.x, y: i.y, rot: i.rot, scale: i.scale, height: i.surface.height,
+  ...(i.type === 'tube' ? { width: i.width } : {}), ...(i.edge && i.edge.kind !== 'none' ? { edge: { ...i.edge } } : {}), ...(i.owner ? { owner: i.owner } : {}),
+  ...(i.stroke && i.op !== 'subtract' ? { stroke: { id: i.id + STROKE_ID, ...i.stroke, material: mat.get(i.stroke.material || i.material) ?? 0 } } : {}),
+}));
 const sceneOf = doc => ({
   lights: lightsOf(doc), ambient: ambientOf(doc), render: { ...doc.render, ambient: { ...doc.render.ambient } },
   sceneNotes: 'lights: x, y, z and radius (softness) in canvas px, color linear 0..1, hex the same colour in sRGB. A sun shines from (x, y, z) toward the canvas centre. ambient: linear colour times its power.',
@@ -85,7 +108,8 @@ const MAP_LABELS = { albedo: 'Colour (albedo)', normal: 'Normal', height: 'Heigh
 const maps = {
   id: 'maps', label: 'Surface maps', description: 'The unlit surface as separate PNG maps, with maps.json giving encodings, ranges and lights, so it can be lit again elsewhere.',
   options: [...Object.entries(MAP_LABELS).map(([key, label]) => ({ key, label, type: 'bool', default: key !== 'lit' })), SCALE, REGION, LAYERS, RANGE,
-    { key: 'sdfRange', label: 'SDF range (px)', description: 'Distance from the edge at which the 8-bit distance map stops counting.', type: 'number', default: 32, min: 4, max: 64, step: 1 }],
+    { key: 'sdfRange', label: 'SDF range (px)', description: 'Distance from the edge at which the 8-bit distance map stops counting.', type: 'number', default: 32, min: 4, max: 64, step: 1 },
+    { key: 'textures', label: 'Add the material textures', description: 'Adds the tiling pictures of the materials as they were loaded. The maps already show them.', type: 'bool', default: false }],
   async run(app, o, ctx) {
     const kinds = Object.keys(MAP_LABELS).filter(k => o[k]); if (!kinds.length) throw new Error('Choose at least one map.');
     const { jobs, rect } = await plan(app, o), doc = app.store.doc, files = [], list = [], lost = new Set(), c = rect || { x: 0, y: 0, w: doc.canvas.w, h: doc.canvas.h };
@@ -101,8 +125,9 @@ const maps = {
       }
     }
     if (!files.length) throw new Error(`The renderer in use cannot provide ${[...lost].join(', ')}.`);
+    let names; if (o.textures) { await ctx.step('material textures'); const t = await texturesOf(app); files.push(...t.files); names = t.names; }
     files.push({ name: 'maps.json', blob: json({ format: 'claycraft-maps/1', name: doc.name, canvas: { w: doc.canvas.w, h: doc.canvas.h }, scale: o.scale, rect: c, size, heightRange: o.heightRange, sdfRange: o.sdfRange, files: list, missing: [...lost],
-      notes: 'scale = picture pixels per canvas px. rect = the part of the canvas the pictures cover. Distances and heights are always canvas px, whatever the scale. A layer exported on its own is measured as if nothing were below it.', materials: materialsOf(doc), ...sceneOf(doc) }) });
+      notes: 'scale = picture pixels per canvas px. rect = the part of the canvas the pictures cover. Distances and heights are always canvas px, whatever the scale. A layer exported on its own is measured as if nothing were below it.', materials: materialsOf(app, names), materialNotes: MATERIAL_NOTES, ...sceneOf(doc) }) });
     ctx.lost = [...lost]; return files;
   },
 };
@@ -151,10 +176,12 @@ const game = {
     const mat = new Map(doc.materials.map((m, i) => [m.id, i]));
     files.push({ name: 'meta.json', blob: json({
       format: 'claycraft-game/1', name: doc.name, w: W, h: H, scale: o.scale, cell: o.cell, gw, gh, heightRange: o.heightRange, highest: +(ctx.top || 0).toFixed(2),
-      lights: lightsOf(doc), ambient: ambientOf(doc), materials: materialsOf(doc),
-      layers: shown.map((l, index) => ({ index, id: l.id, name: l.name, z: l.z, fuse: l.fuse, items: l.items.filter(i => i.visible).map(i => ({ id: i.id, name: i.name, type: i.type, op: i.op, material: mat.get(i.material) ?? 0, x: i.x, y: i.y, height: i.surface.height })) })),
+      lights: lightsOf(doc), ambient: ambientOf(doc), materials: materialsOf(app),
+      layers: shown.map((l, index) => ({ index, id: l.id, name: l.name, z: l.z, fuse: l.fuse, items: itemsOf(l, mat) })),
       sets, particles, missing: [...lost],
       encodings: {
+        materials: MATERIAL_NOTES,
+        items: 'Bottom first, as drawn. The stroke of a shape is an entry of its own, type tube, with `owner` = the id of the shape; the shape itself tells the same settings in `stroke` (id = that entry). material: index into materials. color: its own colour, or null = its material\'s. width and the numbers of `edge` (a wavy edge: freq waves per 100 px, amp px) are in the item\'s own px: times scale for canvas px.',
         albedo: ENCODING.albedo, relief: ENCODING.relief, lit: ENCODING.lit + ' The ground shadow is kept as black with alpha.',
         solid: 'Uint8 per cell, gw * gh, row 0 at the top: 1 where the clay covers at least half the cell.',
         height: 'Float32 little-endian per cell: mean height of the clay in the cell, canvas px, 0 where there is none.',

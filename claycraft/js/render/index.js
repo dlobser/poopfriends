@@ -8,6 +8,7 @@ import { createMaps } from './maps.js';
 import { createShared, Stage, ALIGN, alignUp, meet } from './stage.js';
 import * as SH from './shaders.js';
 import { paintEmpty } from '../core/field.js';
+import { drawnItems, ownerId } from '../core/doc.js';
 
 const VIEW_AREA = 2.1e6;     // the most texels the viewport's picture may have; that means less than one texel per document px
 const FINE_AREA = 1.1e6;     // small documents get 1.5 or 2 texels per document px while that stays under this
@@ -60,8 +61,8 @@ export function init(app) {
     doc.layers.forEach(L => {
       if (!L.visible || (filter.layers && !filter.layers.includes(L.id))) return;
       let most = 0, deep = 0; const items = [], melt = Math.max(L.fuse, ...L.items.map(i => i.surface.fuse), 0), need = melt * 1.1 + 2;
-      for (const it of L.items) {
-        if (!it.visible || (filter.items && !filter.items.includes(it.id))) continue;
+      for (const it of drawnItems(L)) {   // the layer's items, and the strokes of its shapes as tubes of their own (id + '~stroke')
+        if (!it.visible || (filter.items && !filter.items.includes(ownerId(it.id)))) continue;
         let r = store.get(it.id), rev = 0, dirty = null; if (r && r.type !== it.type) { if (r.map) r.map.free(); store.delete(it.id); r = null; } if (!r) store.set(it.id, r = { type: it.type, map: null, item: null, key: '', pad: -1, S });
         seen.add(it.id);
         if (it.type === 'paint') {
@@ -70,7 +71,7 @@ export function init(app) {
           if (!r.map || r.key !== key || r.map.set !== set || r.map.version !== set.version) { if (paintEmpty(set) && !r.map && r.key === key) continue; r.map = maps.paint(it, set, S, r.map); r.key = key; built++; }
           if (r.map) { rev = r.map.rev; if (r.map.dirty) { const d = r.map.dirty; dirty = [d[0] + it.x, d[1] + it.y, d[2] + it.x, d[3] + it.y]; r.map.dirty = null; } }
         } else if (r.item !== it || r.pad < need || r.pad > need + 80) {
-          const s = it.surface, key = [it.rot, it.scale, s.bevel, s.round, s.soft, it.width, it.caps].join() + JSON.stringify(it.paths);
+          const s = it.surface, key = [it.rot, it.scale, s.bevel, s.round, s.soft, it.width, it.caps].join() + app.geom.edgeKey(it) + JSON.stringify(it.paths);
           if (key !== r.key || r.pad < need || r.pad > need + 80) { r.pad = Math.ceil(need / 24) * 24; const old = r.map; if (old) old.free(); r.map = maps.shape(it, S, r.pad); r.key = key; built++; }
           r.item = it;
         }
@@ -84,7 +85,7 @@ export function init(app) {
       }
       if (items.length) { layers.push({ id: L.id, z: L.z, fuse: L.fuse, items }); top += L.z + most; depth += 1 + deep; }
     });
-    if (!filter.keep) for (const [id, r] of store) if (!seen.has(id) && !doc.layers.some(l => l.items.some(i => i.id === id))) { if (r.map) r.map.free(); store.delete(id); }
+    if (!filter.keep) for (const [id, r] of store) if (!seen.has(id) && !doc.layers.some(l => l.items.some(i => i.id === ownerId(id) && (i.id === id || i.stroke)))) { if (r.map) r.map.free(); store.delete(id); }
     const plan = { layers, top: top + 4, built, depth, clear: 0, bend: 0, subs: null, level: null, buried: false }; if (some && !filter.mapsOnly) planClear(plan, table, filter.known, doc.render.depth); return plan;
   }
 
@@ -102,7 +103,7 @@ export function init(app) {
   /** One step toward the sharp picture; called on frames in which nothing changed. */
   function refine(f, plan, k, S, mode) {
     const now = performance.now(), p = finePlan(f, k, S, mode); if (!p) { dropJob(); return; } if (now - still < FINE.WAIT) return;
-    if (!job) { job = { n: 0, ids: plan.layers.flatMap(l => l.items.filter(e => e.rect[0] < p.x1 && e.rect[2] > p.x0 && e.rect[1] < p.y1 && e.rect[3] > p.y0).map(e => e.id)) }; if (fineS !== p.s2) { dropMaps(); fineS = p.s2; } }
+    if (!job) { job = { n: 0, ids: [...new Set(plan.layers.flatMap(l => l.items.filter(e => e.rect[0] < p.x1 && e.rect[2] > p.x0 && e.rect[1] < p.y1 && e.rect[3] > p.y0).map(e => ownerId(e.id))))] };   /* a stroke goes by its shape's id: that is what makePlan filters by */ if (fineS !== p.s2) { dropMaps(); fineS = p.s2; } }
     // the maps first, a few per frame
     while (job.n < job.ids.length) { job.n++; makePlan(f.doc, f.paint, p.s2, fineCache, slots, { items: [job.ids[job.n - 1]], keep: job.n > 1, mapsOnly: true }); if (performance.now() - now > FINE.SLICE || job.n % 4 === 0) return; }
     const full = makePlan(f.doc, f.paint, p.s2, fineCache, slots, { items: job.ids, keep: true, known: plan.clear ? plan : null }), c = f.doc.canvas;

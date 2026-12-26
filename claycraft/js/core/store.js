@@ -1,6 +1,6 @@
 // One store for the whole tool: the document (undoable), the paint particles (undoable per stroke) and the
 // interface state (not undoable). Everything else reads from here and is told when something changed.
-import { normalizeDoc, newDoc, findItem, DEFAULT_BRUSH, DEFAULT_SURFACE } from './doc.js';
+import { normalizeDoc, newDoc, findItem, DEFAULT_BRUSH, DEFAULT_SURFACE, DEFAULT_EDGE } from './doc.js';
 import { clonePaint } from './particles.js';
 
 const MAX_UNDO = 200, COALESCE_MS = 1200;
@@ -34,7 +34,7 @@ export function createStore(initial) {
     mode: 'lit',                                  // what the viewport shows: doc.VIEW_MODES
     overlays: true,                               // outlines, nodes and light gizmos on top of the picture
     brush: structuredClone(DEFAULT_BRUSH),        // paint tool settings
-    shape: { material: doc.materials[0].id, color: null, surface: { ...DEFAULT_SURFACE }, width: 26, caps: 'round', smooth: 0.5, pressure: 0.7 },   // what new outlines and tubes start with. pressure: how much a light pen touch thins a freehand line (0 = not at all); full pressure is always the set width
+    shape: { material: doc.materials[0].id, color: null, surface: { ...DEFAULT_SURFACE }, width: 26, caps: 'round', smooth: 0.5, pressure: 0.7, edge: { ...DEFAULT_EDGE } },   // what new outlines and tubes start with. pressure: how much a light pen touch thins a freehand line (0 = not at all); full pressure is always the set width
     draw: { outline: 'free', line: 'free' },      // how the outline and line tools take input: 'free' (drag) | 'pen' (click points) | outline also 'rect', 'ellipse'; line also 'straight'
     simPaused: false,                             // freeze dripping everywhere
   };

@@ -8,6 +8,9 @@ export const round = (v, d = 4) => { const k = 10 ** d; return Math.round(v * k)
 // ---- slider tracks: value <-> 0..TRACK. pow > 1 gives more room to small values ----
 export const TRACK = 400;
 export const toTrack = (v, a, b, pow = 1) => b > a ? TRACK * clamp((v - a) / (b - a), 0, 1) ** (1 / pow) : 0;
+/** The same for a logarithmic track (a > 0): every part of it multiplies by the same factor. Values keep three digits. */
+export const toLog = (v, a, b) => TRACK * clamp(Math.log(Math.max(v, a) / a) / Math.log(b / a), 0, 1);
+export const fromLog = (t, a, b, step) => { if (t <= 0 || t >= TRACK) return t > 0 ? b : a; const v = a * (b / a) ** (t / TRACK), u = Math.max(step, 10 ** (Math.floor(Math.log10(v)) - 2)); return round(clamp(Math.round(v / u) * u, a, b), 6); };
 export const fromTrack = (t, a, b, step, pow = 1) => round(clamp(Math.round((a + (b - a) * (t / TRACK) ** pow) / step) * step, Math.min(a, b), Math.max(a, b)), 6);
 
 /** Where a sun goes when one of its angles changes ({ dir } or { elev }): the other angle and the distance stay.
@@ -15,6 +18,19 @@ export const fromTrack = (t, a, b, step, pow = 1) => round(clamp(Math.round((a +
 export function turnSun(light, canvas, change) {
   const a = { ...sunAngles(light, canvas), ...change };
   return sunPlace(light, canvas, a.dir, a.elev, clamp(a.dist, 60, 5000));
+}
+
+// ---- colours: '#rrggbb' <-> hue 0..360, saturation and value 0..1 ----
+export function hexToHsv(c) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+  const h = !d ? 0 : v === r ? (g - b) / d : v === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: v ? d / v : 0, v };
+}
+export function hsvToHex({ h, s, v }) { const f = n => { const k = (n + h / 60) % 6; return (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255; }; return hex([f(5), f(3), f(1)]); }
+/** What was typed or pasted as '#rrggbb', or null: 3 or 6 digits, with or without #. */
+export function parseHex(s) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(s).trim()); if (!m) return null;
+  return '#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase();
 }
 
 // ---- what a paint set shows ----

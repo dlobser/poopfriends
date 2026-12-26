@@ -4,9 +4,10 @@ import { slider, textInput, colorInput, selectInput, checkInput, segs, button, b
 import { dripControls, CAPS } from './bars.js';
 import { MATERIAL_KIND_LABELS, LIGHT_TYPES } from './actions.js';
 import { turnSun } from './calc.js';
+import { edgeControls, strokeControls, textureControls } from './panels.js';
 
 export function buildInspector(app, act) {
-  const S = app.store, D = app.doc, cmd = app.cmd, SURF = D.DEFAULT_SURFACE, { multi, editMulti, isTube, isPaint } = act;
+  const S = app.store, D = app.doc, cmd = app.cmd, SURF = D.DEFAULT_SURFACE, { multi, editMulti, isTube, isPaint, hasPaths } = act;
   const any = () => act.selected().length > 0, nothing = () => !any() && !S.ui.light, free = () => act.editable().length > 0, prim = () => S.primary()?.item;
   const OPS = [{ value: 'over', label: 'On top', title: 'The item rests on the clay below it in the same layer, so it always shows' }, { value: 'add', label: 'Merge', title: 'The item merges with the clay below it in the same layer into one lump' }, { value: 'subtract', label: 'Cut', title: 'The item cuts into the clay below it in the same layer' }];
 
@@ -36,13 +37,15 @@ export function buildInspector(app, act) {
   const paintButtons = buttonRow(button('Re-wet', 'Make this paint run again for its drip time. Baked paint cannot be rewetted', act.rewet, { enabled: freePaint }), button('Dry now', 'Set this paint where it is', act.dry, { enabled: freePaint }),
     button('Bake', 'Fold all set paint of this item into its baked paint now. Frees blobs; baked paint cannot be rewetted. One undo step', act.bake, { enabled: () => act.bakeable().length > 0 }));
 
+  const TYPES = [{ value: 'outline', label: 'Shape', title: 'A filled shape. A line becomes the area inside it; the points stay' }, { value: 'tube', label: 'Line', title: 'A line of clay. A shape becomes a line along its outline; the points stay' }];
   const itemSection = section('item', 'Item', [
     when(textInput('Name', () => multi(i => i.name), v => editMulti('Rename', i => { i.name = v; }), { title: 'Name in the layer list and in exports' }), any),
+    when(segs('Type', TYPES, () => multi(i => i.type, hasPaths), v => cmd.setType(v), { title: 'What it is, and what to turn it into. A shape becomes a line along its outline, a line becomes a filled shape. The points stay' }), () => act.selected().some(hasPaths)),
     selectInput('Material', act.materialOptions, () => act.fillMaterial(), v => act.chooseMaterial(v), { title: 'What it is made of: the finish (clay, matte, plastic, shiny, glass) and its base colour. Edit the material itself in the Material section below' }),
     colorInput('Colour', () => act.fillColor(), (v, x) => act.setFillColor(v, x), { title: 'Click the swatch to give the item a colour of its own. Without one it shows the colour of its material' }),
     when(buttonRow(button('Use the material\'s colour', 'Drop the colour of its own and show the colour of its material again', () => act.clearFillColor())), () => act.fillOwn()),
     segs('Operation', OPS, () => multi(i => i.op), v => editMulti({ over: 'Lay on top', add: 'Merge clay', subtract: 'Cut clay' }[v], i => { i.op = v; }), { title: 'How the item meets the clay below it in the same layer: rest on top of it, merge with it into one lump, or cut into it' })],
-    { shown: any, enabled: free, heading: () => { const l = act.selected(); return (l.length > 1 ? plural(l.length, 'item') : { outline: 'Outline', tube: 'Tube', paint: 'Paint item' }[l[0].type]) + (free() ? '' : ' (locked)'); } });
+    { shown: any, enabled: free, heading: () => { const l = act.selected(); return (l.length > 1 ? plural(l.length, 'item') : { outline: 'Shape', tube: 'Line', paint: 'Paint item' }[l[0].type]) + (free() ? '' : ' (locked)'); } });
 
   // ---- material ----
   const mat = act.currentMaterial, editMat = (label, fn, x) => cmd.editMaterial(mat().id, label, fn, x);
@@ -61,7 +64,8 @@ export function buildInspector(app, act) {
     el('h3', { text: 'See-through' }),
     matSlider('clear', 'Clear', 'How much of what lies under it shows through. 0: solid'),
     matSlider('density', 'Density', 'How thickness closes it up. 0: equally clear at any thickness. Higher: thick parts turn solid, thin parts and runny paint stay clear', clear),
-    matSlider('ior', 'Refraction', 'Index of refraction: bends what is seen through it. 1: none, 1.33: water, 1.5: glass', { min: 1, max: 2.5, ...clear })],
+    matSlider('ior', 'Refraction', 'Index of refraction: bends what is seen through it. 1: none, 1.33: water, 1.5: glass', { min: 1, max: 2.5, ...clear }),
+    el('h3', { text: 'Texture', title: 'Pictures that repeat over the canvas, laid over the material' }), ...textureControls(app, act, mat)],
     { heading: () => { const n = act.materialUse(mat().id); return `Material: ${mat().name} (${n ? 'used by ' + n : 'unused'})`; } });
 
   // ---- light ----
@@ -97,15 +101,26 @@ export function buildInspector(app, act) {
     title: 'The most blobs one paint item keeps as separate, editable blobs. Past that, its oldest paint is baked into the item: it looks the same and still follows height, material and lighting, but can no longer be rewetted. More: more paint stays fully editable, and drawing gets slower' });
   blobs.el.classList.add('wide');
 
+  const lineEdge = edgeControls(D, k => S.ui.shape.edge[k], act.setEdge);
+  const newLineEdge = when({ el: el('div', {}, [el('h3', { text: 'Edge' }), ...lineEdge.map(c => c.el)]), refresh: () => lineEdge.forEach(c => c.refresh()) }, () => S.ui.tool === 'line' || S.ui.tool === 'outline');
+  // "For new": the selected item's edge is also what the next lines and shapes start with (ui.shape.edge). While it is on, the two stay the same.
+  const EDGE = ['kind', 'freq', 'amp', 'mirror', 'seed'], edgeOf = () => { const l = act.selected().filter(hasPaths); return l.length ? l[l.length - 1].edge : null; };
+  const forNew = () => { const e = edgeOf(), n = S.ui.shape.edge; return !!e && e.kind !== 'none' && EDGE.every(k => e[k] === n[k]); };
+  const setItemEdge = (p, x) => { const linked = forNew(), q = typeof p === 'function' ? p() : p; editMulti('Edge', i => { i.edge = { ...i.edge, ...q }; }, x, hasPaths); if (linked) act.setEdge(q); };
+  const edgeForNew = checkInput('For new', forNew, v => { const e = edgeOf(); if (v && e) act.setEdge({ ...e }); else act.setEdge({ kind: 'none' }); },
+    { title: 'What you draw next gets this edge too: new lines and shapes start with it, and changing it here changes both.\nOff: new ones are drawn clean. The cog in the line and outline tools has the same settings', enabled: () => { const e = edgeOf(); return !!e && e.kind !== 'none'; } });
   const sections = [
     itemSection, section('surface', 'Surface', itemSurface, { shown: any, enabled: free }),
-    section('tube', 'Tube', [field('Width', 'Tube width', i => i.width, (i, v) => { i.width = v; }, { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'Thickness of the tube, in pixels ([ and ])' }, isTube), segs('Caps', CAPS, () => multi(i => i.caps, isTube), v => editMulti('Tube caps', i => { i.caps = v; }, {}, isTube), { title: 'The ends of the tube' })], { shown: () => act.selected().some(isTube), enabled: free }),
+    section('tube', 'Line', [field('Width', 'Line width', i => i.width, (i, v) => { i.width = v; }, { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'Thickness of the line, in pixels ([ and ])' }, isTube), segs('Caps', CAPS, () => multi(i => i.caps, isTube), v => editMulti('Line caps', i => { i.caps = v; }, {}, isTube), { title: 'The ends of the line' })], { shown: () => act.selected().some(isTube), enabled: free }),
+    section('stroke', 'Stroke', strokeControls(app, act), { shown: () => act.selected().some(i => i.type === 'outline'), enabled: free }),
+    section('edge', 'Edge', [...edgeControls(D, k => multi(i => i.edge[k], k === 'mirror' ? isTube : hasPaths), setItemEdge, () => act.selected().some(isTube)), edgeForNew], { shown: () => act.selected().some(hasPaths), enabled: free }),
     section('paint', 'Paint', [paintCounts, ...dripControls(act, ['on', 'time', 'length', 'speed', 'angle', 'runny', 'trail', 'fingers']), paintButtons], { shown: () => act.selected().some(isPaint), enabled: free }),
     section('transform', 'Transform', transform, { shown: any, enabled: free }),
     lightSection,
     section('new', 'New shapes', [selectInput('Material', act.materialOptions, () => S.ui.shape.material, v => act.chooseMaterial(v), { title: 'The material new shapes get' }),
       colorInput('Colour', () => act.fillColor(), (v, x) => act.setFillColor(v, x), { title: 'The colour new shapes get. Click the swatch to choose one; without one they take the colour of the material' }),
-      when(buttonRow(button('Use the material\'s colour', 'New shapes take the colour of their material again', () => act.clearFillColor())), () => act.fillOwn()), ...surface(k => S.ui.shape.surface[k], (k, v) => act.setSurface(k, v))], { shown: nothing }),
+      when(buttonRow(button('Use the material\'s colour', 'New shapes take the colour of their material again', () => act.clearFillColor())), () => act.fillOwn()), ...surface(k => S.ui.shape.surface[k], (k, v) => act.setSurface(k, v)),
+      newLineEdge], { shown: nothing }),
     material,
     section('layer', 'Layer', [textInput('Name', () => layer().name, v => cmd.editLayer(layer().id, 'Rename layer', l => { l.name = v; }), { title: 'Name of the active layer' }), layerSlider('z', 'Lift', { min: 0, max: 200, hi: 400, title: 'Raises the whole layer on a straight wall, in pixels' }), layerSlider('fuse', 'Fuse', { min: 0, max: 120, title: 'Width of the fillet where the layer meets what is below it. 0: a crisp edge' })], { heading: () => 'Layer: ' + layer().name }),
     section('scene', 'Scene', [

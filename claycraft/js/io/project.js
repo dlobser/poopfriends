@@ -1,7 +1,7 @@
 // The .claycraft project file: one JSON file with the document, the paint particles and the pictures it uses.
 // Pure: no DOM. decodeAssets() is the only part that needs a browser.
 //   { format, doc, paint: { itemId: { n, f32, u8, baked? } }, assets }      f32, u8: core/particles.js packPaint, base64. baked: see baked.js
-import { FORMAT, normalizeDoc } from '../core/doc.js';
+import { FORMAT, normalizeDoc, usedAssets } from '../core/doc.js';
 import { packPaint, unpackPaint, removeParticle } from '../core/particles.js';
 import { paintEmpty, fieldEmpty, cloneField } from '../core/field.js';
 import { toBase64, fromBase64 } from './bytes.js';
@@ -10,7 +10,6 @@ import { pack, packNow, unpack, MAX_TILES } from './baked.js';
 export const FILE_FORMAT = 'claycraft-file/1';
 const MAX_FILE = 500e6, MAX_PARTICLES = 4e6, MAX_ITEMS = 20000;
 
-const usedAssets = doc => new Set([doc.canvas.bg.image, doc.reference.image].filter(Boolean));
 const paintIds = doc => { const s = new Set(); for (const l of doc.layers) for (const i of l.items) if (i.type === 'paint') s.add(i.id); return s; };
 
 /** What a project consists of, as plain data: paint only for items that exist, pictures only if used. A snapshot: work may go on
@@ -28,7 +27,9 @@ export async function packAll({ doc, paint, assets }, ms) {
   return { doc, paint: p, assets };
 }
 function toText({ doc, paint, assets }) {
-  const p = {}; let size = 0; const text = a => { const t = toBase64(a); size += t.length; if (size > MAX_FILE - 20e6) bad('There is too much paint for one project file. Split the work into two projects.'); return t; };
+  const p = {}; let size = 0; for (const id in assets) size += assets[id].dataURL.length;
+  if (size > MAX_FILE - 20e6) bad(`The pictures in this project are too big for one project file (${Math.round(size / 1e6)} MB, the limit is ${(MAX_FILE - 20e6) / 1e6}). Use smaller pictures for the textures, the background or the reference.`);
+  const pictures = size, text = a => { const t = toBase64(a); size += t.length; if (size > MAX_FILE - 20e6) bad(pictures > MAX_FILE / 4 ? 'The paint and the pictures together are too much for one project file. Use smaller pictures, or split the work into two projects.' : 'There is too much paint for one project file. Split the work into two projects.'); return t; };
   for (const id in paint) { const { n, f32, u8, baked } = paint[id]; p[id] = { n, f32: text(f32), u8: text(u8) }; if (baked) p[id].baked = { ...baked, data: text(baked.data) }; }
   return JSON.stringify({ format: FILE_FORMAT, doc, paint: p, assets });
 }

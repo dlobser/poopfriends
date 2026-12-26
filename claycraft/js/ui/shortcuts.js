@@ -7,7 +7,7 @@ export function bindShortcuts(app, act) {
   const penBack = () => !!(app.tools && typeof app.tools.back === 'function' && app.tools.back() && (app.requestRender(), true));   // while a pen path is being drawn, undo and delete take back its last point
   const remove = () => { if (!penBack()) cmd.deleteSelection(); };
   const copy = () => { const k = cmd.copy(); if (k) app.status(k === 'light' ? 'Light copied. Ctrl V pastes it' : 'Copied. Ctrl V pastes into the active layer'); return k; };
-  const ctrl = { z: () => { if (!penBack()) S.undo(); }, y: () => S.redo(), s: act.save, o: act.open, e: act.exportDialog, d: () => cmd.duplicate(), c: copy, v: () => { if (cmd.paste() === null && !cmd.canPaste()) app.status('Nothing copied yet'); }, x: () => { if (!S.ui.nodes.length && copy()) cmd.deleteSelection(); }, a: () => cmd.selectAll(), ']': () => cmd.arrange(1), '[': () => cmd.arrange(-1), 0: act.fit, 1: act.zoom100 };
+  const ctrl = { z: () => { if (!penBack()) S.undo(); }, y: () => S.redo(), s: act.save, o: act.open, e: act.exportDialog, d: act.duplicate, c: copy, v: () => { if (cmd.paste() === null && !cmd.canPaste()) app.status('Nothing copied yet'); }, x: () => { if (!S.ui.nodes.length && copy()) cmd.deleteSelection(); }, a: () => cmd.selectAll(), ']': () => cmd.arrange(1), '[': () => cmd.arrange(-1), 0: act.fit, 1: act.zoom100 };
   const plain = { delete: remove, backspace: remove, '[': () => act.size(-1), ']': () => act.size(1), f: act.fit, '+': () => act.zoom(1.25), '=': () => act.zoom(1.25), '-': () => act.zoom(1 / 1.25), '?': act.help };
   const shifted = { n: act.newPaint };
   for (const k in tools) plain[k] = () => act.tool(tools[k]);

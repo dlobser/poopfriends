@@ -477,7 +477,9 @@ const CONTAIN = new Set(['g', 'a', 'svg', 'switch']), round = v => Math.round(v 
 
 /** SVG text -> { name, items, materials, size: { w, h }, notes, stats: { shapes, skipped } }. items are bottom first. Throws an Error with a readable
  *  sentence when it is not an SVG, holds nothing that can be drawn, or is too large. stats.skipped counts what could not be used: malformed
- *  shapes, shapes without any extent, text and pictures (not things that are invisible in the SVG as well). */
+ *  shapes, shapes without any extent, text and pictures (not things that are invisible in the SVG as well). A shape with a fill and a stroke is one
+ *  outline item with item.stroke (stats.strokes), or two items where that would not look the same (stats.loose): open or dashed strokes, a
+ *  stretched pen, fills whose overlapping parts had to be joined. */
 export function parseSVG(text, opts = {}) {
   const canvas = opts.canvas || { w: 1280, h: 720 }, surface = { ...DEFAULT_SURFACE, ...(opts.surface || {}) }, maxMaterials = Math.max(1, Math.floor(opts.maxMaterials ?? 48) || 48), kind = MATERIAL_KINDS.includes(opts.kind) ? opts.kind : 'clay';
   text = typeof text === 'string' ? text : ''; if (text.charCodeAt(0) === 0x1f) throw new Error('This is a compressed SVG (svgz). Save it as a plain SVG first.'); if (text.length > MAX.chars) throw new Error('The SVG file is too large for clayCraft.');
@@ -488,7 +490,7 @@ export function parseSVG(text, opts = {}) {
   const ids = new Map(), sheet = { by: new Map(), count: 0 }; let drawn = 0;
   for (const todo = [root]; todo.length; ) { const el = todo.pop(); el.tag = tagOf(el); if (el.a.id && !ids.has(el.a.id)) ids.set(el.a.id, el); if (el.tag === 'style' && !/less|scss/.test(el.a.type || '')) readCSS(el.text, sheet); if (KIND[el.tag]) drawn++; for (let i = el.kids.length - 1; i >= 0; i--) todo.push(el.kids[i]); }
   const href = a => { const h = a.href || a['xlink:href'] || Object.entries(a).find(([k]) => k.endsWith(':href'))?.[1] || ''; return h.trim()[0] === '#' ? h.trim().slice(1) : ''; };
-  const saw = { gradient: false, pattern: false, clip: false, alpha: false, dash: false, filter: false, text: 0, image: 0, overlap: 0 };
+  const saw = { gradient: false, pattern: false, clip: false, alpha: false, dash: false, filter: false, text: 0, image: 0, overlap: 0, tied: 0, loose: 0 };
 
   /** All declarations for an element, weakest first: attributes, style sheets by weight, the style attribute, then whatever is !important. */
   function cascade(el) {
@@ -545,7 +547,7 @@ export function parseSVG(text, opts = {}) {
       let g = geo.get(el); if (!g || g.vp !== vp) geo.set(el, g = { vp, ...(shapeOf(tag, el.a, vp) || { subs: [], bad: true }) }); if (!g.subs.length) { skipped++; return; }     // several uses share one reading
       if (stroke && s.dash) saw.dash = true; const both = (fill ? 1 : 0) + (stroke ? 1 : 0); items += both; for (const q of g.subs) nodes += (q.s.length / 7 + 1) * both;
       if (items > MAX.items) throw tooMany(Math.max(drawn, items)); if (nodes > MAX.nodes * 1.5) throw tooMany('over ' + MAX.nodes, 'points');
-      shapes.push({ subs: g.subs, m, fill, stroke, width: s.width, fixed: own.fixed, cap: s.cap, rule: s.rule, under: s.under, name: mineName || name || shape }); return;
+      shapes.push({ subs: g.subs, m, fill, stroke, width: s.width, fixed: own.fixed, dash: s.dash, cap: s.cap, rule: s.rule, under: s.under, name: mineName || name || shape }); return;
     }
     if (mineName && el !== root) name = mineName;
     if (tag === 'use') {
@@ -574,27 +576,37 @@ export function parseSVG(text, opts = {}) {
   const pad = Math.min(canvas.w, canvas.h) * 0.04, k = opts.fit === 'actual' ? 1 : Math.min((canvas.w - 2 * pad) / view.w, (canvas.h - 2 * pad) / view.h), place = [k, 0, 0, k, canvas.w / 2 - (view.x + view.w / 2) * k, canvas.h / 2 - (view.y + view.h / 2) * k], cssPx = k * (box && given.w ? box.w / given.w : box && given.h ? box.h / given.h : 1);
 
   const out = [], colours = new Map(), work = { left: 6e7 }; let done = 0, count = 0;
-  /** type 'outline' or 'tube' from canvas-space paths. The origin is the centre of the shape, as for one drawn by hand. */
-  function emit(type, paths, colour, name, weight, thick, over) {
+  // No taller than it is thick, or thin lines and specks would stand up like walls.
+  const tall = thick => Math.min(surface.height, Math.max(1, Math.round(thick * 10) / 10)), use = (colour, weight) => colours.set(colour, (colours.get(colour) || 0) + weight);
+  /** type 'outline' or 'tube' from canvas-space paths. The origin is the centre of the shape, as for one drawn by hand. line: the stroke tied to an outline, { colour, weight, width, below }, or null. */
+  function emit(type, paths, colour, name, weight, thick, over, line = null) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of paths) { const b = pathBounds(p); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); count += p.nodes.length; } if (count > MAX.nodes) throw tooMany('over ' + MAX.nodes, 'points');
     const cx = Math.round((x0 + x1) * 5) / 10, cy = Math.round((y0 + y1) * 5) / 10; if (type === 'outline') thick = Math.min(thick, (x1 - x0) / 2, (y1 - y0) / 2);
-    colours.set(colour, (colours.get(colour) || 0) + weight);
-    // No taller than it is thick, or thin lines and specks would stand up like walls.
-    out.push(newItem(type, { name, material: '', color: colour, op: 'over', x: cx, y: cy, ...over, surface: { ...surface, height: Math.min(surface.height, Math.max(1, Math.round(thick * 10) / 10)) }, paths: paths.map(p => ({ closed: p.closed, nodes: p.nodes.map(n => ({ x: round(n.x - cx), y: round(n.y - cy), ix: round(n.ix), iy: round(n.iy), ox: round(n.ox), oy: round(n.oy), c: n.c, w: 1 })) })) }));
+    if (line && line.below) use(line.colour, line.weight); use(colour, weight); if (line && !line.below) use(line.colour, line.weight);
+    if (line) over = { ...over, stroke: { width: line.width, material: '', color: line.colour, height: tall(line.width), below: line.below } };
+    out.push(newItem(type, { name, material: '', color: colour, op: 'over', x: cx, y: cy, ...over, surface: { ...surface, height: tall(thick) }, paths: paths.map(p => ({ closed: p.closed, nodes: p.nodes.map(n => ({ x: round(n.x - cx), y: round(n.y - cy), ix: round(n.ix), iy: round(n.iy), ox: round(n.ox), oy: round(n.oy), c: n.c, w: 1 })) })) }));
   }
+  const lengthOf = paths => { let long = 0; for (const p of paths) { const S = rawSamples(p, 1); for (let i = 1; i < S.length; i++) long += Math.hypot(S[i].x - S[i - 1].x, S[i].y - S[i - 1].y); } return long; };
+  /** Does the matrix keep the width of a line the same in every direction? */
+  const evenly = m => { const p = m[0] ** 2 + m[1] ** 2, q = m[2] ** 2 + m[3] ** 2, big = Math.max(p, q); return Math.abs(p - q) <= 2e-3 * big && Math.abs(m[0] * m[2] + m[1] * m[3]) <= 1e-3 * big; };
+  const shut = (q, m) => { if (q.closed) return true; const n = q.s.length; if (!n) return false; const a = applyM(m, q.x, q.y), b = applyM(m, q.s[n - 2], q.s[n - 1]); return Math.hypot(a[0] - b[0], a[1] - b[1]) < JOIN; };
   for (const h of shapes) {
-    const m = mul(place, h.m), parts = [];
+    const m = mul(place, h.m), parts = [], width = h.stroke ? clamp(h.width * (h.fixed ? cssPx : Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))), 0, 600) : 0; let tied = false;
+    // Fill and stroke are one shape with a stroke of its own when that covers the same: the stroke follows every edge of the fill, all the way round, at one width.
+    const may = h.fill && width > 0 && !h.dash && (h.fixed || evenly(m)) && h.subs.every(q => shut(q, m));
     if (h.fill) parts.push(() => {
-      let paths = h.subs.map(q => toPath(q, m, true)).filter(p => p && hasArea(p)); if (!paths.length) return false;
-      if (h.rule === 'nonzero') { const r = nonzero(paths, work); if (r.state === 'failed') saw.overlap++; if (r.paths.length) paths = r.paths; }
-      const { area, rim } = measure(paths); emit('outline', paths, h.fill, h.name, area, Math.max(1, 2 * area / (rim || 1)), {}); return true;      // 2 area / rim: the radius of a disc, the width of a strip however it lies
+      const all = h.subs.map(q => toPath(q, m, true)).filter(Boolean); let paths = all.filter(hasArea), same = paths.length === all.filter(p => p.nodes.length > 1).length; if (!paths.length) return false;
+      if (h.rule === 'nonzero') { const r = nonzero(paths, work); if (r.state === 'failed') saw.overlap++; if (r.state === 'repaired') same = false; if (r.paths.length) paths = r.paths; }     // repaired: the fill lost edges that the stroke still draws
+      tied = !!may && same;
+      const { area, rim } = measure(paths); emit('outline', paths, h.fill, h.name, area, Math.max(1, 2 * area / (rim || 1)), {}, tied ? { colour: h.stroke, weight: lengthOf(paths) * width, width: Math.max(0.5, width), below: !!h.under } : null); return true;      // 2 area / rim: the radius of a disc, the width of a strip however it lies
     });
     if (h.stroke) parts.push(() => {
-      const width = clamp(h.width * (h.fixed ? cssPx : Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))), 0, 600); if (!(width > 0)) return false;
-      const paths = h.subs.map(q => toPath(q, m, q.closed)).filter(p => p && p.nodes.length > 1); if (!paths.length) return false; let long = 0; for (const p of paths) { const S = rawSamples(p, 1); for (let i = 1; i < S.length; i++) long += Math.hypot(S[i].x - S[i - 1].x, S[i].y - S[i - 1].y); }
-      emit('tube', paths, h.stroke, h.fill ? h.name + ' stroke' : h.name, long * width, width, { width: Math.max(0.5, width), caps: h.cap === 'round' ? 'round' : 'flat' }); return true;
+      if (tied || !(width > 0)) return false;
+      const paths = h.subs.map(q => toPath(q, m, q.closed)).filter(p => p && p.nodes.length > 1); if (!paths.length) return false;
+      emit('tube', paths, h.stroke, h.fill ? h.name + ' stroke' : h.name, lengthOf(paths) * width, width, { width: Math.max(0.5, width), caps: h.cap === 'round' ? 'round' : 'flat' }); return true;
     });
-    if (h.under) parts.reverse(); let ok = false; for (const f of parts) if (f()) ok = true; if (ok) done++; else skipped++;
+    const before = out.length; for (const f of parts) f(); const made = out.length - before; if (tied) saw.tied++; if (made > 1) { saw.loose++; if (h.under) out.push(out.splice(before, 1)[0]); }     // the fill is always made first: it decides whether the stroke is tied to it
+    if (made) done++; else skipped++;
   }
 
   const lost = [];
@@ -606,7 +618,7 @@ export function parseSVG(text, opts = {}) {
   const many = colours.size > maxMaterials, groups = many ? cluster(colours, maxMaterials) : [...colours.keys()].map(hex => ({ hex, of: [hex] }));
   const names = groups.map(g => colourName(g.hex)), taken = new Set((opts.materials || []).map(m => m && m.name)), uses = new Map(); for (const n of names) uses.set(n, (uses.get(n) || 0) + 1);
   const materials = groups.map((g, i) => newMaterial(uses.get(names[i]) > 1 || taken.has(names[i]) ? `${names[i]} ${g.hex}` : names[i], g.hex, kind)), byColour = new Map(); groups.forEach((g, i) => { for (const hex of g.of) byColour.set(hex, materials[i]); });
-  for (const it of out) { const mat = byColour.get(it.color); it.material = mat.id; if (it.color === mat.color) it.color = null; }     // a colour that differs from its material's stays on the shape itself
+  for (const it of out) { const mat = byColour.get(it.color); it.material = mat.id; if (it.color === mat.color) it.color = null; if (it.stroke) { const s = byColour.get(it.stroke.color); it.stroke.material = s.id; if (it.stroke.color === s.color) it.stroke.color = null; } }     // a colour that differs from its material's stays on the shape itself
 
   const notes = [];
   if (many) notes.push(`${colours.size} colours share ${maxMaterials} materials, and each shape keeps its exact colour as its own.`);
@@ -617,6 +629,7 @@ export function parseSVG(text, opts = {}) {
   if (saw.alpha) notes.push('Transparency is not supported, so see-through colours became solid.');
   if (saw.dash) notes.push('Dashed lines became solid.');
   if (saw.filter) notes.push('Filter effects such as blurs and shadows were ignored.');
+  if (saw.loose) notes.push(plural(saw.loose, 'One stroke became a line of its own, because it does not follow its shape exactly.', '# strokes became lines of their own, because they do not follow their shapes exactly.'));
   const title = root.kids.find(e => e.tag === 'title');
-  return { name: title ? title.text.replace(/\s+/g, ' ').trim().slice(0, 100) : '', items: out, materials, size: { w: given.w || (given.h && box ? given.h * box.w / box.h : view.w), h: given.h || (given.w && box ? given.w * box.h / box.w : view.h) }, notes: notes.slice(0, 4), stats: { shapes: done, skipped } };
+  return { name: title ? title.text.replace(/\s+/g, ' ').trim().slice(0, 100) : '', items: out, materials, size: { w: given.w || (given.h && box ? given.h * box.w / box.h : view.w), h: given.h || (given.w && box ? given.w * box.h / box.w : view.h) }, notes: notes.slice(0, 4), stats: { shapes: done, skipped, strokes: saw.tied, loose: saw.loose } };
 }

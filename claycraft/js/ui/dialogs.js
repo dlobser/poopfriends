@@ -1,12 +1,12 @@
 // Help, the export dialog and yes / no questions, all as <dialog>.
-import { el, plural } from './util.js';
+import { el, plural, closePopup } from './util.js';
 import { slider, checkInput, selectInput } from './controls.js';
 
 function dialog(title, cls, body, foot) {
   const d = el('dialog', { class: 'dlg ' + cls, 'aria-label': title }, [
     el('div', { class: 'dlg-head' }, [el('h2', { text: title }), el('button', { text: 'Close', title: 'Close (Escape)', onclick: () => d.close() })]), body, foot]);
   d.addEventListener('keydown', e => e.stopPropagation());        // the canvas tools must not see these keys
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { closePopup(); d.remove(); });
   document.body.append(d); d.showModal();
   return d;
 }
@@ -21,15 +21,17 @@ export function confirmDialog(title, text, yes) {
 }
 
 const HELP = [
-  ['Tools', [['V', 'Select'], ['A', 'Edit points'], ['O', 'Outline'], ['L', 'Line (tube)'], ['B', 'Paint'], ['I', 'Lights'], ['H', 'Pan'], ['[  ]', 'Brush size, or tube width']]],
-  ['Edit', [['Ctrl Z', 'Undo'], ['Ctrl Shift Z, Ctrl Y', 'Redo'], ['Ctrl D', 'Duplicate the selected items or light'], ['Ctrl C, Ctrl V, Ctrl X', 'Copy, paste and cut the selected items or light'], ['Ctrl A', 'Select everything in the active layer'], ['Delete, Backspace', 'Delete the selected points, items or light'], ['Ctrl ]', 'Bring forward'], ['Ctrl [', 'Send back'], ['Arrow keys', 'Move the selection by 1 pixel; with Shift by 10']]],
+  ['Tools', [['V', 'Select'], ['A', 'Edit points'], ['O', 'Outline'], ['L', 'Line'], ['B', 'Paint'], ['I', 'Lights'], ['H', 'Pan'], ['[  ]', 'Brush size, or line width']]],
+  ['Edit', [['Ctrl Z', 'Undo'], ['Ctrl Shift Z, Ctrl Y', 'Redo'], ['Ctrl D', 'Duplicate the selected items or light in place: drag the copy away'], ['Ctrl C, Ctrl V, Ctrl X', 'Copy, paste and cut the selected items or light'], ['Ctrl A', 'Select everything in the active layer'], ['Delete, Backspace', 'Delete the selected points, items or light'], ['Ctrl ]', 'Bring forward'], ['Ctrl [', 'Send back'], ['Arrow keys', 'Move the selection by 1 pixel; with Shift by 10']]],
   ['File', [['Ctrl S', 'Save'], ['Ctrl O', 'Open'], ['Ctrl E', 'Export'], ['File, Import SVG...', 'Bring an SVG drawing in as shapes: each colour becomes its own material'], ['Drop an SVG on the window', 'The same']]],
   ['View', [['F, Ctrl 0', 'Fit the canvas'], ['Ctrl 1', 'Actual size'], ['+  -', 'Zoom in and out'], ['1 to 6', 'Lit, Colour, Normal, Height, Material, Distance'], ['Tab', 'Hide or show the side panels'], ['Space, middle button', 'Hold and drag to pan'], ['Wheel', 'Zoom at the pointer'], ['?', 'This list']]],
   ['Select tool', [['Click', 'Select; Shift adds or removes'], ['Drag', 'Move an item, or select with a rectangle'], ['Alt drag', 'Move a copy'], ['Handles', 'Scale, stretch and rotate; Shift turns in steps of 15 degrees'], ['Double-click', 'Edit the points of the item']]],
   ['Edit points', [['Click a curve', 'Add a point'], ['Drag a curve', 'Bend it'], ['Double-click a point', 'Switch between corner and smooth'], ['Alt drag a point', 'Pull out new handles'], ['Alt drag a handle', 'Move it without the other one']]],
   ['Outline and line', [['Shift', 'Square, circle, or steps of 45 degrees'], ['Alt', 'Draw from the centre'], ['Pen', 'Click for corners, drag for curves'], ['Enter, double-click', 'Finish the pen path'], ['Ctrl Z, Delete', 'Take back the last pen point'], ['Escape', 'Cancel what is in progress, else clear the selection']]],
-  ['Colour and material', [['Colour swatch (top bar)', 'Colour of the selected items, or of new shapes when nothing is selected'], ['Click a material', 'Apply it to the selected items; new shapes use it too'], ['Reset', 'Go back to the colour of the material'], ['Material section', 'Edit the material itself: finish and base colour, for every item that uses it'], ['See-through', 'Clear, how thickness closes it up, and refraction. Start from the kind Glass, or raise Clear on any material']]],
-  ['Paint tool', [['Shift N, New paint', 'Start a new paint item in this layer; the next strokes go into it'], ['Click a paint item in the Layers list', 'The next strokes go into that one'], ['Scatter...', 'Spread, grain, and how far the colour wanders'], ['Pen...', 'How much the pressure of a pen changes size and flow']]],
+  ['Shapes and lines', [['Stroke section', 'A line of clay along the outline of a shape. It follows the points; Separate makes it a line of its own'], ['Edge section', 'Waves or noise along the edge, with frequency and size. New lines: Edge... in the options bar'], ['Type: Shape, Line', 'Fill the inside of a line, or turn a shape into a line along its outline. The points stay'], ['Trace line edge', 'Turn a line into a shape that looks the same, with points along its edge']]],
+  ['Colour picker', [['Click a swatch', 'Open it: square, hue, hex and palette'], ['+', 'Add the colour to the palette, which is kept with the document'], ['Click a palette colour', 'Use it; drag to move it, right-click or Alt-click to remove it'], ['Arrow keys', 'Nudge the square or the hue; with Shift by ten']]],
+  ['Colour and material', [['Colour swatch (top bar)', 'Colour of the selected items, or of new shapes when nothing is selected'], ['Click a material', 'Apply it to the selected items; new shapes use it too'], ['Reset', 'Go back to the colour of the material'], ['Material section', 'Edit the material itself: finish and base colour, for every item that uses it'], ['See-through', 'Clear, how thickness closes it up, and refraction. Start from the kind Glass, or raise Clear on any material'], ['Texture', 'Tiling pictures for colour, normals and height: click a slot or drop a picture on it']]],
+  ['Paint tool', [['Shift N, New paint', 'Start a new paint item in this layer; the next strokes go into it'], ['Click a paint item in the Layers list', 'The next strokes go into that one'], ['Cog button', 'Brush settings: how dense, scattered and uneven paint and splatter are, and how colour varies along a stroke and from stroke to stroke'], ['Pen...', 'How much the pressure of a pen changes size and flow']]],
   ['Lights tool', [['Drag', 'Move a light'], ['Drag a sun', 'Turn it: a sun shines from its handle toward the canvas centre'], ['Shift drag a sun', 'Turn it at the same distance from the centre'], ['Alt drag, wheel', 'Raise or lower the selected light. Below zero it is behind the clay and shines through where it is thin (Subsurface)'], ['Drag the target of a spot', 'Aim it'], ['Click a light in the Lights list', 'Show its handles in every tool'], ['Light section', 'The exact numbers: angles of a sun, cone of a spot, reach, softness of shadows, size of highlights']]],
   ['In the panels', [['Click', 'Select a row; Ctrl adds or removes, Shift selects a range'], ['Double-click a name', 'Rename'], ['Drag a row', 'Reorder items and layers'], ['Double-click a label', 'Reset that setting to its default'], ['Up, Down in a number', 'Change by one step; with Shift by ten']]],
 ];

@@ -7,6 +7,7 @@
 // piece of glass costs them nothing. Without clear clay there are none, and every pass is the one from before this existed.
 import * as SH from './shaders.js';
 import { rgb } from './gl.js';
+import { createPictures, describe } from './textures.js';
 
 const { MAXL, BATCH, TILE, LOOK } = SH;
 const join = (a, b) => !a ? b && b.slice() : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
@@ -18,9 +19,11 @@ const linRGB = (hex, k) => rgb(hex).map(c => lin(c) * k);
 /** Things all stages share: 1x1 textures and the detail tile. */
 export function createShared(G) {
   const { gl } = G, one = (v) => { const t = G.texture(1, 1, 'rgba8'); G.clear([t], v); return t; };
-  const black = one([0, 0, 0, 0]), white = one([1, 1, 1, 1]), tiles = new Map(), pics = new Map();
+  const black = one([0, 0, 0, 0]), white = one([1, 1, 1, 1]), tiles = new Map(), pics = new Map(), tiling = createPictures(G);
   return {
     black, white,
+    /** the tiling pictures of the materials */
+    tiling,
     /** the detail tile with q texels per document px */
     tile(q) { let t = tiles.get(q); if (!t) { t = G.texture(TILE * q, TILE * q, 'rgba16f', { mips: true, repeat: true }); G.pass(G.program('tile', SH.TILE_FS), [t], { uT: TILE * q }); G.mipmap(t); tiles.set(q, t); } return t; },
     /** a picture from store.assets as a texture */
@@ -49,12 +52,12 @@ export class Stage {
     this.bw = Math.max(1, Math.round(w / S / 4)); this.bh = Math.max(1, Math.round(h / S / 4)); this.B = G.texture(this.bw, this.bh, 'rgba16f', { mips: true });
     this.C = T(lit, { mips: use === 'view' }); this.Bk = T(lit, { mips: use === 'view' });
     if (use === 'under') { G.drop(this.C); G.drop(this.Bk); this.C = T('rgba16f'); this.Bk = T('rg16f'); }   // clay and background in one; how much light arrives there, and how much of it is clay
-    this.under = []; this.clear = this.buried = false; this.E = this.T = this.R = this.K = this.Va = null; this.done = null; this.palA = null;
+    this.under = []; this.clear = this.buried = false; this.E = this.T = this.R = this.K = this.Va = null; this.done = null; this.palA = this.palT = this.txp = this.Bp = null;   // Bp: how the materials' pictures tilt the surface, txp: what the shaders must know about them (only while there are any)
     this.pal = G.texture(256, 5, 'rgba32f', { nearest: true });
     this.all = [0, 0, w, h]; this.dirty = { build: this.all, detail: this.all, ao: this.all, shadow: this.all, light: this.all, dist: true, mode: '' };
     this.prev = new Map(); this.order = []; this.sig = {}; this.mipsStale = true; this.jobs = []; this.base = null;   // a stage of the whole canvas: gives far shadows and bounced light
   }
-  free(keep = []) { for (const t of [...this.F, this.M, this.H, this.A, this.Mt, this.N, this.Ao, ...this.V, this.bg, this.B, this.top, this.U, this.C, this.Bk, this.pal, this.D, this.T, this.R, this.K, this.Va]) if (!keep.includes(t)) this.G.drop(t); for (const u of this.under) u.free(); }
+  free(keep = []) { for (const t of [...this.F, this.M, this.H, this.A, this.Mt, this.N, this.Ao, ...this.V, this.bg, this.B, this.top, this.U, this.C, this.Bk, this.pal, this.D, this.T, this.R, this.K, this.Va, this.txp, this.Bp]) if (!keep.includes(t)) this.G.drop(t); for (const u of this.under) u.free(); }
   defs() { return '#define CLEAR\n' + (this.buried ? '#define BURIED\n' : '') + (this.G.full ? '#define WHOLE\n' : ''); }
   /** Get ready for see-through clay, or go back. */
   setClear(on, buried = false) {
@@ -129,6 +132,18 @@ export class Stage {
     gl.bindTexture(gl.TEXTURE_2D, this.pal.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 5, gl.RGBA, gl.FLOAT, a); return ch;
   }
 
+  /** The same for the pictures of the materials (set: see textures.js; null = there are none). */
+  textures(doc, slots, used, set) {
+    const { G } = this, { gl } = G, old = this.palT; if (!set && !old) return 0; const a = new Float32Array(256 * 12); let ch = 0;
+    for (const { index: i, material, level } of slots.values()) {
+      const m = doc.materials.find(x => x.id === material) || doc.materials[0]; describe(m.texture, set, a, i, 256); if (used && !used.has(i)) continue;
+      const was = (r, c) => old ? old[(r * 256 + i) * 4 + c] : r || c > 1 ? 0 : -1; let d = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) if (a[(r * 256 + i) * 4 + c] !== was(r, c)) d = 1; if (d) ch |= m.clear > 0 && level && (a[i * 4] >= 0 || was(0, 0) >= 0) ? 9 : 1;
+    }
+    if (!set) { G.drop(this.txp); G.drop(this.Bp); this.txp = this.Bp = this.palT = null; return ch; }
+    if (!this.txp) { this.txp = G.texture(256, 3, 'rgba32f', { nearest: true }); this.Bp = G.texture(this.w, this.h, 'rg16f', { nearest: true }); }
+    this.palT = a; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.txp.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 3, gl.RGBA, gl.FLOAT, a); return ch;
+  }
+
   /** Bring the stage up to date. opts: lit, dist, detail, ground, background (default true), assets, step (do one job only and return true; call again until this.jobs stays empty; for a new stage). Returns true if any visible buffer changed. us: for a stage under another one, the stages under this one. */
   update(doc, plan, slots, opts, us = null) {
     const { G, S, w, h, shared, dirty: D, sig } = this, dim = [w, h], P = (n, f) => G.program(n, f); this.jobs.length = 0; let changed = false;
@@ -141,10 +156,11 @@ export class Stage {
     }
     const V = (n, f, more) => { let t = '', d = ''; if (more) { t += 'More'; d += '#define MORE\n'; } if (CL) { t += 'C'; d += '#define CLEAR\n'; } if (isUnder) { t += 'U'; d += '#define UNDER\n'; } return P(n + t, d + f); };
     const r = doc.render, W = doc.canvas.w, HH = doc.canvas.h, depth = r.depth;
-    if (was('mats', doc.materials) | was('slots', slots.rev)) {
-      if (!CL && !isUnder) { this.palette(doc, slots.map); this.mark('detail', this.all); }
+    const pics = shared.tiling.get(doc.materials, opts.assets);
+    if (was('mats', doc.materials) | was('slots', slots.rev) | was('pics', pics && pics.rev)) {
+      if (!CL && !isUnder) { this.palette(doc, slots.map); this.textures(doc, slots.map, null, pics); this.mark('detail', this.all); }
       else { // with several stages it pays to look at what the edit means for each
-        const c = this.palette(doc, slots.map, new Set(plan.layers.flatMap(L => L.items.map(e => e.slot)))); if (c & 1) this.mark('detail', this.all);
+        const used = new Set(plan.layers.flatMap(L => L.items.map(e => e.slot))), c = this.palette(doc, slots.map, used) | this.textures(doc, slots.map, used, pics); if (c & 1) this.mark('detail', this.all);
         if (CL && c & 14) { this.mark('glass', this.all); if (c & 10) { this.mark('ao', this.all); this.mark('shadow', this.all); if (plan.buried) this.mark('build', this.all); } }
       }
     }
@@ -156,9 +172,9 @@ export class Stage {
     let reach = 40; for (const l of front) if (l.shadows) { const sun = l.type === 'sun', D2 = sun ? Math.hypot(l.x - W / 2, l.y - HH / 2) : Math.hypot(Math.max(l.x, W - l.x), Math.max(l.y, HH - l.y)); const sl = Math.max(.02, (l.z - (sun ? 0 : top * depth)) / Math.max(1, D2)); reach = Math.max(reach, Math.min(1600, top * depth / sl * 1.15 + 12 + l.size * .2)); }
     if (D.build) { const q = D.build; this.build(plan, q); D.build = null; this.mark('detail', q); this.mark('ao', this.grow(q, LOOK.AO_REACH * 1.5)); this.mark('shadow', this.grow(q, reach)); D.dist = true; if (CL) this.mark('glass', q); this.moved = join(this.moved, q); job('build'); if (opts.step) return true; }
     if (D.detail) {
-      const q = this.grow(D.detail, 0), tq = S > 1.2 ? 2 : 1;
-      G.pass(P('detail', SH.DETAIL), [this.H, this.A, this.Mt], { uS0: this.F[0], uS1: this.F[1], uS2: this.F[2], uPal: this.pal, uTile: shared.tile(tq), uS: S, uTq: tq, uOn: opts.detail === false ? 0 : 1, uOrg: this.org }, { rect: q });
-      G.pass(P('normal', SH.NORMAL), [this.N], { uH: this.H, uS: S, uDepth: depth }, { rect: this.grow(q, 1 / S) }); this.mark('light', this.grow(q, 2)); if (CL) this.mark('glass', this.grow(q, 2)); D.dist = true; D.detail = null; job('detail'); if (opts.step) return true;
+      const q = this.grow(D.detail, 0), tq = S > 1.2 ? 2 : 1, X = !!pics, TX = (n, f) => X ? P(n + 'X', '#define TEX\n' + f) : P(n, f);
+      G.pass(TX('detail', SH.DETAIL), [this.H, this.A, this.Mt, ...(X ? [this.Bp] : [])], { ...(X ? pics.samplers : null), uTxp: this.txp, uS0: this.F[0], uS1: this.F[1], uS2: this.F[2], uPal: this.pal, uTile: shared.tile(tq), uS: S, uTq: tq, uOn: opts.detail === false ? 0 : 1, uOrg: this.org }, { rect: q });
+      G.pass(TX('normal', SH.NORMAL), [this.N], { uBp: this.Bp, uH: this.H, uS: S, uDepth: depth }, { rect: this.grow(q, 1 / S) }); this.mark('light', this.grow(q, 2)); if (CL) this.mark('glass', this.grow(q, 2)); D.dist = true; D.detail = null; job('detail'); if (opts.step) return true;
     }
     if (opts.dist && D.dist) { this.distances(); D.dist = false; job('distance'); }
     if (opts.lit === false) return changed;

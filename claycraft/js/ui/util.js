@@ -54,13 +54,16 @@ export const popupOpen = () => !!open;
 export function togglePopup(anchor, content, cls = '', onclose) {
   if (open && open.anchor === anchor) { closePopup(); return; }
   closePopup();
-  const box = el('div', { class: 'popup ' + cls }, content), r = anchor.getBoundingClientRect();
-  document.body.append(box);
-  const b = box.getBoundingClientRect();
+  const box = el('div', { class: 'popup ' + cls }, content);
+  (anchor.closest('dialog') || document.body).append(box);         // a modal dialog covers everything outside it
+  anchor.classList.add('on'); anchor.setAttribute('aria-expanded', 'true');
+  open = { anchor, box, onclose }; placePopup();
+}
+/** Put the open popup under its button, or above it, inside the window. Call it again when its size changed. */
+export function placePopup() {
+  if (!open) return; const { anchor, box } = open, r = anchor.getBoundingClientRect(), b = box.getBoundingClientRect();
   box.style.left = clamp(r.left, 4, Math.max(4, innerWidth - b.width - 4)) + 'px';
   box.style.top = (r.bottom + 2 + b.height > innerHeight ? Math.max(4, r.top - b.height - 2) : r.bottom + 2) + 'px';
-  anchor.classList.add('on'); anchor.setAttribute('aria-expanded', 'true');
-  open = { anchor, box, onclose };
 }
 /** items: [{ label, key, title, run, disabled } | null (separator)] */
 export function toggleMenu(anchor, items) {

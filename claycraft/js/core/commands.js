@@ -1,6 +1,6 @@
 // Every edit that more than one module needs (buttons, menus, shortcuts and tools all call these).
 // Each is one undo step. `createCommands(app)` is called by main.js; use them as app.cmd.name(...).
-import { newItem, newLayer, newMaterial, newLight, findItem, findLayer, uid, toCanvas, toLocal, MATERIAL_PRESETS } from './doc.js';
+import { newItem, newLayer, newMaterial, newLight, findItem, findLayer, uid, toCanvas, toLocal, MATERIAL_PRESETS, DEFAULT_STROKE, DEFAULT_TEXTURE, PALETTE_MAX } from './doc.js';
 import { newPaintSet, clonePaint } from './particles.js';
 import { flipField, paintEmpty } from './field.js';
 
@@ -10,7 +10,7 @@ export function createCommands(app) {
   const editable = f => f && !f.item.locked && !f.layer.locked;
   const paintIds = ids => itemsOf(ids).filter(f => f.item.type === 'paint').map(f => f.item.id);
   let clip = null;   // what Ctrl C took: { kind: 'items', items, paint } | { kind: 'light', light }, and n = how often it was pasted
-  /** A copy of a light, beside it (a copy exactly on top could not be told from the first), selected. One undo step. */
+  /** A copy of a light, moved by (dx, dy), selected. One undo step. */
   const putLight = (src, label, dx, dy) => {
     if (S.doc.lights.length >= 12) { if (app.status) app.status('A picture can have 12 lights at most.', 'warn'); return null; }
     const l = { ...structuredClone(src), id: uid('L'), name: src.name + ' copy' }; l.x += dx; l.y += dy; l.tx += dx; l.ty += dy;
@@ -82,17 +82,20 @@ export function createCommands(app) {
       S.update('Delete points', d => { const f = findItem(d, id); f.item.paths = f.item.paths.map((path, pi) => kill.has(pi) ? drop(path, kill.get(pi)) : path).filter(path => path.nodes.length >= min); if (!f.item.paths.length) { f.layer.items.splice(f.index, 1); gone = true; } });
       if (!gone) S.selectNodes([]);
     },
-    duplicateSelection(dx = 16, dy = 16) {
+    /** Copies of the selected items, each right above its original and exactly on top of it (the copies are selected, so the
+     *  next drag moves them away), with the Select tool chosen so that it can be dragged at once. */
+    duplicateSelection(dx = 0, dy = 0) {
       const src = itemsOf(S.ui.selection); if (!src.length) return [];
       const made = [], pairs = [];
       for (const f of src) { const c = structuredClone(f.item); c.id = uid('s'); c.name = f.item.name + ' copy'; c.x += dx; c.y += dy; made.push({ c, layer: f.layer.id, after: f.item.id }); if (f.item.type === 'paint' && S.paint.has(f.item.id)) pairs.push([c.id, f.item.id]); }
       for (const [to, from] of pairs) S.paint.set(to, clonePaint(S.paint.get(from)));
       S.update('Duplicate', d => { for (const m of made) { const l = findLayer(d, m.layer), i = l.items.findIndex(x => x.id === m.after); l.items.splice(i + 1, 0, m.c); } }, { select: made.map(m => m.c.id) });
+      if (S.ui.tool !== 'select') S.setUI({ tool: 'select' });
       return made.map(m => m.c.id);
     },
-    /** Ctrl D: the selected items, or else the selected light. */
+    /** Ctrl D: the selected items, or else the selected light. The copy lies exactly on the original and is selected. */
     duplicate() { return S.ui.selection.length ? cmd.duplicateSelection() : cmd.duplicateLight(); },
-    duplicateLight(id = S.ui.light, dx = 24, dy = 24) { const l = S.doc.lights.find(x => x.id === id); return l ? putLight(l, 'Duplicate light', dx, dy) : null; },
+    duplicateLight(id = S.ui.light, dx = 0, dy = 0) { const l = S.doc.lights.find(x => x.id === id); return l ? putLight(l, 'Duplicate light', dx, dy) : null; },
     /** Copy the selected items (with their paint), or else the selected light, to paste later. Returns 'items' | 'light' | null. */
     copy() {
       const src = itemsOf(S.ui.selection), order = f => S.doc.layers.indexOf(f.layer) * 1e6 + f.index;
@@ -133,7 +136,31 @@ export function createCommands(app) {
     /** Turn tubes into plain outlines that follow the tube's edge, so the edge itself can be edited. */
     tubeToOutline(ids = S.ui.selection) {
       const tubes = itemsOf(ids).filter(f => f.item.type === 'tube' && editable(f)).map(f => f.item.id); if (!tubes.length) return;
-      S.update('Convert to outline', d => { for (const id of tubes) { const it = findItem(d, id).item; const paths = []; for (const p of it.paths) paths.push(...app.geom.tubeToOutline(p, it.width, it.caps)); it.type = 'outline'; it.paths = paths; delete it.width; delete it.caps; if (it.name === 'Tube') it.name = 'Shape'; } });
+      S.update('Convert to outline', d => { for (const id of tubes) { const it = findItem(d, id).item; const paths = []; for (const p of it.paths) paths.push(...app.geom.tubeToOutline(p, it.width, it.caps)); it.type = 'outline'; it.paths = paths; delete it.width; delete it.caps; if (it.name === 'Tube' || it.name === 'Line') it.name = 'Shape'; } });
+    },
+    /** Make shapes into lines or lines into shapes, keeping their paths: a shape's outline becomes the centre of a line (closed, so it
+     *  runs all the way round), and a line's centre becomes the outline of a filled shape. type: 'outline' | 'tube'. A shape that had a
+     *  stroke becomes a line with the stroke's width, material and colour. */
+    setType(type, ids = S.ui.selection) {
+      const list = itemsOf(ids).filter(f => f.item.paths && f.item.type !== type && editable(f)).map(f => f.item.id); if (!list.length || (type !== 'outline' && type !== 'tube')) return;
+      S.update(type === 'tube' ? 'Make a line' : 'Make a shape', d => { for (const id of list) { const it = findItem(d, id).item;
+        if (type === 'tube') { const st = it.stroke; it.type = 'tube'; it.width = st ? st.width : S.ui.shape.width; it.caps = S.ui.shape.caps; if (st) { if (st.material) it.material = st.material; it.color = st.color; it.surface.height = st.height; } delete it.stroke; if (it.name === 'Shape') it.name = 'Line'; }
+        else { it.type = 'outline'; for (const p of it.paths) p.closed = true; delete it.width; delete it.caps; if (it.name === 'Tube' || it.name === 'Line') it.name = 'Shape'; }
+      } });
+    },
+    /** Give shapes a stroke (patch: fields of doc.DEFAULT_STROKE to set; a shape that has none starts from the defaults), or take it
+     *  away (patch null). Only outline items take one. opts.coalesce as in editItems. */
+    setStroke(patch, ids = S.ui.selection, opts = {}) {
+      const list = itemsOf(ids).filter(f => f.item.type === 'outline' && editable(f)).map(f => f.item.id); if (!list.length) return;
+      S.update(patch ? 'Stroke' : 'Remove stroke', d => { for (const id of list) { const it = findItem(d, id).item; it.stroke = patch ? { ...DEFAULT_STROKE, ...(it.stroke || {}), ...patch } : null; } }, { coalesce: opts.coalesce });
+    },
+    /** Make the strokes of these shapes items of their own: a line right above (or below) each shape, no longer tied to it. */
+    detachStroke(ids = S.ui.selection) {
+      const list = itemsOf(ids).filter(f => f.item.type === 'outline' && f.item.stroke && editable(f)); if (!list.length) return [];
+      const made = list.map(f => { const it = f.item, st = it.stroke; return { from: it.id, layer: f.layer.id, below: st.below, c: newItem('tube', { name: it.name + ' stroke', material: st.material || it.material, color: st.color, x: it.x, y: it.y, rot: it.rot, scale: it.scale,
+        surface: { ...it.surface, height: st.height, bevel: null, round: 1 }, edge: { ...it.edge }, width: st.width, caps: 'round', paths: structuredClone(it.paths).map(p => ({ ...p, closed: true })) }) }; });
+      S.update('Separate stroke', d => { for (const m of made) { const l = findLayer(d, m.layer), i = l.items.findIndex(x => x.id === m.from); l.items[i].stroke = null; l.items.splice(m.below ? i : i + 1, 0, m.c); } }, { select: made.map(m => m.c.id) });
+      return made.map(m => m.c.id);
     },
     /** Put the item's origin (x, y) at the centre of what it covers, without moving it on the canvas. */
     centreOrigin(ids = S.ui.selection) {
@@ -163,12 +190,15 @@ export function createCommands(app) {
     separateMaterial(id, ids) {
       const m = S.doc.materials.find(x => x.id === id), set = new Set(ids); if (!m || !set.size) return;
       const c = { ...m, id: uid('m'), name: m.name + ' copy' };
-      S.update('Separate material', d => { d.materials.splice(d.materials.findIndex(x => x.id === id) + 1, 0, c); for (const l of d.layers) for (const it of l.items) if (set.has(it.id) && it.material === id) it.material = c.id; });
+      S.update('Separate material', d => { d.materials.splice(d.materials.findIndex(x => x.id === id) + 1, 0, c); for (const l of d.layers) for (const it of l.items) if (set.has(it.id)) { if (it.material === id) it.material = c.id; if (it.stroke && it.stroke.material === id) it.stroke.material = c.id; } });
       return c.id;
     },
     duplicateMaterial(id) { const m = S.doc.materials.find(x => x.id === id); if (!m) return; const c = { ...m, id: uid('m'), name: m.name + ' copy' }; S.update('Duplicate material', d => { d.materials.push(c); }); return c.id; },
     deleteMaterial(id) { if (S.doc.materials.length < 2) return false; S.update('Delete material', d => { d.materials = d.materials.filter(m => m.id !== id); }); return true; },   // items using it fall back to the first material
     editMaterial(id, label, fn, opts = {}) { S.update(label, d => { const m = d.materials.find(x => x.id === id); if (m) fn(m); }, { coalesce: opts.coalesce }); },
+    /** Set fields of a material's texture (doc.DEFAULT_TEXTURE; a material without one starts from the defaults), or take the texture
+     *  away (patch null). The pictures are asset ids from store.addAsset. A texture with no picture left is no texture. */
+    setTexture(id, patch, opts = {}) { cmd.editMaterial(id, patch ? 'Texture' : 'Remove texture', m => { m.texture = patch ? { ...DEFAULT_TEXTURE, ...(m.texture || {}), ...patch } : null; }, opts); },
     /** Reset the look numbers of a material to those of a kind (keeps its name and colour). */
     setMaterialKind(id, kind) { cmd.editMaterial(id, 'Material kind', m => { m.kind = kind; Object.assign(m, MATERIAL_PRESETS[kind]); }); },
 
@@ -180,6 +210,18 @@ export function createCommands(app) {
       S.update(label, d => { const l = d.lights.find(x => x.id === id); if (!l) return; const x = l.x, y = l.y, tx = l.tx, ty = l.ty; fn(l); if (l.type !== 'spot' && l.tx === tx && l.ty === ty) { l.tx += l.x - x; l.ty += l.y - y; } }, { coalesce: opts.coalesce });
     },
     deleteLight(id) { S.update('Delete light', d => { d.lights = d.lights.filter(l => l.id !== id); }); },
+    // ---- the palette (doc.palette: colours kept with the picture) ----
+    /** Add a colour ('#rrggbb') at the end, unless it is there already. Returns its index, or -1 when the palette is full or the colour is no colour. */
+    paletteAdd(color) {
+      color = typeof color === 'string' ? color.toLowerCase() : ''; if (!/^#[0-9a-f]{6}$/.test(color)) return -1;
+      const at = S.doc.palette.indexOf(color); if (at >= 0) return at; if (S.doc.palette.length >= PALETTE_MAX) { if (app.status) app.status(`A palette holds ${PALETTE_MAX} colours at most.`, 'warn'); return -1; }
+      S.update('Add to palette', d => { d.palette.push(color); }); return S.doc.palette.length - 1;
+    },
+    paletteRemove(index) { if (index >= 0 && index < S.doc.palette.length) S.update('Remove from palette', d => { d.palette.splice(index, 1); }); },
+    /** Move the colour at index `from` so that it ends up at index `to`. */
+    paletteMove(from, to) { const n = S.doc.palette.length; if (from >= 0 && from < n && to >= 0 && to < n && from !== to) S.update('Arrange palette', d => { d.palette.splice(to, 0, d.palette.splice(from, 1)[0]); }); },
+    /** Replace the whole palette (for example with the colours of the materials). */
+    paletteSet(colors, label = 'Palette') { S.update(label, d => { d.palette = [...new Set(colors)]; }); },
     editScene(label, fn, opts = {}) { S.update(label, d => { fn(d); }, { coalesce: opts.coalesce }); },   // canvas, render, name
   };
   return cmd;

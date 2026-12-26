@@ -46,10 +46,10 @@ export function createGL(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     bytes += t.bytes; return t;
   }
-  /** n pictures behind one sampler (a texture array). Each of .layers can be drawn into like a texture. */
-  function layers(w, h, n, fmt) {
-    const f = F[fmt], tex = gl.createTexture(), t = { tex, w, h, fmt, array: true, bytes: w * h * n * f[3] }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, f[0], w, h, n);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE);
+  /** n pictures behind one sampler (a texture array). Each of .layers can be drawn into like a texture. opts: mips, repeat */
+  function layers(w, h, n, fmt, opts = {}) {
+    const f = F[fmt], tex = gl.createTexture(), t = { tex, w, h, fmt, array: true, bytes: w * h * n * f[3] * (opts.mips ? 1.34 : 1) }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, opts.mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, f[0], w, h, n);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, opts.mips && k === gl.TEXTURE_MIN_FILTER ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, opts.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     t.layers = [...Array(n)].map((_, layer) => ({ tex, w, h, fmt, layer })); bytes += t.bytes; return t;
   }
   function drop(t) { if (!t || !t.tex) return; if (t.layers) for (const l of t.layers) for (const [k, f] of fbos) if (f.list.includes(l)) { gl.deleteFramebuffer(f.fbo); fbos.delete(k); } for (const [k, f] of fbos) if (f.list.includes(t)) { gl.deleteFramebuffer(f.fbo); fbos.delete(k); } gl.deleteTexture(t.tex); t.tex = null; bytes -= t.bytes; }

@@ -15,6 +15,8 @@ function download(blob, name) {
   a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+/** What a project came without, or ''. */
+const missing = (pictures, paint) => [paint ? 'Some of the paint in it is damaged and is missing.' : '', pictures ? `${pictures > 1 ? pictures + ' pictures' : 'A picture'} in it could not be read.` : ''].filter(Boolean).join(' ');
 const say = e => (e && e.message) || String(e);
 
 export async function init(app) {
@@ -46,7 +48,7 @@ export async function init(app) {
       const p = await parseFile(file), { map, failed } = await decodeAssets(p.assets);
       if (ask && !mayDiscard()) return false;
       S.load(p.doc, p.paint, map); S.markSaved(); app.fitView();
-      const lost = p.lost + failed; if (p.damaged) app.status(`Opened ${S.doc.name}. Some of the paint in it is damaged and is missing.`, 'warn'); else if (lost) app.status(`Opened ${S.doc.name}. ${lost > 1 ? lost + ' pictures' : 'A picture'} in it could not be read.`, 'warn'); else app.status(`Opened ${S.doc.name}`);
+      const what = missing(p.lost + failed, p.damaged); app.status(`Opened ${S.doc.name}` + (what ? '. ' + what : ''), what ? 'warn' : 'info');
       return true;
     } catch (e) { app.status('Could not open ' + ((file && file.name) || 'the file') + ': ' + say(e), 'error'); return false; }
   }
@@ -128,7 +130,7 @@ export async function init(app) {
   }
 
   const io = {
-    newProject, saveProject, toFile, openProject, openDialog, importImage, importSVG, export: runExport,
+    newProject, saveProject, toFile, openProject, openDialog, importImage, importSVG, readPicture, export: runExport,
     formats: FORMATS.map(({ id, label, description, options }) => ({ id, label, description, options })),
     get dirty() { return dirty(); }, autosaving: false,
   };
@@ -140,10 +142,11 @@ export async function init(app) {
   // instead of starting over.
   if (!q.has('manual') && !q.has('mods') && typeof indexedDB !== 'undefined') {
     const start = ['fresh', 'demo', 'open'].filter(k => q.has(k));
+    const box = autosave.slot();
     if (start.length) { try { for (const k of start) q.delete(k); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch { /* the address stays */ } }
-    else try { if (await autosave.restore(app)) { unsaved = true; app.status('Restored your last work'); } }
-    catch (e) { console.warn('[claycraft] the last work could not be restored', e); }
-    autosave.watch(app); io.autosaving = true;
+    else try { const r = await autosave.restore(app, 4000, box); if (r) { unsaved = true; const what = missing(r.lost, r.damaged); app.status('Restored your last work' + (what ? '. ' + what : ''), what ? 'warn' : 'info'); } }
+    catch (e) { console.warn('[claycraft] the last work could not be restored', e); app.status('Your last work could not be restored: ' + say(e), 'warn'); }
+    autosave.watch(app, null, box); io.autosaving = true;
   }
   return io;
 }

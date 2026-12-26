@@ -1,6 +1,6 @@
 // Stand-in renderer: flat colours on a 2D canvas, same interface as the real one (CONTRACT.md, "render").
 // It exists so the tools and panels can be built and tested before the clay renderer is finished.
-import { itemColor } from '../core/doc.js';
+import { itemColor, drawnItems } from '../core/doc.js';
 
 export function init(app) {
   let canvas = app.els.gl, ctx = canvas.getContext('2d');
@@ -8,7 +8,7 @@ export function init(app) {
   const drawDoc = (c, doc, paint) => {
     for (const layer of doc.layers) {
       if (!layer.visible) continue;
-      for (const it of layer.items) {
+      for (const it of drawnItems(layer)) {
         if (!it.visible) continue;
         c.save(); c.translate(it.x, it.y); c.rotate(it.rot * Math.PI / 180); c.scale(it.scale, it.scale);
         c.fillStyle = itemColor(doc, it); c.globalCompositeOperation = it.op === 'subtract' ? 'destination-out' : 'source-over';

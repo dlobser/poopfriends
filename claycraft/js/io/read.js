@@ -1,5 +1,5 @@
 // Everything that talks to the renderer's readMaps: what to read (layers, items, region) and getting exactly the asked-for rectangle back.
-import { toCanvas } from '../core/doc.js';
+import { toCanvas, strokeItem } from '../core/doc.js';
 import { fieldBounds } from '../core/field.js';
 import { pause } from './bytes.js';
 import { alphaBounds, cropImage, windowOf } from './maps.js';
@@ -93,12 +93,12 @@ export function fileName(s) {
   return !s || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s) ? 'untitled' + (s ? '-' + s : '') : s;
 }
 
-/** Where an item can be on the canvas, generously: path or blob bounds plus its melt width. Whole px, or null when it is empty. */
+/** Where an item can be on the canvas, generously: path (with its stroke) or blob bounds plus its melt width. Whole px, or null when it is empty. */
 export function itemBox(app, item) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y, r) => { const p = toCanvas(item, x, y); x0 = Math.min(x0, p[0] - r); y0 = Math.min(y0, p[1] - r); x1 = Math.max(x1, p[0] + r); y1 = Math.max(y1, p[1] + r); };
   if (item.type === 'paint') { const s = app.store.paint.get(item.id); if (s) for (let i = 0; i < s.n; i++) add(s.x[i], s.y[i], s.r[i] * item.scale); const b = s && fieldBounds(s.baked); if (b) for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) add(x, y, 0); }
-  else for (const p of app.geom.itemPolygons(item).polys) for (let i = 0; i + 1 < p.length; i += 2) add(p[i], p[i + 1], 0);
+  else for (const part of [item, strokeItem(item)]) if (part) for (const p of app.geom.itemPolygons(part).polys) for (let i = 0; i + 1 < p.length; i += 2) add(p[i], p[i + 1], 0);
   if (!(x1 >= x0)) return null;
   const m = 8 + item.surface.fuse + item.surface.soft; x0 = Math.floor(x0 - m); y0 = Math.floor(y0 - m);
   return { x: x0, y: y0, w: Math.ceil(x1 + m) - x0, h: Math.ceil(y1 + m) - y0 };

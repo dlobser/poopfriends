@@ -5,7 +5,7 @@
 // A set never fills up: past its limit the oldest set blobs are folded into set.baked (core/field.js), a slice at a time.
 import { growPaint, bakeBlobs, F32_FIELDS, U8_FIELDS } from '../core/particles.js';
 import { newField, cloneField, writeTile, fieldKey, fieldSample, fieldEmpty, fieldBounds, eraseField, pruneField, chooseRes, REACH as KERNEL } from '../core/field.js';
-import { DEFAULT_VARY, DEFAULT_PRESSURE } from '../core/doc.js';
+import { DEFAULT_VARY, DEFAULT_VARY_START, DEFAULT_PRESSURE, DEFAULT_LAY, DEFAULT_SPLAT } from '../core/doc.js';
 
 export const DT = 1 / 120;
 
@@ -248,20 +248,38 @@ export function rewet(st, seconds, fraction = 1) {
 }
 
 // ---- strokes ----
-/** One stroke of the brush. The caller passes the set and item each time, since undo may replace them. */
+const amount = (a, or) => isFinite(a) ? clamp(+a, 0, 1) : or;
+const numbers = (def, set) => { const o = {}; for (const f in def) o[f] = amount(set?.[f] ?? def[f], def[f]); return o; };
+/** What a 0..1 setting multiplies by: 0 at 0, exactly 1 at its default 0.5 (so the default changes no bit), `top` at 1. */
+const around = (a, top) => a <= 0.5 ? 2 * a : 1 + (2 * a - 1) * (top - 1);
+/** One stroke of the brush. The caller passes the set and item each time, since undo may replace them.
+ *  `rnd` places the blobs. Whatever came later (varyStart, jitter) draws from `own`, so that it never shifts the numbers of `rnd`. */
 export function createStroke(brush, x, y, pressure, seedN) {
-  const c = parseInt(brush.color.slice(1), 16), v = { ...DEFAULT_VARY, ...brush.vary }, pr = { ...DEFAULT_PRESSURE, ...brush.pressure };
-  const amount = (a, or) => isFinite(a) ? clamp(+a, 0, 1) : or, hue = amount(v.hue, 0), sat = amount(v.sat, 0), val = amount(v.val, 0);
-  return {
+  const c = parseInt(brush.color.slice(1), 16), v = numbers(DEFAULT_VARY, brush.vary), vs = numbers(DEFAULT_VARY_START, brush.varyStart), pr = numbers(DEFAULT_PRESSURE, brush.pressure);
+  const flings = brush.mode === 'splatter', how = flings ? numbers(DEFAULT_SPLAT, brush.splat) : numbers(DEFAULT_LAY, brush.lay), lays = flings || brush.mode === 'paint';
+  const seed = n => hash3(Math.round(x * 16), Math.round(y * 16), hash3(seedN, Math.round(brush.size * 16), n)), own = rng(seed(11));
+  const h = 2 * own() - 1, s = 2 * own() - 1, l = 2 * own() - 1, z = 2 * own() - 1;   // this stroke's picks; always four, so that each stays the same when another slider moves
+  let cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, hsv = toHSV(cr, cg, cb);
+  if (vs.hue || vs.sat || vs.val) {
+    hsv = [hsv[0] + 0.5 * vs.hue * h, clamp(hsv[1] + vs.sat * s, 0, 1), clamp(hsv[2] + vs.val * l, 0, 1)];
+    cr = channel(5, ...hsv); cg = channel(3, ...hsv); cb = channel(1, ...hsv);
+  }
+  const k = {
     b: brush, x, y, p: clampP(pressure), vx: 0, vy: 0, gap: 0, idle: 0, held: 0, feed: 0, count: 0, every: Math.max(2, Math.floor(perLength(clamp(brush.flow, 0, 1)) / 3)), spin: 0,
-    rnd: rng(hash3(Math.round(x * 16), Math.round(y * 16), hash3(seedN, Math.round(brush.size * 16), 7))), cr: c >> 16 & 255, cg: c >> 8 & 255, cb: c & 255,
-    vary: hue || sat || val ? { hue, sat, val, q: Math.pow(200, amount(v.freq, 0.5)) / 400, hsv: toHSV(c >> 16 & 255, c >> 8 & 255, c & 255) } : null,
-    bySize: amount(pr.size, DEFAULT_PRESSURE.size), byFlow: amount(pr.flow, DEFAULT_PRESSURE.flow),
+    rnd: rng(seed(7)), own, cr, cg, cb,
+    vary: v.hue || v.sat || v.val ? { hue: v.hue, sat: v.sat, val: v.val, q: Math.pow(200, v.freq) / 400, hsv } : null,
+    size: lays ? brush.size * (1 + 0.5 * vs.size * z) : brush.size,   // erase and smear lay nothing: they keep to the size shown
+    bySize: pr.size, byFlow: pr.flow,
+    how, many: Math.pow(16, how.rate - 0.5), uneven: 7 * how.jitter, next: 1,
+    big: flings ? Math.pow(9, how.size - 0.5) : 1, tails: flings ? 0.4 * around(how.tails, 2.5) : 0, carry: flings ? around(how.carry, 3) : 0,
     px: x, py: y,   // smear: baked paint has been pushed as far as here
   };
+  k.next = spacing(k); return k;
 }
+/** The way to the next blob, in mean steps: 1, or with jitter many short ones and a few long ones (up to 8). The mean stays 1, so jitter does not change how much is laid. */
+const spacing = k => k.uneven ? (1 + k.uneven) * Math.pow(k.own(), k.uneven) : 1;
 const clampP = p => typeof p === 'number' && isFinite(p) ? clamp(p, 0, 1) : 1;
-const sizeAt = (k, p) => Math.max(0.5, k.b.size * (1 - k.bySize + k.bySize * p)), flowAt = (k, p) => clamp(k.b.flow, 0, 1) * (1 - k.byFlow + k.byFlow * p);
+const sizeAt = (k, p) => Math.max(0.5, k.size * (1 - k.bySize + k.bySize * p)), flowAt = (k, p) => clamp(k.b.flow, 0, 1) * (1 - k.byFlow + k.byFlow * p);
 
 // ---- colour scatter ----
 function toHSV(r, g, b) {   // bytes in; h in turns, s and v 0..1
@@ -279,12 +297,13 @@ export function noise(x, y, ch) {
   const a = valueNoise(x * 0.8 - y * 0.6 + ch * 17.3, x * 0.6 + y * 0.8 + 9.1, ch * 2 + 11), b = valueNoise(x * 0.77 + y * 1.85 + 5.7, y * 0.77 - x * 1.85 + ch * 7.9, ch * 2 + 12);
   const v = (a + 0.4 * b) / 1.4; return v * (1.5 - 0.5 * v * v);
 }
-/** Colour blob i for its place on the canvas: the brush's colour, moved in HSV by the noise there. */
+/** One byte of the colour h, S, V (n: 5 red, 3 green, 1 blue). */
+function channel(n, h, S, V) { const t = (n + (h - Math.floor(h)) * 6) % 6; return Math.round(255 * (V - V * S * clamp(Math.min(t, 4 - t), 0, 1))); }
+/** Colour blob i for its place on the canvas: the stroke's colour, moved in HSV by the noise there. */
 function tint(k, s, i, X, Y) {
   const { hue, sat, val, q, hsv } = k.vary, x = X * q, y = Y * q;
   const h = hsv[0] + (hue && 0.5 * hue * noise(x, y, 1)), S = clamp(hsv[1] + (sat && sat * noise(x, y, 2)), 0, 1), V = clamp(hsv[2] + (val && val * noise(x, y, 3)), 0, 1);
-  const f = n => { const t = (n + (h - Math.floor(h)) * 6) % 6; return Math.round(255 * (V - V * S * clamp(Math.min(t, 4 - t), 0, 1))); };
-  s.cr[i] = f(5); s.cg[i] = f(3); s.cb[i] = f(1);
+  s.cr[i] = channel(5, h, S, V); s.cg[i] = channel(3, h, S, V); s.cb[i] = channel(1, h, S, V);
 }
 
 function lay(k, st, item, X, Y, rc, D, VX = 0, VY = 0, fly = 0) {
@@ -300,12 +319,15 @@ function lay(k, st, item, X, Y, rc, D, VX = 0, VY = 0, fly = 0) {
 }
 
 /** A dab at one point of the line: every so often a fat one on the line itself (so the line never breaks), the
- *  others fill the width around it. spread > 1 for a pool that grows while the brush is held. */
-function dab(k, st, item, X, Y, D, spread = 1) {
-  const { grain, scatter } = k.b, rnd = k.rnd, core = spread === 1 && k.count % k.every === 0;
-  const g = 1 + clamp(grain, 0, 1) * (Math.pow(rnd(), 1.4) * 1.05 - 0.5);
-  let r = D * (core ? 0.36 * lerp(1, g, 0.35) : 0.25 * g), off = Math.sqrt(rnd()) * (D * 0.5 * spread - r * 0.9), a = (k.spin += 2.39996 + rnd() * 0.5);
-  if (core) off *= 0.25; else if (scatter > 0) { off *= 1 + scatter * 0.4; if (rnd() < scatter * 0.4) { off += D * scatter * 1.1 * Math.pow(rnd(), 1.6); r *= 1 - 0.55 * scatter * rnd(); } }
+ *  others fill the width around it. wide > 1 for a pool that grows while the brush is held. */
+function dab(k, st, item, X, Y, D, wide = 1) {
+  const { grain, spread, stray } = k.how, far = spread + 0.6 * Math.max(0, 2 * stray - 1), rnd = k.rnd, core = wide === 1 && k.count % k.every === 0;
+  const g = 1 + grain * (Math.pow(rnd(), 1.4) * 1.05 - 0.5);
+  let r = D * (core ? 0.36 * lerp(1, g, 0.35) : 0.25 * g), off = Math.sqrt(rnd()) * (D * 0.5 * wide - r * 0.9), a = (k.spin += 2.39996 + rnd() * 0.5);
+  if (core) off *= 0.25;
+  else if (far > 0) {   // stray below 0.5: strays are rarer; above: more of them and further, also where spread is 0
+    off *= 1 + spread * 0.4; if (rnd() < far * 0.4 * Math.min(1, 2 * stray)) { off += D * far * 1.1 * Math.pow(rnd(), 1.6); r *= 1 - 0.55 * Math.min(1, far) * rnd(); }
+  }
   if (off < 0) off = 0;
   lay(k, st, item, X + Math.cos(a) * off, Y + Math.sin(a) * off, r, D);
 }
@@ -313,13 +335,13 @@ const perLength = flow => lerp(6, 21, flow);   // blobs per brush diameter trave
 
 /** One flung clot: a droplet, sometimes followed by smaller ones on the same line. */
 function fling(k, st, item, X, Y, D) {
-  const rnd = k.rnd, { grain, scatter } = k.b, a = rnd() * TAU, ca = Math.cos(a), sa = Math.sin(a), u = rnd(), near = rnd() < 0.22;
-  const r = D * lerp(0.07, 0.03 + 0.2 * u * u * u, 0.35 + 0.65 * grain) * (near ? 1.5 : 1);
-  let reach = D * (near ? 0.35 * rnd() : 0.35 + (0.7 + 2.4 * scatter) * Math.pow(rnd(), 1.7)) * (1.15 - 1.6 * r / D);
+  const rnd = k.rnd, { grain, reach: wide } = k.how, a = rnd() * TAU, ca = Math.cos(a), sa = Math.sin(a), u = rnd(), near = rnd() < 0.22;
+  const r0 = D * lerp(0.07, 0.03 + 0.2 * u * u * u, 0.35 + 0.65 * grain) * (near ? 1.5 : 1), r = Math.max(Math.min(r0, 0.31), r0 * k.big);   // made smaller, a droplet stays just big enough to be laid
+  const reach = D * (near ? 0.35 * rnd() : 0.35 + (0.7 + 2.4 * wide) * Math.pow(rnd(), 1.7)) * (1.15 - 1.6 * r0 / D);
   const c = 0.17 * Math.pow(rnd(), 0.8) * (near ? 0.4 : 1), speed = Math.hypot(k.vx, k.vy), lim = speed * c > 420 ? 420 / (speed * c) : 1;   // the gesture carries it on
-  const gx = ca * reach + k.vx * c * lim, gy = sa * reach + k.vy * c * lim, far = Math.hypot(gx, gy), fly = clamp(0.08 + far / 1400, 0.08, 0.35), v = 1 / (0.1 * (1 - Math.exp(-fly / 0.1)));
+  const gx = ca * reach + k.vx * c * lim * k.carry, gy = sa * reach + k.vy * c * lim * k.carry, far = Math.hypot(gx, gy), fly = clamp(0.08 + far / 1400, 0.08, 0.35), v = 1 / (0.1 * (1 - Math.exp(-fly / 0.1)));
   const x0 = X + ca * D * 0.12, y0 = Y + sa * D * 0.12; let q = r, back = 0;
-  const tail = far > D * 0.8 && rnd() < 0.4 ? 2 + Math.floor(rnd() * 3) : 0;
+  const tail = far > D * 0.8 && rnd() < k.tails ? 2 + Math.floor(rnd() * 3) : 0;
   for (let j = 0; j <= tail && q > 0.3; j++) { const t = Math.max(0.1, 1 - back / Math.max(far, 1)); lay(k, st, item, x0, y0, q, q * 4, gx * v * t, gy * v * t, fly); back += q * 1.1; q *= 0.72; back += q * 0.5; }
 }
 const flingRate = flow => lerp(3, 16, flow);
@@ -409,8 +431,8 @@ function smearField(f, x0, y0, x1, y1, R, hold) {
 
 export function strokeBegin(k, st, item) {
   const m = k.b.mode, D = sizeAt(k, k.p), fl = flowAt(k, k.p);
-  if (m === 'paint') { const n = Math.round(perLength(fl) * 0.8); for (let i = 0; i < n; i++) dab(k, st, item, k.x, k.y, D); }
-  else if (m === 'splatter') { const n = Math.round(flingRate(fl) * 1.6); for (let i = 0; i < n; i++) fling(k, st, item, k.x, k.y, D); }
+  if (m === 'paint') { const n = Math.max(1, Math.round(perLength(fl) * k.many * 0.8)); for (let i = 0; i < n; i++) dab(k, st, item, k.x, k.y, D); }
+  else if (m === 'splatter') { const n = Math.max(1, Math.round(flingRate(fl) * k.many * 1.6)); for (let i = 0; i < n; i++) fling(k, st, item, k.x, k.y, D); }
   else if (m === 'erase') erase(k, st, item, k.x, k.y, k.x, k.y, D);
 }
 /** Paint is laid by distance, so the speed of the hand does not matter. */
@@ -423,10 +445,10 @@ export function strokeMove(k, st, item, x, y, pressure, dt) {
     if (m === 'paint' || m === 'splatter') {
       let at = 0;
       for (;;) {
-        const t0 = at / len, p = lerp(k.p, p1, t0), D = sizeAt(k, p), step = D / (m === 'paint' ? perLength(flowAt(k, p)) : flingRate(flowAt(k, p)));
-        const need = (1 - k.gap) * step;                       // gap = the part of the way to the next blob already covered
+        const t0 = at / len, p = lerp(k.p, p1, t0), D = sizeAt(k, p), step = D / ((m === 'paint' ? perLength : flingRate)(flowAt(k, p)) * k.many);
+        const need = (k.next - k.gap) * step;                  // both in steps: the way from the last blob to the next, and how much of it is covered
         if (at + need > len) { k.gap += (len - at) / step; break; }
-        at += need; k.gap = 0; const t = at / len, q = lerp(k.p, p1, t);
+        at += need; k.gap = 0; k.next = spacing(k); const t = at / len, q = lerp(k.p, p1, t);
         (m === 'paint' ? dab : fling)(k, st, item, k.x + dx * t, k.y + dy * t, sizeAt(k, q));
       }
     } else if (m === 'erase') erase(k, st, item, k.x, k.y, x, y, sizeAt(k, p1));
@@ -439,6 +461,6 @@ export function strokeHold(k, st, item) {
   const m = k.b.mode; k.idle += DT; if (k.idle < 0.1) return;
   k.vx = k.vy = 0; if (m !== 'paint' && m !== 'splatter') return;
   k.held += DT; const D = sizeAt(k, k.p), fl = flowAt(k, k.p);
-  k.feed += DT * (m === 'paint' ? lerp(8, 60, fl) : lerp(10, 50, fl));
+  k.feed += DT * k.many * (m === 'paint' ? lerp(8, 60, fl) : lerp(10, 50, fl));
   while (k.feed >= 1) { k.feed--; m === 'paint' ? dab(k, st, item, k.x, k.y, D, 1 + 0.45 * Math.log1p(k.held * (0.3 + fl))) : fling(k, st, item, k.x, k.y, D); }
 }

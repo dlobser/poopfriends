@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createStore } from '../js/core/store.js';
 import { createCommands } from '../js/core/commands.js';
-import { DEFAULT_BRUSH, toCanvas, toLocal } from '../js/core/doc.js';
+import { DEFAULT_BRUSH, DEFAULT_LAY, DEFAULT_SPLAT, toCanvas, toLocal } from '../js/core/doc.js';
 import { F32_FIELDS, U8_FIELDS, newPaintSet } from '../js/core/particles.js';
 import { REACH, FIELD_THR, fieldSample, fieldEmpty, paintEmpty, keyTX, keyTY } from '../js/core/field.js';
 import { bakeClock, noise } from '../js/paint/sim.js';
@@ -76,10 +76,10 @@ test('frame rate hardly matters (30 against 144 per second)', () => {
 test('slow and fast strokes lay the same', () => { const n = secs => { const app = make(), id = line(app, { secs, drip: { on: false } }); return app.store.paint.get(id).n; }; const a = n(0.1), b = n(5); assert(Math.abs(a - b) <= 2); return `${a} / ${b} blobs`; });
 test('holding still keeps feeding; pressure thins', () => {
   const app = make(), id = line(app, { pts: [[300, 300], [301, 300]], secs: 0.05, drip: { on: false } }), n0 = app.store.paint.get(id).n; app.cmd.paintTarget(); app.paint.begin(id, structuredClone(app.store.ui.brush), 300, 300, 1); assert(app.paint.active); run(app, 2); app.paint.end(); assert(!app.paint.active); const s = app.store.paint.get(id); assert(s.n > n0 * 3);
-  const wide = p => { const a = make(), i = line(a, { pressure: p, drip: { on: false }, brush: { scatter: 0 } }), q = a.store.paint.get(i); let m = 0; for (let k = 0; k < q.n; k++) m = Math.max(m, Math.abs(q.y[k] - 100) + q.r[k]); return m * 2; };
+  const wide = p => { const a = make(), i = line(a, { pressure: p, drip: { on: false }, brush: { lay: { ...DEFAULT_LAY, spread: 0 } } }), q = a.store.paint.get(i); let m = 0; for (let k = 0; k < q.n; k++) m = Math.max(m, Math.abs(q.y[k] - 100) + q.r[k]); return m * 2; };
   assert(wide(0.3) < wide(1) * 0.65); return `line width at brush 28: ${f1(wide(1))} px, at pressure 0.3: ${f1(wide(0.3))} px`;
 });
-test('a line never breaks: neighbours along it overlap', () => { for (const flow of [0, 0.6, 1]) for (const grain of [0, 1]) { const app = make(), id = line(app, { brush: { flow, grain, scatter: 1 }, drip: { on: false } }), s = app.store.paint.get(id); for (let x = 200; x <= 800; x += 1) { let c = -9; for (let i = 0; i < s.n; i++) c = Math.max(c, s.r[i] - Math.hypot(s.x[i] - x, s.y[i] - 100)); assert(c > 28 * 0.1, `gap at ${x}, flow ${flow}`); } } });
+test('a line never breaks: neighbours along it overlap', () => { for (const flow of [0, 0.6, 1]) for (const grain of [0, 1]) { const app = make(), id = line(app, { brush: { flow, lay: { ...DEFAULT_LAY, grain, spread: 1 } }, drip: { on: false } }), s = app.store.paint.get(id); for (let x = 200; x <= 800; x += 1) { let c = -9; for (let i = 0; i < s.n; i++) c = Math.max(c, s.r[i] - Math.hypot(s.x[i] - x, s.y[i] - 100)); assert(c > 28 * 0.1, `gap at ${x}, flow ${flow}`); } } });
 test('erase clears what is under the brush, smear pushes dry paint', () => {
   const app = make(), id = line(app, { drip: { on: false } }), s = () => app.store.paint.get(id); app.cmd.paintTarget('Smear'); app.store.setUI({ brush: { mode: 'smear' } });
   const n = s().n, y0 = s().y.slice(0, n); app.paint.begin(id, { ...DEFAULT_BRUSH, mode: 'smear' }, 500, 90, 1); for (let k = 1; k <= 10; k++) app.paint.move(500, 90 + k * 6, 1, 1 / 60); app.paint.end(); let far = 0; for (let i = 0; i < n; i++) far = Math.max(far, s().y[i] - y0[i]); assert(s().n === n && far > 20);
@@ -204,6 +204,67 @@ test('pen pressure', () => {
   // the old fixed rule: size 0.3 + 0.7 p, flow 0.4 + 0.6 p. A brush with those numbers at full pressure lays the same line.
   for (const p of [0, 0.3, 0.75, 1]) { const go = (b, q) => { const app = make(), id = app.cmd.paintTarget(); app.paint.begin(id, b, 100, 100, q); app.paint.move(400, 100, q, 0.1); app.paint.end(); return app.store.paint.get(id).n; }; const a = go(brushOf(), p), b = go(brushOf({ size: 28 * (0.3 + 0.7 * p), flow: 0.6 * (0.4 + 0.6 * p) }), 1); assert(Math.abs(a - b) <= 1, `${a} ${b}`); }
   const n = a => lay(0, { size: 0, flow: a })[0].length; assert(n(1) < n(0.5) && n(0.5) < n(0)); return `blobs at pressure 0 with flow amounts 0, 0.5, 1: ${n(0)} ${n(0.5)} ${n(1)}`;
+});
+// ---- brush settings (lay, splat) and what each stroke picks (varyStart) ----
+// Checksums of what the brush laid before it had these settings (from the code of commit a68d11b, scatter s and grain g). The defaults must
+// still lay exactly that. They hang on Math.pow, cos and sin of the engine: if only they fail after a Node update, suspect that first.
+const GUARD = {
+  paint: ['1671:bb3cfcc', '4215:34917370', '20105:c5afd7ec', '878:ad469f56', '2516:21fe60d1'],
+  splatter: ['252:78513bd4', '923:d2d1222', '2287:22b4826c', '381:b0f22762', '1183:7c56faa9'],
+};
+const guard = (init, b) => {   // two strokes, the first with a pen, held for a while in the middle, not dripping
+  const app = { store: createStore(), requestRender() {}, status() {} }; app.cmd = createCommands(app); app.paint = init(app); const id = app.cmd.paintTarget(); app.cmd.editItems([id], 'x', it => Object.assign(it, { rot: 25, scale: 1.4 }));
+  for (let n = 0; n < 2; n++) {
+    const p = k => n ? 1 : 0.5 + 0.5 * Math.sin(k * 0.4); if (n) b.vary = { hue: 0.4, sat: 0.3, val: 0.2, freq: 0.7 };
+    app.paint.begin(id, structuredClone(b), 100 + n * 37, 80 + n * 50, p(0));
+    for (let k = 1; k <= 30; k++) { app.paint.move(100 + n * 37 + k * k * 0.35, 80 + n * 50 + 40 * Math.sin(k * 0.2), p(k), 1 / 60); if (k === 20) for (let h = 0; h < 30; h++) app.paint.step(1 / 60); } app.paint.end();
+  }
+  const s = app.store.paint.get(id); let h = 0x811c9dc5; for (const f of [...F32_FIELDS, ...U8_FIELDS]) for (const v of new Uint8Array(s[f].slice(0, s.n).buffer)) h = Math.imul(h ^ v, 0x01000193); return `${s.n}:${(h >>> 0).toString(16)}`;
+};
+const GUARDED = [[0, 28, 0.3, 0.5], [0.6, 28, 0.3, 0.5], [1, 9, 0, 0], [0.35, 70, 1, 1], [0.8, 40, 0.65, 0.2]];   // flow, size, s, g
+test('the default settings lay what the brush always laid, bit for bit', () => {
+  for (const mode in GUARD) GUARDED.forEach(([flow, size, s, g], i) => assert.equal(guard(init, brushOf({ mode, flow, size, lay: { ...DEFAULT_LAY, spread: s, grain: g }, splat: { ...DEFAULT_SPLAT, reach: s, grain: g } }, { on: true })), GUARD[mode][i], `${mode} ${i}`));
+});
+/** A slow line (or one of `secs`) with some settings changed: distances from the line, radii and places of its blobs. */
+const set = (mode, change, { secs = 3, over = {} } = {}) => { const key = mode === 'paint' ? 'lay' : 'splat', app = make(), id = line(app, { brush: { mode, [key]: { ...DEFAULT_BRUSH[key], ...change }, ...over }, drip: { on: mode !== 'paint', time: 0 }, secs }); app.paint.advance(0.5); const s = app.store.paint.get(id), a = f => Array.from(s[f].slice(0, s.n)); return { n: s.n, off: a('y').map(y => Math.abs(y - 100)), r: a('r'), x: a('x') }; };
+const mean = a => a.reduce((p, c) => p + c, 0) / a.length, top = (a, q) => [...a].sort((p, c) => p - c)[Math.floor(q * (a.length - 1))], spreadOf = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))) / m; };
+const rises = (name, mode, key, read, by = 1.15, opts) => test(`${mode}: ${key} raises ${name}`, () => { const v = [0, 0.25, 0.5, 0.75, 1].map(a => read(set(mode, { ...opts?.with, [key]: a }, opts))), msg = v.map(a => a.toFixed(2)).join('  '); for (let i = 1; i < 5; i++) assert(v[i] > v[i - 1] * by, msg); return msg; });
+for (const mode of ['paint', 'splatter']) {
+  rises('the number of blobs', mode, 'rate', o => o.n, 1.6);
+  test(`${mode}: rate runs from a quarter to four times`, () => { const [a, b, c] = [0, 0.5, 1].map(rate => set(mode, { rate }).n); assert(Math.abs(a / b - 0.25) < 0.05 && Math.abs(c / b - 4) < 0.4, `${a} ${b} ${c}`); });
+  rises('how uneven the radii are', mode, 'grain', o => spreadOf(o.r), 1.05);
+  test(`${mode}: jitter makes the spacing uneven, not the amount`, () => {
+    const o = [0, 0.5, 1].map(jitter => { const s = set(mode, { jitter }, { secs: 3, over: { size: 12 } }), bins = new Float64Array(150); for (const x of s.x) { const b = Math.floor((x - 200) / 4); if (b >= 0 && b < 150) bins[b]++; } return { n: s.n, u: spreadOf([...bins]) }; });
+    const msg = o.map(a => `${a.n} blobs, ${a.u.toFixed(2)}`).join('; '); assert(o[1].u > o[0].u * 1.1 && o[2].u > o[1].u * 1.1, msg); for (const a of o) assert(Math.abs(a.n / o[0].n - 1) < 0.2, msg); return msg;
+  });
+}
+rises('how far blobs land', 'paint', 'spread', o => mean(o.off), 1.03);
+rises('how many land far away', 'paint', 'stray', o => 1 + o.off.filter(d => d > 17).length, 1.2, { with: { spread: 1 } });
+test('paint: stray 0 never leaves the line, 1 goes further, also with spread 0', () => { const far = (stray, spread) => Math.max(...set('paint', { stray, spread }).off), a = [far(0, 1), far(0.5, 1), far(1, 1), far(0.5, 0), far(1, 0)]; assert(a[0] < 28 * 0.7 && a[2] > a[1] * 1.2 && a[3] < 14.1 && a[4] > 20, a.join(' ')); return a.map(f1).join(' ') + ' px'; });
+test('paint: at rate 0 and little flow a line breaks into dabs', () => { const s = set('paint', { rate: 0, spread: 0 }, { over: { flow: 0 } }); let bare = 0; for (let x = 200; x < 800; x++) if (!s.x.some((c, i) => Math.abs(c - x) < s.r[i])) bare++; assert(bare > 60, `${bare}`); return `${bare} of 600 px bare`; });
+rises('how far droplets fly', 'splatter', 'reach', o => mean(o.off), 1.1);
+rises('the size of droplets', 'splatter', 'size', o => top(o.r, 0.9), 1.4);
+rises('the number of droplets', 'splatter', 'tails', o => o.n, 1.05);
+rises('how far a fast hand throws', 'splatter', 'carry', o => Math.max(1, top(o.x, 0.98) - 800), 1.1, { secs: 0.3 });
+test('splatter: tails 0 leaves only single droplets, carry 0 ignores the hand', () => {
+  const a = set('splatter', { tails: 0 }); assert(Math.abs(a.n - 600 / 28 * (3 + 13 * 0.6) - (3 + 13 * 0.6) * 1.6) < 3, `${a.n}`);
+  const quick = set('splatter', { carry: 0 }, { secs: 0.1 }), slow = set('splatter', { carry: 0 }, { secs: 3 }); assert(Math.abs(Math.max(...quick.x) - Math.max(...slow.x)) < 15);
+});
+test('each stroke picks a colour and a size and keeps them', () => {
+  const at = (x, y, varyStart, over = {}) => { const app = make(), id = app.cmd.paintTarget(), b = brushOf({ color: '#b0402a', varyStart: { hue: 0, sat: 0, val: 0, size: 0, ...varyStart }, ...over }); app.paint.begin(id, b, x, y, 1); app.paint.move(x + 200, y, 1, 0.1); app.paint.move(x + 200, y + 100, 1, 0.1); app.paint.end(); const s = app.store.paint.get(id); return { s, c: new Set(Array.from({ length: s.n }, (_, i) => [s.cr[i], s.cg[i], s.cb[i]].join())), box: Array.from(s.r.slice(0, s.n)) }; };
+  const base = hsv([0xb0, 0x40, 0x2a]);
+  for (const mode of ['paint', 'splatter']) {
+    const all = new Set(); let most = 0;
+    for (let i = 0; i < 40; i++) { const o = at(i * 31, i * 17, { hue: 0.2 }, { mode }); assert.equal(o.c.size, 1); const c = [...o.c][0], h = hsv(c.split(',').map(Number)), d = Math.abs((h[0] - base[0] + 540) % 360 - 180); all.add(c); most = Math.max(most, d); assert(d < 37 && Math.abs(h[1] - base[1]) < 0.02 && Math.abs(h[2] - base[2]) < 0.01); }
+    assert(all.size > 30 && most > 28, `${all.size} ${most}`);
+  }
+  for (let i = 0; i < 40; i++) { const h = hsv([...at(i * 31, i, { sat: 0.2, val: 0.1 }).c][0].split(',').map(Number)); assert(Math.abs(h[1] - base[1]) < 0.21 && Math.abs(h[2] - base[2]) < 0.105); }
+  // the picks do not disturb where blobs go, and vary wanders around the picked colour
+  const plain = at(40, 40, {}), moved = at(40, 40, { hue: 1 }); assert(same(pos(plain.s), pos(moved.s))); assert.notDeepEqual(plain.c, moved.c); assert.deepEqual(moved.c, at(40, 40, { hue: 1 }).c);
+  const own = hsv([...moved.c][0].split(',').map(Number)), wander = at(40, 40, { hue: 1 }, { vary: { hue: 0.05, sat: 0, val: 0, freq: 1 } }); assert(wander.c.size > 20); for (const c of wander.c) assert(Math.abs((hsv(c.split(',').map(Number))[0] - own[0] + 540) % 360 - 180) < 11);
+  // size: the mean radius goes with the brush size, 0.5 to 1.5 times
+  const flat = { lay: { ...DEFAULT_LAY, grain: 0, spread: 0 } }, r0 = top(at(0, 0, {}, flat).box, 0.9), f = []; for (let i = 0; i < 80; i++) f.push(top(at(i * 31, i * 17, { size: 1 }, flat).box, 0.9) / r0); const lo = Math.min(...f), hi = Math.max(...f); assert(lo > 0.49 && lo < 0.6 && hi > 1.4 && hi < 1.51, `${lo} ${hi}`);
+  for (let i = 0; i < 20; i++) { const v = top(at(i * 31, i * 17, { size: 0.2 }, flat).box, 0.9) / r0; assert(v > 0.89 && v < 1.11); } return `sizes of 80 strokes: ${lo.toFixed(2)} to ${hi.toFixed(2)} times`;
 });
 test('time per 1/60 s step with 5,000 wet blobs', () => {
   const app = make(), b = { ...structuredClone(DEFAULT_BRUSH), size: 20 }; Object.assign(b.drip, { time: 30, runny: 1, length: 10, speed: 0.3, trail: 0.6 }); app.store.setUI({ brush: b }); const id = app.cmd.paintTarget(); app.paint.begin(id, structuredClone(b), 0, 0, 1); for (let k = 1; app.store.paint.get(id).n < 5000; k++) app.paint.move(k & 1 ? 1200 : 0, k * 24, 1, 1 / 60); app.paint.end(); run(app, 1);

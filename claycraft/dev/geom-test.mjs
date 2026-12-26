@@ -134,4 +134,54 @@ ok(g.itemPolygons({ type: 'outline', paths: [] }).polys.length === 0 && g.itemPo
 { const time = (name, k, fn) => { const t0 = performance.now(); for (let i = 0; i < k; i++) fn(i); log(`  ${name}: ${((performance.now() - t0) / k).toFixed(3)} ms`); }, big = { closed: false, nodes: Array.from({ length: 60 }, (_, i) => N(i * 20, (i % 2) * 60, -10, 0, 10, 0)) }; log('speed (each on a new object)');
   const fresh = (p, over) => ({ type: 'tube', width: 44, caps: 'taper', ...over, paths: [structuredClone(p)] });
   for (let i = 0; i < 200; i++) g.itemPolygons(fresh(swirl)); time('itemPolygons, 5-node tube', 200, () => g.itemPolygons(fresh(swirl))); time('itemPolygons, 60-node tube, self-overlapping', 50, () => g.itemPolygons(fresh(big))); time('itemPolygons, 8-node outline', 500, () => g.itemPolygons({ type: 'outline', paths: [g.rectPath(300, 200, 40)] })); time('tubeToOutline, 5 nodes', 50, () => g.tubeToOutline(structuredClone(swirl), 44, 'round')); const it = fresh(big); g.itemPolygons(it); time('itemPolygons again, unchanged', 20000, () => g.itemPolygons(it)); }
+
+// ---- wavy edges and strokes (round 4) ----
+{ log('wavy edges and strokes');
+  const D = await import('../js/core/doc.js');
+  const lineItem = (edge, over = {}) => D.newItem('tube', { width: 30, edge, paths: [{ closed: false, nodes: [N(0, 0), N(400, 0)] }], ...over });
+  const far = (a, b) => { let m = 0; for (const p of a) for (let i = 0; i < p.length; i += 2) { let d = Infinity; for (const q of b) d = Math.min(d, polyD(q, p[i], p[i + 1])); m = Math.max(m, d); } return m; };
+  const clean = g.itemPolygons(lineItem({})).polys, A0 = sum(clean);
+  ok(g.itemPolygons(lineItem({ kind: 'sine', amp: 0 })).polys[0].length === clean[0].length && g.itemPolygons(lineItem({ kind: 'none', amp: 9 })).polys[0].length === clean[0].length, 'no edge leaves the polygon alone');
+  for (const kind of ['sine', 'noise']) for (const mirror of [false, true]) for (const amp of [3, 8]) for (const freq of [0.5, 2, 8]) {
+    const it = lineItem({ kind, freq, amp, mirror }), r = g.itemPolygons(it), what = `line ${kind} mirror ${mirror} amp ${amp} freq ${freq}`, snake = kind === 'sine' && !mirror;
+    let d = far(r.polys, clean); if (snake) { d = 0; for (const p of r.polys) for (let i = 0; i < p.length; i += 2) if (!g.pointInPolys({ polys: clean, rule: 'nonzero' }, p[i], p[i + 1])) d = Math.max(d, polyD(clean[0], p[i], p[i + 1])); }   // a snaking line may fold inside itself; only what leaves the clean line counts
+    ok(r.polys.length >= 1 && finite(r.polys), what + ' finite loops'); if (!snake || freq < 8) ok(r.polys.length === 1, what + ' one loop', r.polys.length); ok(d <= amp + 0.8, what + ' stays within the size', d); ok(d >= amp * (snake && freq >= 8 ? 0.7 : kind === 'sine' ? 0.9 : 0.35), what + ' reaches the size', d);
+    ok(g.itemPolygons(it) === r, what + ' remembered'); ok(JSON.stringify(Array.from(g.itemPolygons(lineItem({ kind, freq, amp, mirror })).polys[0])) === JSON.stringify(Array.from(r.polys[0])), what + ' same every time');
+    if (snake && freq <= 2) { const wl = 100 / freq, P = r.polys[0]; let worst = 0; for (let i = 0; i < P.length; i += 2) if (P[i] > 40 && P[i] < 360) { let m = Infinity; for (let x = P[i] - 30; x <= P[i] + 30; x += 0.25) m = Math.min(m, Math.hypot(P[i] - x, P[i + 1] - amp * Math.sin(x / wl * 2 * Math.PI))); worst = Math.max(worst, Math.abs(m - 15)); } ok(worst < 0.5, what + ' keeps its width as it snakes', worst); }
+    if (mirror) { const P = r.polys[0]; let worst = 0; for (let i = 0; i < P.length; i += 2) if (P[i] > 20 && P[i] < 380) worst = Math.max(worst, polyD(P, P[i], -P[i + 1])); ok(worst < 0.6, what + ' both sides alike', worst); }
+    const b = g.itemBounds(it); ok(b.y1 <= 15 + amp + 0.5 && b.y0 >= -15 - amp - 0.5 && b.y1 > 15 + amp * 0.3, what + ' bounds follow', JSON.stringify(b));
+    ok(g.hitItem(it, 200, 0) && !g.hitItem(it, 200, 15 + amp + 2), what + ' hit test');
+  }
+  ok(JSON.stringify(Array.from(g.itemPolygons(lineItem({ kind: 'noise', amp: 6, seed: 1 })).polys[0])) !== JSON.stringify(Array.from(g.itemPolygons(lineItem({ kind: 'noise', amp: 6, seed: 2 })).polys[0])), 'another seed, another noise');
+  { const it = lineItem({ kind: 'sine', amp: 40, mirror: true }, { width: 20 }), r = g.itemPolygons(it); ok(r.polys.every(p => { for (let i = 0; i < p.length; i += 2) if (p[i] > 30 && p[i] < 370 && Math.abs(p[i + 1]) < 1) return false; return true; }), 'a size larger than the line never pinches it through'); }
+  // a closed line and a closed shape: no seam where the wave meets itself
+  const seam = (polys, lim) => polys.every(p => { for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1]) > lim) return false; return true; });
+  for (const kind of ['sine', 'noise']) {
+    const ring = D.newItem('tube', { width: 24, edge: { kind, freq: 3, amp: 5 }, paths: [g.ellipsePath(120, 90)] }), rr2 = g.itemPolygons(ring);
+    ok(rr2.polys.length === 2 && seam(rr2.polys, 10), `closed line ${kind}: two loops, no seam`, rr2.polys.length);
+    const sh = D.newItem('outline', { edge: { kind, freq: 2, amp: 5 }, paths: [g.rectPath(200, 100, 20)] }), base = g.itemPolygons(D.newItem('outline', { paths: [g.rectPath(200, 100, 20)] })).polys, r = g.itemPolygons(sh), d = far(r.polys, base);
+    ok(r.polys.length === 1 && seam(r.polys, 8) && d <= 5.6 && d >= 2, `shape ${kind}: within the size, no seam`, d); ok(r.rule === 'evenodd', 'shape rule');
+    const b = g.itemBounds(sh); ok(b.x1 > 101 && b.x1 <= 105.6, `shape ${kind} bounds`, b.x1);
+  }
+  // any path, any edge: finite
+  for (let k = 0; k < 150; k++) { const n = 2 + Math.floor(rnd() * 6), nodes = Array.from({ length: n }, () => N(rr(-200, 200), rr(-200, 200), rr(-80, 80), rr(-80, 80), rr(-80, 80), rr(-80, 80), rnd() < 0.3 ? 1 : 0, rr(0.2, 2))), tube = rnd() < 0.6;
+    const it = D.newItem(tube ? 'tube' : 'outline', { width: rr(1, 80), caps: ['round', 'flat', 'taper'][k % 3], edge: { kind: k % 2 ? 'sine' : 'noise', freq: rr(0.05, 30), amp: rr(0, 60), mirror: rnd() < 0.5, seed: k }, paths: [{ closed: rnd() < 0.4, nodes }] });
+    try { const r = g.itemPolygons(it); ok(finite(r.polys) && finite(g.itemBounds(it)) && typeof g.hitItem(it, 0, 0, 2) === 'boolean', 'random wavy item finite'); } catch (e) { ok(false, 'random wavy item', e.stack.split('\n').slice(0, 3).join(' | ')); } }
+  { const long = D.newItem('tube', { width: 20, edge: { kind: 'noise', freq: 4, amp: 5 }, paths: [{ closed: false, nodes: Array.from({ length: 200 }, (_, i) => N(i * 30, Math.sin(i) * 200)) }] }), t0 = performance.now(), r = g.itemPolygons(long), ms = performance.now() - t0; log(`  200-node zigzag with a noisy edge: ${r.polys.reduce((a, p) => a + p.length / 2, 0)} points, ${ms.toFixed(0)} ms`); ok(ms < 400, 'wavy long line is quick', ms); }
+
+  // strokes
+  const shape = (over = {}) => D.newItem('outline', { x: 50, y: 20, paths: [g.rectPath(200, 100)], ...over }), s0 = shape(), s1 = shape({ stroke: { width: 12 } }), st = D.strokeItem(s1);
+  ok(s0.stroke === null && D.strokeItem(s0) === null && D.strokeItem(lineItem({})) === null && D.strokeItem(shape({ stroke: {}, op: 'subtract' })) === null, 'no stroke: none');
+  ok(st && st.id === s1.id + '~stroke' && st.owner === s1.id && st.type === 'tube' && st.width === 12 && st.material === s1.material && st.x === 50 && st.paths[0].closed && D.strokeItem(s1) === st && D.ownerId(st.id) === s1.id && D.ownerId(s1.id) === s1.id, 'the stroke as an item');
+  ok(JSON.stringify(D.drawnItems({ items: [s0, s1] }).map(i => i.id)) === JSON.stringify([s0.id, s1.id, st.id]), 'drawn above its shape'); { const b = shape({ stroke: { below: true } }); ok(D.drawnItems({ items: [b] })[0].owner === b.id, 'or below it'); const L = { items: [s1] }; ok(D.drawnItems(L) === D.drawnItems(L), 'same list while the layer is the same'); }
+  { const b0 = g.itemCanvasBounds(s0), b1 = g.itemCanvasBounds(s1); ok(Math.abs(b1.x1 - b0.x1 - 6) < 0.1 && Math.abs(b0.y0 - b1.y0 - 6) < 0.1, 'bounds include the stroke', JSON.stringify(b1)); ok(g.hitItem(s1, 50 + 104, 20) && !g.hitItem(s0, 50 + 104, 20) && !g.hitItem(s1, 50 + 108, 20), 'the stroke is hit as the shape'); ok(g.itemPolygons(s1).polys.length === 1 && g.itemPolygons(st).polys.length === 2, 'fill and stroke apart'); }
+  for (const kind of ['sine', 'noise']) for (const path of [g.ellipsePath(150, 100), g.rectPath(260, 150, 30)]) { const it = D.newItem('outline', { paths: [path], edge: { kind, freq: 2, amp: 6 }, stroke: { width: 8 } }), fill = g.itemPolygons(it).polys[0], S2 = g.itemPolygons(D.strokeItem(it)).polys;
+    let worst = 0; for (let i = 0; i < fill.length; i += 2) { const dd = S2.map(q => polyD(q, fill[i], fill[i + 1])); worst = Math.max(worst, Math.abs(Math.min(...dd) - 4)); } ok(S2.length === 2 && worst < 1.2, `a stroke follows its shape's wavy edge (${kind})`, worst); }
+  { const open = D.newItem('outline', { stroke: {}, paths: [{ closed: false, nodes: [N(0, 0), N(100, 0), N(100, 100)] }] }); ok(D.strokeItem(open).paths[0].closed && D.strokeItem(open).paths[0].nodes === open.paths[0].nodes && g.itemPolygons(D.strokeItem(open)).polys.length === 2, 'an open outline is stroked all round, as it is filled'); }
+  { const d = D.newDoc(); d.materials[1].texture = { color: 'a1', normal: 'a2', size: 99999 }; d.materials[2].texture = { size: 64 }; d.layers[0].items.push(shape({ stroke: { material: 'gone', color: '#12ab34' }, edge: { kind: 'wobble', freq: -4 } })); d.palette = ['#ABCDEF', 'nope', '#123456']; d.canvas.bg.image = 'bg';
+    const n = D.normalizeDoc(d), it = n.layers[0].items[0]; ok(it.stroke.material === '' && it.stroke.color === '#12ab34' && it.edge.kind === 'none' && it.edge.freq === 0.02, 'normalize: stroke and edge', JSON.stringify([it.stroke, it.edge]));
+    ok(n.materials[1].texture.size === 8192 && n.materials[1].texture.height === null && n.materials[2].texture === null && n.materials[0].texture === null, 'normalize: texture'); ok(JSON.stringify(n.palette) === '["#abcdef","#123456"]', 'normalize: palette'); ok([...D.usedAssets(n)].sort().join() === 'a1,a2,bg', 'usedAssets', [...D.usedAssets(n)].join());
+    ok(D.usesMaterial(shape({ material: 'm1', stroke: { material: 'm2' } }), 'm2') && !D.usesMaterial(shape({ material: 'm1' }), 'm2'), 'usesMaterial'); }
+  { const b = D.normalizeBrush({ scatter: 0.8, grain: 0.1 }), c = D.normalizeBrush({ scatter: 0.8, lay: { spread: 0.2 } }); ok(b.lay.spread === 0.8 && b.splat.reach === 0.8 && b.lay.grain === 0.1 && b.splat.grain === 0.1 && b.lay.rate === 0.5 && !('scatter' in b) && c.lay.spread === 0.2 && c.splat.reach === 0.8 && JSON.stringify(D.normalizeBrush({})) === JSON.stringify(D.DEFAULT_BRUSH), 'an old brush keeps its scatter and grain'); }
+}
 log(`${passes} checks passed, ${fails} failed`); process.exit(fails ? 1 : 0);

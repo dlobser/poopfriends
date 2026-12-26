@@ -2,7 +2,7 @@
 import { el, setText, renameInPlace, toggleMenu, plural } from './util.js';
 import { section, button } from './controls.js';
 import { ICONS } from './icons.js';
-import { MATERIAL_KIND_LABELS, LIGHT_TYPES, lightLabel } from './actions.js';
+import { MATERIAL_KIND_LABELS, LIGHT_TYPES, lightLabel, TYPE_LABEL } from './actions.js';
 import { paintColor } from './calc.js';
 
 const TYPE_ICON = { outline: ICONS.outline, tube: ICONS.tube, paint: ICONS.paint };
@@ -72,7 +72,7 @@ export function buildLeft(app, act) {
       for (const it of l.items) {
         const q = cache.rows.get('I' + it.id), k = q.el.classList;
         if (!q.name.firstElementChild) setText(q.name, it.name);
-        q.el.title = `${it.name}: ${it.type}${it.op === 'subtract' ? ', cuts into the clay below it' : ''}`;
+        q.el.title = `${it.name}: ${TYPE_LABEL[it.type]}${it.stroke ? ' with a stroke' : ''}${it.op === 'subtract' ? ', cuts into the clay below it' : ''}`;
         const col = swatch(it); if (q.color !== col) q.sw.style.background = q.sw.style.color = q.color = col; q.sw.classList.toggle('cut', it.op === 'subtract');
         if (q.kind !== it.type) { q.kind = it.type; q.type.innerHTML = TYPE_ICON[it.type]; }
         k.toggle('sel', sel.has(it.id)); k.toggle('primary', it.id === prim); k.toggle('off', !it.visible || !l.visible); q.el.setAttribute('aria-selected', sel.has(it.id));
@@ -156,7 +156,7 @@ export function buildLeft(app, act) {
   const materials = section('left.materials', 'Materials', [{ el: matList, refresh: refreshMats }], { actions: [
     addMat,
     button('', 'Duplicate this material', () => act.pickMaterial(cmd.duplicateMaterial(act.currentMaterial().id)), { icon: 'copy' }),
-    button('', 'Delete this material. Items that use it change to the first one in the list', () => act.deleteMaterial(), { icon: 'trash', cls: 'danger', enabled: () => S.doc.materials.length > 1 })] });
+    button('', 'Delete this material. Items that use it change to the first one in the list, strokes to the material of their shape', () => act.deleteMaterial(), { icon: 'trash', cls: 'danger', enabled: () => S.doc.materials.length > 1 })] });
 
   // ---- lights ----
   const lightList = el('div', { class: 'list', role: 'listbox', 'aria-label': 'Lights' }), lamps = rowCache();
@@ -173,7 +173,7 @@ export function buildLeft(app, act) {
     for (const l of S.doc.lights) { const r = lamps.rows.get(l.id), sel = S.ui.light === l.id; r.on.checked = l.on; r.sw.style.background = l.color; if (!r.name.firstElementChild) setText(r.name, l.name); setText(r.type, lightLabel(l)); r.el.classList.toggle('primary', sel); r.el.classList.toggle('off', !l.on); r.el.setAttribute('aria-selected', sel); }
   }
   const addLight = button('', 'Add a light', () => toggleMenu(addLight.el, LIGHT_TYPES.map(t => ({ label: t.label, title: t.title, run: () => cmd.addLight({ type: t.value }) }))), { icon: 'plus' });
-  const lights = section('left.lights', 'Lights', [{ el: lightList, refresh: refreshLights }], { actions: [addLight, button('', 'Duplicate the selected light (Ctrl D)', () => cmd.duplicateLight(), { icon: 'copy', enabled: () => !!S.ui.light }), button('', 'Delete the selected light', () => { const id = S.ui.light; cmd.deleteLight(id); S.selectLight(null); }, { icon: 'trash', cls: 'danger', enabled: () => !!S.ui.light })] });
+  const lights = section('left.lights', 'Lights', [{ el: lightList, refresh: refreshLights }], { actions: [addLight, button('', 'Duplicate the selected light in place (Ctrl D)', () => act.duplicate(), { icon: 'copy', enabled: () => !!S.ui.light }), button('', 'Delete the selected light', () => { const id = S.ui.light; cmd.deleteLight(id); S.selectLight(null); }, { icon: 'trash', cls: 'danger', enabled: () => !!S.ui.light })] });
 
   app.els.left.append(layers.el, materials.el, lights.el);
   return { refresh() { layers.refresh(); materials.refresh(); lights.refresh(); } };

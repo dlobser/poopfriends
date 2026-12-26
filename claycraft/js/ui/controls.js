@@ -2,7 +2,8 @@
 // that is being typed in or dragged. `get` may return MIXED when the selected things disagree.
 // `set(value, opts)`: opts.coalesce is given while dragging, so a whole drag is one undo step.
 import { el, clamp, round, focused, readJSON, writeJSON, setText } from './util.js';
-import { TRACK, toTrack, fromTrack } from './calc.js';
+import { TRACK, toTrack, fromTrack, toLog, fromLog } from './calc.js';
+import { toggleColour } from './colour.js';
 import { ICONS } from './icons.js';
 
 export const MIXED = Symbol('mixed');
@@ -24,6 +25,7 @@ function name(input, label) { input.setAttribute('aria-label', label); return in
 /**
  * Slider and number box.
  * opts: min, max (the slider's ends), lo, hi (what may be typed; default min, max), step, pow (> 1 gives more room to small values),
+ *       log (a logarithmic track; min must be above 0),
  *       late (a drag shows the number and sets the value once, when it ends: for what is costly or cannot be taken back halfway),
  *       def (double-click on the label: a value or a function), title, auto (adds an Auto checkbox: ticked = null), range: false leaves the slider out,
  *       enabled() (false: greyed out), gap (values between -gap and gap do not exist: the arrow keys step across them).
@@ -32,7 +34,8 @@ export function slider(label, get, set, opts = {}) {
   const { step = 0.01, pow = 1, title = '', auto = false } = opts, key = 'ctl' + ++seq, dec = decimalsOf(step);
   const min = () => val(opts.min ?? 0), max = () => val(opts.max ?? 1), lo = () => val(opts.lo ?? opts.min ?? 0), hi = () => val(opts.hi ?? opts.max ?? 1);
   const range = opts.range === false ? null : name(el('input', { type: 'range', min: 0, max: TRACK, step: 1 }), label), num = name(el('input', { type: 'number', step: 'any', class: 'num' }), label);
-  const toT = v => toTrack(v, min(), max(), pow), fromT = t => fromTrack(t, min(), max(), step, pow);
+  const toT = v => opts.log ? toLog(v, min(), max()) : toTrack(v, min(), max(), pow), fromT = t => opts.log ? fromLog(t, min(), max(), step) : fromTrack(t, min(), max(), step, pow);
+  const unit = v => opts.log && step < 1 ? Math.max(step, 10 ** (Math.floor(Math.log10(Math.max(v, step))) - 1)) : step;   // what an arrow key changes: on a logarithmic track, more for larger values
   const put = (v, o) => { if (get() !== v) set(v, o || {}); };
   const step1 = (v, d) => { let n = v + d; const g = opts.gap; if (g && Math.abs(n) < g) n = Math.abs(v) > g + 1e-3 ? Math.sign(v) * g : Math.sign(d) * g; return round(clamp(n, lo(), hi()), 6); };
   const off = () => !!opts.enabled && !opts.enabled();
@@ -50,7 +53,7 @@ export function slider(label, get, set, opts = {}) {
     range.addEventListener('keydown', e => {                       // the arrow keys move by one step of the value, not of the track
       const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (!d) return;
       e.preventDefault(); e.stopPropagation(); const v = get(); if (typeof v !== 'number') return;
-      put(step1(v, d * step * (e.shiftKey ? 10 : 1)), { coalesce: key }); refresh();
+      put(step1(v, d * unit(v) * (e.shiftKey ? 10 : 1)), { coalesce: key }); refresh();
     });
   }
   num.addEventListener('change', () => { if (num.value !== '' && isFinite(+num.value)) put(clamp(+num.value, lo(), hi())); });
@@ -60,7 +63,7 @@ export function slider(label, get, set, opts = {}) {
     if (e.key === 'Enter') num.blur();
     else if (e.key === 'Escape') { show(get()); num.blur(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault(); const v = num.value === '' ? get() : +num.value; if (typeof v === 'number') { const n = step1(v, (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); put(n, { coalesce: key }); show(n); }
+      e.preventDefault(); const v = num.value === '' ? get() : +num.value; if (typeof v === 'number') { const n = step1(v, (e.key === 'ArrowUp' ? 1 : -1) * unit(v) * (e.shiftKey ? 10 : 1)); put(n, { coalesce: key }); show(n); }
     } else return;
     e.stopPropagation();
   });
@@ -89,19 +92,18 @@ export function textInput(label, get, set, { title } = {}) {
   return { el: r.el, refresh, input: inp };
 }
 
-/** opts.nullable adds a checkbox: off = null. opts.start() gives the colour to begin with when it is switched on. */
+/** A swatch that opens the colour popover (colour.js). opts.nullable adds a checkbox: off = null. opts.start() gives the colour to begin with when it is switched on. */
 export function colorInput(label, get, set, { title, nullable = false, nullTitle, start } = {}) {
-  const key = 'ctl' + ++seq, inp = name(el('input', { type: 'color' }), label), tag = el('span', { class: 'color-text' });
-  const on = nullable ? name(el('input', { type: 'checkbox', title: nullTitle }), label + ' on') : null, r = row(label, title, on, inp, tag);
-  let live = false;
-  inp.addEventListener('input', () => { if (!live) { live = true; store.beginGesture(key); } if (get() !== inp.value) set(inp.value, { coalesce: key }); });
-  inp.addEventListener('change', () => { if (get() !== inp.value) set(inp.value, live ? { coalesce: key } : {}); if (live) { live = false; store.endGesture(); } });
-  if (on) on.addEventListener('change', () => set(on.checked ? (start && start()) || inp.value : null, {}));
+  const key = 'ctl' + ++seq, fill = el('span', { class: 'color-fill' }), tag = el('span', { class: 'color-text' });
+  const btn = name(el('button', { class: 'color-btn', 'aria-haspopup': 'dialog', onclick: () => toggleColour(btn, { label, key, get, start, set: (v, o) => { set(v, o); refresh(); } }) }, fill), label);
+  const on = nullable ? name(el('input', { type: 'checkbox', title: nullTitle }), label + ' on') : null, r = row(label, title, on, btn, tag);
+  let shown = '#7f7f7f';
+  if (on) on.addEventListener('change', () => set(on.checked ? (start && start()) || shown : null, {}));
   const refresh = () => {
     const v = get(), mixed = v === MIXED, none = v === null || v === undefined;
-    if (on) { on.indeterminate = mixed; on.checked = !mixed && !none; inp.disabled = none; }
-    inp.classList.toggle('mixed', mixed); setText(tag, mixed ? 'mixed' : none ? '' : v);
-    const c = mixed ? '#7f7f7f' : none ? (start && start()) || '#7f7f7f' : v; if (inp.value !== c) inp.value = c;
+    if (on) { on.indeterminate = mixed; on.checked = !mixed && !none; btn.disabled = none; }
+    btn.classList.toggle('mixed', mixed); setText(tag, mixed ? 'mixed' : none ? '' : v);
+    const c = mixed ? '#7f7f7f' : none ? (start && start()) || '#7f7f7f' : v; if (shown !== c || !fill.style.background) fill.style.background = shown = c;
   };
   return { el: r.el, refresh };
 }
@@ -118,10 +120,10 @@ export function selectInput(label, options, get, set, { title } = {}) {
   return { el: r.el, refresh };
 }
 
-export function checkInput(label, get, set, { title } = {}) {
+export function checkInput(label, get, set, { title, enabled } = {}) {
   const c = name(el('input', { type: 'checkbox' }), label), r = row(label, title, c);
   c.addEventListener('change', () => set(c.checked, {}));
-  return { el: r.el, refresh: () => { const v = get(); c.indeterminate = v === MIXED; c.checked = v === true; } };
+  return { el: r.el, refresh: () => { const v = get(); c.indeterminate = v === MIXED; c.checked = v === true; if (enabled) { c.disabled = !enabled(); r.el.classList.toggle('off', c.disabled); } } };
 }
 
 /** Segmented choice. options: [{ value, label, title }]. label may be empty. */

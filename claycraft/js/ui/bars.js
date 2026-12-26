@@ -1,7 +1,9 @@
 // Top bar, tool bar, tool options bar and status bar.
 import { el, setText, setTitle, focused, toggleMenu, togglePopup, plural } from './util.js';
-import { slider, colorInput, selectInput, checkInput, segs, button, buttonRow, when } from './controls.js';
+import { slider, colorInput, selectInput, checkInput, segs, button, when } from './controls.js';
 import { TOOL_INFO, VIEW_LABELS } from './actions.js';
+import { edgeControls, brushPanel } from './panels.js';
+import { ICONS } from './icons.js';
 import { paintEmpty } from '../core/field.js';
 
 const group = (label, items, cls = '') => el('div', { class: 'bar-group ' + cls, role: 'group', 'aria-label': label }, items.map(i => i.el || i));
@@ -66,14 +68,14 @@ export function buildOptbar(app, act) {
   const height = () => slider('Height', () => surf('height'), v => act.setSurface('height', v), { min: 0, max: 200, hi: 400, step: 1, pow: 2, def: U.DEFAULT_SURFACE.height, title: 'How high new shapes are at their highest point, in pixels' });
   const smooth = () => slider('Smooth', () => ui.shape.smooth, v => act.setShape({ smooth: v }), { def: 0.5, title: 'How much a freehand stroke is smoothed into a clean curve' });
   const any = () => act.editable().length > 0, tubes = () => act.editable().some(act.isTube), paths = () => act.editable().some(act.hasPaths), nodes = () => S.ui.nodes.length > 0 && act.editable().includes(S.primary()?.item);
-  const convert = () => button('Tube to outline', 'Turn the selected tubes into outlines whose edge can be edited. The centre line is lost', () => cmd.tubeToOutline(), { enabled: tubes });
+  const convert = () => button('Trace line edge', 'Turn the selected lines into shapes that look the same, with points along the edge of the line. The centre line is lost.\nTo fill the area inside a line instead, set Type to Shape in the Item section', () => cmd.tubeToOutline(), { enabled: tubes });
 
   const dripWho = el('span', { class: 'bar-label drip-who' });
   /** A button that opens a small panel of controls. lit(): the button is also drawn switched on while this is true. */
-  const pop = (label, title, controls, lit) => {
+  const pop = (label, title, controls, lit, { icon, cls = 'panel-pop' } = {}) => {
     const box = el('div', {}, controls.map(c => c.el || c)), all = () => { for (const c of controls) if (c.refresh) c.refresh(); };
     const mark = () => { if (lit) btn.classList.toggle('on', box.isConnected || lit()); };   // closing the popup takes the switched-on look away: put it back
-    const btn = el('button', { text: label, title, 'aria-haspopup': 'dialog', onclick: () => { all(); togglePopup(btn, box, 'panel-pop', mark); } });
+    const btn = el('button', { ...(icon ? { class: 'icon', html: ICONS[icon], 'aria-label': label } : { text: label }), title, 'aria-haspopup': 'dialog', onclick: () => { all(); togglePopup(btn, box, cls, mark); } });
     return { el: btn, refresh() { mark(); if (box.isConnected) all(); } };
   };
   const drip = dripControls(act, ['on', 'time']); drip[1].el.classList.add('strong');
@@ -83,35 +85,35 @@ export function buildOptbar(app, act) {
     const t = target(), n = act.selected().filter(act.isPaint).length; setText(dripWho, 'Into ' + (t ? t.name : 'new paint'));
     setTitle(dripWho, (t ? `Strokes go into the paint item "${t.name}".` : 'The next stroke starts a new paint item in the active layer.') + (n > 1 ? ` The drip settings to the right belong to the ${n} selected paint items` : n ? ' The drip settings to the right belong to the selected paint item' : ' The drip settings to the right are for new paint'));
   } };
-  const vary = (k, label, title) => slider(label, () => ui.brush.vary[k], v => act.setVary({ [k]: v }), { def: U.DEFAULT_VARY[k], title }), press = (k, label, title) => slider(label, () => ui.brush.pressure[k], v => act.setPressure({ [k]: v }), { def: U.DEFAULT_PRESSURE[k], title });
+  const settings = brushPanel(app, act), press = (k, label, title) => slider(label, () => ui.brush.pressure[k], v => act.setBrushSet('pressure', { [k]: v }), { def: U.DEFAULT_PRESSURE[k], title });
   const brush = (k, label, o) => slider(label, () => ui.brush[k], v => act.setBrush({ [k]: v }), { def: U.DEFAULT_BRUSH[k], ...o });
   const sep = () => el('span', { class: 'bar-sep' }), note = (t, title) => el('span', { class: 'bar-label', text: t, title });
 
+  /** The wavy edge new lines and shapes start with (ui.shape.edge): a cog, lit while the edge is not clean. */
+  const edgePop = lines => pop('Edge of new ' + (lines ? 'lines' : 'shapes'), `Edge settings: a wavy edge (sine or noise) for what you draw next, ${lines ? 'lines' : 'shapes'} and ${lines ? 'shapes' : 'lines'} alike. Lit while it is not clean.\nThe Edge section on the right changes what is selected`,
+    [el('h3', { text: 'Edge of new lines and shapes' }), ...edgeControls(U, k => ui.shape.edge[k], act.setEdge, () => lines)], () => ui.shape.edge.kind !== 'none', { icon: 'cog' });
   const bars = {
     select: [...fill(),
       button('Forward', 'Bring forward by one in its layer (Ctrl ])', () => cmd.arrange(1), { enabled: any }), button('Back', 'Send back by one in its layer (Ctrl [)', () => cmd.arrange(-1), { enabled: any }),
       button('To front', 'To the top of its layer', () => cmd.arrange(Infinity), { enabled: any }), button('To back', 'To the bottom of its layer', () => cmd.arrange(-Infinity), { enabled: any }), sep(),
       button('Flip H', 'Flip horizontal: mirror the selection left to right', () => cmd.flip('h'), { enabled: any }), button('Flip V', 'Flip vertical: mirror the selection top to bottom', () => cmd.flip('v'), { enabled: any }), sep(),
-      button('Duplicate', 'Duplicate the selected items, or the selected light (Ctrl D)', () => cmd.duplicate(), { enabled: () => act.selected().length > 0 || !!S.ui.light }), button('Delete', 'Delete the selection (Delete)', () => cmd.deleteSelection(), { enabled: any, cls: 'danger' }), sep(),
+      button('Duplicate', 'Duplicate the selected items, or the selected light, in place: the copy lies exactly on the original and is selected (Ctrl D)', () => act.duplicate(), { enabled: () => act.selected().length > 0 || !!S.ui.light }), button('Delete', 'Delete the selection (Delete)', () => cmd.deleteSelection(), { enabled: any, cls: 'danger' }), sep(),
       convert(), button('Centre origin', 'Put the point the item turns and scales about at its centre', () => cmd.centreOrigin(), { enabled: paths })],
     node: [...fill(),
       button('Smooth', 'Make the selected points smooth: their handles stay in line', () => act.setNodeKind(false), { enabled: nodes }), button('Corner', 'Make the selected points corners: their handles move independently', () => act.setNodeKind(true), { enabled: nodes }),
       button('Delete points', 'Delete the selected points (Delete)', () => cmd.deleteNodes(), { enabled: nodes, cls: 'danger' }), sep(),
       button('Simplify', 'Use fewer points for nearly the same shape', () => act.simplify(), { enabled: paths }), convert()],
     outline: [drawSegs('outline', [{ value: 'free', label: 'Free', title: 'Drag to draw the outline by hand' }, { value: 'pen', label: 'Pen', title: 'Click to place points, drag for curves' }, { value: 'rect', label: 'Rectangle', title: 'Drag a rectangle' }, { value: 'ellipse', label: 'Ellipse', title: 'Drag an ellipse' }]),
-      when(smooth(), () => ui.draw.outline === 'free'), sep(), ...fill(), height()],
+      when(smooth(), () => ui.draw.outline === 'free'), edgePop(false), sep(), ...fill(), height()],
     line: [drawSegs('line', [{ value: 'free', label: 'Free', title: 'Drag to draw the line by hand' }, { value: 'pen', label: 'Pen', title: 'Click to place points, drag for curves' }, { value: 'straight', label: 'Straight', title: 'Drag a straight line' }]),
-      slider('Width', () => ui.shape.width, v => act.setShape({ width: v }), { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'How thick new tubes are, in pixels ([ and ])' }),
-      segs('Caps', CAPS, () => ui.shape.caps, v => act.setShape({ caps: v }), { title: 'The ends of new tubes' }), when(smooth(), () => ui.draw.line === 'free'),
-      when(slider('Pressure', () => ui.shape.pressure, v => act.setShape({ pressure: v }), { def: 0.7, title: 'How much a light touch of a pen thins the line. At full pressure the line has the set Width. 0: pressure has no effect' }), () => ui.draw.line === 'free'), sep(), ...fill(), height()],
+      slider('Width', () => ui.shape.width, v => act.setShape({ width: v }), { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'How thick new lines are, in pixels ([ and ])' }),
+      segs('Caps', CAPS, () => ui.shape.caps, v => act.setShape({ caps: v }), { title: 'The ends of new lines' }), when(smooth(), () => ui.draw.line === 'free'),
+      when(slider('Pressure', () => ui.shape.pressure, v => act.setShape({ pressure: v }), { def: 0.7, title: 'How much a light touch of a pen thins the line. At full pressure the line has the set Width. 0: pressure has no effect' }), () => ui.draw.line === 'free'),
+      edgePop(true), sep(), ...fill(), height()],
     paint: [segs('', [{ value: 'paint', label: 'Paint', title: 'Lay paint down along the stroke' }, { value: 'splatter', label: 'Splatter', title: 'Fling droplets around the brush' }, { value: 'erase', label: 'Erase', title: 'Remove paint under the brush' }, { value: 'smear', label: 'Smear', title: 'Push paint along the stroke' }], () => ui.brush.mode, v => act.setBrush({ mode: v }), { title: 'Brush' }),
       brush('size', 'Size', { min: 1, max: 200, hi: 400, step: 1, pow: 2, title: 'Brush size in pixels ([ and ])' }), brush('flow', 'Flow', { title: 'How much paint comes out' }),
       colorInput('Colour', () => ui.brush.color, v => act.setBrush({ color: v }), { title: 'The colour of new paint' }),
-      pop('Scatter...', 'Spread, grain, and how far the colour wanders. Lit while the colour varies', [
-        brush('scatter', 'Spread', { title: 'How far the paint spreads from the stroke' }), brush('grain', 'Grain', { title: 'How uneven the blob sizes are' }), el('h3', { text: 'Colour' }),
-        vary('hue', 'Hue', "How far each blob's hue may wander from the brush colour. 1: all the way round the colour wheel"), vary('sat', 'Saturation', "How far each blob's saturation may wander, toward grey or toward full colour"), vary('val', 'Value', 'How much lighter or darker than the brush colour each blob may be'),
-        vary('freq', 'Frequency', 'How fast the colour changes across the canvas. Low: broad patches of colour. High: every blob its own colour'),
-        buttonRow(button('Reset', 'Set hue, saturation and value back to 0: all paint gets the brush colour', () => act.setVary({ hue: 0, sat: 0, val: 0 }), { enabled: act.varies }))], act.varies),
+      pop('Brush settings', 'Brush settings: density, spread and grain of paint and splatter, and how the colour varies. Lit while anything is away from its default', settings.controls, settings.lit, { icon: 'cog', cls: 'panel-pop brush-pop' }),
       pop('Pen...', 'How the pressure of a pen changes the brush', [
         press('size', 'Size', 'How much a light touch of a pen reduces the brush size. 0: pressure has no effect'), press('flow', 'Flow', 'How much a light touch of a pen reduces the flow. 0: pressure has no effect'),
         el('div', { class: 'note', text: 'Pressure works with a pen or stylus that the browser reports as a pen.' })]), sep(),

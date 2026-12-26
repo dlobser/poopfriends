@@ -19,10 +19,13 @@ export const VIEW_LABELS = {
   material: ['Material', 'Roughness, shine, coat and subsurface as colour channels'], sdf: ['Distance', 'Distance to the nearest clay edge'],
 };
 export const TOOL_INFO = {
-  select: ['Select', 'V', 'Select, move, scale and rotate items'], node: ['Edit points', 'A', 'Edit the points and handles of an outline or tube'],
-  outline: ['Outline', 'O', 'Draw a closed shape'], line: ['Line', 'L', 'Draw a line that becomes an editable tube'],
+  select: ['Select', 'V', 'Select, move, scale and rotate items'], node: ['Edit points', 'A', 'Edit the points and handles of a shape or line'],
+  outline: ['Outline', 'O', 'Draw a closed shape'], line: ['Line', 'L', 'Draw a line of clay with editable points'],
   paint: ['Paint', 'B', 'Lay down, splatter, erase or smear paint'], light: ['Lights', 'I', 'Move and add lights on the canvas'], pan: ['Pan', 'H', 'Move the view'],
 };
+
+/** What the types of items are called in the interface. */
+export const TYPE_LABEL = { outline: 'shape', tube: 'line', paint: 'paint' };
 
 export function createActions(app) {
   const S = app.store, D = app.doc;
@@ -42,7 +45,6 @@ export function createActions(app) {
   const editMulti = (label, fn, opts, test) => { const ids = (test ? editable().filter(test) : editable()).map(i => i.id); if (ids.length) app.cmd.editItems(ids, label, fn, opts); };
 
   const isTube = i => i.type === 'tube', isPaint = i => i.type === 'paint', hasPaths = i => !!i.paths;
-  let recolour = { key: null, t: 0 };
 
   // ---- wet paint ----
   function wetCount(id) {
@@ -67,7 +69,7 @@ export function createActions(app) {
 
   const act = {
     S, D, has, missing, selected, editable, multi, editMulti, isTube, isPaint, hasPaths, wetCount, paintStats, MIXED,
-    itemMeta: i => ({ outline: 'outline', tube: 'tube', paint: 'paint' }[i.type]),
+    itemMeta: i => TYPE_LABEL[i.type],
 
     // ---- file ----
     paintDirty: false,
@@ -147,11 +149,30 @@ export function createActions(app) {
     drip: k => { const l = selected().filter(isPaint); return l.length ? common(l, i => i.drip[k]) : S.ui.brush.drip[k]; },
     setDrip: (k, v, o) => { if (selected().some(isPaint)) editMulti('Drip ' + k, i => { i.drip[k] = v; }, o, isPaint); else act.setBrush({ drip: { ...S.ui.brush.drip, [k]: v } }); },
     setBrush: p => S.setUI({ brush: p }),
-    setVary: p => act.setBrush({ vary: { ...S.ui.brush.vary, ...p } }),                 // setUI merges one level deep only
-    setPressure: p => act.setBrush({ pressure: { ...S.ui.brush.pressure, ...p } }),
-    varies: () => { const v = S.ui.brush.vary; return v.hue > 0 || v.sat > 0 || v.val > 0; },
+    /** Change fields of one of the brush's sets: 'lay', 'splat', 'vary', 'varyStart', 'pressure'. setUI merges one level deep only. */
+    setBrushSet: (set, p) => act.setBrush({ [set]: { ...S.ui.brush[set], ...p } }),
     setShape: p => S.setUI({ shape: p }),
+    setEdge: p => act.setShape({ edge: { ...S.ui.shape.edge, ...(typeof p === 'function' ? p() : p) } }),
     setSurface: (k, v) => S.setUI({ shape: { surface: { ...S.ui.shape.surface, [k]: v } } }),
+
+    // ---- items ----
+    duplicate() { if (!S.ui.selection.length && !S.ui.light) return; const r = app.cmd.duplicate(); if (r && r.length) app.status('Duplicated in place. Drag to move the copy'); },
+    /** Show the material of a shape's stroke in the Material section, or that of the shape again. */
+    editStrokeMaterial(shape) { const id = shape.stroke.material; act.material = act.material === id ? shape.material : id; S.setUI({}); },
+
+    // ---- textures ----
+    pickTexture(material, slot) { pickFile('image/png,image/jpeg,image/webp', file => act.loadTexture(material, slot, file)); },
+    /** Read a picture file into a slot ('color', 'normal', 'height') of a material's texture. */
+    async loadTexture(material, slot, file) {
+      await act.run('Texture', async () => {
+        if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('only png, jpg and webp pictures can be used');
+        const plain = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+        const data = app.io && app.io.readPicture ? await app.io.readPicture(file) : await plain();   // io keeps the file as it is, unless it is larger than a picture may be: then it is made smaller
+        let id; try { id = await S.addAsset(data, file.name || 'picture'); } catch { throw new Error(`${file.name || 'the picture'} cannot be read`); }
+        const a = S.assets.get(id), m = S.doc.materials.find(x => x.id === material); if (!m) return;
+        app.cmd.setTexture(material, { [slot]: id }); app.status(`${a.name} (${a.w} x ${a.h}) is now the ${slot === 'color' ? 'colour' : slot} picture of ${m.name}`, 'ok');
+      });
+    },
 
     // ---- paths ----
     setNodeKind(corner) {
@@ -175,7 +196,7 @@ export function createActions(app) {
       const t = S.ui.tool;
       if (t === 'paint') { const v = step(S.ui.brush.size, 1, 400); act.setBrush({ size: v }); app.status('Brush size ' + v); }
       else if (t === 'line') { const v = step(S.ui.shape.width, 0.5, 600); act.setShape({ width: v }); app.status('Line width ' + v); }
-      else if (editable().some(isTube)) { editMulti('Tube width', i => { i.width = step(i.width, 0.5, 600); }, { coalesce: 'key-width' }, isTube); }
+      else if (editable().some(isTube)) { editMulti('Line width', i => { i.width = step(i.width, 0.5, 600); }, { coalesce: 'key-width' }, isTube); }
     },
 
     // ---- materials: which one the inspector edits (the last one picked, or that of the last item selected) ----
@@ -201,28 +222,31 @@ export function createActions(app) {
     fillMaterial() { const l = selected(); return l.length ? common(l, i => i.material) : S.ui.shape.material; },
     setFillColor(v, opts = {}) {
       if (!selected().length) return act.setShape({ color: v });
-      editMulti('Colour', i => { i.color = v; }, opts, i => !isPaint(i));
-      const paints = editable().filter(isPaint); if (!paints.length) return;   // paint has no colour of its own: recolour its blobs and its baked paint
-      const now = performance.now(), key = opts.coalesce || null;
-      if (!key || key !== recolour.key || now - recolour.t > 1200) S.checkpointPaint('Paint colour', paints.map(i => i.id));
-      recolour = { key, t: now };
+      const all = editable(), ids = new Set(all.filter(i => !isPaint(i)).map(i => i.id)), paints = all.filter(isPaint); if (!all.length) return;
+      // paint has no colour of its own: its blobs and its baked paint are recoloured. One update for both, so that a drag is one undo step
+      S.update('Colour', d => { for (const l of d.layers) for (const i of l.items) if (ids.has(i.id)) i.color = v; }, { coalesce: opts.coalesce, paint: paints.map(i => i.id) });
+      if (!paints.length) return;
       const r = parseInt(v.slice(1, 3), 16), g = parseInt(v.slice(3, 5), 16), b = parseInt(v.slice(5, 7), 16);
       for (const it of paints) { const s = S.paint.get(it.id); if (!s) continue; recolourPaint(s, r, g, b); S.touchPaint(it.id); }
       app.requestRender();
     },
     clearFillColor() { if (!selected().length) return act.setShape({ color: null }); editMulti('Material colour', i => { i.color = null; }, {}, i => !isPaint(i)); },
-    /** How many items use a material. */
     /** How many items outside the selection use the material being edited, when the selection uses it too: an edit would change those as well. */
-    materialShared() { const id = act.currentMaterial().id, mine = new Set(editable().filter(i => i.material === id).map(i => i.id)); return mine.size ? act.materialUse(id) - mine.size : 0; },
+    materialShared() { const id = act.currentMaterial().id, mine = editable().filter(i => D.usesMaterial(i, id)).length; return mine ? act.materialUse(id) - mine : 0; },
+    /** Give the selected items, and their strokes, a copy of the material of their own. */
     separateMaterial() {
-      const id = act.currentMaterial().id, ids = editable().filter(i => i.material === id).map(i => i.id), c = app.cmd.separateMaterial(id, ids); if (!c) return;
-      act.material = c; S.setUI({ shape: { material: c } }); app.status(`${plural(ids.length, 'item')} now ${ids.length === 1 ? 'has' : 'have'} "${S.doc.materials.find(m => m.id === c).name}" to ${ids.length === 1 ? 'itself' : 'themselves'}`);
+      const m = act.currentMaterial(), ids = new Set(editable().filter(i => D.usesMaterial(i, m.id)).map(i => i.id)); if (!ids.size) return;
+      const c = { ...m, id: D.uid('m'), name: m.name + ' copy' };       // not cmd.separateMaterial: that one leaves strokes as they are
+      S.update('Separate material', d => { d.materials.splice(d.materials.findIndex(x => x.id === m.id) + 1, 0, c); for (const l of d.layers) for (const it of l.items) if (ids.has(it.id)) { if (it.material === m.id) it.material = c.id; if (it.stroke && it.stroke.material === m.id) it.stroke.material = c.id; } });
+      act.material = c.id; S.setUI({ shape: { material: c.id } }); app.status(`${plural(ids.size, 'item')} now ${ids.size === 1 ? 'has' : 'have'} "${c.name}" to ${ids.size === 1 ? 'itself' : 'themselves'}`);
     },
-    materialUse: id => S.doc.layers.reduce((n, l) => n + l.items.filter(i => i.material === id).length, 0),
+    /** How many items use a material, for themselves or for their stroke. */
+    materialUse: id => S.doc.layers.reduce((n, l) => n + l.items.filter(i => D.usesMaterial(i, id)).length, 0),
     materialOptions: () => S.doc.materials.map(m => ({ value: m.id, label: m.name })),
     deleteMaterial() {
-      const m = act.currentMaterial(), used = S.doc.layers.reduce((n, l) => n + l.items.filter(i => i.material === m.id).length, 0);
-      if (app.cmd.deleteMaterial(m.id) && used) app.status(`${plural(used, 'item')} now use${used === 1 ? 's' : ''} ${S.doc.materials[0].name}`);
+      const m = act.currentMaterial(), all = S.doc.layers.flatMap(l => l.items), own = all.filter(i => i.material === m.id).length, strokes = all.filter(i => i.stroke && i.stroke.material === m.id).length;
+      if (!app.cmd.deleteMaterial(m.id) || !own && !strokes) return;
+      app.status([own && `${plural(own, 'item')} now use${own === 1 ? 's' : ''} ${S.doc.materials[0].name}`, strokes && `${plural(strokes, 'stroke')} now use${strokes === 1 ? 's' : ''} the material of ${strokes === 1 ? 'its' : 'their'} shape`].filter(Boolean).join('. '));
     },
   };
   return act;

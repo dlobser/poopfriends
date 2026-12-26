@@ -19,7 +19,7 @@ export function createDraw(T) {
   /** Add a finished canvas-space path as a new item. */
   function add(tool, path, name) {
     const at = place(path); if (!at) return null; const ui = S.ui.shape, over = { material: ui.material, color: ui.color || null, surface: { ...ui.surface }, ...at };
-    if (name) over.name = name; if (tool === 'line') { over.width = ui.width; over.caps = ui.caps; }
+    if (name) over.name = name; over.edge = { ...ui.edge }; if (tool === 'line') { over.width = ui.width; over.caps = ui.caps; }   // ui.shape.edge: the wavy edge new lines and shapes start with
     return app.cmd.addItem(D.newItem(tool === 'line' ? 'tube' : 'outline', over), undefined, tool === 'line' ? 'Draw line' : 'Draw outline');
   }
   /** A line as real clay while it is being drawn. The tube goes into the picture as part of the gesture's one undo step (T.step) and is
@@ -31,7 +31,7 @@ export function createDraw(T) {
     const put = (path, last) => {
       const at = place(path); if (!at) return false; const start = performance.now(), opts = last ? { select: [id] } : undefined, ui = S.ui.shape;
       if (id) T.step('Draw line', d => { const f = D.findItem(d, id); if (f) Object.assign(f.item, at); }, opts);
-      else { const item = D.newItem('tube', { material: ui.material, color: ui.color || null, surface: { ...ui.surface }, width: ui.width, caps: ui.caps, ...at }), lid = S.activeLayer().id; id = item.id; T.step('Draw line', d => { (D.findLayer(d, lid) || d.layers[d.layers.length - 1]).items.push(item); }, last ? { select: [id] } : undefined); }
+      else { const item = D.newItem('tube', { material: ui.material, color: ui.color || null, surface: { ...ui.surface }, width: ui.width, caps: ui.caps, edge: { ...ui.edge }, ...at }), lid = S.activeLayer().id; id = item.id; T.step('Draw line', d => { (D.findLayer(d, lid) || d.layers[d.layers.length - 1]).items.push(item); }, last ? { select: [id] } : undefined); }
       t0 = start; cost = performance.now() - start; return true;
     };
     const run = () => { timer = 0; if (dead || !next) return; const f = next; next = null; const path = f(); if (path) put(path); };

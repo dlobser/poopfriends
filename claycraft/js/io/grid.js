@@ -1,5 +1,5 @@
 // The game's view of the clay: a coarse grid of cells, and one particle per solid cell. Pure array work.
-import { toCanvas, toLocal } from '../core/doc.js';
+import { toCanvas, toLocal, drawnItems } from '../core/doc.js';
 import { TILE, FIELD_THR, fieldSample, fieldBounds, fieldEmpty, keyTX, keyTY } from '../core/field.js';
 
 /**
@@ -75,11 +75,11 @@ export function cellOwners(doc, layers, paint, itemPolygons, { gw, gh, solid }, 
   const N = gw * gh, material = new Int16Array(N).fill(-1), layer = new Int16Array(N).fill(-1), top = new Float32Array(N), own = new Int16Array(N), mat = new Map(doc.materials.map((m, i) => [m.id, i]));
   layers.forEach((l, li) => {
     own.fill(-1);
-    for (const it of l.items) {
+    for (const it of drawnItems(l)) {     // strokes too, each with its own material
       if (!it.visible) continue;
       const m = mat.get(it.material) ?? 0, hgt = it.surface.height, cut = it.op === 'subtract';
       // a cut only uncovers what is below when it goes right through
-      const visit = g => { if (!cut) { own[g] = m; top[g] = hgt; } else if (hgt >= top[g]) own[g] = -1; };
+      const visit = g => { if (!cut) { top[g] = it.owner && own[g] >= 0 ? Math.max(top[g], hgt) : hgt; own[g] = m; } else if (hgt >= top[g]) own[g] = -1; };
       if (it.type === 'paint') {
         const s = paint.get(it.id); if (!s) continue; fillBaked(it, s.baked, gw, gh, cell, visit);
         for (let i = 0; i < s.n; i++) {

@@ -1,7 +1,7 @@
 // node dev/svg-test.mjs     Tests of js/io/svg.js: SVG text to clayCraft items and materials.
 import assert from 'node:assert/strict';
 import { parseSVG, parseColour, colourName, colourNames } from '../js/io/svg.js';
-import { newItem, newDoc, normalizeDoc, newLayer, MATERIAL_PRESETS } from '../js/core/doc.js';
+import { newItem, newDoc, normalizeDoc, newLayer, strokeItem, MATERIAL_PRESETS } from '../js/core/doc.js';
 import * as geom from '../js/geom/path.js';
 import { createStore } from '../js/core/store.js';
 import { createCommands } from '../js/core/commands.js';
@@ -89,7 +89,7 @@ await test('colours', () => {
 await test('gradients, patterns and other things that cannot be kept', () => {
   const r = svg('<defs><linearGradient id="a"><stop offset="0" stop-color="#ff0000"/><stop offset="1" style="stop-color:#0000ff"/></linearGradient><radialGradient id="b" xlink:href="#a"/><linearGradient id="l1" href="#l2"/><linearGradient id="l2" href="#l1"/></defs><rect width="20" height="20" fill="url(#a)"/><rect width="20" height="20" fill="url(\'#b\')"/><rect width="20" height="20" fill="url(#l1) lime"/><rect width="20" height="20" fill="url(#none)"/>');
   assert.deepEqual(r.items.map(i => effective(r, i)), ['#800080', '#800080', '#00ff00']); assert.deepEqual(r.notes, ['Gradients became flat colours.']);
-  const q = svg('<text>a</text><text>b</text><text>c</text><image href="http://x/y.png"/><clipPath id="c"><circle r="5"/></clipPath><rect clip-path="url(#c)" width="20" height="20" opacity=".5" stroke="red" stroke-dasharray="4 2"/>'); assert.equal(q.notes.length, 4); assert.equal(q.notes[0], '3 pieces of text were skipped: convert text to outlines in the program that made the SVG.'); assert.equal(q.notes[1], 'One embedded picture was skipped.'); assert(/Clipping/.test(q.notes[2]) && /Transparency/.test(q.notes[3])); assert.deepEqual(q.stats, { shapes: 1, skipped: 4 });
+  const q = svg('<text>a</text><text>b</text><text>c</text><image href="http://x/y.png"/><clipPath id="c"><circle r="5"/></clipPath><rect clip-path="url(#c)" width="20" height="20" opacity=".5" stroke="red" stroke-dasharray="4 2"/>'); assert.equal(q.notes.length, 4); assert.equal(q.notes[0], '3 pieces of text were skipped: convert text to outlines in the program that made the SVG.'); assert.equal(q.notes[1], 'One embedded picture was skipped.'); assert(/Clipping/.test(q.notes[2]) && /Transparency/.test(q.notes[3])); assert.deepEqual(q.stats, { shapes: 1, skipped: 4, strokes: 0, loose: 1 }); assert.deepEqual(q.items.map(i => i.type), ['outline', 'tube'], 'a dashed stroke stays a line');
 });
 await test('an Illustrator file', () => {
   const r = parse(`<?xml version="1.0" encoding="utf-8"?><!-- Generator: Adobe Illustrator 27.0 -->
@@ -103,7 +103,7 @@ await test('an Illustrator file', () => {
 });
 await test('an Inkscape file', () => {
   const r = parseSVG(`<?xml version="1.0"?><svg width="100mm" height="50mm" viewBox="0 0 100 50" id="svg5" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="s"><title id="t">My &amp; drawing</title><sodipodi:namedview id="base"><inkscape:grid id="g"/></sodipodi:namedview><g inkscape:label="Layer 1" inkscape:groupmode="layer" id="layer1" transform="translate(-10,-20)"><path style="fill:#ff0000;stroke:none;stroke-width:0.264583" d="m 20,30 h 20 v 10 z" id="path12" inkscape:label="Roof"/><rect style="fill:#00ff00;stroke:#000000;stroke-width:2;stroke-linecap:square" id="rect34" width="20" height="10" x="60" y="30"/></g></svg>`, { canvas: { w: 1000, h: 500 }, fit: 'fit' });
-  assert.equal(r.name, 'My & drawing'); assert.deepEqual(r.items.map(i => [i.type, i.name]), [['outline', 'Roof'], ['outline', 'Rectangle'], ['tube', 'Rectangle stroke']]); near(r.size.w, 377.95, 0.01); near(r.items[2].width, 2 * 9.2); assert.equal(r.items[2].caps, 'flat'); assert(r.items[2].paths[0].closed); samePts(r.items[0], [[132, 112], [316, 112], [316, 204]], 0, 0.01);
+  assert.equal(r.name, 'My & drawing'); assert.deepEqual(r.items.map(i => [i.type, i.name]), [['outline', 'Roof'], ['outline', 'Rectangle']]); near(r.size.w, 377.95, 0.01); assert.equal(r.items[0].stroke, null); near(r.items[1].stroke.width, 2 * 9.2); assert.equal(r.items[1].stroke.below, false); assert.equal(r.materials.find(m => m.id === r.items[1].stroke.material).color, '#000000'); samePts(r.items[0], [[132, 112], [316, 112], [316, 204]], 0, 0.01);
 });
 await test('a Figma file', () => {
   const r = parse(`<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -111,8 +111,23 @@ await test('a Figma file', () => {
   assert.deepEqual(r.items.map(i => [i.type, i.name, effective(r, i)]), [['outline', 'Rectangle', '#ffffff'], ['outline', 'Icon', '#f24e1e'], ['tube', 'Icon', '#000000']]); assert(!inside(r.items[1], 50, 50) && inside(r.items[1], 30, 30)); assert(!r.notes.some(t => /Clip/.test(t)), 'a page-sized clip is not worth a note');
 });
 await test('fill and stroke, order, heights', () => {
-  const r = svg('<rect x="10" y="10" width="60" height="60" fill="red" stroke="blue" stroke-width="3"/><circle cx="50" cy="50" r="4"/><path d="M0 0h50" stroke="red" stroke-width=".2"/>'); assert.deepEqual(r.items.map(i => i.type), ['outline', 'tube', 'outline', 'tube']); assert.deepEqual([r.items[1].width, r.items[1].caps], [3, 'flat']); assert.deepEqual(r.items.map(i => i.surface.height), [22, 3, 4, 1]); assert.equal(r.items[3].width, 0.5); assert.equal(r.stats.shapes, 3);
-  assert.deepEqual(svg('<rect width="60" height="60" fill="red" stroke="blue" paint-order="stroke"/>').items.map(i => i.type), ['tube', 'outline']); const o = svg('<rect width="60" height="60"/>', { surface: { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 } }).items[0]; assert.deepEqual(o.surface, { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 });
+  const r = svg('<rect x="10" y="10" width="60" height="60" fill="red" stroke="blue" stroke-width="3"/><circle cx="50" cy="50" r="4"/><path d="M0 0h50" stroke="red" stroke-width=".2"/>'); assert.deepEqual(r.items.map(i => i.type), ['outline', 'outline', 'tube']); assert.deepEqual(r.items[0].stroke, { width: 3, material: r.materials[1].id, color: null, height: 3, below: false }); assert.deepEqual(r.items.map(i => i.surface.height), [22, 4, 1]); assert.equal(r.items[2].width, 0.5); assert.deepEqual(r.stats, { shapes: 3, skipped: 0, strokes: 1, loose: 0 }); assert.deepEqual(r.notes, []);
+  const u = svg('<rect width="60" height="60" fill="red" stroke="blue" paint-order="stroke"/>').items; assert.equal(u.length, 1); assert.equal(u[0].stroke.below, true); const o = svg('<rect width="60" height="60"/>', { surface: { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 } }).items[0]; assert.deepEqual(o.surface, { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 });
+});
+await test('a stroke is tied to its shape only where that is faithful', () => {
+  const both = 'fill="red" stroke="blue" stroke-width="4"', ring = 'M10 10H90V90H10ZM30 30V70H70V30Z', round = 'M50 20C70 20 80 40 50 60C20 40 30 20 50 20';
+  // tied: it covers exactly what the line of its own would
+  for (const [tag, more = ''] of [['<rect x="10" y="10" width="50" height="40" rx="6"'], ['<circle cx="50" cy="50" r="20"'], ['<polygon points="10,10 60,10 40,50"'], [`<path d="${ring}"`], [`<path d="${round}"`], ['<rect width="20" height="10"', 'transform="translate(40 30) rotate(30) scale(2)"'], ['<rect width="20" height="10"', 'transform="scale(-2 2) translate(-40 0)"'], ['<rect width="20" height="10"', 'transform="scale(4 2)" vector-effect="non-scaling-stroke"']]) {
+    const r = svg(`${tag} ${both} ${more}/>`), it = r.items[0]; assert.equal(r.items.length, 1, tag + more); assert(it.stroke, tag); assert.deepEqual([r.stats.strokes, r.stats.loose], [1, 0]); assert.deepEqual(r.notes, []);
+    const t = svg(`${tag} fill="none" stroke="blue" stroke-width="4" ${more}/>`).items[0], a = strokeItem(it), box = i => geom.itemCanvasBounds(i), p = box(a), q = box(t); assert.equal(t.type, 'tube'); assert.equal(a.width, t.width); assert.equal(a.surface.height, t.surface.height); for (const k in q) near(p[k], q[k], 0.06, tag + ' ' + k); let off = 0; for (let y = 0.5; y < 100; y += 1) for (let x = 0.5; x < 100; x += 1) if (inside(a, x, y) !== inside(t, x, y)) off++; assert(off <= 4, tag + more + ': ' + off + ' px differ');
+  }
+  // two items, with a note
+  for (const [tag, more = '', types = 'outline tube'] of [['<path d="M10 10H60V50"'], [`<path d="M10 10H60V50ZM70 70h20v20"`], ['<polyline points="10,10 60,10 40,50"'], ['<rect width="20" height="10"', 'transform="scale(4 2)"'], ['<rect width="20" height="10"', 'transform="skewX(20)"'], ['<rect width="20" height="10"', 'stroke-dasharray="3 1"'], ['<path d="M10 10H60V60H10ZM40 40H90V90H40Z"'], ['<path d="M10 10H60V60H10ZM70 20H90Z"'], ['<path d="M10 10H60V50"', 'paint-order="stroke"', 'tube outline']]) {
+    const r = svg(`${tag} ${both} ${more}/>`); assert.equal(r.items.map(i => i.type).join(' '), types, tag + more); assert(r.items.every(i => !i.stroke)); assert.deepEqual([r.stats.shapes, r.stats.strokes, r.stats.loose], [1, 0, 1]); assert.equal(r.notes.at(-1), 'One stroke became a line of its own, because it does not follow its shape exactly.');
+  }
+  // no fill: a line, and nothing to say about it. A stroke of the fill's colour, and one that shares a material with other colours, keep their colour
+  const r = svg('<rect width="20" height="10" fill="none" stroke="red"/>'); assert.deepEqual([r.items[0].type, r.stats.strokes, r.stats.loose, r.notes.length], ['tube', 0, 0, 0]); const s = svg('<rect width="20" height="10" fill="red" stroke="red"/>'); assert.equal(s.materials.length, 1); assert.equal(s.items[0].stroke.material, s.items[0].material);
+  const few = svg('<rect width="20" height="10" fill="#ff0000" stroke="#0000ff"/><rect width="20" height="10" fill="#00ff00" stroke="#0000f0"/>', { maxMaterials: 2 }); assert.equal(few.materials.length, 2); assert.deepEqual(few.items.map(i => strokeItem(i)).map(i => effective(few, i)), ['#0000ff', '#0000f0']);
 });
 const area = it => { let a = 0; for (let y = 0.25; y < 100; y += 0.5) for (let x = 0.25; x < 100; x += 0.5) if (inside(it, x, y)) a += 0.25; return a; };
 await test('holes: nonzero becomes even-odd', () => {
@@ -143,7 +158,7 @@ await test('random overlapping loops match the nonzero rule', () => {
   console.log(`     ${wrong} of ${total} points differ, ${far} of them more than 0.12 px from an edge, ${states} of 60 could not be joined`); assert(wrong <= total * 0.001); assert.equal(far, 0); assert.equal(states, 0);
 });
 await test('materials: one per colour', () => {
-  const r = svg('<rect width="9" height="9" fill="#d21f1f"/><rect width="9" height="9" fill="blue" stroke="#D21F1F"/><rect width="9" height="9" fill="rgb(0,0,255)"/><rect width="9" height="9" fill="#e01010"/>'); assert.deepEqual(r.materials.map(m => m.name), ['Red #d21f1f', 'Blue', 'Red #e01010']); assert.deepEqual(r.items.map(i => r.materials.findIndex(m => m.id === i.material)), [0, 1, 0, 1, 2]); assert(r.items.every(i => i.color === null)); assert(r.materials.every(m => m.kind === 'clay' && m.rough === MATERIAL_PRESETS.clay.rough)); assert.equal(new Set(r.materials.map(m => m.id)).size, 3);
+  const r = svg('<rect width="9" height="9" fill="#d21f1f"/><rect width="9" height="9" fill="blue" stroke="#D21F1F"/><rect width="9" height="9" fill="rgb(0,0,255)"/><rect width="9" height="9" fill="#e01010"/>'); assert.deepEqual(r.materials.map(m => m.name), ['Red #d21f1f', 'Blue', 'Red #e01010']); assert.deepEqual(r.items.map(i => r.materials.findIndex(m => m.id === i.material)), [0, 1, 1, 2]); assert.equal(r.items[1].stroke.material, r.materials[0].id); assert.equal(r.items[1].stroke.color, null); assert(r.items.every(i => i.color === null)); assert(r.materials.every(m => m.kind === 'clay' && m.rough === MATERIAL_PRESETS.clay.rough)); assert.equal(new Set(r.materials.map(m => m.id)).size, 3);
   assert.equal(svg('<rect width="9" height="9" fill="blue"/>', { materials: [{ name: 'Blue' }], kind: 'shiny' }).materials[0].name, 'Blue #0000ff');
 });
 await test('materials: more colours than allowed', () => {
@@ -152,7 +167,7 @@ await test('materials: more colours than allowed', () => {
 });
 await test('fitting the canvas', () => {
   for (const [w, h, head] of [[1280, 720, 'viewBox="-50 -20 200 100"'], [500, 900, 'viewBox="-50 -20 200 100" width="10cm"'], [1280, 720, '']]) {
-    const r = parse(`<svg ${head}><rect x="-50" y="-20" width="200" height="100" stroke="red" stroke-width="2"/></svg>`, { canvas: { w, h }, fit: 'fit' }), it = r.items[0], b = geom.itemCanvasBounds(it), pad = Math.min(w, h) * 0.04; assert(b.x0 >= pad - 0.01 && b.y0 >= pad - 0.01 && b.x1 <= w - pad + 0.01 && b.y1 <= h - pad + 0.01); near((b.x0 + b.x1) / 2, w / 2, 0.01); near((b.y0 + b.y1) / 2, h / 2, 0.01); near((b.x1 - b.x0) / (b.y1 - b.y0), 2, 1e-3); near(r.items[1].width, (b.x1 - b.x0) / 100, 0.01); assert(Math.abs(b.x0 - pad) < 0.01 || Math.abs(b.y0 - pad) < 0.01);
+    const r = parse(`<svg ${head}><rect x="-50" y="-20" width="200" height="100" stroke="red" stroke-width="2"/></svg>`, { canvas: { w, h }, fit: 'fit' }), it = r.items[0], b = geom.itemCanvasBounds({ ...it, stroke: null }), pad = Math.min(w, h) * 0.04; assert(b.x0 >= pad - 0.01 && b.y0 >= pad - 0.01 && b.x1 <= w - pad + 0.01 && b.y1 <= h - pad + 0.01); near((b.x0 + b.x1) / 2, w / 2, 0.01); near((b.y0 + b.y1) / 2, h / 2, 0.01); near((b.x1 - b.x0) / (b.y1 - b.y0), 2, 1e-3); near(it.stroke.width, (b.x1 - b.x0) / 100, 0.01); assert(Math.abs(b.x0 - pad) < 0.01 || Math.abs(b.y0 - pad) < 0.01);
   }
   const a = parse('<svg viewBox="0 0 40 20"><rect width="40" height="20"/></svg>', { canvas: { w: 200, h: 100 } }).items[0]; samePts(a, [[80, 40], [120, 40], [120, 60], [80, 60]]); near(parse('<svg width="1in" height="72pt"><rect width="4" height="4"/></svg>').size.h, 96);
 });
@@ -171,7 +186,7 @@ await test('large files are quick', () => {
 });
 await test('io.importSVG and dropping a file', async () => {
   const on = {}, said = []; globalThis.window = { addEventListener: (k, f) => { on[k] = f; } }; globalThis.location = { search: '?manual' }; const app = { store: createStore(newDoc()), status: (t, k) => said.push([t, k]) }; app.cmd = createCommands(app); const D = app.store, io = await init(app), before = D.doc, text = `<svg ${V}><title>Hat</title><rect width="9" height="9" fill="red" stroke="blue"/></svg>`;
-  const r = await io.importSVG(new File([text], 'logo.svg')); assert.equal(r.items.length, 2); assert.deepEqual(said.pop(), ['Imported logo.svg: 1 shape, 2 materials.', 'info']); const l = D.doc.layers[1]; assert.equal(l.name, 'logo'); assert.deepEqual(l.items, r.items); assert.equal(D.doc.materials.length, before.materials.length + 2); D.undo(); assert.equal(JSON.stringify(D.doc), JSON.stringify(before), 'one undo step');
+  const r = await io.importSVG(new File([text], 'logo.svg')); assert.equal(r.items.length, 1); assert(r.items[0].stroke); assert.deepEqual(said.pop(), ['Imported logo.svg: 1 shape, 2 materials.', 'info']); const l = D.doc.layers[1]; assert.equal(l.name, 'logo'); assert.deepEqual(l.items, r.items); assert.equal(D.doc.materials.length, before.materials.length + 2); D.undo(); assert.equal(JSON.stringify(D.doc), JSON.stringify(before), 'one undo step');
   await io.importSVG(text); assert.equal(D.doc.layers[1].name, 'Hat'); assert.equal(await io.importSVG('nope'), null); assert.deepEqual(said.pop(), ['Could not import the SVG: This is not an SVG file.', 'error']); assert.equal(await io.importSVG(null), null);
   const count = D.doc.layers.length; on.drop({ preventDefault() {}, dataTransfer: { types: ['Files'], files: [new File([text], 'A.SVG', { type: 'image/svg+xml' })] } }); await new Promise(ok => setTimeout(ok, 50)); assert.equal(D.doc.layers.length, count + 1); assert.equal(D.doc.reference.image, null);
 });

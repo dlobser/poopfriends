@@ -150,7 +150,7 @@ selectLight(id), setUI(patch), item(id), primary(), activeLayer(), addAsset(data
 - Subscribers get `(kind, info)`: `'doc'` (document changed; `info.load` on open/new), `'select'`,
   `'paint'` (particles of `info.id` changed), `'ui'` (`info.keys`), `'view'` (pan/zoom only), `'assets'`.
 - `store.ui` = `{ tool, layer, selection: [itemId], nodes: [{ path, node }], light, view: { zoom, x, y },
-  mode, overlays, brush: { mode, size, flow, scatter, grain, color, drip, vary: { hue, sat, val, freq },
+  mode, overlays, brush: { mode, size, flow, lay, splat, varyStart (round 4; scatter and grain are gone), color, drip, vary: { hue, sat, val, freq },
   pressure: { size, flow } }, shape: { material, surface, width, caps, smooth, pressure }, draw: { outline, line },
   simPaused }`. `setUI` merges one level deep only: to change `brush.vary.hue` pass
   `setUI({ brush: { vary: { ...ui.brush.vary, hue } } })`. `doc.normalizeBrush(b)` completes a brush from anywhere. Read it freely; change it only through `setUI`,
@@ -493,4 +493,141 @@ material = { ..., clear: 0..1, density: 0..1, ior: 1..2.5 }      kinds gain 'gla
   on release (the release can then move parts of it by a few screen px). Outlines are still previewed as outlines.
 - Copy and paste: `cmd.copy()` takes the selected items (with their paint) or else the selected light; `cmd.paste()`
   puts items on top of the active layer, a light beside the copied one. Kept in memory only, not on the system clipboard.
+
+
+## Round 4: palette, strokes, wavy edges, brush settings, per-stroke scatter, tiling textures
+
+What the user asked for, in their words: build a palette in the colour picker; make a shape and give it a stroke,
+simple and elegant; duplicate in place; "different kinds of outlines along the line, sine or noise with frequency
+and magnitude"; "more granular control over the paint brush, how random and frequent, and scattered, for paint and
+for splatter, add a little settings icon"; "an additional section for scatter on start, so maybe each brush stroke
+keeps the same color, but each stroke gets some random assignments on start, two different sets of sliders"; "for
+materials, in addition to the noise options, bring in a texture for tiling that can include normals".
+
+The core, the geometry, the commands and the renderer's item walk are done (integrator). Agents: paint, interface,
+render, file and export. There is no tools agent this round; the integrator makes the few tools changes.
+`js/core/doc.js` is the authority for every field below: read its comments.
+
+### Palette (interface)
+- `doc.palette`: `['#rrggbb', ...]`, at most `PALETTE_MAX` (256). Kept with the picture, so it is saved, autosaved and
+  undoable. Commands: `cmd.paletteAdd(color) -> index | -1`, `paletteRemove(index)`, `paletteMove(from, to)`,
+  `paletteSet(colors, label)`.
+- Every colour control (`colorInput` in `ui/controls.js`) gets its own colour popover in place of the browser's:
+  a saturation/value square, a hue strip, a hex field, an eyedropper button where `window.EyeDropper` exists, and
+  the palette as a grid of swatches. Click a swatch = use that colour. A plus button adds the current colour.
+  Right-click (and Alt-click) removes one. Dragging a swatch onto another rearranges. A small "From materials"
+  action adds every material colour. The callers of `colorInput` must not need to change.
+- Dragging in the square is one undo step for whatever the control edits (as dragging a slider is today).
+
+### Strokes (done in core, geom, render plan; interface and file agent use it)
+- `item.stroke` on outline items: `null` or `{ width, material, color, height, below }` (`DEFAULT_STROKE`).
+  `material ''` = the shape's own. A line of clay that follows the shape's own paths (closed), so the two cannot
+  come apart: edit the nodes and the stroke follows.
+- It is not a second item in the document. `doc.strokeItem(item)` gives it as a tube item (id `item.id + '~stroke'`,
+  `owner`: the item's id; the same object while the item is the same object), `doc.drawnItems(layer)` gives a
+  layer's items as drawn, strokes included, bottom first, and `doc.ownerId(id)` maps a stroke's id back.
+  **Everything that draws or exports items walks `drawnItems(layer)`, not `layer.items`.** The renderer already does.
+- `geom.itemBounds`, `itemCanvasBounds` and `hitItem` count a shape's stroke as part of the shape.
+  `geom.itemPolygons(item)` is the fill only; `itemPolygons(doc.strokeItem(item))` is the stroke.
+- `doc.usesMaterial(item, id)`: as its own material or its stroke's. Deleting a material sets strokes that used it
+  back to `''`.
+- Commands: `cmd.setStroke(patch | null, ids, { coalesce })`, `cmd.detachStroke(ids)` (the stroke becomes a line
+  item of its own, selected), `cmd.setType('outline' | 'tube', ids)` (a shape becomes a line along its outline, or
+  a line becomes a filled shape; the paths stay).
+- Interface: for selected shapes, a Stroke section: on/off, Width, Material ("Same as shape" first), Colour (can be
+  none), Height, Below, and "Separate" (detachStroke). For selected shapes and lines, one control that says what
+  it is, Shape or Line, and switches (`setType`).
+
+### Wavy edges (done in core and geom; interface)
+- `item.edge` on outline and tube items: `{ kind: 'none' | 'sine' | 'noise', freq, amp, mirror, seed }`
+  (`DEFAULT_EDGE`, `EDGE_KINDS`). freq = waves per 100 px, amp = px. The path stays clean; `geom.itemPolygons`
+  returns the wavy outline, so rendering, hit tests, bounds and exports all follow. `geom.edgeKey(item)` is a text
+  that changes when the edge would; `geom.hasEdge(item)`.
+- Lines: the wave runs along the centre line, so both sides know where they are. sine: `mirror` false = the line
+  snakes, true = it swells and thins. noise: false = each side its own noise, true = both the same.
+  Shapes: the edge moves along its normal; a whole number of waves fits round each loop.
+- `ui.shape.edge`: what new lines and new shapes start with (a cog in the line and outline tools' options; "For new" in a
+  selected item's Edge section hands that item's edge on and keeps the two the same while it is ticked). `store.setUI` merges one level deep only, so
+  set it whole: `S.setUI({ shape: { edge: { ...S.ui.shape.edge, amp: 6 } } })`.
+- Interface: an Edge group for selected shapes and lines (and in New shapes, for lines): Kind (Clean, Sine, Noise),
+  Frequency, Size, Mirror (lines only), and for noise a "New pattern" button (another seed). Frequency is best on a
+  logarithmic slider (0.05 .. 50).
+
+### Duplicate in place (done)
+`cmd.duplicate()`, `duplicateSelection()`, `duplicateLight()` leave the copy exactly on the original, selected, and
+switch to the Select tool. Paste still lands a little further on each time.
+
+### Brush settings and per-stroke scatter (paint, interface)
+- `brush.scatter` and `brush.grain` are gone. In their place two sets, every number 0..1:
+  `brush.lay = { rate, spread, grain, stray, jitter }` for mode 'paint' and
+  `brush.splat = { rate, reach, grain, size, tails, carry, jitter }` for mode 'splatter'
+  (`DEFAULT_LAY`, `DEFAULT_SPLAT`; meanings in doc.js). `normalizeBrush` turns an old brush's scatter and grain into
+  the spread / reach and the grain of both sets.
+- **The defaults must paint exactly as before**: a brush that was `{ scatter: s, grain: g }` and is now
+  `{ lay: { ...DEFAULT_LAY, spread: s, grain: g }, splat: { ...DEFAULT_SPLAT, reach: s, grain: g } }` lays the same
+  blobs, bit for bit (same random numbers drawn in the same order). New numbers only change things away from
+  their defaults.
+- `brush.varyStart = { hue, sat, val, size }` (`DEFAULT_VARY_START`): picked once at random when a stroke begins and
+  kept to its end: the whole stroke's colour is moved by up to that much (hue 1 = up to half the wheel either way,
+  as in `vary`), and `size` scales the brush for that stroke (1 = anything from half to one and a half times).
+  `brush.vary` still wanders the colour blob by blob within the stroke, now around the stroke's own colour. With
+  all of varyStart 0 nothing changes and no extra random numbers are drawn.
+- Interface: in the paint tool's options, a small settings (cog) icon button in place of "Scatter...". It opens one
+  panel with four groups: Paint (the lay set), Splatter (the splat set), Colour along the stroke (vary: hue,
+  saturation, value, frequency), Colour of each new stroke (varyStart: hue, saturation, value, and size). The button
+  is lit while anything in it is away from its default; each group can be reset. `store.setUI` merges one level deep,
+  so set `lay`, `splat`, `vary`, `varyStart` whole.
+
+### Textures (render, interface, file agent)
+- `material.texture`: `null` or `{ color, normal, height, size, rot, amount, tint, bump, flip }` (`DEFAULT_TEXTURE`).
+  `color`, `normal`, `height` are ids in `store.assets` (pictures, decoded: `{ id, name, dataURL, w, h, bitmap }`), any
+  of them may be null. `cmd.setTexture(materialId, patch | null, { coalesce })`. `doc.usedAssets(doc)` lists every
+  picture a document needs (background, reference, textures): saving, autosave and reading use it.
+- Meaning: the picture repeats over the canvas from the canvas origin, one tile `size` canvas px wide (and as tall
+  as its own proportions make it), turned `rot` degrees. It lies in canvas space, like the material's noise: it does
+  not move or turn with an item. `amount` 0..1 = how much the colour picture replaces the material's (or the
+  item's) colour; `tint` = multiply by that colour instead. `bump` scales the normal picture; with no normal
+  picture but a height picture, the bumps come from the height picture. `flip` = the normal picture has green
+  pointing down. Normal pictures are tangent space, the usual blue kind.
+- Render: every lit and colour view shows it, at any export size (the tiling is defined in canvas px, so it is
+  as resolution independent as the rest). A picture can arrive after the document that names it (projects decode
+  their pictures in the background): draw without it until then, and redraw when the store emits `assets`.
+  A document without textures must render exactly as before.
+- Interface: in the material section, a Texture group: three picture slots (Colour, Normal, Height), each with a
+  small preview, a load button (png, jpg, webp) and a remove button; then Tile size, Turn, Amount, Tint, Bump,
+  "Green down". Loading goes `store.addAsset(dataURL, name) -> id`, then `cmd.setTexture`.
+- The textures the user will bring come from tileableart.com: colour, normal and height maps, PNG / JPG / WebP,
+  256 to 8192 px, powers of two.
+
+### Rules for this round
+Edit only your own module's files and your `dev/` tests. Nothing is committed or pushed by agents. Testing in the
+built-in browser: open your own tab on `http://127.0.0.1:8377/claycraft/index.html?manual&nocache` (the server is
+running; do not start one), add `&demo` for a scene; the hidden pane throttles timers and animation, so drive
+frames with `app.frame(dt)` and never wait on chained timeouts. Close your tab when done.
+
+### Round 4 as built (notes from integration)
+- New items made by the line tool are named "Line" (older ones keep "Tube"). In the interface a tube is a "line" and an
+  outline item a "shape"; "Trace line edge" is the old Tube to outline; Type (Shape / Line) is `cmd.setType`.
+- `cmd.separateMaterial` gives the strokes of those items the copy too.
+- io: `io.readPicture(file) -> data URL` keeps a png / jpg / webp as it is unless a side is over 4096 px (then it is made
+  smaller); textures are loaded through it. Surface maps has the option "Add the material textures". SVG import: a
+  closed, solid, evenly scaled fill-and-stroke shape comes in as one shape with a linked stroke; `stats.strokes` counts
+  those and `stats.loose` the strokes that had to stay lines of their own. `autosave.restore` resolves to
+  `{ lost, damaged }` or `false`; autosave keeps each picture as its own record. Exported lights carry `highlight`,
+  `range` and, for a spot, `target`, `cone`, `blend`.
+- Game bundle `meta.json`: a stroke is a `tube` entry of its own with `owner`, next to its shape.
+- Strokes on a wavy shape: `strokeItem(item).follow` is true, and geom/edge.js then snakes the stroke exactly as the
+  shape's edge goes, at its own constant width. A sine line that snakes also keeps its width (its cross-sections turn
+  with the wave; where that folds, the result goes through `unionLoops`).
+- Paint: `lay.rate` / `splat.rate` also scale the first dab and the feeding while the brush is held still.
+  `varyStart.size` applies to paint and splatter only; the brush ring cannot show a stroke's size in advance.
+- Textures as built (`render/textures.js`): one layer of a texture array per picture, arrays of 256 .. 4096 px square,
+  mipmaps and anisotropy; 8192 px pictures are halved; a 512 MB budget, past which all pictures are kept smaller
+  (2048, then 1024) and then the last are left out, each with one console.warn. A height picture becomes a normal
+  picture on upload when the material has no normal picture. Shapes, lines, strokes, live and baked paint and
+  see-through materials are textured; a see-through piece buried under another of the same level is not. On paint,
+  `amount` 1 without `tint` replaces the paint's own colours. The height view and export do not contain the bumps;
+  `render.depth` does not scale them. Documents without textures run the old shaders and render byte for byte as
+  before. Tests: `dev/render-texture-test.js` (`await X.all()` on `?manual&nocache&mods=render`),
+  `dev/render-texture-look.js` (procedural cloth and stone: `await L.set('cloth')` gives asset ids).
 

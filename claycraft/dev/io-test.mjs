@@ -9,11 +9,11 @@ import { demoDoc } from '../js/core/demo.js';
 import { createStore } from '../js/core/store.js';
 import { createCommands } from '../js/core/commands.js';
 import * as geom from '../js/geom/path.js';
-import { newItem, newLayer, toCanvas } from '../js/core/doc.js';
+import { newItem, newLayer, toCanvas, strokeItem, DEFAULT_TEXTURE } from '../js/core/doc.js';
 import { packPaint, newPaintSet, growPaint, bakeBlobs } from '../js/core/particles.js';
 import { TT, FIELD_THR, newField, writeTile, readTile, stampBlob, cloneField, fieldKey } from '../js/core/field.js';
 import { pack, packNow, unpack, encodeTile, decodeTile, TILE_BYTES, MAX_TILES } from '../js/io/baked.js';
-import { watch, delays } from '../js/io/autosave.js';
+import { watch, restore, slot, delays } from '../js/io/autosave.js';
 import { crc32, adler32, toBase64, fromBase64, zlibStored } from '../js/io/bytes.js';
 import { pngRGBA, pngGrey8, pngGrey16 } from '../js/io/png.js';
 import { zip } from '../js/io/zip.js';
@@ -100,6 +100,81 @@ await test('bad project files are refused with a message', async () => {
   const g = structuredClone(good), f = new Float32Array(fromBase64(g.paint[id].f32).slice().buffer); f[3] = NaN; g.paint[id].f32 = toBase64(f); assert.equal(parse(JSON.stringify(g)).paint.get(id).n, 399, 'a broken particle is dropped');
   const h = parse(edit(g => { g.doc.canvas.bg.image = 'q'; g.assets = { q: { name: 'x', dataURL: 'https://example.com/x.png' } }; })); assert.equal(h.assets.length, 0, 'never fetches an address'); assert.equal(h.lost, 1);
 });
+
+// ---- round 4: textures, strokes, edges, palette ----
+const url = (k, len = 40) => 'data:image/png;base64,' + toBase64(noise(len, k + 1));
+/** The demo with everything new in it. ids: the shape with the stroke, its material and the stroke's, the pictures. */
+const richApp = () => {
+  const app = makeApp(), { store } = app, it = store.doc.layers[0].items.find(i => i.type === 'outline' && i.op !== 'subtract'), tube = store.doc.layers.flatMap(l => l.items).find(i => i.type === 'tube'), [m, other] = [it.material, store.doc.materials.find(x => x.id !== it.material).id];
+  for (const [i, k] of ['tc', 'tn', 'th', 'bg', 'unused'].entries()) store.assets.set(k, { id: k, name: k + ' pic.png', dataURL: url(i), w: 64, h: 32 });
+  store.update('rich', d => {
+    d.palette = ['#112233', '#abcdef']; d.canvas.bg.image = 'bg'; d.materials.find(x => x.id === m).texture = { ...DEFAULT_TEXTURE, color: 'tc', normal: 'tn', height: 'th', size: 300, rot: 15, amount: 0.7, tint: true, bump: 2, flip: true };
+    for (const i of d.layers.flatMap(l => l.items)) { if (i.id === it.id) { i.stroke = { width: 12, material: other, color: '#010203', height: 9, below: false }; i.edge = { kind: 'noise', freq: 3, amp: 5, mirror: false, seed: 42 }; } if (tube && i.id === tube.id) i.edge = { kind: 'sine', freq: 1, amp: 6, mirror: true, seed: 0 }; }
+  });
+  return { app, store, it: it.id, m, other };
+};
+const sameProject = (p, store) => { assert.equal(JSON.stringify(p.doc), JSON.stringify(store.doc)); assert.deepEqual(p.assets.map(a => [a.id, a.name, a.dataURL]).sort(), ['bg', 'tc', 'th', 'tn'].map(k => [k, k + ' pic.png', store.assets.get(k).dataURL])); assert.equal(p.lost, 0); };
+await test('textures, strokes, edges, palette: project round trip', async () => {
+  const { store, it } = richApp(); sameProject(await parseFile(await toProjectBlob(store)), store); sameProject(parse(serialize(store)), store);
+  const d = parse(serialize(store)).doc, i = d.layers.flatMap(l => l.items).find(i => i.id === it); assert.equal(i.stroke.color, '#010203'); assert.equal(i.edge.seed, 42); assert.deepEqual(d.palette, ['#112233', '#abcdef']); assert.equal(d.materials.filter(m => m.texture).length, 1);
+});
+await test('a texture picture that is missing or damaged', async () => {
+  const { store, m } = richApp(), raw = JSON.parse(serialize(store)); delete raw.assets.tn; raw.assets.th.dataURL = 'https://example.com/x.png'; const p = await parseFile(new Blob([JSON.stringify(raw)])); assert.equal(p.lost, 2); assert.equal(p.assets.length, 2); assert.equal(p.doc.materials.find(x => x.id === m).texture.normal, 'tn');
+  const cb = globalThis.createImageBitmap, warn = console.warn; console.warn = () => {}; let k = 0; globalThis.createImageBitmap = async () => { if (!k++) throw new Error('damaged'); return { width: 8, height: 4 }; };
+  try { const { map, failed } = await decodeAssets(p.assets); assert.equal(failed, 1); assert.equal(map.size, 1); const s = createStore(); s.load(p.doc, p.paint, map); assert.equal(Object.keys(collect(s).assets).length, 1); } finally { globalThis.createImageBitmap = cb; console.warn = warn; }
+});
+await test('a project from before opens as before', async () => {
+  const { store } = makeApp(), raw = JSON.parse(serialize(store)); delete raw.doc.palette; for (const m of raw.doc.materials) delete m.texture; for (const i of raw.doc.layers.flatMap(l => l.items)) { delete i.stroke; delete i.edge; }
+  const p = parse(JSON.stringify(raw)); assert.equal(JSON.stringify(p.doc), JSON.stringify(store.doc)); assert(p.doc.materials.every(m => m.texture === null)); assert(p.doc.layers.flatMap(l => l.items).every(i => i.type !== 'outline' || i.stroke === null)); assert.equal(p.lost, 0);
+});
+await test('too many big pictures for one file are refused with a sentence', () => {
+  const { store } = richApp(), big = 'data:image/png;base64,' + 'A'.repeat(250e6); store.assets.get('tc').dataURL = big; store.assets.get('tn').dataURL = big; assert.throws(() => serialize(store), /pictures in this project are too big for one project file \(500 MB, the limit is 480\)/);
+});
+/** Just enough of IndexedDB for autosave. room: how many characters of pictures fit. */
+function fakeIDB(room = Infinity) {
+  const dbs = new Map(), log = [], later = f => setImmediate(f);
+  return { dbs, log, set room(v) { room = v; }, open(name) {
+    const q = {}; later(() => {
+      const fresh = !dbs.has(name); if (fresh) dbs.set(name, new Map()); q.result = { close() {}, createObjectStore() {}, transaction() {
+        const base = dbs.get(name), work = new Map(base), t = { error: null }; let open = 0, dead = false;
+        const fail = e => { if (!dead) { dead = true; t.error = e; later(() => t.onabort && t.onabort()); } }, end = () => { if (!open && !dead) { dead = true; dbs.set(name, work); t.oncomplete && t.oncomplete(); } };
+        const ask = f => { const r = {}; open++; later(() => { if (dead) return; r.result = f(); r.onsuccess && r.onsuccess(); open--; later(end); }); return r; };
+        const s = { get: k => ask(() => structuredClone(work.get(k))), getAllKeys: () => ask(() => [...work.keys()]), delete: k => ask(() => { log.push('-' + k); work.delete(k); }), put: (v, k) => { v = structuredClone(v); return ask(() => { log.push('+' + k); work.set(k, v); let n = 0; for (const x of work.values()) n += (x.dataURL || '').length; if (n > room) fail(new Error('QuotaExceededError')); }); } };
+        t.objectStore = () => s; return t;
+      } }; if (fresh && q.onupgradeneeded) q.onupgradeneeded(); q.onsuccess();
+    }); return q;
+  } };
+}
+const withStorage = async (room, fn) => {
+  const was = {}, keep = { indexedDB: fakeIDB(room), localStorage: { m: new Map(), getItem(k) { return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, v); }, removeItem(k) { this.m.delete(k); } }, on: {}, createImageBitmap: async () => ({ width: 64, height: 32 }) }, warn = console.warn; console.warn = () => {};
+  keep.document = { visibilityState: 'visible', addEventListener() {} }; keep.addEventListener = (k, f) => { keep.on[k] = f; }; for (const k of ['indexedDB', 'localStorage', 'createImageBitmap', 'document', 'addEventListener']) { was[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: keep[k], configurable: true, writable: true }); }
+  try { await fn(keep.indexedDB, keep); } finally { console.warn = warn; for (const k in was) if (was[k]) Object.defineProperty(globalThis, k, was[k]); else delete globalThis[k]; }
+};
+const fresh = () => ({ store: createStore(), said: [], status(t) { this.said.push(t); } });
+const sameStore = (a, b) => { assert.equal(JSON.stringify(a.doc), JSON.stringify(b.doc)); assert.deepEqual([...a.assets.values()].map(x => [x.id, x.name, x.dataURL]).sort(), [...b.assets.values()].filter(x => x.id !== 'unused').map(x => [x.id, x.name, x.dataURL]).sort()); };
+await test('autosave: everything comes back, and a picture is written once', () => withStorage(Infinity, async idb => {
+  const { app, store } = richApp(), box = slot('t'), w = watch(app, null, box); await w.save(); assert.deepEqual(idb.log.sort(), ['+current', '+picture:bg', '+picture:tc', '+picture:th', '+picture:tn']); idb.log.length = 0;
+  store.update('x', d => { d.palette.push('#ffffff'); }); await w.save(); assert.deepEqual(idb.log, ['+current'], 'the pictures are not written again');
+  const b = fresh(), box2 = slot('t'); assert.deepEqual(await restore(b, 4000, box2), { lost: 0, damaged: 0 }); sameStore(b.store, store); idb.log.length = 0; const w2 = watch(b, null, box2); await w2.save(); assert.deepEqual(idb.log, ['+current'], 'nor after opening');
+  store.update('no texture', d => { for (const m of d.materials) m.texture = null; }); idb.log.length = 0; await w.save(); assert.deepEqual(idb.log.sort(), ['+current', '-picture:tc', '-picture:th', '-picture:tn']); store.undo(); await w.save(); assert.deepEqual([...idb.dbs.get('t').keys()].sort(), ['current', 'picture:bg', 'picture:tc', 'picture:th', 'picture:tn'], 'undo brings them back');
+  idb.dbs.get('t').delete('picture:tn'); assert.deepEqual(await restore(fresh(), 4000, slot('t')), { lost: 1, damaged: 0 }); assert.equal(await restore(fresh(), 4000, slot('nothing')), false);
+}));
+await test('autosave: a save from before, with the pictures inside', () => withStorage(Infinity, async idb => {
+  const { store } = richApp(); idb.dbs.set('old', new Map([['current', structuredClone({ time: 5, ...await packAll(collect(store)) })]])); const b = fresh(); assert.deepEqual(await restore(b, 4000, slot('old')), { lost: 0, damaged: 0 }); sameStore(b.store, store);
+}));
+await test('autosave: no room for the pictures keeps the rest and says so once', () => withStorage(50, async idb => {
+  const { app, store } = richApp(), said = []; app.status = (t, k) => said.push([t, k]); const w = watch(app, null, slot('t')); await w.save(); await w.save(); assert.deepEqual(said, [['Autosave has no room for 4 pictures of this project; everything else is kept. Save the project to a file.', 'warn']]);
+  const b = fresh(); assert.deepEqual(await restore(b, 4000, slot('t')), { lost: 4, damaged: 0 }); assert.equal(JSON.stringify(b.store.doc), JSON.stringify(store.doc)); assert.equal(b.store.paint.size, store.paint.size);
+}));
+await test('autosave: a picture added just before the page goes', () => withStorage(Infinity, async (idb, env) => {
+  const { app, store } = richApp(), w = watch(app, null, slot('t')); await w.save(); await new Promise(setImmediate); store.assets.set('late', { id: 'late', name: 'late', dataURL: url(9), w: 1, h: 1 }); store.update('late', d => { d.reference.image = 'late'; });
+  const before = new Map(idb.dbs.get('t')); env.on.pagehide(); const note = JSON.parse(env.localStorage.getItem('t.tail')); assert.deepEqual(Object.keys(note.assets), ['late']); await new Promise(ok => setTimeout(ok, 30)); assert(idb.dbs.get('t').has('picture:late'), 'the last-moment save'); const a = fresh(); await restore(a, 4000, slot('t')); assert(a.store.assets.has('late'));
+  idb.dbs.set('t', before); const b = fresh(); assert.deepEqual(await restore(b, 4000, slot('t')), { lost: 0, damaged: 0 }, 'the note alone will do'); assert.equal(b.store.assets.get('late').dataURL, url(9)); assert.equal(b.store.assets.size, 5); await w.save();
+}));
+await test('big textures: time and size', () => withStorage(Infinity, async () => {
+  const { store } = richApp(), big = url(3, 45e6); store.assets.get('tc').dataURL = big; let t = performance.now(); const text = serialize(store), save = performance.now() - t; t = performance.now(); const p = parse(text), open = performance.now() - t; assert.equal(p.assets.find(a => a.id === 'tc').dataURL.length, big.length);
+  console.log(`     a picture of 45 MB (${(big.length / 1e6).toFixed(0)} MB as text): project ${(text.length / 1e6).toFixed(0)} MB, written in ${save.toFixed(0)} ms, read in ${open.toFixed(0)} ms (without decoding)`);
+}));
 
 // ---- baked paint ----
 /** Strokes of many sizes and colours (one of them nearly black, one a deep pool), around the local origin. */
@@ -226,6 +301,13 @@ await test('owners and particles', () => {
   assert.equal(p.grid, 55); assert.equal(p.paint, 1); assert.equal(p.data.length, 56 * 5); assert.deepEqual([...p.data.subarray(0, 3)], [2, 2, 2]); assert.deepEqual([...p.data.subarray(275)], [Math.fround(px), Math.fround(py), 4, 2, 2]); assert.deepEqual([...p.colors.subarray(220)], [9, 8, 7, 1]);
   const none = buildParticles(doc, doc.layers, new Map(), {}); assert.equal(none.count, 0, 'a missing paint set is fine');
 });
+await test('owners: a stroke has its own material, above or below its shape', () => {
+  const app = makeApp(), doc = structuredClone(app.store.doc), [m0, m1] = doc.materials.map(m => m.id), sq = (stroke, o = {}) => newItem('outline', { material: m0, surface: { height: 20, fuse: 0 }, stroke, paths: [{ closed: true, nodes: [[20, 20], [80, 20], [80, 80], [20, 80]].map(([x, y]) => ({ x, y, c: 1 })) }], ...o });
+  const at = (items, x, y) => { doc.layers = [newLayer('A', { items })]; const g = { gw: 25, gh: 25, solid: new Uint8Array(625).fill(1) }, o = cellOwners(doc, doc.layers, new Map(), i => geom.itemPolygons(i), g, 4); return o.material[Math.floor(y / 4) * 25 + Math.floor(x / 4)]; }, st = { width: 16, material: m1, height: 5 };
+  assert.deepEqual([at([sq(st)], 50, 50), at([sq(st)], 26, 50), at([sq(st)], 14, 50)], [0, 1, 1]); assert.deepEqual([at([sq({ ...st, below: true })], 26, 50), at([sq({ ...st, below: true })], 14, 50)], [0, 1]); assert.equal(at([sq({ ...st, material: '' })], 26, 50), 0);
+  const cut = newItem('outline', { op: 'subtract', surface: { height: 10 }, stroke: st, paths: [{ closed: true, nodes: [[0, 0], [40, 0], [40, 99], [0, 99]].map(([x, y]) => ({ x, y, c: 1 })) }] }); assert.equal(at([sq(st), cut], 26, 50), 1, 'a cut that is not through the shape does not go through the stroke on it');
+  const it = sq(st), b = itemBox(app, it), n = itemBox(app, { ...it, stroke: null }); assert(b.x <= n.x - 7 && b.w >= n.w + 15, 'the box holds the stroke');
+});
 await test('sprite packer: nothing overlaps, nothing sticks out', () => {
   let s = 5; const r = k => (s = (s * 16807) % 2147483647) % k + 1;
   for (const [count, gutter] of [[1, 0], [2, 1], [60, 1], [200, 0]]) {
@@ -284,6 +366,15 @@ await test('export: game bundle', async () => {
   const solid = await bytes(r.get('solid.bin')), height = new Float32Array(await r.get('height.bin').arrayBuffer()), p = new Float32Array(await r.get('particles.bin').arrayBuffer()), c = await bytes(r.get('particle_colors.bin')); assert.equal(solid.length, 57600); assert.equal(height.length, 57600); assert.equal(solid[95 * 320 + 105], 1); assert.equal(height[95 * 320 + 105], 46); assert.equal(solid[0], 0);
   assert.equal(p.length, j.particles.count * 5); assert.equal(j.particles.grid, solid.reduce((a, b) => a + b)); assert.equal(j.particles.paint, 400); assert.equal(c.length, j.particles.count * 4); const L = j.particles.grid * 5; assert.deepEqual([p[L + 3], p[L + 4]], [3, 1]); assert.deepEqual([...c.subarray(j.particles.grid * 4, j.particles.grid * 4 + 4)], [94, 54, 29, 1]);
   const e = await run(app, 'game', { layers: 'each', particles: 'paint', cell: '8' }), k = JSON.parse(await text(e.get('meta.json'))); assert.equal(k.sets.length, 2); assert.equal(k.sets[1].files.solid, '02-Front_solid.bin'); assert.equal(k.particles.count, 400); assert(!('file' in JSON.parse(await text((await run(app, 'game', { particles: 'none' })).get('meta.json'))).particles));
+});
+await test('exports tell strokes, edges and textures', async () => {
+  const { app, store, it, m, other } = richApp(); app.renderer = fakeRenderer(app); const idx = id => store.doc.materials.findIndex(x => x.id === id), j = JSON.parse(await text((await run(app, 'game')).get('meta.json'))), list = j.layers[0].items, k = list.findIndex(i => i.id === it), a = list[k], b = list[k + 1];
+  assert.deepEqual(a.stroke, { id: it + '~stroke', width: 12, material: idx(other), color: '#010203', height: 9, below: false }); assert.equal(a.edge.seed, 42); assert.deepEqual([b.id, b.type, b.owner, b.material, b.color, b.width, b.height], [it + '~stroke', 'tube', it, idx(other), '#010203', 12, 9]); assert.equal(list.filter(i => i.owner).length, 1); assert(!('stroke' in list.find(i => i.id !== it && !i.owner)));
+  const pic = (k, file = null) => ({ name: k + ' pic.png', w: 64, h: 32, file }), want = f => ({ color: pic('tc', f && f[0]), normal: pic('tn', f && f[1]), height: pic('th', f && f[2]), size: 300, rot: 15, amount: 0.7, tint: true, bump: 2, flip: true }); assert.deepEqual(j.materials[idx(m)].texture, want()); assert(j.materials.every((x, i) => i === idx(m) || x.texture === null));
+  let r = await run(app, 'maps'), q = JSON.parse(await text(r.get('maps.json'))); assert(!r.names.some(n => /texture/.test(n))); assert.deepEqual(q.materials[idx(m)].texture, want());
+  r = await run(app, 'maps', { textures: true }); q = JSON.parse(await text(r.get('maps.json'))); const files = ['texture_1_tc-pic.png', 'texture_2_tn-pic.png', 'texture_3_th-pic.png']; assert.deepEqual(r.names.filter(n => /texture/.test(n)), files); assert.deepEqual(q.materials[idx(m)].texture, want(files)); same(await bytes(r.get(files[1])), fromBase64(store.assets.get('tn').dataURL.split(',')[1]));
+  store.assets.delete('tn'); q = JSON.parse(await text((await run(app, 'maps', { textures: true })).get('maps.json'))); assert.equal(q.materials[idx(m)].texture.normal, null, 'a picture that is not there');
+  app.renderer.calls.length = 0; store.select([it]); await run(app, 'sprites', { what: 'selected' }); const c = app.renderer.calls[0], s = geom.itemCanvasBounds(strokeItem(store.item(it).item)); assert(c.items.includes(it) && !c.items.some(i => i.endsWith('~stroke'))); assert(c.rect.x <= s.x0 && c.rect.y <= s.y0 && c.rect.x + c.rect.w >= s.x1 && c.rect.y + c.rect.h >= s.y1, 'the sprite is read with its stroke');
 });
 await test('export: game bundle with baked paint', async () => {
   const { app } = bakedApp(); app.renderer = fakeRenderer(app); for (const layers of ['merged', 'each']) {

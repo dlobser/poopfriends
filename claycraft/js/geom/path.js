@@ -7,8 +7,10 @@ import { fieldBounds, fieldHit } from '../core/field.js';
 import { segPoint, segCount, segLength, segTangent, isStraight, nodeW, samplePath, flattenPath, cached, rawSamples } from './bezier.js';
 import { fitPoints, fitCurve, simplify } from './fit.js';
 import { tubePolygon, tubeToOutline, tubeLoops } from './stroke.js';
+import { wavy, edgeKey, hasEdge } from './edge.js';
+import { strokeItem } from '../core/doc.js';
 
-export { segPoint, segCount, samplePath, flattenPath, simplify, fitCurve, tubePolygon, tubeToOutline };
+export { segPoint, segCount, samplePath, flattenPath, simplify, fitCurve, tubePolygon, tubeToOutline, edgeKey, hasEdge };
 
 const clone = n => ({ x: n.x, y: n.y, ix: n.ix || 0, iy: n.iy || 0, ox: n.ox || 0, oy: n.oy || 0, c: n.c ? 1 : 0, w: nodeW(n) });
 const copy = (path, nodes = path.nodes.map(clone)) => ({ ...path, nodes });
@@ -18,15 +20,18 @@ const mod = (i, n) => ((i % n) + n) % n;
 const itemMemo = new WeakMap();
 /** What an item covers, in its LOCAL space: { polys: [Float32Array], rule: 'evenodd' | 'nonzero' }. Used for filling, hit tests and export.
  *  Tubes come out as clean loops that do not cross (holes wound the other way, so either rule fills them right). The same object is
- *  returned as long as the item's shape is unchanged. */
+ *  returned as long as the item's shape is unchanged. item.edge (a wavy edge) is applied. A shape's stroke is not part of it:
+ *  that is an item of its own, doc.strokeItem(item), and takes this function like any tube. */
 export function itemPolygons(item, tol = 0.75) {
   const paths = item.paths || [], tube = item.type === 'tube', parts = [];
   if (tube) for (const p of paths) parts.push(cached(p, `u${tol},${item.width},${item.caps}`, () => tubeLoops([p], item.width, item.caps, tol > 0 ? Math.max(0.01, tol) : 0.75)));
   else for (const p of paths) if (p.nodes.length > 1) parts.push(p.closed ? flattenPath(p, tol) : cached(p, 'c' + tol, () => flattenPath({ closed: true, nodes: p.nodes }, tol)));
-  let memo = itemMemo.get(item); if (!memo) itemMemo.set(item, memo = new Map()); const old = memo.get(tol); if (old && old.parts.length === parts.length && old.rule === (tube ? 'nonzero' : 'evenodd') && parts.every((p, i) => p === old.parts[i])) return old.out;
+  const edge = edgeKey(item);
+  let memo = itemMemo.get(item); if (!memo) itemMemo.set(item, memo = new Map()); const old = memo.get(tol); if (old && old.edge === edge && old.parts.length === parts.length && old.rule === (tube ? 'nonzero' : 'evenodd') && parts.every((p, i) => p === old.parts[i])) return old.out;
   let polys = tube ? (parts.length > 1 ? tubeLoops(paths, item.width, item.caps, tol > 0 ? Math.max(0.01, tol) : 0.75) : parts[0] || []).map(l => Float32Array.from(l)) : parts;
   polys = polys.filter(p => p.length >= 6);
-  const out = { polys, rule: tube ? 'nonzero' : 'evenodd' }; if (memo.size > 6) memo.clear(); memo.set(tol, { parts, rule: out.rule, out }); return out;
+  if (edge) polys = wavy(polys, item, tol > 0 ? tol : 0.75);   // item.edge: the same paths, a wavy edge
+  const out = { polys, rule: tube ? 'nonzero' : 'evenodd' }; if (memo.size > 6) memo.clear(); memo.set(tol, { parts, rule: out.rule, edge, out }); return out;
 }
 export function pointInPolys({ polys, rule }, x, y) {
   let wind = 0, cross = 0;
@@ -55,7 +60,9 @@ function boundsBy(item, set, m) { // m: canvas-style matrix from local space
   const b = box(), at = (x, y, r) => grow(b, m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], r), k = Math.hypot(m[0], m[1]);
   if (item.type === 'paint') { if (set) { for (let i = 0; i < set.n; i++) at(set.x[i], set.y[i], set.r[i] * k); const f = fieldBounds(set.baked); if (f) { at(f.x0, f.y0, 0); at(f.x1, f.y0, 0); at(f.x1, f.y1, 0); at(f.x0, f.y1, 0); } } }
   else if (item.type === 'tube') { for (const p of itemPolygons(item, 0.25).polys) for (let i = 0; i < p.length; i += 2) at(p[i], p[i + 1], 0); }
+  else if (hasEdge(item)) { for (const p of itemPolygons(item, 0.5).polys) for (let i = 0; i < p.length; i += 2) at(p[i], p[i + 1], 0); }
   else for (const p of item.paths || []) if (p.nodes.length > 1) growPath(b, transformPath({ closed: true, nodes: p.nodes }, m));
+  const st = strokeItem(item); if (st) for (const p of itemPolygons(st, 0.25).polys) for (let i = 0; i < p.length; i += 2) at(p[i], p[i + 1], 0);   // a shape's stroke is part of what it covers
   return done(b);
 }
 const matrix = it => { const a = (it.rot || 0) * Math.PI / 180, k = it.scale == null ? 1 : it.scale, c = Math.cos(a) * k, s = Math.sin(a) * k; return [c, s, -s, c, it.x || 0, it.y || 0]; };
@@ -75,6 +82,7 @@ export function hitItem(item, x, y, tol = 0, paintSet) {
   }
   const g = itemPolygons(item, Math.min(0.5, Math.max(0.05, 0.5 / k))), near = r * r; if (pointInPolys(g, lx, ly)) return true;
   if (r > 0) for (const p of g.polys) for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (segDist2(lx, ly, p[j], p[j + 1], p[i], p[i + 1]) <= near) return true;
+  const st = strokeItem(item); if (st) return hitItem(st, x, y, tol);   // its stroke counts as the shape
   return false;
 }
 function segDist2(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0; return (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2; }

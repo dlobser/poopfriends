@@ -15,18 +15,25 @@ class El {
   get firstElementChild() { return this.children[0] || null; } get options() { return this.children; }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 100, height: 20 }; }
   all() { return [this, ...this.children.flatMap(c => c.all())]; } contains(e) { return this.all().includes(e); }
-  querySelector() { return null; } querySelectorAll() { return []; } closest() { return null; } matches() { return false; } blur() {} focus() {} select() {} scrollIntoView() {}
+  querySelector() { return null; } querySelectorAll() { return []; } closest() { return null; } matches() { return false; } blur() {} focus() {} select() {} scrollIntoView() {} setPointerCapture() {}
 }
-const win = {}, timers = []; Object.assign(globalThis, { innerWidth: 1200, innerHeight: 800, addEventListener: (t, f) => { (win[t] ||= []).push(f); }, removeEventListener() {}, location: { search: '?manual' }, localStorage: { getItem: () => null, setItem() {} }, setInterval: f => { timers.push(f); return 0; } });
-const ids = {}; globalThis.document = { createElement: t => new El(t), body: new El('body'), activeElement: null, getElementById: id => ids[id] ||= new El('div'), querySelector: () => null };
+const win = {}, timers = []; Object.assign(globalThis, { innerWidth: 1200, innerHeight: 800, addEventListener: (t, f) => { (win[t] ||= []).push(f); }, removeEventListener: (t, f) => { win[t] = (win[t] || []).filter(x => x !== f); }, location: { search: '?manual' }, localStorage: { getItem: () => null, setItem() {} }, setInterval: f => { timers.push(f); return 0; } });
+const ids = {}; globalThis.document = { createElement: t => new El(t), body: new El('body'), activeElement: null, getElementById: id => ids[id] ||= new El('div'), querySelector: () => null, elementFromPoint: () => under };
+let under = null;                                                     // what lies under the pointer, for dragging a swatch
 
-const { toTrack, fromTrack, turnSun, paintColor, recolourPaint } = await import('../js/ui/calc.js');
+const { toTrack, fromTrack, toLog, fromLog, hexToHsv, hsvToHex, parseHex, turnSun, paintColor, recolourPaint } = await import('../js/ui/calc.js');
 const D = await import('../js/core/doc.js'), F = await import('../js/core/field.js'), P = await import('../js/core/particles.js');
 const canvas = { w: 1280, h: 720 }, near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 
 // the Live blobs track: every end and the default come back, and it only goes up
 { const L = D.PAINT_LIMIT, f = t => fromTrack(t, L.min, L.max, 1000, 3); assert.equal(f(0), L.min); assert.equal(f(400), L.max); assert.equal(f(Math.round(toTrack(L.def, L.min, L.max, 3))), L.def);
   for (let t = 1; t <= 400; t++) assert.ok(f(t) >= f(t - 1)); }
+// logarithmic tracks: the ends, the way back, and only up
+for (const [a, b, st] of [[0.05, 50, 0.01], [4, 8192, 1]]) { assert.equal(fromLog(0, a, b, st), a); assert.equal(fromLog(400, a, b, st), b); assert.equal(fromLog(toLog(2 * a, a, b), a, b, st), 2 * a); assert.equal(toLog(0, a, b), 0); for (let t = 1; t <= 400; t++) assert.ok(fromLog(t, a, b, st) >= fromLog(t - 1, a, b, st)); }
+assert.equal(fromLog(toLog(256, 4, 8192), 4, 8192, 1), 256);
+// colours: there and back for every kind, and what may be typed
+for (let i = 0; i < 4096; i++) { const c = '#' + [i >> 8, i >> 4 & 15, i & 15].map(v => (v * 17).toString(16).padStart(2, '0')).join(''); assert.equal(hsvToHex(hexToHsv(c)), c); }
+assert.deepEqual([' #0aF ', 'AABBCC', '#12345', 'red', ''].map(parseHex), ['#00aaff', '#aabbcc', null, null, null]);
 // a sun: each angle changes alone, the distance stays
 { let l = { x: 1100, y: 500, z: 500 }; const a = D.sunAngles(l, canvas);
   for (const dir of [0, 45, 90, 200, 359]) { l = turnSun(l, canvas, { dir }); const b = D.sunAngles(l, canvas); near(Math.cos((b.dir - dir) * Math.PI / 180), 1); near(b.elev, a.elev); near(b.dist, a.dist, 1e-4); }
@@ -83,8 +90,12 @@ app.cmd.addLight({ type: 'sun', x: 1100, y: 500, z: 500 });           // a light
 key('N', { shiftKey: true });
 const id = store.ui.selection[0]; assert.equal(store.ui.tool, 'paint'); assert.equal(store.ui.light, null); assert.equal(store.item(id).item.name, 'Paint 1');
 const bar = box('paint'); assert.ok(find(bar, 'SPAN', 'Into Paint 1')); store.select([]); assert.ok(find(bar, 'SPAN', 'Into new paint')); store.select([id]);
-{ const b = find(bar, 'BUTTON', 'Scatter...'); b.fire('click'); type(rowOf(popup(), 'Hue'), 0.4); assert.deepEqual(store.ui.brush.vary, { hue: 0.4, sat: 0, val: 0, freq: 0.5 }); b.fire('click'); assert.equal(popup(), undefined); assert.ok(b.classList.contains('on'), 'stays lit when closed');
-  b.fire('click'); find(popup(), 'BUTTON', 'Reset').fire('click'); assert.equal(store.ui.brush.vary.hue, 0); b.fire('click'); assert.ok(!b.classList.contains('on'));
+{ const b = bar.all().find(e => e.attrs['aria-label'] === 'Brush settings'), lit = () => b.classList.contains('on'), set = k => popup().all().find(e => e.dataset.set === k); assert.ok(!lit());
+  b.fire('click'); type(rowOf(set('vary'), 'Hue'), 0.4); type(rowOf(set('varyStart'), 'Size'), 0.7); type(rowOf(set('lay'), 'Strays'), 0); type(rowOf(set('splat'), 'Reach'), 9);
+  assert.deepEqual([store.ui.brush.vary, store.ui.brush.varyStart, store.ui.brush.lay, store.ui.brush.splat], [{ ...D.DEFAULT_VARY, hue: 0.4 }, { ...D.DEFAULT_VARY_START, size: 0.7 }, { ...D.DEFAULT_LAY, stray: 0 }, { ...D.DEFAULT_SPLAT, reach: 1 }]);
+  b.fire('click'); assert.equal(popup(), undefined); assert.ok(lit(), 'stays lit when closed'); b.fire('click');
+  for (const k of ['vary', 'varyStart', 'lay', 'splat']) { assert.ok(lit()); const reset = find(set(k), 'BUTTON', 'Reset'); assert.equal(reset.disabled, false); reset.fire('click'); assert.equal(reset.disabled, true); }
+  b.fire('click'); assert.ok(!lit()); assert.deepEqual(store.ui.brush, D.DEFAULT_BRUSH);
   const p = find(bar, 'BUTTON', 'Pen...'); p.fire('click'); type(rowOf(popup(), 'Size'), 0); assert.deepEqual(store.ui.brush.pressure, { size: 0, flow: 0.6 }); p.fire('click'); }
 // blobs, baking, rewetting
 store.paint.set(id, filled()); store.touchPaint(id); assert.match(status(), /40 blobs, 0 wet/); const ps = sec('paint'); assert.match(ps.textContent, /40 blobs, 0 wet\.(?! Has)/);
@@ -96,4 +107,51 @@ find(ps, 'BUTTON', 'Re-wet').fire('click'); assert.equal(said.at(-1), 'Baked pai
 { find(sec('scene'), 'BUTTON', 'Scene').fire('click'); const row = rowOf(sec('scene'), 'Live blobs'), r = row.all().find(e => e.type === 'range'), n0 = store.doc.paint.limit; r.fire('pointerdown', { button: 0 }); r.value = '0'; r.fire('input'); assert.equal(store.doc.paint.limit, n0); r.value = '400'; r.fire('input'); r.fire('change'); assert.equal(store.doc.paint.limit, 400000); store.undo(); assert.equal(store.doc.paint.limit, n0); type(row, 12345.6); assert.equal(store.doc.paint.limit, 12346); }
 // lines
 store.setUI({ tool: 'line' }); { const row = rowOf(box('line'), 'Pressure'); assert.equal(row.hidden, false); type(row, 0.2); assert.equal(store.ui.shape.pressure, 0.2); store.setUI({ draw: { line: 'pen' } }); assert.equal(row.hidden, true); }
+{ const b = box('line').all().find(e => e.attrs['aria-label'] === 'Edge of new lines'); b.fire('click'); assert.equal(rowOf(popup(), 'Size').all().find(e => e.type === 'number').disabled, true); find(popup(), 'BUTTON', 'Noise').fire('click'); type(rowOf(popup(), 'Size'), 120); type(rowOf(popup(), 'Frequency'), 0.001); assert.deepEqual(store.ui.shape.edge, { ...D.DEFAULT_EDGE, kind: 'noise', amp: 120, freq: 0.05 }); b.fire('click'); assert.ok(b.classList.contains('on')); }
+// the same edge is what new shapes start with: the outline tool has the cog too, and a selected item can hand its edge on ("For new")
+{ store.setUI({ tool: 'outline' }); const b = box('outline').all().find(e => e.attrs['aria-label'] === 'Edge of new shapes'); assert.ok(b && b.classList.contains('on')); b.fire('click'); assert.equal(rowOf(popup(), 'Mirror').hidden, true); find(popup(), 'BUTTON', 'Clean').fire('click'); assert.equal(store.ui.shape.edge.kind, 'none'); b.fire('click'); assert.ok(!b.classList.contains('on'));
+  const it = D.newItem('tube', { width: 20, edge: { kind: 'sine', freq: 3, amp: 9 }, paths: [{ closed: false, nodes: [D.newNode(0, 0), D.newNode(200, 0)] }] }); app.cmd.addItem(it); store.setUI({ tool: 'select' }); store.select([it.id]);
+  const sec = els.right.all().find(e => e.dataset && e.dataset.section === 'edge') || els.right, row = rowOf(sec, 'For new'), box2 = row.all().find(e => e.type === 'checkbox'); assert.equal(box2.checked, false);
+  box2.checked = true; box2.fire('change'); assert.deepEqual(store.ui.shape.edge, store.item(it.id).item.edge); assert.equal(rowOf(sec, 'For new').all().find(e => e.type === 'checkbox').checked, true);
+  type(rowOf(sec, 'Size'), 14); assert.equal(store.item(it.id).item.edge.amp, 14); assert.equal(store.ui.shape.edge.amp, 14);                       // linked: both change
+  const c = rowOf(sec, 'For new').all().find(e => e.type === 'checkbox'); c.checked = false; c.fire('change'); assert.equal(store.ui.shape.edge.kind, 'none'); assert.equal(store.item(it.id).item.edge.kind, 'sine');
+  type(rowOf(sec, 'Size'), 5); assert.equal(store.item(it.id).item.edge.amp, 5); assert.equal(store.ui.shape.edge.amp, 14);                         // not linked: only the item
+  store.undo(); store.undo(); store.undo(); store.select([]); }
+
+// ---- shapes: type, stroke, edge ----
+const square = () => ({ closed: true, nodes: [[0, 0], [50, 0], [50, 50], [0, 50]].map(([x, y]) => D.newNode(x, y)) }), M = store.doc.materials, sideOf = k => store.item(k).item;
+const s1 = app.cmd.addItem(D.newItem('outline', { material: M[0].id, paths: [square()] })), s2 = app.cmd.addItem(D.newItem('outline', { material: M[1].id, paths: [square()] }));
+{ const s = sec('stroke'), on = rowOf(s, 'Stroke').all().find(e => e.type === 'checkbox'); store.select([s1, s2]); assert.equal(rowOf(s, 'Width').hidden, true);
+  on.checked = true; on.fire('change'); assert.deepEqual([sideOf(s1).stroke, sideOf(s2).stroke], [D.DEFAULT_STROKE, D.DEFAULT_STROKE]); assert.equal(rowOf(s, 'Width').hidden, false);
+  const r = rowOf(s, 'Width').all().find(e => e.type === 'range'); r.fire('pointerdown', { button: 0 }); for (const t of ['100', '300', '400']) { r.value = t; r.fire('input'); } r.fire('change'); assert.deepEqual([sideOf(s1).stroke.width, sideOf(s2).stroke.width], [100, 100]); store.undo(); assert.equal(sideOf(s1).stroke.width, 10, 'a drag is one step');
+  const m = rowOf(s, 'Material').all().find(e => e.tagName === 'SELECT'); assert.equal(m.children[0].textContent, 'Same as shape'); const n0 = ui.actions.materialUse(M[2].id); m.value = M[2].id; m.fire('change'); assert.equal(ui.actions.materialUse(M[2].id), n0 + 2, 'strokes count');
+  find(s, 'BUTTON', 'Edit material').fire('click'); assert.equal(ui.actions.currentMaterial().id, M[2].id); ui.actions.separateMaterial(); assert.notEqual(sideOf(s1).stroke.material, M[2].id); assert.equal(sideOf(s1).material, M[0].id); store.undo(); assert.equal(sideOf(s1).stroke.material, M[2].id);
+  const c = rowOf(s, 'Colour'), box = c.all().find(e => e.type === 'checkbox'); assert.equal(c.all().find(e => e.className === 'color-btn').disabled, true); box.checked = true; box.fire('change'); assert.equal(sideOf(s1).stroke.color, M[2].color);
+  store.select([s1]); find(s, 'BUTTON', 'Separate').fire('click'); assert.equal(sideOf(s1).stroke, null); assert.equal(store.primary().item.type, 'tube'); store.undo(); }
+{ const s = sec('edge'); store.select([s1]); assert.equal(rowOf(s, 'Mirror').hidden, true); find(rowOf(sec('item'), 'Type'), 'BUTTON', 'Line').fire('click'); assert.equal(sideOf(s1).type, 'tube'); assert.equal(rowOf(s, 'Mirror').hidden, false); assert.equal(sec('stroke').hidden, true);
+  assert.equal(find(s, 'BUTTON', 'New pattern').parent.hidden, true); find(s, 'BUTTON', 'Noise').fire('click'); const seed = () => sideOf(s1).edge.seed, a = seed(); for (let i = 0; i < 5 && seed() === a; i++) find(s, 'BUTTON', 'New pattern').fire('click'); assert.notEqual(seed(), a); assert.equal(sideOf(s1).edge.kind, 'noise'); }
+
+// ---- the colour popover and the palette ----
+{ store.select([s2]); const swatch = rowOf(sec('item'), 'Colour').all().find(e => e.className === 'color-btn'), part = c => popup().all().find(e => e.className.split(' ')[0] === c), pals = () => part('palette').children.slice(0, -1), at = (x, y) => ({ button: 0, pointerId: 1, clientX: x, clientY: y }), col = () => sideOf(s2).color;
+  swatch.fire('click'); const sv = part('sv'), hue = part('hue'), hex = part('hex'), undo0 = store.undoLabel;
+  sv.fire('pointerdown', at(10, 10)); for (const x of [40, 70, 100]) sv.fire('pointermove', at(x, 0)); sv.fire('pointerup', at(100, 0)); const c1 = col(); assert.match(c1, /^#[0-9a-f]{6}$/); assert.equal(hexToHsv(c1).s, 1); assert.equal(hexToHsv(c1).v, 1); store.undo(); assert.equal(col(), null, 'a drag is one step'); assert.equal(store.undoLabel, undo0); store.redo();
+  hex.value = '888'; hex.fire('change'); assert.equal(col(), '#888888'); hue.fire('pointerdown', at(50, 5)); hue.fire('pointerup', at(50, 5)); assert.equal(col(), '#888888'); sv.fire('pointerdown', at(100, 0)); sv.fire('pointerup', at(100, 0)); assert.equal(col(), '#00ffff', 'grey keeps the hue of the strip');
+  hex.value = 'nonsense'; hex.fire('change'); assert.equal(col(), '#00ffff'); sv.fire('keydown', { key: 'ArrowLeft', shiftKey: true }); assert.equal(col(), '#19ffff');
+  store.update('p', d => { d.palette = []; }); assert.equal(pals().length, 0); part('palette').children.at(-1).fire('click'); assert.deepEqual(store.doc.palette, ['#19ffff']); assert.equal(part('palette').children.at(-1).disabled, true);
+  const from = find(popup(), 'BUTTON', 'From materials'); from.fire('click'); const n = new Set(store.doc.materials.map(m => m.color)).size; assert.equal(store.doc.palette.length, n + 1); assert.equal(pals().length, n + 1); assert.equal(from.disabled, true); store.undo(); assert.equal(pals().length, 1, 'follows undo'); store.redo();
+  const p0 = store.doc.palette; pals()[0].fire('pointerdown', at(0, 0)); under = pals()[2]; win.pointermove.forEach(f => f(at(40, 0))); win.pointerup.forEach(f => f(at(40, 0))); assert.deepEqual(store.doc.palette.slice(0, 3), [p0[1], p0[2], p0[0]]);
+  await new Promise(r => setTimeout(r, 5)); pals()[1].fire('click'); assert.equal(col(), p0[2]); pals()[1].fire('contextmenu'); pals()[0].fire('click', { altKey: true }); assert.equal(store.doc.palette.length, n - 1); assert.equal(store.doc.palette[0], p0[0]); assert.equal(col(), p0[2]);
+  key('Escape'); assert.equal(popup(), undefined); store.select([s2]); }
+// shapes and paint together: one step, whatever is in the selection
+{ store.setUI({ tool: 'select' }); store.paint.set(id, filled()); store.select([id, s2]); const was = sideOf(s2).color, label = store.undoLabel; store.beginGesture('k'); for (const c of ['#111111', '#222222', '#333333']) ui.actions.setFillColor(c, { coalesce: 'k' }); store.endGesture();
+  assert.deepEqual([paintColor(store.paint.get(id)), sideOf(s2).color], ['#333333', '#333333']); store.undo(); assert.deepEqual([paintColor(store.paint.get(id)), sideOf(s2).color, store.undoLabel], ['#c86432', was, label]); }
+
+// ---- textures ----
+{ const s = sec('material'), m = () => ui.actions.currentMaterial(), slot = k => s.all().find(e => e.dataset.slot === k), dis = k => rowOf(s, k).all().find(e => e.tagName === 'INPUT').disabled; store.addAsset = async (u, name) => { store.assets.set('A1', { id: 'A1', name, dataURL: u, w: 64, h: 32 }); return 'A1'; };
+  globalThis.FileReader = class { readAsDataURL() { this.result = 'data:image/png;base64,AA'; this.onload(); } };
+  assert.deepEqual(['Tile size', 'Turn', 'Amount', 'Tint', 'Bump', 'Green down'].map(dis), Array(6).fill(true)); await ui.actions.loadTexture(m().id, 'normal', { name: 'n.gif', type: 'image/gif' }); assert.equal(m().texture, null); assert.match(said.at(-1), /^Texture failed/);
+  slot('normal').fire('drop', { dataTransfer: { types: ['Files'], files: [{ name: 'n.png', type: 'image/png' }] } }); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(m().texture, { ...D.DEFAULT_TEXTURE, normal: 'A1' }); assert.match(slot('normal').all().find(e => e.className === 'tex-pic').title, /^n\.png, 64 x 32/);
+  assert.deepEqual(['Tile size', 'Turn', 'Amount', 'Tint', 'Bump', 'Green down'].map(dis), [false, false, true, true, false, false]); type(rowOf(s, 'Tile size'), 99999); assert.equal(m().texture.size, 8192); find(s, 'BUTTON', 'Remove texture').fire('click'); assert.equal(m().texture, null); }
+// duplicate in place
+{ store.select([s2]); key('d', { ctrlKey: true }); const c = store.primary().item; assert.notEqual(c.id, s2); assert.deepEqual([c.x, c.y], [sideOf(s2).x, sideOf(s2).y]); assert.match(said.at(-1), /in place/); }
 console.log('ui: all passed');
