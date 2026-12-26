@@ -6,12 +6,13 @@ export function createPause(app, act, sound) {
     <nav class="pf-menu">
       <button tabindex="-1" data-act="resume">Get back in there</button>
       <button tabindex="-1" data-act="how">How to play</button>
+      <button tabindex="-1" data-act="keys">Keys</button>
       <button tabindex="-1" data-act="mute"><span data-sound></span></button>
       <button tabindex="-1" data-act="quit">Quit to title</button></nav></div></section>`);
   const menu = menuOf(node, act);
   return {
     node,
-    enter(from) { if (from !== 'how') menu.reset(); },
+    enter(from) { if (from !== 'how' && from !== 'keys') menu.reset(); },
     input(e) {
       if (e.pause) { act('resume'); return; }
       if (e.ok) { menu.pick(); return; }

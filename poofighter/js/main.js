@@ -128,6 +128,9 @@ async function boot() {
     renderer.setBackdrop(backCanvas);
   });
 
+  // the clay room was not ready in time and replaced the stand-in in backCanvas (js/art/backdrop.js)
+  window.addEventListener('pf-backdrop', (e) => { if (e.detail === backCanvas) renderer.setBackdrop(backCanvas); });
+
   // the first key or click wakes the sound
   const wake = () => { audio.unlock(); music.unlock(); };
   window.addEventListener('keydown', wake);

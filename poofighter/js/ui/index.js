@@ -2,17 +2,19 @@
 // keys mean there. The match itself belongs to js/game: ui reads game.state, calls start() and quit().
 //
 // title -> select -> [match: screen 'none', HUD only] -> results -> rematch / select / title
-// 'pause' shows while store.state.paused; 'how' opens from title, select or pause and goes back there.
-import { el, ART, num } from './dom.js';
+// 'pause' shows while store.state.paused; 'how' and 'keys' open from title, select or pause and go back there.
+import { el, ART, num, refreshCaps } from './dom.js';
 import { createTitle } from './title.js';
 import { createSelect } from './select.js';
 import { createHow } from './how.js';
+import { createKeys } from './keys.js';
 import { createPause } from './pause.js';
 import { createResults } from './results.js';
 import { createHud } from './hud.js';
+import { menuRoom } from '../look/stills.js';
+import { pickWorld, worldName } from '../game/level.js';
 
 const RESULTS_AFTER = 2.2;
-const OWN_KEYS = new Set(['Tab', 'KeyT', 'KeyH', 'KeyM', 'Escape']);
 const PBTN = ['left', 'right', 'up', 'down', 'poop', 'a', 'b'];
 const DIRS = ['left', 'right', 'up', 'down'];
 
@@ -27,18 +29,23 @@ export function init(app) {
   ART.app = app;
   const root = document.getElementById('ui') || app.sheet.appendChild(el('<div id="ui"></div>'));
 
-  let screen = '', howFrom = 'title', edges = blankEdges(), prevPhase = 'idle', phaseClock = 0, idleClock = 0;
+  let starting = 0, world = '', screen = '', howFrom = 'title', edges = blankEdges(), prevPhase = 'idle', phaseClock = 0, idleClock = 0;
   const queue = [];          // clicks wait here, so everything happens inside update()
   const act = (what) => queue.push(what);
   const sound = (name) => { const a = app.audio; if (a && !a.isStub && a.oneShot) { try { a.oneShot(name, { gain: 0.5 }); } catch (e) { /* no sound is fine */ } } };
 
   const hud = createHud(app, act);
   const screens = {
-    title: createTitle(app, act), select: createSelect(app, act, sound), how: createHow(app, act, sound),
+    title: createTitle(app, act), select: createSelect(app, act, sound), how: createHow(app, act, sound), keys: createKeys(app, act, sound, () => refreshCaps(root)),
     pause: createPause(app, act, sound), results: createResults(app, act, sound),
   };
-  root.append(hud.node);
+  // the clay bathroom behind title, select and how-to; plain until it has been baked
+  const set = el('<div class="pf-set" hidden><canvas width="1280" height="720"></canvas></div>');
+  menuRoom().then((cv) => { if (cv) { set.firstElementChild.getContext('2d').drawImage(cv, 0, 0); set.classList.add('is-on'); } });
+  const wait = el('<section class="pf-screen pf-wait" hidden><div><p class="pf-big">Hold it in</p><p>Building the <b data-room>room</b></p></div></section>');
+  root.append(set, hud.node);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
+  root.append(wait);
 
   // Buttons never take the focus: Space or Enter would then press them a second time.
   root.addEventListener('mousedown', (e) => e.preventDefault());
@@ -56,7 +63,7 @@ export function init(app) {
   const typed = [];
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (OWN_KEYS.has(e.code)) typed.push(e.code);
+    typed.push(e.code);
   });
   const poll = input.poll;
   input.poll = () => {
@@ -84,7 +91,7 @@ export function init(app) {
       // a screen is up, so Escape is ours: the game must not toggle the pause with it as well
       m.pause = false;
     }
-    for (const k of typed) if (screen !== 'none' || k === 'KeyM') { edges.keys.add(k); edges.fresh = true; }
+    for (const k of typed) if (screen !== 'none' || k === 'Digit0') { edges.keys.add(k); edges.fresh = true; }
     typed.length = 0;
   };
 
@@ -101,13 +108,14 @@ export function init(app) {
       screens[name].enter(from);
     }
     root.dataset.screen = name;
+    set.hidden = !(name === 'title' || name === 'select' || ((name === 'how' || name === 'keys') && howFrom !== 'pause'));
   }
 
   function start() {
     const o = store.state.options;
     store.set('paused', false);
     show('none');
-    app.game.start({ chars: [...store.state.picks], cpu: [!!o.cpu[0], !!o.cpu[1]], cpuLevel: o.cpuLevel, target: o.target });
+    app.game.start({ chars: [...store.state.picks], cpu: [!!o.cpu[0], !!o.cpu[1]], cpuLevel: o.cpuLevel, target: o.target, theme: world });
   }
   function leave(to) {
     store.set('paused', false);
@@ -120,10 +128,11 @@ export function init(app) {
   function run(what) {
     switch (what) {
       case 'title': case 'select': sound('pop'); show(what); break;
-      case 'how': howFrom = screen; sound('pop'); show('how'); break;
+      case 'how': case 'keys': howFrom = screen; sound('pop'); show(what); break;
       case 'back': sound('pop'); show(howFrom); break;
       case 'mute': store.set('audio.muted', !store.state.audio.muted); sound('pop'); break;
-      case 'start': case 'rematch': sound('flush'); start(); break;
+      case 'start': case 'rematch': sound('flush'); world = pickWorld(store.state.options.world, world);
+        wait.querySelector('[data-room]').textContent = worldName(world); wait.hidden = false; starting = 2; break;
       case 'change': sound('pop'); leave('select'); break;
       case 'quit': case 'leave': sound('pop'); leave('title'); break;
       case 'pause': if (screen === 'none') { store.set('paused', true); bus.emit('pause', true); } break;
@@ -147,7 +156,7 @@ export function init(app) {
       if (phase === 'idle') { idleClock += dt; if (idleClock > 1) show('title'); }
       else if (paused) show('pause');
       else if (phase === 'over' && Math.max(phaseClock, num(state.phaseT)) > RESULTS_AFTER) show('results');
-    } else if (!paused && (screen === 'pause' || (screen === 'how' && howFrom === 'pause'))) show('none');
+    } else if (!paused && (screen === 'pause' || ((screen === 'how' || screen === 'keys') && howFrom === 'pause'))) show('none');
   }
 
   const ui = {
@@ -157,12 +166,15 @@ export function init(app) {
     update(st, dt) {
       dt = Math.min(0.1, Math.max(0, num(dt)));
       const state = st && typeof st.phase === 'string' ? st : null;
+      // shaping a room takes the graphics card a moment: the card saying so has to be on the screen first
+      if (starting && --starting === 0) { start(); wait.hidden = true; }
+      if (starting) return;
       follow(state, dt);
       drain();
       if (edges.fresh) {
         const e = edges;
         edges = blankEdges();
-        if (e.keys.has('KeyM')) act('mute');
+        if (e.keys.has('Digit0')) act('mute');
         if (screens[screen] && screens[screen].input) screens[screen].input(e);
       }
       if (screens[screen] && screens[screen].update) screens[screen].update(dt);
@@ -172,6 +184,8 @@ export function init(app) {
       if (live) hud.update(state, dt);
     },
   };
+  // the clay food has arrived: whatever is on the screen may be showing the flat stand-ins
+  window.addEventListener('pf-look', () => { if (screen === 'how') screens.how.enter(); });
   show('title');
   // sprites, if there are any, arrive a little later than the first screen
   setTimeout(() => { if (screen === 'title') screens.title.paint(); }, 1200);

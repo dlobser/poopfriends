@@ -1,13 +1,12 @@
-import { CAST, TAGLINES } from '../core/catalog.js';
-import { el, ART, cap, capText } from './dom.js';
+import { CAST, TAGLINES, spareKeys } from '../core/catalog.js';
+import { el, ART, cap, capText, capSpare } from './dom.js';
 import { createLogo } from './logo.js';
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function createTitle(app, act) {
   const touch = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-  const node = el(`<section class="pf-screen pf-wall pf-title">
-    <div class="pf-floor"></div>
+  const node = el(`<section class="pf-screen pf-shade pf-title">
     <canvas class="pf-title-who" width="440" height="440"></canvas>
     <canvas class="pf-title-who pf-right" width="440" height="440"></canvas>
     <div class="pf-logo-slot"></div>
@@ -18,7 +17,8 @@ export function createTitle(app, act) {
     : `Two players, one keyboard: ${cap(0, 'up')}${cap(0, 'left')}${cap(0, 'down')}${cap(0, 'right')} against ${cap(1, 'up')}${cap(1, 'left')}${cap(1, 'down')}${cap(1, 'right')}`}</p>
     <nav class="pf-links">
       <button tabindex="-1" data-go="how">${capText('H')} How to play</button>
-      <button tabindex="-1" data-go="mute">${capText('M')} <span data-sound></span></button>
+      <button tabindex="-1" data-go="keys">${capSpare('keys')} Keys</button>
+      <button tabindex="-1" data-go="mute">${capText('0')} <span data-sound></span></button>
       <a tabindex="-1" href="../">poopfriends.com</a>
     </nav></section>`);
   node.querySelector('.pf-logo-slot').append(createLogo());
@@ -46,7 +46,8 @@ export function createTitle(app, act) {
     },
     input(e) {
       if (e.keys.has('KeyH')) act('how');
-      else if (e.any && !e.keys.has('KeyM') && !e.keys.has('Escape')) act('select');
+      else if (e.keys.has(spareKeys('keys')[0])) act('keys');
+      else if (e.any && !e.keys.has('Digit0') && !e.keys.has('Escape')) act('select');
     },
   };
 }

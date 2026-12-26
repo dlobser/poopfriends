@@ -97,7 +97,8 @@ export function init(app) {
     rng.seed = seed;
     setPaused(false);
     clearField();
-    state.level = makeLevel(seed, rng, T);
+    // o.theme: a world (see WORLDS in level.js). Without one: random, never the last one again, unless a seed was asked for
+    state.level = makeLevel(seed, rng, T, o.theme || opt.world, o.seed == null ? state.level.theme : '');
     state.target = Math.max(1, num(o.target, num(opt.target, 100)));
     state.time = 0; state.winner = -1; state.lead = -1; state.intensity = 0; state.matchPoint = false;
     for (let i = 0; i < 2; i++) {

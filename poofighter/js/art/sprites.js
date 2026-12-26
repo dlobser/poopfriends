@@ -42,5 +42,6 @@ export function createSprites() {
     c.restore();
     return true;
   }
-  return { load, draw };
+  const has = (p) => { const s = ready && table[p.char.id]; return !!(s && s[p.pose] && s[p.pose].iw); };
+  return { load, draw, has };
 }

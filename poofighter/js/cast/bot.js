@@ -8,6 +8,7 @@
 import { createRng } from '../core/rng.js';
 import { num, clamp, height, width, face, signOr, gravity as fallG } from './util.js';
 import { platUnder, buildNav, clearDrop, speedFor, arcClear, arcLand } from './nav.js';
+import { TUNING } from '../game/tuning.js';
 
 const DT = 1 / 60;
 const LEVELS = [
@@ -16,7 +17,7 @@ const LEVELS = [
   { delay: 6,  think: 0.12, aim: 0.03, ability: 0.7,  pause: 0.08, slam: 0.75, bomb: 0.9,  dodge: 0.8,  greedy: 3, mash: 5, lead: 0.95 },
 ];
 const HIST = 32;
-const ANGLES = [0.87, 1.08, 1.24, 0.66, 0.5];
+const RAD = Math.PI / 180;
 const BUTTONS = ['left', 'right', 'up', 'down', 'poop', 'a', 'b'];
 /** How much it wants each kind, before the situation is looked at. */
 const TASTE = { pellets: 1, log: 1, softserve: 1.05, mush: 1.15, squirts: 1.05, boulder: 0.95, gas: 0.55 };
@@ -46,6 +47,8 @@ export function makeBot(app, i, level, abilities) {
     return num(env && env.gravity && env.gravity[1], 1500);
   };
   const fighterG = () => fallG(app.game && app.game.ctx);
+  const lobT = () => { const T = app.game && app.game.ctx && app.game.ctx.TUNING; return (T && T.lob) || TUNING.lob; };
+  const HOT = () => { const T = app.game && app.game.ctx && app.game.ctx.TUNING; return num(T && T.hotSpeed, TUNING.hotSpeed); };
   const pooOf = (load) => (load && app.catalog && app.catalog.POO && app.catalog.POO[load.poo]) || null;
   const loads = (p) => (p.gut ? p.gut.length : 0);
 
@@ -164,22 +167,19 @@ export function makeBot(app, i, level, abilities) {
   /** Can the front load be lobbed at them from (x, y)? -> {dir, angle, speed} or null */
   function lobFrom(me, x, y, load) {
     const P = pooOf(load);
-    if (!P) return null;
-    const g = gravity(), dir = signOr(en.x - x, 1);
+    if (!P || P.id === 'gas') return null;
+    const g = gravity(), dir = signOr(en.x - x, 1), LT = lobT();
     const bx = x + dir * width(me) * 0.45, by = y - height(me) * 0.6, ty = en.y - en.h * 0.75;
-    const lo = 700 * P.speed, hi = 1500 * P.speed;
-    for (const a of ANGLES) {
-      let tx = en.x, v = 0;
-      for (let k = 0; k < 2; k++) {
-        v = speedFor((tx - bx) * dir, ty - by, a, g);
-        if (!v) break;
-        const t = Math.abs(tx - bx) / (v * Math.cos(a));
-        tx = clamp(en.x + en.vx * Math.min(t, 0.8) * L.lead * 0.7, 20, 1580);
-      }
-      if (!v || v < lo * 0.93 || v > hi) continue;
-      if (P.id === 'gas') continue;
-      if (!arcClear(plats, bx, by, dir * v * Math.cos(a), -v * Math.sin(a), g, tx, ty)) continue;
-      return { dir, angle: a, speed: v };
+    // one strength: is there an angle on the swing that gets it there? (the swing passes the flat ones first)
+    const v = LT.speedMin * P.speed * (load && load.hot ? HOT() : 1), lo = LT.angleMin * RAD, hi = LT.angleMax * RAD;
+    let was = 0;
+    for (let a = lo; a <= hi + 1e-6; a += 0.03) {
+      const t = Math.abs(en.x - bx) / Math.max(200, v * Math.cos(a));
+      const tx = clamp(en.x + en.vx * Math.min(t, 0.8) * L.lead * 0.7, 20, 1580);
+      const need = speedFor((tx - bx) * dir, ty - by, a, g), d = need ? need - v : 0;
+      if (need && (Math.abs(d) < v * 0.02 || (was && (was < 0) !== (d < 0)))
+        && arcClear(plats, bx, by, dir * v * Math.cos(a), -v * Math.sin(a), g, tx, ty)) return { dir, angle: a, speed: v };
+      was = d;
     }
     return null;
   }
@@ -306,7 +306,7 @@ export function makeBot(app, i, level, abilities) {
       if (act.phase === 0) { // bum to the target
         if (!me.onGround || act.t > 0.6 || !loads(me)) return done(0);
         if (!turn(me, -act.dir)) return undefined;
-        act.phase = 1; act.hold = 0; act.settle = 2;
+        act.phase = 1; act.hold = 0; act.settle = 2; act.was = 0;
         return undefined;
       }
       if (act.phase === 1) {
@@ -317,29 +317,28 @@ export function makeBot(app, i, level, abilities) {
         act.hold += DT;
         out.poop = true;
         const P = pooOf(me.gut && me.gut[0]) || { speed: 1 };
-        const aim = me.aim, g = gravity();
-        const charge = m ? num(m.charge) : clamp(act.hold / 0.7, 0, 1);
-        let speed = (700 + 800 * charge) * P.speed, angle = m && Number.isFinite(m.angle) ? m.angle : 0.873;
+        const aim = me.aim, g = gravity(), LT = lobT();
+        // the arc swings by itself, flat to steep and back: no steering, only letting go at the right moment
+        let speed = LT.speedMin * P.speed, angle = m && Number.isFinite(m.angle) ? m.angle : LT.angleMin * RAD;
         let bx = me.x + act.dir * width(me) * 0.45, by = me.y - height(me) * 0.6;
         if (aim && Number.isFinite(aim.vx) && Number.isFinite(aim.vy)) {
           bx = num(aim.x, bx); by = num(aim.y, by);
           speed = Math.hypot(aim.vx, aim.vy); angle = Math.atan2(-aim.vy, Math.abs(aim.vx));
         }
-        const off = act.angle - angle;
-        if (Math.abs(off) > 0.05) out[off > 0 ? 'up' : 'down'] = true;
-        const flight = Math.abs(en.x - bx) / Math.max(200, speed * Math.cos(angle));
-        const tx = clamp(en.x + en.vx * Math.min(0.8, flight) * L.lead * 0.7, 20, 1580);
-        const need = speedFor((tx - bx) * act.dir, en.y - en.h * 0.75 - by, angle, g) * act.err;
-        // UP and DOWN only aim once the wind-up is running: before that they are a jump and a squat
-        if (!m) { out.up = false; out.down = false; return undefined; }
+        if (!m) return undefined;
         if (act.hold < 0.06) return undefined;
-        if (!need) { // they moved round behind, or right on top: let it go anyway or give up
-          if (act.hold > 0.5) act.phase = 2;
-        } else if (speed >= need * 0.985) {
-          // too strong already? a higher arc falls shorter
-          if (speed > need * 1.07 && act.hold < 1.3 && angle < 1.28) { out.up = true; out.down = false; act.angle = angle + 0.1; } else act.phase = 2;
-        } else if (charge >= 0.999 && act.hold > 0.8 && Math.abs(off) < 0.08) act.phase = 2;
-        if (act.hold > 1.6) act.phase = 2;
+        // letting go takes about five steps to take, and the arc keeps swinging meanwhile: judge where it WILL point
+        if (!m.manual && Number.isFinite(m.t)) angle = (LT.angleMin + (LT.angleMax - LT.angleMin) * (0.5 - 0.5 * Math.cos(Math.PI * (m.t + 5 * DT) / LT.sweep))) * RAD;
+        const flight = Math.abs(en.x - bx) / Math.max(200, speed * Math.cos(angle));
+        const tx = clamp(en.x + en.vx * Math.min(0.8, flight) * L.lead * 0.7, 20, 1580), ty = en.y - en.h * 0.75;
+        const need = speedFor((tx - bx) * act.dir, ty - by, angle, g) * act.err, d = need ? need - speed : 0;
+        // right when the strength this angle would need passes the strength it has
+        if (need && (Math.abs(d) < speed * 0.012 || (act.was && (act.was < 0) !== (d < 0)))) {
+          const clear = arcClear(plats, bx, by, act.dir * speed * Math.cos(angle), -speed * Math.sin(angle), g, tx, ty, 70);
+          if (clear || act.hold > LT.sweep * 1.2) act.phase = 2;       // blocked on the flat pass: wait for the steep one
+        }
+        act.was = d;
+        if (act.hold > LT.sweep * 2.6) act.phase = 2;                  // a whole swing and more: let it go anyway
         act.wait = 0;
         return undefined;
       }

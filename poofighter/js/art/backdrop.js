@@ -1,7 +1,10 @@
-// The level: four pale rooms and their ledges. Drawn once per match, so it may be fussy, but it must
-// stay light and low in contrast: fighters, food and above all poo have to stand out from it.
+// The level: four rooms and their ledges, as clay sets baked once per match (js/look/rooms.js). The flat
+// rooms drawn in here stand in when the oven is still cold (the first second after loading) and where there
+// is no WebGL2. They must stay fairly light: fighters, food and above all poo have to stand out.
 import { WORLD } from '../core/catalog.js';
-import { TAU, ell, rr, poly, hash, clamp } from './util.js';
+import { TAU, FONT, ell, rr, poly, hash, clamp } from './util.js';
+import { bakeRoom } from '../look/rooms.js';
+import { getOven } from '../look/clay.js';
 const W = WORLD.w, H = WORLD.h, S = Math.sin, C = Math.cos;
 const fill = (c, f) => { c.fillStyle = f; c.fill(); };
 const stroke = (c, s, w) => { c.strokeStyle = s; c.lineWidth = w; c.stroke(); };
@@ -125,9 +128,11 @@ function floor(c, p, t, name) {
   if (name === 'park') { c.save(); grass(c, p.x, p.x + p.w, p.y + 1, t); c.restore(); }
 }
 
-export function drawBackdrop(c, level) {
+/** the later worlds have no flat drawing: the nearest of the old four stands in */
+const FLAT = { restroom: 'bathroom', powder: 'bathroom', plane: 'bathroom', festival: 'park', litter: 'sewer', diner: 'kitchen', pizzeria: 'kitchen', fancy: 'kitchen' };
+function drawFlat(c, level) {
   const plats = (level && level.platforms) || [], fl = plats.find((p) => p.kind === 'floor');
-  const name = level && Object.hasOwn(THEME, level.theme) ? level.theme : 'bathroom', t = THEME[name], F = clamp(fl ? fl.y : 860, 300, H);
+  const want = level && level.theme, name = Object.hasOwn(THEME, want) ? want : Object.hasOwn(FLAT, want) ? FLAT[want] : 'bathroom', t = THEME[name], F = clamp(fl ? fl.y : 860, 300, H);
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
   t.draw(c, F);
   c.fillStyle = 'rgba(255,253,246,.22)'; c.fillRect(0, 0, W, H);   // a breath of haze: the back wall stays back
@@ -135,4 +140,31 @@ export function drawBackdrop(c, level) {
   if (fl) floor(c, fl, t, name);
   plats.forEach((p, i) => { if (p.kind === 'ledge') ledge(c, p, t, name, i); });
   c.restore();
+}
+
+/** The clay room over whatever is in `c`. false: not possible (yet). */
+function drawClay(c, level) {
+  const fl = ((level && level.platforms) || []).find((p) => p.kind === 'floor'), F = clamp(fl ? fl.y : 860, 300, H), m = c.getTransform();
+  const r = level && bakeRoom(level, Math.max(0.25, Math.hypot(m.a, m.b)), F); if (!r) return false;
+  c.drawImage(r.cv, 0, 0, W, H);
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.beginPath(); c.rect(0, 0, W, H); for (const p of level.platforms) c.rect(p.x - 2, p.y - 2, p.w + 4, p.h + 14); c.clip('evenodd');   // ledges hang in front of what is written on the wall
+  for (const [t, x, y, size = 21, col = '#6a2a64', a = 0] of r.letters || []) {
+    c.save(); c.translate(x, y); c.rotate(a * Math.PI / 180); c.font = `900 ${size}px ${FONT}`;
+    if (size === 21 && col === '#6a2a64') { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText(t, 0, 1.6); } c.fillStyle = col; c.fillText(t, 0, 0); c.restore();
+  }
+  c.restore(); return true;
+}
+let turn = 0;
+export function drawBackdrop(c, level) {
+  const mine = ++turn;
+  try { if (drawClay(c, level)) return; } catch (err) { console.warn('[look] room', err); }
+  drawFlat(c, level);
+  const m = c.getTransform(), oven = getOven();
+  // still warming up: put the clay in as soon as it can be, unless another level has come since. main.js takes the canvas again on 'pf-backdrop'.
+  if (oven.ok && !oven.warm) oven.ready.then((ok) => {
+    if (!ok || mine !== turn) return;
+    c.save(); c.setTransform(m); let done = false; try { done = drawClay(c, level); } catch (err) { console.warn('[look] room', err); } c.restore();
+    if (done) window.dispatchEvent(new CustomEvent('pf-backdrop', { detail: c.canvas }));
+  });
 }

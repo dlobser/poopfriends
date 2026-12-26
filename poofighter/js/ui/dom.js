@@ -1,6 +1,6 @@
 // Small building blocks every screen uses: elements, key caps, icons, and drawing through app.art with
 // a fallback, because the art module may be missing.
-import { KEYS, KEY_LABEL, CAST_BY_ID, FOOD_BY_ID, POO } from '../core/catalog.js';
+import { KEYS, KEY_LABEL, spareKeys, CAST_BY_ID, FOOD_BY_ID, POO } from '../core/catalog.js';
 
 export function el(html) {
   const t = document.createElement('template');
@@ -12,23 +12,30 @@ export const clamp01 = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
 export const rgb = (c, k = 1) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k) * 255)).join(',')})`;
 
 /** A key cap in player i's colour. */
-export const cap = (i, btn, cls = '') => `<kbd class="pf-cap pf-p${i} ${cls}">${KEY_LABEL(KEYS[i][btn])}</kbd>`;
+export const cap = (i, btn, cls = '') => `<kbd class="pf-cap pf-p${i} ${cls}" data-cap="${i} ${btn}">${KEY_LABEL(KEYS[i][btn])}</kbd>`;
 /** A cap for a key that belongs to nobody (Enter, Tab...). */
 export const capText = (text) => `<kbd class="pf-cap pf-cap-any">${text}</kbd>`;
 
+/** A cap for a menu shortcut that moves when a player takes its key (`spareKeys` in the catalog). */
+export const capSpare = (what, k = 0) => `<kbd class="pf-cap pf-cap-any" data-spare="${what} ${k}">${KEY_LABEL(spareKeys(what)[k])}</kbd>`;
+/** After a key has changed: every cap on every screen says the new one. */
+export function refreshCaps(root) {
+  for (const n of root.querySelectorAll('[data-cap]')) { const [i, b] = n.dataset.cap.split(' '); n.textContent = KEY_LABEL(KEYS[i][b]); }
+  for (const n of root.querySelectorAll('[data-spare]')) { const [w, k] = n.dataset.spare.split(' '); n.textContent = KEY_LABEL(spareKeys(w)[k]); n.hidden = !n.textContent; }
+}
+
 export const TOILET = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  <path d="M8 6h15a3 3 0 0 1 3 3v24H8a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="#6b4527" stroke-width="3"/>
-  <path d="M10 12h7" stroke="#e5b53a" stroke-width="4" stroke-linecap="round"/>
-  <path d="M20 34h38c0 11-7 17-15 18l2 8H23l2-9c-4-3-6-9-5-17z" fill="#fff" stroke="#6b4527" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="17" y="28" width="44" height="8" rx="4" fill="#f3e6d2" stroke="#6b4527" stroke-width="3"/>
-  <path d="M27 43c1 4 3 6 6 7" stroke="#cfdbe6" stroke-width="4" stroke-linecap="round" fill="none"/></svg>`;
+  <path d="M9 6h13a4 4 0 0 1 4 4v24H9a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#f4eee0"/><path d="M22 6a4 4 0 0 1 4 4v24h-5V6z" fill="#d5c4a8"/>
+  <path d="M10 13h7" stroke="#fabc34" stroke-width="4.500" stroke-linecap="round"/>
+  <path d="M20 34h38c0 11-7 17-15 18l2 8H23l2-9c-4-3-6-9-5-17z" fill="#f4eee0"/><path d="M58 34c0 11-7 17-15 18l2 8h-8l-1-9c9-3 14-9 15-17z" fill="#d5c4a8"/>
+  <rect x="16" y="27" width="46" height="9" rx="4.500" fill="#ee4290"/></svg>`;
 
 export const FLY = `<svg viewBox="0 0 60 50" aria-hidden="true">
-  <g fill="#dff1ff" stroke="#54708a" stroke-width="2" opacity=".9">
+  <g fill="#d6f2f0" opacity=".9">
     <ellipse class="pf-wing" cx="19" cy="15" rx="9" ry="15" transform="rotate(-38 19 15)"/>
     <ellipse class="pf-wing" cx="41" cy="15" rx="9" ry="15" transform="rotate(38 41 15)"/></g>
-  <ellipse cx="30" cy="30" rx="12" ry="15" fill="#2d2a33"/><path d="M20 32h20M22 38h16" stroke="#5b5566" stroke-width="3"/>
-  <circle cx="24" cy="18" r="6.5" fill="#d8402c"/><circle cx="36" cy="18" r="6.5" fill="#d8402c"/>
+  <ellipse cx="30" cy="30" rx="12" ry="15" fill="#461e44"/><path d="M20 32h20M22 38h16" stroke="#8a4f86" stroke-width="3"/>
+  <circle cx="24" cy="18" r="6.5" fill="#ee4290"/><circle cx="36" cy="18" r="6.5" fill="#ee4290"/>
   <circle cx="22.500" cy="16" r="2" fill="#fff"/><circle cx="34.500" cy="16" r="2" fill="#fff"/></svg>`;
 
 export const ART = {
@@ -61,7 +68,7 @@ export const ART = {
       const r = Math.min(w, h) * 0.4;
       if (opts.bg !== false) { g.fillStyle = rgb(c.accent); g.fillRect(0, 0, w, h); }
       disc(g, w / 2, h / 2, r, rgb(c.color));
-      letter(g, c.name[0], w / 2, h / 2, r * 1.2, '#4a2a13');
+      letter(g, c.name[0], w / 2, h / 2, r * 1.2, '#2f212b');
     });
   },
   food(canvas, id) {
@@ -84,11 +91,10 @@ export const ART = {
 function disc(g, x, y, r, fill) {
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = fill; g.fill();
-  g.lineWidth = r * 0.1; g.strokeStyle = '#4a2a13'; g.stroke();
 }
 function letter(g, s, x, y, size, fill) {
   g.fillStyle = fill; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 ${size}px "Arial Black", Impact, system-ui`;
+  g.font = `900 ${size}px "Trebuchet MS", system-ui`;
   g.fillText(s, x, y + size * 0.05);
 }
 

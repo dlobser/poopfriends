@@ -1,12 +1,12 @@
 /* Poofighter: the page and the arena. Screens and HUD are in ui.css (js/ui). */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;
-  user-select:none;-webkit-user-select:none;background:#160e09;color:#fff}
+  user-select:none;-webkit-user-select:none;background:#131114;color:#f3ece0}
 #stage{position:fixed;inset:0;overflow:hidden;
-  background:radial-gradient(120% 120% at 50% 40%,#3a2616 0%,#160e09 70%)}
+  background:radial-gradient(120% 120% at 50% 40%,#2b2029 0%,#131114 70%)}
 /* js/main.js sets left, top, width and height (16:9, fitted in the window) and --u:
    one world unit in CSS pixels, so ui.css can size things with calc(var(--u) * N) */
-#sheet{position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);background:#e9edf2}
+#sheet{position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);border-radius:6px;background:#2a2028}
 #sheet canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #overlay{pointer-events:none}
 #ui{position:absolute;inset:0;pointer-events:none}
@@ -14,3 +14,5 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;
 /* shown by main if the page cannot start at all */
 .pf-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
   font:600 18px/1.4 system-ui,sans-serif;background:#160e09;color:#f6e7d0;z-index:99}
+/* a phone held upright: the arena is a strip, so say what to do about it */
+@media (orientation:portrait) and (max-width:600px){#stage::after{content:"Turn me sideways";position:absolute;left:0;right:0;bottom:14vh;text-align:center;font:900 22px "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#efe6d6;text-shadow:0 2px 0 #5c2666}}

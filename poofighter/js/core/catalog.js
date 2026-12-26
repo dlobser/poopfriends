@@ -205,18 +205,57 @@ export const CAST = [
 export const CAST_BY_ID = Object.fromEntries(CAST.map((c) => [c.id, c]));
 
 /* ───────────────────────────── KEYS ─────────────────────────────
-   KeyboardEvent.code values, so the layout works on any keyboard language. Player 2 is player 1 moved
-   six keys to the right. `a` and `b` are the two abilities. Any gamepad also works (see core/input.js). */
-export const KEYS = [
-  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', poop: 'KeyE', a: 'KeyQ', b: 'KeyR' },
-  { left: 'KeyJ', right: 'KeyL', up: 'KeyI', down: 'KeyK', poop: 'KeyO', a: 'KeyU', b: 'KeyP' },
+   KeyboardEvent.code values, so the layout works on any keyboard language. Each hand stays where it
+   lies: moving on E S D F (I J K L), POOP under the thumb on C (M), the first ability under the little
+   finger on A (;), the second, the special, one key up from the first finger on R (U). The two sides
+   mirror each other. `a` and `b` are the two abilities. Any gamepad also works (see core/input.js). */
+export const DEFAULT_KEYS = [
+  { left: 'KeyS', right: 'KeyF', up: 'KeyE', down: 'KeyD', poop: 'KeyC', a: 'KeyA', b: 'KeyR' },
+  { left: 'KeyJ', right: 'KeyL', up: 'KeyI', down: 'KeyK', poop: 'KeyM', a: 'Semicolon', b: 'KeyU' },
 ];
+/** The keys in use now. The Keys screen (js/ui/keys.js) changes these two objects in place: always read them live. */
+export const KEYS = DEFAULT_KEYS.map((k) => ({ ...k }));
+/** Kept for the game itself: nobody can have these. */
+const FIXED = new Set(['Escape', 'Enter', 'Tab', 'KeyT', 'KeyH', 'Digit0', 'Backspace', 'Delete', 'MetaLeft', 'MetaRight', 'ContextMenu', 'PrintScreen', 'Unidentified', '']);
+export const isFixedKey = (code) => !code || FIXED.has(code) || /^F\d+$/.test(code);
+const KEYS_SAVE = 'poofighter.keys', ACTIONS = Object.keys(DEFAULT_KEYS[0]);
+try {
+  const saved = JSON.parse(localStorage.getItem(KEYS_SAVE) || 'null');
+  const all = Array.isArray(saved) && saved.length === 2 ? saved.flatMap((k) => ACTIONS.map((b) => k && k[b])) : [];
+  // two whole sets, every key a different one, or none of it counts
+  if (new Set(all).size === 14 && all.every((c) => typeof c === 'string' && !isFixedKey(c))) saved.forEach((k, i) => { for (const b of ACTIONS) KEYS[i][b] = k[b]; });
+} catch (e) { /* nothing saved, or no storage: the usual keys */ }
+const saveKeys = () => { try { localStorage.setItem(KEYS_SAVE, JSON.stringify(KEYS)); } catch (e) { /* they last until the page closes */ } };
+/** Who has this key: { i, b }, or null. */
+export function keyOwner(code) {
+  for (let i = 0; i < 2; i++) for (const b of ACTIONS) if (KEYS[i][b] === code) return { i, b };
+  return null;
+}
+/** Gives action b of player i a new key. If another action had it, that one gets the old key: returned as { i, b }, else null. */
+export function bindKey(i, b, code) {
+  const other = keyOwner(code);
+  if (other) KEYS[other.i][other.b] = KEYS[i][b];
+  KEYS[i][b] = code;
+  saveKeys();
+  return other && (other.i !== i || other.b !== b) ? other : null;
+}
+export function resetKeys() { DEFAULT_KEYS.forEach((k, i) => Object.assign(KEYS[i], k)); saveKeys(); }
+/** Menu shortcuts that step aside when a player takes their key: the first set nobody is using. */
+const SPARE = {
+  world: [['KeyQ', 'KeyW'], ['KeyZ', 'KeyX'], ['Digit1', 'Digit2'], ['Digit3', 'Digit4'], ['BracketLeft', 'BracketRight'], ['Comma', 'Period']],
+  keys: [['Digit9'], ['Digit8'], ['Digit7'], ['Digit6'], ['Digit5'], ['Minus'], ['Equal']],
+};
+export const spareKeys = (what) => SPARE[what].find((set) => !set.some(keyOwner)) || [];
+
+const LABELS = { ArrowLeft: '\u2190', ArrowRight: '\u2192', ArrowUp: '\u2191', ArrowDown: '\u2193', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', AltLeft: 'L Alt', AltRight: 'R Alt',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', IntlBackslash: '\\', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', CapsLock: 'Caps',
+  NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .', NumpadEnter: 'Num Enter', PageUp: 'Pg Up', PageDown: 'Pg Dn', Insert: 'Ins', MetaLeft: 'The system key', MetaRight: 'The system key' };
 /** What to print on a key cap. */
-export const KEY_LABEL = (code) => (code || '').replace(/^Key/, '').replace(/^Digit/, '');
+export const KEY_LABEL = (code) => LABELS[code] || (code || '').replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
 
 /** The four poop moves. Which one happens depends on where the fighter is and what is held. */
 export const MOVES = {
-  lob:   { id: 'lob',   name: 'Bend-over Lob', how: 'on the ground: hold POOP to wind up, let go to launch',
+  lob:   { id: 'lob',   name: 'Bend-over Lob', how: 'on the ground: hold POOP and the arc swings up and down, let go when it points right',
            text: 'Out the back in a big arc. Your bum points away from where you face, so turn your back on them.' },
   squat: { id: 'squat', name: 'Squat',         how: 'on the ground: DOWN + POOP',
            text: 'Lay it right where you stand: a pile, a wall, a slick, a boulder.' },

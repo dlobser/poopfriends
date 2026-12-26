@@ -1,5 +1,9 @@
 // The thirteen foods and the seven kinds of poo, each about 44 units across, centred on 0, 0.
+// They are clay sculptures, baked at load (js/look/snacks.js). The flat drawings in here stand in for them
+// until the bake is done, and for good where there is no WebGL2.
 import { TAU, LINE, ell, rr, fs, poly, line, css, mix, hash } from './util.js';
+import { bakeSnacks, snackSprite, pooSprite } from '../look/snacks.js';
+bakeSnacks();   // not awaited
 const S = Math.sin, C = Math.cos, W = 2.6;
 
 function cob(c, kernel, hi, leaf) {
@@ -89,7 +93,16 @@ export function star4(c, x, y, r, col) {
   if (r < 0.3) return;
   c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8, q = i % 2 ? r * 0.28 : r; c.lineTo(x + C(a) * q, y + S(a) * q); } c.closePath(); c.fillStyle = col; c.fill();
 }
+/** what moves on a baked food: the eye of the mystery meat, the glints on the golden corn */
+const ALIVE = {
+  goo(c, T) { const x = 4 + S(T * 1.7) * 2.6; ell(c, x, -3, 3.5, 3.8); c.fillStyle = '#2f212b'; c.fill(); ell(c, x - 1.2, -4.6, 1.2); c.fillStyle = '#f4eee0'; c.fill(); },
+  gold(c, T) { for (let i = 0; i < 3; i++) { const u = (T * 0.8 + i / 3) % 1; star4(c, [-13, 14, 5][i], [-8, -2, -20][i], 7 * S(u * Math.PI), '#fff'); } },
+};
 export function drawFood(c, id, x, y, scale, T = 0, rot = 0) {
+  c.save(); c.translate(x, y); c.scale(scale, scale);
+  const m = c.getTransform(), baked = snackSprite(c, id, rot, Math.hypot(m.a, m.b) > 1.35);
+  if (baked) { if (Object.hasOwn(ALIVE, id)) ALIVE[id](c, T); c.restore(); return; }
+  c.restore();
   const f = Object.hasOwn(DRAW, id) ? DRAW[id] : null;
   c.save(); c.translate(x, y); c.rotate(rot); c.scale(scale, scale); c.lineJoin = 'round'; c.lineCap = 'round';
   if (f) f(c, T); else { ell(c, 0, 0, 16); fs(c, '#c98f4a', W); }
@@ -98,7 +111,9 @@ export function drawFood(c, id, x, y, scale, T = 0, rot = 0) {
 
 /** One poo kind, lit from the upper left like the real stuff. */
 export function drawPoo(c, id, color, x, y, scale) {
-  const base = color || [0.34, 0.23, 0.12], m = css(base), d = css(mix(base, [0.08, 0.03, 0.02], 0.45)), h = css(mix(base, [1, 0.92, 0.8], 0.45)), LN = css(mix(base, [0.12, 0.05, 0.03], 0.75));
+  const base = color || [0.34, 0.23, 0.12];
+  c.save(); c.translate(x, y); c.scale(scale, scale); const baked = pooSprite(c, id, base); c.restore(); if (baked) return;
+  const m = css(base), d = css(mix(base, [0.08, 0.03, 0.02], 0.45)), h = css(mix(base, [1, 0.92, 0.8], 0.45)), LN = css(mix(base, [0.12, 0.05, 0.03], 0.75));
   const blob = (bx, by, rx, ry = rx, rot = 0) => { ell(c, bx, by, rx, ry, rot); fs(c, d, W, LN); c.save(); c.clip(); ell(c, bx - rx * 0.12, by - ry * 0.22, rx, ry, rot); c.fillStyle = m; c.fill(); c.restore(); ell(c, bx - rx * 0.32, by - ry * 0.42, rx * 0.26, ry * 0.16, -0.4); c.fillStyle = h; c.fill(); };
   c.save(); c.translate(x, y); c.scale(scale, scale); c.lineJoin = 'round'; c.lineCap = 'round';
   switch (id) {

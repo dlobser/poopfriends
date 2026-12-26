@@ -68,10 +68,15 @@ export const TUNING = {
   },
 
   lob: {
-    speedMin: 700, speedMax: 1500, // launch speed at charge 0 and 1, times POO.speed
-    chargeTime: 0.7,      // seconds to full charge
+    // ONE strength (it used to grow with the hold until it flew across the screen): what the player picks is
+    // the angle. While POOP is held the arc swings from flat to steep and back; let go when it points right.
+    speedMin: 1100, speedMax: 1100, // launch speed, times POO.speed (0.6 boulder to 1.35 squirts). At 45 degrees a
+                                    // speed-1 load lands about 800 away, pellets about 1250; nothing crosses the whole room
+    chargeTime: 0.35,     // seconds of wind-up for the pose and the sound (it no longer changes the shot)
     maxHold: 4,           // it launches by itself after this long
-    angle: 50, angleMin: 25, angleMax: 75, angleRate: 75, // degrees above the horizon, and degrees/s with UP/DOWN
+    angle: 12, angleMin: 12, angleMax: 80, // degrees above the horizon: where the swing starts, and its two ends
+    sweep: 0.9,           // seconds from the flat end to the steep end (and the same back down)
+    angleRate: 75,        // degrees/s with UP/DOWN: touching either stops the swing and steers by hand
     rate: 1.5,            // the load leaves this much faster than POO.rate (rooted for less time)
     recoil: 170,          // forward shove for a whole load, times POO.recoil
     airGrace: 0.12,       // in the air longer than this ends the lob

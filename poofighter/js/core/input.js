@@ -1,7 +1,7 @@
 // Keys and gamepads -> one small state per player. Everything else reads `input.players[i]`.
 // Edges (pressed/released) are per LOGIC STEP: main calls input.poll() once before each game update,
 // and a tap that starts and ends between two polls still counts as pressed once.
-import { KEYS } from './catalog.js';
+import { KEYS, keyOwner } from './catalog.js';
 
 export const BUTTONS = ['left', 'right', 'up', 'down', 'poop', 'a', 'b'];
 
@@ -19,8 +19,8 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
   const players = [blank(), blank()];
   const cpu = [null, null];
   const menu = { up: false, down: false, left: false, right: false, ok: false, back: false, pause: false };
+  // keys the browser must not act on; the players' own are looked up live, because the Keys screen changes them
   const mine = new Set(['Enter', 'Escape', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
-  for (const k of KEYS) for (const b of BUTTONS) mine.add(k[b]);
   const padPrev = [{}, {}];
   let anyHit = false;
   /** scripted input for tests: input.inject[i] = {left:true, ...} is OR-ed in until set to null */
@@ -28,8 +28,9 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
 
   if (target) {
     target.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (mine.has(e.code)) e.preventDefault();
+      // Ctrl or Alt means a browser shortcut, unless a player has that very key as a button
+      if (e.metaKey || (e.ctrlKey && !keyOwner('ControlLeft') && !keyOwner('ControlRight')) || (e.altKey && !keyOwner('AltLeft') && !keyOwner('AltRight'))) return;
+      if (mine.has(e.code) || keyOwner(e.code)) e.preventDefault();
       if (e.repeat) return;
       down.add(e.code); hit.add(e.code); anyHit = true;
     });
@@ -96,11 +97,13 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
         if (p.pressed.right) menu.right = true;
       }
     }
-    if (hit.has('ArrowUp')) menu.up = true;
-    if (hit.has('ArrowDown')) menu.down = true;
-    if (hit.has('ArrowLeft')) menu.left = true;
-    if (hit.has('ArrowRight')) menu.right = true;
-    if (hit.has('Enter') || hit.has('Space')) menu.ok = true;
+    // the arrows and Space work the menus only while no human has them as a button: then they do that button's job
+    const free = (code) => { if (!hit.has(code)) return false; const o = keyOwner(code); return !o || !!cpu[o.i]; };
+    if (free('ArrowUp')) menu.up = true;
+    if (free('ArrowDown')) menu.down = true;
+    if (free('ArrowLeft')) menu.left = true;
+    if (free('ArrowRight')) menu.right = true;
+    if (hit.has('Enter') || free('Space')) menu.ok = true;
     if (hit.has('Escape')) { menu.back = true; menu.pause = true; }
     input.any = anyHit || padAny;
     anyHit = false;

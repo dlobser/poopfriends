@@ -1,9 +1,10 @@
 // Small Canvas 2D helpers shared by everything in art/.
 export const TAU = Math.PI * 2;
 export const LINE = '#3b2414';                 // outlines: dark brown, never black
-export const PCOL = ['#ff6b4d', '#4d9eff'];    // the two players
-export const PDARK = ['#7d2413', '#153f7a'];
-export const FONT = '"Arial Black", Impact, system-ui, sans-serif';
+export const INK = '#2f212b', BONE = '#efe6d6', PLUM = '#5c2666', GOLD = '#fabc34';   // the look shared with Flushed
+export const PCOL = ['#ee4290', '#1fb0ae'];    // the two players: hot pink and teal
+export const PDARK = ['#8c1450', '#0a525c'];
+export const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,6 +53,14 @@ export function hull(c, x0, y0, r0, x1, y1, r1) {
   c.arc(x0, y0, r0, a + b, a - b + TAU);
   c.arc(x1, y1, r1, a - b, a + b);
   c.closePath();
+}
+/** Lettering in the manner of the titles: solid, standing on a plum edge, with a soft dark breath round it. Centred. */
+export function say(c, text, x, y, size, fill = BONE, edge = PLUM, align = 'center') {
+  c.font = `900 ${size.toFixed(1)}px ${FONT}`;
+  c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round'; const d = size * 0.075;
+  c.lineWidth = size * 0.34; c.strokeStyle = 'rgba(19,17,20,.22)'; c.strokeText(text, x, y + d);
+  c.lineWidth = size * 0.17; c.strokeStyle = edge; c.strokeText(text, x, y + d); c.strokeText(text, x, y);
+  c.lineWidth = size * 0.035; c.strokeStyle = fill; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
 }
 /** Outlined comic lettering, centred. */
 export function word(c, text, x, y, size, fill, stroke = LINE, sw = size * 0.22, align = 'center') {

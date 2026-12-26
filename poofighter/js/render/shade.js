@@ -6,12 +6,13 @@ import { NOISE, SCALE } from './glsl.js';
 export const SHADE_FS = `
 ${NOISE}${SCALE}
 layout(location=0) out vec4 o0;
-uniform sampler2D uC0,uC1,uC2,uQ0,uB0,uB1,uBack,uAct,uStain,uWisp,uGasP;
+uniform sampler2D uC0,uC1,uC2,uQ0,uB0,uB1,uBack,uAct,uStain,uWisp,uGasP,uClay;
 uniform vec2 uDocPx; uniform float uPpu; uniform float uTime;
 uniform vec4 uKick;    // dx dy (uv), zoom, flash
+uniform float uClayOn; uniform vec4 uPeek[2]; // clay fighters; x, half width, lowest y, on: a buried one's head is in front of the poo
 uniform vec4 uOn;      // actors, gas, glow, stains
 const vec3 LD=vec3(-.52,.62,.68);
-const vec3 P1=vec3(1.,.42,.30), P2=vec3(.30,.62,1.);
+const vec3 P1=vec3(.93,.26,.56), P2=vec3(.12,.69,.68);   // the two players: hot pink and teal, as in the menus
 vec3 lin(vec3 c){ return c*c*(c*.3+.7); }
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(.4545)); }
 float hq(vec2 uv){ return tx(uQ0,uv).x*HS; }
@@ -50,6 +51,11 @@ void main(){
     vec4 A=tx(uAct,cv); vec2 l=vec2(ld.x,-ld.y);
     float d=(tx(uAct,cv+l*7.).a+tx(uAct,cv+l*11.+l.yx*vec2(3.,-3.)).a+tx(uAct,cv+l*11.-l.yx*vec2(3.,-3.)).a+tx(uAct,cv+l*15.).a)*.25;
     O*=1.-.17*d; O=O*(1.-A.a)+A.rgb; }
+  vec4 K=vec4(0.);
+  if(uClayOn>.5){ // the clay figures: a tight shadow close behind them and a wide faint one on the wall
+    K=tx(uClay,uv); vec2 s=normalize(vec2(LD.y,-LD.x))*uPpu*px;
+    float d=0.,e=0.; for(int i=0;i<4;i++){ float t=4.+float(i)*4.,w=float(i&1)*2.-1.; d+=tx(uClay,uv+ld*t+s*w*(1.+t*.25)).a; e+=tx(uClay,uv+ld*(17.+float(i)*5.)+s*w*(6.+float(i)*2.)).a; }
+    O*=mix(vec3(1.),vec3(.58,.52,.56),d*.25*.62)*(1.-.10*e*.25); O=O*(1.-K.a)+K.rgb; }
   O*=mix(vec3(1.),vec3(.40,.35,.36),sh)*mix(vec3(.55,.47,.43),vec3(1.),ao);
 
   if(a>.003){
@@ -86,6 +92,7 @@ void main(){
     vec3 hue=c0.rgb/max(max(c0.r,max(c0.g,c0.b)),.05); O*=mix(vec3(1.),mix(vec3(1.),hue,.8),smoothstep(0.,.55,a)*.85);
     float ab=a*mix(.55,1.,a); O=O*(1.-ab)+srgb(lit)*ab;
   }
+  if(K.a>.0) for(int i=0;i<2;i++) if(uPeek[i].w>.5&&abs(uv.x-uPeek[i].x)<uPeek[i].y){ float m=smoothstep(-.003,.003,uv.y-uPeek[i].z); O=mix(O,O*(1.-K.a)+K.rgb,m); }
   if(uOn.z>.5){ vec4 q=tx(uB1,uv); vec3 b=1.-exp(-q.rgb*(1.35+q.a*.3)*.85); O+=b*(1.-O*.75)*(1.-a*.55); }
 
   if(uOn.y>.5) for(int k=0;k<2;k++){ // farts: k=1 is the one the game uses

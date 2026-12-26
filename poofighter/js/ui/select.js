@@ -1,9 +1,14 @@
-import { CAST } from '../core/catalog.js';
-import { el, ART, cap, capText, rgb } from './dom.js';
+import { CAST, spareKeys } from '../core/catalog.js';
+import { el, ART, cap, capText, capSpare, rgb } from './dom.js';
+import { WORLDS } from '../game/level.js';
+import { worldStill } from '../look/stills.js';
 
 const COLS = 4, ROWS = 2;
 const FOES = [['Second player', 'on this keyboard'], ['CPU: easy', 'Constipated'], ['CPU: normal', 'Regular'], ['CPU: hard', 'Explosive']];
 const TARGETS = [[50, 'Quick one'], [100, 'Proper sit-down'], [150, 'Marathon']];
+// where: '' is a surprise. ?world=<id> in the address chooses one from the start
+const PLACES = [{ id: '', name: 'Surprise me', line: 'Never the same one twice running' }, ...WORLDS];
+const PAD_NEXT = 8;          // the pad's Back / Select button: the only one no menu uses
 const span = (f) => { const v = CAST.map(f); return [Math.min(...v), Math.max(...v)]; };
 const BARS = [['Speed', (c) => c.speed], ['Jump', (c) => c.jump], ['Weight', (c) => c.weight], ['Gut', (c) => c.gut]]
   .map(([name, f]) => ({ name, f, r: span(f) }));
@@ -18,7 +23,7 @@ export function createSelect(app, act, sound) {
       <div class="pf-bars">${BARS.map((b) => `<span>${b.name}</span><i><b></b></i>`).join('')}</div>
       <div data-abil></div>
       <p class="pf-fact" data-fact></p></aside>`;
-  const node = el(`<section class="pf-screen pf-wall pf-select">
+  const node = el(`<section class="pf-screen pf-shade pf-deep pf-select">
     ${side(0)}
     <div class="pf-mid">
       <h1>Choose your bum</h1>
@@ -30,9 +35,12 @@ export function createSelect(app, act, sound) {
         <div class="pf-seg" data-seg="foe">${FOES.map((f, k) => `<button tabindex="-1" data-v="${k}">${f[0]}<small>${f[1]}</small></button>`).join('')}</div></div>
       <div class="pf-opt"><label>${capText('T')} First to</label>
         <div class="pf-seg" data-seg="target">${TARGETS.map((t) => `<button tabindex="-1" data-v="${t[0]}">${t[0]}<small>${t[1]}</small></button>`).join('')}</div></div>
+      <div class="pf-opt pf-world"><label>${capSpare('world', 0)} ${capSpare('world', 1)} World</label>
+        <div class="pf-world-pick"><button tabindex="-1" data-world="-1" aria-label="Previous world">&#8249;</button><canvas width="184" height="104"></canvas><b><span data-wname></span><small data-wline></small></b><button tabindex="-1" data-world="1" aria-label="Next world">&#8250;</button></div></div>
       <div class="pf-foot"><button tabindex="-1" data-go="title">${capText('Esc')} Back</button>
         <button tabindex="-1" data-go="how">${capText('H')} How to play</button>
-        <button tabindex="-1" data-go="mute">${capText('M')} <span data-sound></span></button></div>
+        <button tabindex="-1" data-go="keys">${capSpare('keys')} Keys</button>
+        <button tabindex="-1" data-go="mute">${capText('0')} <span data-sound></span></button></div>
       <div class="pf-ready" hidden><span>Assume the position</span><b></b></div>
     </div>
     ${side(1)}</section>`);
@@ -47,6 +55,30 @@ export function createSelect(app, act, sound) {
   }));
   const cur = [0, 1], locked = [false, false];
   let t = 0, shown = 0;
+
+  const place = { pic: node.querySelector('.pf-world-pick canvas'), name: node.querySelector('[data-wname]'), line: node.querySelector('[data-wline]') };
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('world') : '';
+  store.set('options.world', WORLDS.some((w) => w.id === asked) ? asked : '');
+  let padWas = false;
+  function paintWorld() {
+    const w = PLACES.find((x) => x.id === store.state.options.world) || PLACES[0], g = place.pic.getContext('2d');
+    place.name.textContent = w.name; place.line.textContent = w.line;
+    g.clearRect(0, 0, 184, 104);
+    if (!w.id) { g.font = '900 84px "Trebuchet MS", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ee4290'; g.fillText('?', 92, 58); return; }
+    worldStill(w.id).then((cv) => { if (cv && store.state.options.world === w.id) g.drawImage(cv, 0, 0, 184, 104); });
+  }
+  function turnWorld(d) {
+    const k = PLACES.findIndex((x) => x.id === store.state.options.world);
+    store.set('options.world', PLACES[(Math.max(0, k) + d + PLACES.length) % PLACES.length].id);
+    sound('tick'); paintWorld();
+  }
+  /** the pad button is read here: js/core/input.js has no name for it */
+  function padTurn() {
+    let now = false;
+    try { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.buttons[PAD_NEXT] && p.buttons[PAD_NEXT].pressed) now = true; } catch (e) { /* not allowed: no pad */ }
+    if (now && !padWas) turnWorld(1);
+    padWas = now;
+  }
 
   const cpu = () => !!store.state.options.cpu[1];
   const foe = () => (cpu() ? store.state.options.cpuLevel + 1 : 0);
@@ -133,7 +165,8 @@ export function createSelect(app, act, sound) {
   }));
   sides.forEach((s, i) => s.n.addEventListener('click', () => lock(i, false)));
   node.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go]'), v = e.target.closest('[data-v]');
+    const go = e.target.closest('[data-go]'), v = e.target.closest('[data-v]'), w = e.target.closest('[data-world]');
+    if (w) turnWorld(Number(w.dataset.world));
     if (go) act(go.dataset.go);
     if (v) (v.parentElement.dataset.seg === 'foe' ? setFoe : setTarget)(Number(v.dataset.v));
   });
@@ -141,16 +174,19 @@ export function createSelect(app, act, sound) {
   return {
     node,
     enter(from) {
-      if (from !== 'how') {
+      if (from !== 'how' && from !== 'keys') {
         locked[0] = locked[1] = false;
         store.state.picks.forEach((id, i) => { cur[i] = Math.max(0, CAST.findIndex((c) => c.id === id)); });
       }
       // sprites may have finished loading since the last visit, so draw them again
       sides.forEach((s) => { s.drawn = ''; });
       cells.forEach((b, k) => ART.portrait(b.firstElementChild, CAST[k].id, { pose: 'idle', facing: k % COLS < COLS / 2 ? 1 : -1, bg: true }));
-      paint();
+      paint(); paintWorld();
     },
     input(e) {
+      const [prev, next] = spareKeys('world');
+      if (e.keys.has(next)) turnWorld(1);
+      if (e.keys.has(prev)) turnWorld(-1);
       if (e.keys.has('Tab')) { sound('tick'); setFoe((foe() + 1) % FOES.length); }
       if (e.keys.has('KeyT')) {
         const at = TARGETS.findIndex((x) => x[0] === store.state.options.target);
@@ -158,6 +194,7 @@ export function createSelect(app, act, sound) {
         setTarget(TARGETS[(at + 1) % TARGETS.length][0]);
       }
       if (e.keys.has('KeyH')) { act('how'); return; }
+      if (e.keys.has(spareKeys('keys')[0])) { act('keys'); return; }
       if (e.back && !e.p[0].a && !e.p[1].a) {
         if (locked[1]) lock(1, false); else if (locked[0]) lock(0, false); else act('title');
         return;
@@ -174,6 +211,7 @@ export function createSelect(app, act, sound) {
       }
     },
     update(dt) {
+      padTurn();
       if (!locked[0] || !locked[1]) return;
       t += dt;
       const n = 3 - Math.floor(t / COUNT_STEP);

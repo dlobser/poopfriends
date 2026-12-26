@@ -1,0 +1,166 @@
+// Hoods and faces, modelled in head radii: x to our right when he looks at us, y up, z out of the face.
+// The hood carries the animal; the face is always the same idea: bare, round, two black eyes, a mouth, no nose.
+import { C } from './cast.js';
+import { MAT, mixc, turn } from './lumps.js';
+const S = Math.sin, K = Math.cos;
+
+/* the face: an egg set into the hood. Its surface, so that eyes and mouth sit on it */
+const FACE = { y: -0.07, z: 0.20, rx: 0.80, ry: 0.72, rz: 0.80 };
+const on = (x, y, d = 0) => { const u = 1 - (x / FACE.rx) ** 2 - ((y - FACE.y) / FACE.ry) ** 2; return [x, y, FACE.z + FACE.rz * Math.sqrt(Math.max(0.02, u)) + d]; };
+const INK = { mat: MAT.eye }, SHINE = { mat: MAT.wet };
+
+function line(k, a, b, c, r, col = C.ink, d = 0.01) { k.coil(on(a[0], a[1], d), on(b[0], b[1], d + 0.03), on(c[0], c[1], d), r, r * 0.9, col, SHINE); }
+
+function eyes(k, r, T) {
+  const lx = r.lx * 0.055, ly = r.ly * -0.05, X = 0.36, Y = -0.05, e = r.eyes;
+  const ball = (s, q, dx = 0, dy = 0) => {
+    const x = s * X + lx + dx, y = Y + ly + dy, p = on(x, y, -0.02), b = q * 0.175;
+    k.ball(p, [b, b * 1.14, b * 0.82], C.ink, { mat: MAT.eye, rot: turn(0.1, x * 0.8, 0) }).ball([p[0] - b * 0.34 + lx * 0.4, p[1] + b * 0.46, p[2] + b * 0.70], b * 0.34, C.white, SHINE);
+    if (q > 1.2) k.ball([p[0] + b * 0.36, p[1] - b * 0.42, p[2] + b * 0.68], b * 0.16, C.white, SHINE);
+    return p;
+  };
+  const gt = (s) => { line(k, [s * 0.53, Y + 0.17], [s * 0.38, Y + 0.07], [s * 0.19, Y - 0.01], 0.055); line(k, [s * 0.52, Y - 0.17], [s * 0.38, Y - 0.08], [s * 0.19, Y - 0.01], 0.055); };
+  const arc = (s, h, dy = 0) => line(k, [s * X - 0.17, Y + dy], [s * X, Y + dy + h], [s * X + 0.17, Y + dy], 0.052);
+  const brow = (s, inn, out, lift = 0.27, w = 0.062) => line(k, [s * 0.18, Y + lift + inn], [s * 0.36, Y + lift + 0.05 + (inn + out) / 2], [s * 0.56, Y + lift + out], w, C.ink, 0.035);
+  for (const s of [-1, 1]) switch (e) {
+    case 'blink': arc(s, -0.10); break;
+    case 'squeeze': gt(s); break;
+    case 'wince': if (s > 0) gt(s); else ball(s, 1.25, 0, 0.03); break;
+    case 'relief': arc(s, -0.2, 0.04); break;
+    case 'happy': arc(s, 0.26, -0.06); break;
+    case 'wide': ball(s, 1.28, 0, 0.03); break;
+    case 'bulge': ball(s, 1.62, s * 0.05, 0.05 + 0.02 * S(T * 60 + s)); break;
+    case 'pop': { const y = 1.35 + 0.18 * S(T * 9 + s * 2); k.coil([s * 0.30, 0.1, 0.6], [s * 0.34, y * 0.6, 0.8], [s * 0.40, y, 0.85], 0.12, 0.10, r.skin, { k: 0.02 }).ball([s * 0.42, y + 0.25, 0.88], [0.27, 0.86, 0.34], C.ink, INK).ball([s * 0.42 - 0.10, y + 0.62, 1.14], [0.085, 0.26, 0.07], C.white, SHINE); break; }
+    case 'angry': ball(s, 1.05, 0, -0.02); brow(s, -0.07, 0.11, 0.2, 0.075); break;
+    case 'manic': ball(s, s > 0 ? 1.4 : 1.0, 0, 0.02); brow(s, s > 0 ? 0.08 : -0.05, s > 0 ? 0.13 : 0.06, 0.27); break;
+    case 'smug': ball(s, 1.05); k.ball(on(s * X + lx, Y + ly + 0.15, 0.01), [0.23, 0.12, 0.17], r.skin, { k: 0.01 }); line(k, [s * X - 0.2, Y + ly + 0.045], [s * X, Y + ly + 0.055], [s * X + 0.2, Y + ly + 0.045], 0.034, C.ink, 0.10); break;
+    case 'sad': ball(s, 1.12, 0, -0.03); brow(s, 0.10, -0.05, 0.22); break;
+    case 'dizzy': { const a = 0.13, q = Y + 0.02 * S(T * 8 + s); line(k, [s * X - a, q + a], [s * X, q], [s * X + a, q - a], 0.05); line(k, [s * X - a, q - a], [s * X, q], [s * X + a, q + a], 0.05); break; }
+    default: ball(s, 1);
+  }
+  if (e === 'sad') { const u = (T * 0.6) % 1, p = on(-0.42, -0.28 - u * 0.3, 0.02); k.coil(p, [p[0], p[1] + 0.06, p[2]], [p[0], p[1] + 0.17, p[2]], 0.075, 0.02, C.sweat, SHINE); }
+  if (e === 'wide' || e === 'bulge' || (Math.abs(r.brow) > 0.3 && (e === 'open' || e === 'wince'))) for (const s of [-1, 1]) brow(s, e === 'bulge' ? 0.10 : 0.06, -0.01, e === 'open' ? 0.29 : 0.36, 0.05);
+}
+
+/** A mouth that is really open: dark inside, a tongue, sometimes teeth. */
+function maw(k, x, y, w, h, tongue = 1, teeth = 0) {
+  const p = on(x, y, -0.05); k.ball(p, [w, h, 0.13], C.maw, SHINE);
+  if (tongue) k.ball([p[0] + w * 0.05, p[1] - h * 0.5, p[2] + 0.07], [w * 0.62, h * 0.42, 0.10], C.flush, { mat: MAT.wet, k: 0.01 });
+  if (teeth) k.box([p[0], p[1] + h * 0.66, p[2] + 0.075], [w * 0.62, h * 0.2, 0.05], 0.03, C.white, SHINE);
+}
+function mouth(k, r, T, id) {
+  const y = -0.40, m = r.mouth;
+  switch (m) {
+    case 'grin': maw(k, 0.02, y, 0.24, 0.16, 1, 1); break;
+    case 'yell': maw(k, 0, y - 0.03, 0.27, 0.24, 1, 1); break;
+    case 'honk': maw(k, 0, y - 0.05, 0.34, 0.28 + 0.02 * S(T * 70), 1, 0); break;
+    case 'o': maw(k, 0, y, 0.13, 0.16, 0); break;
+    case 'smallo': maw(k, 0.02, y + 0.02, 0.08, 0.09, 0); break;
+    case 'grit': {
+      const p = on(0, y, -0.01); k.box(p, [0.30, 0.15, 0.09], 0.10, C.ink, SHINE);
+      for (const [i, j] of [[-1, 0.5], [0, 0.5], [1, 0.5], [-1, -0.5], [0, -0.5], [1, -0.5]]) k.box([p[0] + i * 0.165, p[1] + j * 0.115, p[2] + 0.055], [0.070, 0.048, 0.055], 0.022, C.white, SHINE);
+      break; }
+    case 'wobble': for (let i = 0; i < 3; i++) { const x = -0.19 + i * 0.13, u = i % 2 ? -1 : 1; line(k, [x, y], [x + 0.065, y + u * 0.13], [x + 0.13, y], 0.042); } break;
+    case 'tongue': { const w = 0.04 * S(T * 14); line(k, [-0.22, y - 0.02], [0, y + 0.1], [0.22, y], 0.045); const p = on(0.1, y + 0.01, 0.02); k.coil(p, [p[0] + 0.02, p[1] - 0.14, p[2] + 0.17], [p[0] + 0.05 + w, p[1] - 0.36, p[2] + 0.08], 0.085, 0.115, C.pink, SHINE); break; }
+    case 'smug': line(k, [-0.13, y - 0.03], [0.09, y - 0.09], [0.24, y + 0.1], 0.042); break;
+    case 'frown': line(k, [-0.19, y - 0.09], [0, y + 0.13], [0.19, y - 0.09], 0.045); break;
+    case 'cheeks': { const c = 0.5 + 0.5 * S(T * 22);
+      for (const s of [-1, 1]) k.ball(on(s * 0.42, y + 0.06, -0.12), [0.29 + 0.05 * (s > 0 ? c : 1 - c), 0.26, 0.27], mixc(r.skin, C.flush, 0.45), { k: 0.09 });
+      maw(k, 0.02, y - 0.02, 0.08 + 0.03 * c, 0.07, 0); break; }
+    default: line(k, [-0.15, y + 0.04], [0.01, y - 0.12], [0.17, y + 0.04], 0.042);
+  }
+  if (id === 'rabbit' && (m === 'smile' || m === 'smug' || m === 'grin')) { const p = on(0.03, y - (m === 'grin' ? 0.07 : 0.10), m === 'grin' ? 0.07 : 0.03); for (const s of [-1, 1]) k.box([p[0] + s * 0.062, p[1], p[2]], [0.054, 0.085, 0.04], 0.02, C.white, SHINE); }
+}
+
+/** A cap brim of a beak above the face; g = how far it opens. */
+function beak(k, col, x, y, z, l, w, g) {
+  k.coil([x, y, z], [x, y + 0.06 + g * 0.35, z + l * 0.55], [x, y - 0.08 + g * 0.75, z + l], w, w * 0.36, col, { mat: MAT.matte, k: 0.03 });
+  if (g > 0.05) k.coil([x, y - 0.06, z], [x, y - 0.1, z + l * 0.4], [x, y - 0.20, z + l * 0.72], w * 0.8, w * 0.3, col, { mat: MAT.matte, k: 0.03 });
+  for (const s of [-1, 1]) k.ball([x + s * w * 0.42, y + w * 0.72 + g * 0.2, z + l * 0.34], w * 0.13, C.ink);
+}
+
+/* an ear on a hinge. e: how far it is swept back */
+const HOODS = {
+  rabbit(k, L, r) {
+    const e = r.ear, f = r.lagY * 0.02;
+    for (const s of [-1, 1]) {
+      const a = s * 0.17 - e * 0.95 + (s > 0 ? 0.05 : -0.04), b = a - e * 0.75 + s * (0.05 - f), x0 = s * 0.33, y0 = 0.72, l = 0.86, z = -0.12 - s * 0.05;
+      const x1 = x0 + S(a) * l, y1 = y0 + K(a) * l, x2 = x1 + S(b) * l * 0.82, y2 = y1 + K(b) * l * 0.82;
+      k.coil([x0, y0, z], [x1, y1, z], [x2, y2, z + 0.04], 0.16, 0.235, L.suit, { k: 0.08 });
+      k.coil([x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5, z + 0.155], [x1, y1, z + 0.15], [x2 - S(b) * 0.03, y2 - K(b) * 0.03, z + 0.17], 0.075, 0.135, L.trim, { k: 0.02 });
+    }
+  },
+  wombat(k, L, r) {
+    k.box([0, 0.14, -0.10], [0.98, 0.80, 0.72], 0.42, L.suit, { k: 0.12 });
+    for (const s of [-1, 1]) k.ball([s * 0.74, 0.90 - r.ear * 0.08, -0.05], [0.27, 0.27, 0.14], L.suit, { k: 0.06, rot: turn(0, 0, s * -0.4 - r.ear * 0.3) }).ball([s * 0.74, 0.88 - r.ear * 0.08, 0.06], [0.15, 0.16, 0.08], L.trim, { k: 0.02 });
+    k.box([0, 0.80, 0.52], [0.30, 0.15, 0.20], 0.12, L.foot, { k: 0.05 });   // the hood's own snout, worn like a cap badge
+  },
+  cow(k, L, r) {
+    for (const s of [-1, 1]) {
+      k.coil([s * 0.42, 0.72, -0.05], [s * 0.86, 0.86, -0.02], [s * 0.78, 1.30, 0.06], 0.16, 0.055, L.horn, { mat: MAT.matte, k: 0.03 });
+      const a = -0.25 - r.ear * 0.5 * s; k.ball([s * 1.16, 0.20 - Math.abs(r.ear) * 0.1, -0.12], [0.34, 0.19, 0.12], s < 0 ? L.trim : L.suit, { k: 0.08, rot: turn(0, 0, s * a) }).ball([s * 1.17, 0.19 - Math.abs(r.ear) * 0.1, -0.03], [0.22, 0.10, 0.08], L.skin, { k: 0.02, rot: turn(0, 0, s * a) });
+    }
+    k.ball([-0.62, 0.40, 0.26], [0.42, 0.50, 0.44], L.trim, { k: 0.03 });
+    for (const x of [-0.2, 0, 0.2]) k.coil([x * 0.6, 0.90, 0.2], [x, 1.08, 0.42], [x * 1.5 + 0.04, 0.70, 0.72], 0.13, 0.06, C.choc, { k: 0.05 });
+  },
+  bird(k, L, r) {
+    beak(k, L.horn, 0.02, 0.66, 0.62, 0.62, 0.165, GAPE[r.mouth] || 0);
+    k.ball([0.02, 0.74, 0.70], [0.2, 0.12, 0.14], C.white, { k: 0.04 });
+    for (const x of [-0.16, 0.02, 0.18]) k.coil([x * 0.4, 0.86, -0.2], [x - 0.08, 1.12, -0.3], [x * 1.4 - 0.22 - r.ear * 0.14, 1.26 - Math.abs(x) * 0.6 + r.ear * 0.1, -0.36], 0.10, 0.045, L.trim, { k: 0.05 });
+  },
+  hippo(k, L, r) {
+    // broad at the bottom: jowls, and a snout for a brim
+    for (const s of [-1, 1]) {
+      k.ball([s * 0.62, -0.42, 0.14], [0.50, 0.44, 0.46], L.suit, { k: 0.18 });
+      k.ball([s * 0.35, 0.72, 0.56], [0.33, 0.27, 0.32], L.suit, { k: 0.14 }).ball([s * 0.36, 0.80, 0.84], [0.10, 0.08, 0.10], C.ink, { cut: 1, k: 0.03 });
+      k.ball([s * 0.66, 0.90 - r.ear * 0.05, -0.18], [0.17, 0.21, 0.11], L.suit, { k: 0.05, rot: turn(0, 0, s * -0.35 - r.ear * 0.35) }).ball([s * 0.66, 0.90 - r.ear * 0.05, -0.09], [0.09, 0.12, 0.07], L.trim, { k: 0.02 });
+    }
+  },
+  penguin(k, L, r) {
+    for (const s of [-1, 1]) k.ball([s * 0.40, 0.16, 0.36], [0.45, 0.52, 0.52], L.trim, { k: 0.04 });
+    beak(k, L.horn, 0, 0.74, 0.66, 0.55, 0.15, GAPE[r.mouth] || 0);
+    for (const s of [-1, 1]) for (const u of [0, 1]) k.coil([s * 0.42, 0.72, 0.44], [s * (0.82 + u * 0.06), 0.96 - u * 0.12, 0.24], [s * (1.14 - u * 0.02) - r.ear * 0.10, 0.94 - u * 0.34 - r.ear * 0.05, 0.02], 0.075, 0.04, L.horn, { k: 0.03 });
+  },
+  goose(k, L, r) {
+    beak(k, L.horn, 0, 0.62, 0.60, 0.98, 0.27, GAPE[r.mouth] || 0);
+    k.ball([0, 0.72, 0.62], [0.24, 0.2, 0.2], L.horn, { k: 0.05, mat: MAT.matte });
+  },
+  elephant(k, L, r, T, o) {
+    const e = r.ear, flap = 0.10 * S(T * 2.2) + r.lagX * 0.02;
+    for (const s of [-1, 1]) {
+      const a = s * (0.28 + flap) - e * 0.25, x = s * 1.30, y = 0.10 + Math.abs(e) * 0.12, w = 0.62 * (1 - 0.22 * Math.max(0, e * s));
+      k.ball([x, y, -0.34], [w, 0.80, 0.15], L.suit, { k: 0.10, rot: turn(0, s * -0.35, a) }).ball([x + s * 0.03, y - 0.03, -0.22], [w * 0.74, 0.60, 0.13], L.trim, { k: 0.02, rot: turn(0, s * -0.35, a) });
+      if (!o.flat) k.coil([s * 0.50, -0.46, 0.62], [s * 0.62, -0.72, 0.84], [s * 0.54, -0.72, 1.16], 0.11, 0.05, L.horn, { mat: MAT.wet, k: 0.04 });
+    }
+    trunk(k, L, r, T);
+  },
+};
+const GAPE = { honk: 0.55, yell: 0.42, grin: 0.26, o: 0.24, tongue: 0.24, wobble: 0.10, smallo: 0.10, grit: 0.06 };
+
+/** From the brow, over the face and off to the side he faces: x right, y up, z out. */
+const TRUNK = {
+  rest:  [[0.55, 1.30, 0.95], [1.35, 0.95, 1.05], [1.25, -0.25, 1.0], [1.72, -0.30, 0.9]],
+  fwd:   [[0.60, 1.10, 1.0], [1.35, 0.95, 1.1], [1.95, 0.35, 1.0], [2.45, 0.75, 0.9]],
+  fwd2:  [[0.60, 1.05, 1.0], [1.30, 0.95, 1.1], [1.70, 0.20, 1.0], [2.15, 0.50, 0.9]],
+  up:    [[0.45, 1.05, 1.0], [1.35, 0.75, 1.1], [1.35, 1.75, 0.8], [0.95, 2.05, 0.7]],
+  curl:  [[0.55, 1.25, 1.0], [1.40, 1.15, 1.1], [1.45, 0.30, 1.1], [0.95, 0.45, 1.25]],
+  droop: [[0.45, 1.10, 0.95], [1.15, 0.95, 1.05], [1.15, -0.30, 1.0], [1.05, -0.95, 1.0]],
+  blow:  [[0.55, 0.95, 1.0], [1.30, 0.75, 1.1], [1.75, 0.35, 1.0], [2.40, 0.35, 0.9]],
+};
+function trunk(k, L, r, T) {
+  const P = TRUNK[r.trunk] || TRUNK.rest, w = S(T * 2.6) * 0.06, lag = r.lagX * 0.025, ly = r.lagY * 0.02, fat = r.trunk === 'blow' ? 1.15 + 0.12 * S(T * 40) : 1;
+  const pts = [[0, 0.62, 0.62], ...P.map((p, i) => [p[0] + (w + lag) * (i + 1) * 0.4, p[1] + (S(T * 2.1 + i) * 0.04 + ly * 0.5) * (i + 1) * 0.5, p[2]])];
+  k.rope(pts, 0.27, 0.15 * fat, L.suit, { k: 0.12 });
+  const e = pts[pts.length - 1], b = pts[pts.length - 2], d = [e[0] - b[0], e[1] - b[1]], l = Math.hypot(d[0], d[1]) || 1; k.ball([e[0] + d[0] / l * 0.12 * fat, e[1] + d[1] / l * 0.12 * fat, e[2]], [0.075, 0.075, 0.12], L.skin, { k: 0.02 });
+}
+
+export function sculptHead(k, id, L, r, T, o) {
+  r.skin = r.red > 0.01 ? mixc(L.skin, C.flush, Math.min(0.8, r.red * 0.9)) : L.skin;
+  const long = id === 'goose';
+  k.ball([0, 0.03, -0.06], long ? [0.98, 0.96, 1.0] : [1, 0.93, 0.90], L.suit, { k: 0.12 });
+  HOODS[id](k, L, r, T, o);
+  k.ball([0, FACE.y, FACE.z], [FACE.rx, FACE.ry, FACE.rz], r.skin, { k: 0.015 });
+  if (!o.flat) k.ring([0, FACE.y + 0.01, FACE.z + 0.13], 0.775, 0.085, id === 'penguin' ? L.trim : L.suit, { k: 0.05 });   // the rolled edge of the hood
+  if (r.red > 0.25 || r.eyes === 'happy') for (const s of [-1, 1]) k.ball(on(s * 0.52, -0.27, -0.07), r.red > 0.25 ? [0.22, 0.20, 0.19] : [0.15, 0.10, 0.09], C.flush, { k: r.red > 0.25 ? 0.05 : 0.02 });
+  eyes(k, r, T); mouth(k, r, T, id);
+}

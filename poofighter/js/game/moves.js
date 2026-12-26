@@ -98,7 +98,10 @@ export function createMoves(G) {
       if (!m.firing) {
         const L = T.lob;
         m.charge = Math.min(1, m.t / L.chargeTime);
-        m.angle = clamp(m.angle + ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * L.angleRate * DEG * dt, L.angleMin * DEG, L.angleMax * DEG);
+        const steer = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
+        if (steer) m.manual = true;      // UP or DOWN: the swing stops and the arc is steered by hand
+        if (m.manual) m.angle = clamp(m.angle + steer * L.angleRate * DEG * dt, L.angleMin * DEG, L.angleMax * DEG);
+        else m.angle = (L.angleMin + (L.angleMax - L.angleMin) * (0.5 - 0.5 * Math.cos(Math.PI * m.t / L.sweep))) * DEG;   // flat, up to steep, and back
         if (!inp.poop || m.t > L.maxHold) {
           if (!load) { end(p); return; }
           strain(p, false); open(p);

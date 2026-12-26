@@ -276,8 +276,13 @@ export function drawFighter(c, p, T, extra = true) {
 }
 function neckFill(c, id, s, k) { if (Math.hypot(H.x - g.cx, H.y - g.cy) > g.cr + g.hr * 0.6) neck(c, id, s, k); }
 
+/** Set by art: which fighters are clay. Those show their own head over the heap (render/shade.js), nothing to draw here. */
+let clayed = () => false;
+export const usesClay = (f) => { clayed = f; };
+
 /** Buried: just the top of the head (eyes, ear tips) peeping out, for the overlay. */
 export function drawPeek(c, p, T) {
+  if (clayed(p)) return;
   const [, r, , kh] = begin(c, p, T);
   c.beginPath(); c.rect(-g.W * 2, -g.H * 3, g.W * 4, g.H * 3 + H.y + g.hr * 0.2); c.clip();
   head(c, p, r, kh, T); c.restore();

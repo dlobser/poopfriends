@@ -19,6 +19,7 @@ const FADE_EVERY = 0.4;     // s between fade passes
 /** how much of each bead shows in the surface: hard logs are strings of lumps, liquid is a mirror */
 const RELIEF = { [MAT.B2]: 1.0, [MAT.B3]: 0.85, [MAT.B4]: 0.6, [MAT.B5]: 0.45, [MAT.B6]: 0.5 };
 const KINDS = { boulder: 0, cube: 1, mega: 2 };
+const NOPEEK = new Float32Array(8);
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 export function init(app) {
@@ -290,7 +291,7 @@ export function init(app) {
     gl.disable(gl.BLEND);
   }
 
-  function shade(gas) {
+  function shade(gas, clay) {
     const C = R.comp.texs, isTex = (t) => (t instanceof WebGLTexture ? t : null);
     const wisp = gas ? isTex(gas.wispTex) : null, paint = gas ? isTex(gas.paintTex) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -300,9 +301,10 @@ export function init(app) {
     kick.x = s ? Math.sin(wall * 71) * s : 0; kick.y = s ? Math.cos(wall * 59) * s : 0;
     R.prog.shade.use().tex({
       uC0: C[0], uC1: C[1], uC2: C[2], uQ0: R.q0.texs[0], uB0: R.b0.texs[0], uB1: R.b0.texs[1], uStain: R.stain.texs[0],
-      uBack: R.back ? R.back.tex : R.black, uAct: R.act ? R.act.tex : R.black, uWisp: wisp || R.black, uGasP: paint || R.black,
+      uBack: R.back ? R.back.tex : R.black, uAct: R.act ? R.act.tex : R.black, uWisp: wisp || R.black, uGasP: paint || R.black, uClay: clay || R.black,
     }).f2('uDocPx', doc.pw, doc.ph).f1('uPpu', doc.pxPerUnit).f1('uTime', wall % 1000)
       .f4('uKick', -kick.x / doc.w, kick.y / doc.h, 1 - 2 * s / doc.h, Math.min(1, fx.flash)) // zoomed in just enough to hide the edges
+      .v4('uPeek', clay ? app.clay.peeks : NOPEEK).f1('uClayOn', clay ? 1 : 0)
       .f4('uOn', R.act ? 1 : 0, wisp || paint ? 1 : 0, scan.glow ? 1 : 0, stats.stains);
     gl.bindVertexArray(R.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -380,7 +382,8 @@ export function init(app) {
       gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       stains(step);
       compose(n, np);
-      shade(o && o.gas);
+      const clay = app.clay && app.clay.ok ? app.clay.render(dt) : null; // the fighters, already lit
+      shade(o && o.gas, clay);
       R.G.rest();
       stats.live = n; stats.props = np;
       stats.ms += (performance.now() - t0 - stats.ms) * 0.1;
