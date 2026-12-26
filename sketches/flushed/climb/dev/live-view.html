@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><title>Flushed: live figures</title>
+<!-- The live figures next to their stills, on a stand-in world. ?src=./live-next.js tries another file than ../live.js.
+     Scene, clock (drag it: the scene is run again from its start up to there), size, strip of frames. For scripts: view.strip(scene, { from, step, n, scale, still }), view.cost(scene) -->
+<style>body{margin:0;font:13px system-ui;background:#cfc7b8;color:#222}#bar{position:fixed;z-index:1;left:0;right:0;top:0;padding:6px 10px;background:#eee9;display:flex;gap:12px;align-items:center}canvas{display:block;margin-top:34px}input[type=range]{width:280px}</style>
+<div id="bar"><button id="play">play</button><select id="scene"></select><input id="clock" type="range" min="0" max="6" step="0.01667" value="0.5"><span id="at"></span><label>size <input id="size" type="range" min="1" max="5" step=".5" value="3" style="width:80px"></label><label><input id="strip" type="checkbox"> strip</label><label><input id="stills" type="checkbox" checked> stills</label><span id="info">baking</span></div>
+<canvas id="c"></canvas>
+<script type="module">
+import { bakeSprites } from '../sprites.js';
+const q = new URLSearchParams(location.search), $ = i => document.getElementById(i), { createLive } = await import(q.get('src') || '../live.js');
+const sprites = await bakeSprites(), F = sprites.frames, cv = $('c'), gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: false });
+const live = createLive(gl, sprites); while (!live.ready) { live.update({ sprites: { n: 0 } }, 0, 0); await new Promise(r => setTimeout(r, 30)); }
+
+/* a plain sprite shader with one lamp, reading the texels as render.js does */
+const mk = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, '#version 300 es\nprecision highp float;' + s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; }, P = gl.createProgram();
+gl.attachShader(P, mk(gl.VERTEX_SHADER, `uniform vec4 uA,uF; uniform vec2 uAn,uV,uT; uniform float uZ; out vec2 uv; out vec4 r; void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1),l=(q*uF.zw-uAn)*abs(uA.w)*uZ; l.x*=sign(uA.w); float c=cos(uA.z),s=sin(uA.z); r=vec4(c,s,sign(uA.w),0.); uv=(uF.xy+q*uF.zw)/uT; vec2 p=(uA.xy+vec2(c*l.x-s*l.y,s*l.x+c*l.y))/uV; gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.); }`));
+gl.attachShader(P, mk(gl.FRAGMENT_SHADER, `in vec2 uv; in vec4 r; uniform sampler2D uC,uR; uniform int uMode; out vec4 o; void main(){ vec4 a=texture(uC,uv),b=texture(uR,uv); if(a.a<.01) discard; if(uMode==1){ o=vec4(a.rgb,a.a); return; } if(uMode==2){ o=vec4(b.rgb,a.a); return; } if(uMode==3){ o=vec4(vec3(b.a),a.a); return; }
+  vec2 n=b.rg*2.-1.; n.x*=r.z; n=vec2(r.x*n.x-r.y*n.y,r.y*n.x+r.x*n.y); vec3 N=vec3(n,sqrt(max(0.,1.-dot(n,n)))),L=normalize(vec3(-.55,-.6,.6)); vec3 c=pow(a.rgb,vec3(2.2))*(max(dot(N,L),0.)*vec3(2.,1.8,1.55)+vec3(.24,.24,.3))+.22*pow(max(dot(N,normalize(L+vec3(0,0,1))),0.),22.); o=vec4(pow(1.-exp(-1.35*c),vec3(1./2.2)),a.a); }`)); gl.linkProgram(P); const U = n => gl.getUniformLocation(P, n);
+const pic = (im) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, im.width, im.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, im.data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); return t; }, atlas = { color: pic(sprites.atlas.albedo), relief: pic(sprites.atlas.relief) };
+let mode = 0; const size = new Map([[atlas.color, [sprites.atlas.albedo.width, sprites.atlas.albedo.height]]]), vao = gl.createVertexArray();
+const sizeOf = t => { if (!size.has(t)) size.set(t, Object.values(live.cams).find(c => c.pic.tex.color === t).size); return size.get(t); };
+function draw(fr, tex, x, y, rot, flip, z, under = true) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(P); gl.bindVertexArray(vao); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.color); const [w, h] = sizeOf(tex.color); gl.bindTexture(gl.TEXTURE_2D, tex.color); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.relief);
+  gl.uniform1i(U('uC'), 0); gl.uniform1i(U('uR'), 1); gl.uniform1i(U('uMode'), mode); gl.uniform4f(U('uA'), x, y, rot, flip * (fr.s || 1)); gl.uniform4f(U('uF'), fr.x, fr.y, fr.w, fr.h); gl.uniform2f(U('uAn'), fr.ax, fr.ay); gl.uniform2f(U('uV'), cv.width, cv.height); gl.uniform2f(U('uT'), w, h); gl.uniform1f(U('uZ'), z); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
+}
+
+/* ---- the stand-in world: scenes as programs of (what is held, for how long), with the game's own speeds */
+const G = { run: 240, jump: 568, up: 1560, fall: 2150 }, BA = { poopup: -90, poopdiagup: -45, poop: 0, poopdiagdown: 45, poopdown: 90 };
+const hold = (...a) => t => { for (const [d, i] of a) { if (t < d) return i; t -= d; } return a[a.length - 1][1]; };
+const R = { x: 1 }, L = { x: -1 }, N = {}, SCENES = {
+  stand: hold([9, N]), run: hold([.4, N], [9, R]), 'run and stop': hold([.3, N], [1, R], [9, N]), 'turn round': hold([.3, N], [.8, R], [.7, L], [.5, N], [.6, R], [9, N]),
+  jump: hold([.4, N], [.25, { jump: 1 }], [9, N]), 'running jump': hold([.3, N], [.5, R], [.25, { x: 1, jump: 1 }], [9, R]), 'big fall': hold([.2, N], [.25, { jump: 1, high: 1 }], [9, N]),
+  eat: hold([.4, N], [1.6, { eat: 1 }], [1.2, { eat: 1, x: 1 }], [9, N]), 'poop all round': t => t < .4 ? N : t < 6 ? { fire: -90 + 180 * (.5 - .5 * Math.cos((t - .4) * 1.4)) } : N, 'poop, tap': hold([.4, N], [.5, { fire: 0 }], [.5, N], [.4, { fire: 80 }], [.4, N], [.4, { fire: -70 }], [9, N]),
+  'poop, turning': hold([.4, N], [.5, { fire: 10 }], [.6, { fire: 10, face: -1 }], [.6, { fire: 10, face: 1 }], [9, N]), 'poop hover': hold([.3, N], [2, { fire: 88, up: 1 }], [9, N]), swim: hold([4, { swim: 1, x: 1 }], [9, { swim: 1 }]), hurt: hold([.4, N], [.4, { hurt: 1 }], [9, N]), squat: hold([.4, N], [1, { squat: 1 }], [9, N]),
+  ...Object.fromEntries(Object.keys(F).filter(n => n.startsWith('kengo.') && n !== 'kengo.tuft').map(n => ['pose ' + n.slice(6), () => ({ pose: n.slice(6) })])),
+};
+const M = (...a) => { const b = []; let t = 0; for (const [s, d, o] of a) { b.push([t, d, s, o || {}]); t += d; } return u => { let c = b[0]; for (const e of b) if (u >= e[0]) c = e; return { boss: c[2], u: (u - c[0]) / c[1], in: u - c[0], ...c[3] }; }; };
+Object.assign(SCENES, { 'boss sit': M(['sit', 9]), 'boss dung': M(['sit', 1], ['squat', .9], ['pick', .35], ['wind', .7], ['throw', .35], ['sit', 2]), 'boss toss': M(['sit', .6], ['reach', .7], ['wind', .7], ['throw', .35], ['sit', 2]), 'boss walk': M(['sit', .6], ['walk', 2.4, { go: 1 }], ['walk', 1.5, { go: -1 }], ['sit', 9]), 'boss leap': M(['sit', .5], ['roar', .85], ['jump', 1.1, { leap: 460 }], ['rest', 2]), 'boss pound': M(['sit', .5], ['pound0', 1], ['pound1', .6], ['rest', 2]), 'boss roll': M(['sit', .5], ['roar', .85], ['roll', 1.6], ['rest', 2]), 'boss moon': M(['sit', .5], ['moon', 1.5], ['sit', 2]), 'boss eat': M(['walk', .6, { go: 1 }], ['eat', 3], ['sit', 2]), 'boss out': M(['sit', .5], ['hurt', .5], ['out', 9]),
+  ...Object.fromEntries(Object.keys(F).filter(n => n.startsWith('monkey.')).map(n => ['boss pose ' + n.slice(7), () => ({ bossPose: n.slice(7) })])) });
+function World(name) {
+  const boss = name.startsWith('boss'), h = { x: 5000 * Math.random() + 9000, y: 0, vx: 0, vy: 0, onGround: true, face: 1, pose: 'stand', auto: false }, w = { hero: h, boss: { x: h.x, y: 0, state: 'sit' }, aim: { x: h.x + 200, y: -40, on: true }, sprites: { n: 1, frame: [''], x: [0], y: [0], rot: [0], flip: [1], alpha: [1], flash: [0] }, t: 0 }; let safe = 0, spin = 0;
+  w.step = dt => {
+    const i = SCENES[name](w.t); w.t += dt; const t = w.t, s = w.sprites;
+    if (boss) { const b = w.boss; b.state = (i.boss || 'sit').replace(/[01]$/, ''); let f = i.boss, y = 0, rot = 0; if (i.bossPose) f = i.bossPose; else { const two = k => 'sit' + (t * k & 1); if (f === 'sit') f = two(.7); if (f === 'rest') f = 'sit1'; if (f === 'walk') { f = 'walk' + (t * 4.5 & 1); h.face = i.go; b.x += i.go * 190 * dt; } if (f === 'eat') f = 'eat' + (t * 5 & 1); if (f === 'jump') { b.x += i.leap / 1.1 * dt; y = -4 * 190 * i.u * (1 - i.u); } if (f === 'roll') { b.x += (i.in > .55 ? 600 : 0) * dt; spin += (i.in > .55 ? 4 : 9) * dt; rot = spin; y -= 150; } }
+      b.y = y; s.frame[0] = 'monkey.' + f; s.x[0] = b.x; s.y[0] = f === 'roll' ? y : y; s.rot[0] = rot; s.flip[0] = h.face; w.aim.x = h.x = b.x + 400; return; }
+    const fire = i.fire != null, wantV = (i.x || 0) * (i.eat ? 130 : i.swim ? 140 : G.run); h.vx += Math.max(-dt * 1700, Math.min(dt * 1700, wantV - h.vx)); if (i.face) h.face = i.face; else if (i.x) h.face = i.x;
+    if (i.jump && h.onGround) { h.vy = -G.jump * (i.high ? 1.5 : 1); h.onGround = false; } if (i.up && h.y > -120) { h.vy = Math.max(-240, h.vy - 1800 * dt); h.onGround = false; } else if (!h.onGround) h.vy += (h.vy < 0 ? G.up : G.fall) * dt; if (i.swim) { h.vy = 30 * Math.sin(t * 2); h.onGround = false; h.y = -30; }
+    h.x += h.vx * dt; h.y += h.vy * dt; if (h.y >= 0 && !h.onGround) { h.y = 0; h.vy = 0; h.onGround = true; } if (h.onGround) h.vy = 0;
+    let rot = 0, pose = i.pose || (fire ? 'poop' : i.hurt ? 'hurt' : i.eat ? 'eat' : i.swim ? 'swim' : i.squat ? 'squat' : !h.onGround ? 'jump' : Math.abs(h.vx) > 20 ? 'run' : 'stand'); if (fire) { let o = 999; for (const n in BA) if (Math.abs(BA[n] - i.fire) < o) { o = Math.abs(BA[n] - i.fire); pose = n; } rot = (i.fire - BA[pose]) / 57.3 * h.face; }
+    h.pose = pose; let f = pose === 'run' ? 'run' + (t * 10 & 1) : pose; if (pose === 'eat' && t % .2 > .13) f = Math.abs(h.vx) > 20 ? 'run' + (t * 10 & 1) : 'stand'; if (pose === 'hurt') rot = -h.face * .22;
+    s.frame[0] = 'kengo.' + f; s.x[0] = h.x + (fire ? Math.sin(t * 95) * 1.1 : 0); s.y[0] = h.y; s.rot[0] = rot; s.flip[0] = h.face; w.aim.x = h.x + (fire ? Math.cos(i.fire / 57.3) : 1) * h.face * 200; w.aim.y = h.y - 26 + (fire ? Math.sin(i.fire / 57.3) * 200 : 0);
+  };
+  return w;
+}
+const tick = w => { w.step(1 / 60); live.update(w, w.t, 1 / 60); }, clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(.81, .78, .72, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
+const show = (w, x, y, z, still) => { const s = w.sprites, n = s.frame[0], f = still ? F[n] : live.frame(n); if (f) draw(f, still ? atlas : f.tex, x, y, s.rot[0], s.flip[0], z); };
+const line = (y, x0, x1) => { gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, cv.height - y - 1, x1 - x0, 1); gl.clearColor(.6, .55, .5, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); };
+const cell = (w, z) => w.sprites.frame[0].startsWith('monkey') || z === 'boss' ? [400, 330, 420] : [z, 62, 74];
+/** a row of frames, `every` steps apart, starting at `from` s */
+function strip(name, { from = 0, step = 2, n = 14, scale = 2, still = false, cols = 14, follow = true, at = 0, lines = 0, move = 0 } = {}) {
+  const w = World(name), boss = name.startsWith('boss'), cw = (boss ? 560 : 116) * scale, up = (boss ? 470 : 104) * scale, ch = up + (boss ? 24 : 18) * scale, rows = Math.ceil(n / cols), per = still ? 2 : 1; if (!at) { cv.width = cw * Math.min(cols, n); cv.height = ch * per * (lines || rows); clear(); }
+  while (w.t < from - 1e-6) tick(w); const y0 = boss ? 0 : 0;
+  for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols | 0) * per + at * per, x = (c + .5) * cw, y = r * ch + up; line(y, c * cw, (c + 1) * cw); show(w, x, y + (w.sprites.y[0] - y0) * scale, scale); if (still) { line(y + ch, c * cw, (c + 1) * cw); show(w, x, y + ch + w.sprites.y[0] * scale, scale, true); } for (let j = 0; j < step; j++) tick(w); }
+  return { w: cv.width, h: cv.height };
+}
+/** GPU time of one figure at a fixed size: `n` pictures inside one query, so that the card is busy and runs at its full clock. The best and the middle of `reps` */
+async function cost(name, level, cam = 'hero', from = .6, n = 24, reps = 7) {
+  const c = live.cams[cam], T = gl.getExtension('EXT_disjoint_timer_query_webgl2'), w = World(name), ms = []; let js = 0; c.lockAt(level); while (w.t < from) tick(w); while (gl.getError());
+  for (let r = 0; r < reps; r++) { let q = gl.createQuery(); gl.beginQuery(T.TIME_ELAPSED_EXT, q); const t0 = performance.now(); for (let i = 0; i < n; i++) live.update(w, w.t, 0); js += performance.now() - t0; gl.endQuery(T.TIME_ELAPSED_EXT); gl.flush(); while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) await new Promise(r => setTimeout(r, 2)); ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6 / n); gl.deleteQuery(q); }
+  c.lockAt(null); ms.sort((a, b) => a - b); return [c.stats.s + ' px', c.stats.w + 'x' + c.stats.h, c.stats.lumps + ' lumps', c.stats.tiles + ' tiles', 'best ' + ms[0].toFixed(2), 'mid ' + ms[reps >> 1].toFixed(2), 'js ' + (js / n / reps).toFixed(2), 'cut ' + c.stats.cut, gl.getError()].join(', ');
+}
+window.view = { strip, cost, World, tick, show, live, SCENES, gl, F, clear, set mode(m) { mode = m; } };
+
+for (const n in SCENES) $('scene').add(new Option(n)); let playing = false, W = null, last = 0;
+const paint = () => { const z = +$('size').value * (W.sprites.frame[0].startsWith('monkey') ? .5 : 1), y = cv.height * .82; clear(); line(y, 0, cv.width); show(W, cv.width * ($('stills').checked ? .34 : .5), y + W.sprites.y[0] * z, z); if ($('stills').checked) show(W, cv.width * .72, y + W.sprites.y[0] * z, z, true); $('at').textContent = W.t.toFixed(2) + ' s  ' + W.sprites.frame[0]; const c = W.sprites.frame[0].startsWith('monkey') ? live.stats.monkey : live.stats.hero; if (c) $('info').textContent = `${c.lumps} lumps, ${c.w} x ${c.h} texels of ${c.s} px, gpu ${c.ms.toFixed(2)} ms, js ${c.js.toFixed(2)} ms`; };
+const redo = () => { const name = $('scene').value, t = +$('clock').value; if ($('strip').checked) { strip(name, { from: 0, n: 48, cols: 12, step: 2, scale: name.startsWith('boss') ? .25 : 1, still: $('stills').checked }); return; } cv.width = innerWidth; cv.height = innerHeight - 34; W = World(name); while (W.t < t) tick(W); if (W.t === 0) tick(W); paint(); };
+for (const i of ['scene', 'clock', 'size', 'strip', 'stills']) $(i).oninput = redo; $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'stop' : 'play'; last = 0; };
+const loop = t => { requestAnimationFrame(loop); if (!playing || !W) return; const n = last ? Math.min(6, Math.round((t - last) * .06)) : 1; if (n < 1) return; last = t; for (let i = 0; i < n; i++) tick(W); if (W.t > 6) W = World($('scene').value), tick(W); $('clock').value = W.t; paint(); }; requestAnimationFrame(loop);
+$('scene').value = q.get('scene') || 'stand'; redo(); window.ready = true;
+</script>

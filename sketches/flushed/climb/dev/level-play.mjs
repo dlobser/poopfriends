@@ -1,0 +1,193 @@
+// node sketches/flushed/climb/dev/level-play.mjs [seeds = 20] [--from=1] [--limit=900] [-v]
+// A bot climbs whole generated levels from the spawn to the flag of the rest (the boss above it is not its business) in the real world.js: enemies, water, falling things and pools as
+// the player gets them, easy mode, no god mode, no teleports. It knows the way (level.info.pads) and plays like a careful person:
+//   on foot  it plans its jumps on the terrain as it is now (level.js's own `climber`) and flies them with held keys only;
+//   stuck    it picks the cheapest column to rise in, eats what is overhead, and poops itself up (first cannon, straight down);
+//   hungry   it walks to the nearest food or soft clay and eats;
+//   enemies  it stops and shoots short bursts of the second cannon at what comes near, or waits.
+// Power-ups go in the second cannon's free slots or stay in the library: the first cannon is kept for building.
+import { readFileSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { CELL, GW, GUT, HEARTS } from '../consts.js';
+import { parse } from '../../../../claycraft/js/io/project.js';
+import { itemPolygons, itemCanvasBounds, pointInPolys } from '../../../../claycraft/js/geom/path.js';
+import { toLocal } from '../../../../claycraft/js/core/doc.js';
+const { readKit, pieceOf, generate, climber } = await import(process.env.NEXT ? '../level.next.js' : '../level.js');
+
+const DT = 1 / 60;
+function readyKit() {   // the kit without its pictures, as in level-test.mjs
+  const { doc } = parse(readFileSync(new URL('../kit.claycraft', import.meta.url), 'utf8')), K = readKit(doc), items = K.of('pieces').flatMap(r => r.layer.items).filter(i => i.visible && i.type !== 'paint').map(i => ({ i, b: itemCanvasBounds(i), g: itemPolygons(i, .25) }));
+  const pieces = K.boxes.filter(b => b.kind !== 'wall' && b.kind !== 'far').map(b => { const own = items.filter(q => q.b.x1 > b.x0 && q.b.x0 < b.x1 && q.b.y1 > b.y0 && q.b.y0 < b.y1); return pieceOf(b, (x, y) => own.some(q => pointInPolys(q.g, ...toLocal(q.i, b.x0 + x, b.y0 + y))) ? 1 : 0); });
+  return { ...K, name: doc.name, pieces, panels: [], far: [], front: [] };
+}
+
+export function play(createWorld, level, { limit = 900, loud = false, wall = 600, miss = false, wait = 0 } = {}) {
+  const w = createWorld({ ...level, cells: level.cells.slice(), sprites: null, far: [], front: [] }), h = w.hero, D = w.debug, occ = D.occ, GH = level.H / CELL, P = level.info.pads, C = climber(occ), TW = 7;
+  w.hard = false; const log = [], hurts = [], bans = new Map(), secs = {}, mins = { bottom: 0, middle: 0, top: 0 }, tally = { jumps: 0, missed: 0, bored: 0, piled: 0, meals: 0, shots: 0, boosts: 0 };
+  let steps = 0, deaths = 0, best = 0, bestAt = 0, task = 'walk', lastHurt = '';
+  const say = s => { log.push(`${(steps / 60).toFixed(1)}s ${s}`); if (loud) console.log('   ', log[log.length - 1]); };
+  const gut = () => { let n = 0; for (const g of h.gut) if (g) n++; return n; }, full = (x, y) => { const a = x >> 2, b = y >> 2; return a < 0 || b < 0 || a >= GW || b >= GH ? 1 : occ[b * GW + a]; }, mat = i => w.grid.mat[i], tough = i => { const m = mat(i); return m & 128 ? 1 : level.materials[m]?.tough || 1; };
+  const zone = () => { const t = 1 - (h.y - (level.H - 3600) - 284) / 3196; return t < 1 / 3 ? 'bottom' : t < 2 / 3 ? 'middle' : 'top'; };
+
+  // ---- one step, and what it did to him
+  function step(k = {}) {
+    const inp = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null, ...k }; w.step(DT, inp); steps++; secs[task] = (secs[task] || 0) + DT; mins[zone()] += DT / 60;
+    for (const e of w.events) {
+      if (e.type === 'hurt') {
+        let why = '?', d = 90; if (e.v >= 1) { for (const f of D.foes) if (f.dead < 0) { const q = Math.hypot(f.x - h.x, f.y - 22 - (h.y - 27)); if (q < d) { d = q; why = f.kind; } } for (const f of D.falls) if (f.kind === 'brush' && Math.abs(f.x - h.x) < 60 && Math.abs(f.y - h.y) < 130) why = 'falling brush'; }
+        else if (w.pools.some(p => p.kind === 'bleach' && h.x > p.x0 && h.x < p.x1 && h.y > p.y0 && h.y < p.y1 + 20)) why = 'bleach pool'; else why = D.taps.some(q => Math.abs(q.x - h.x) < 24 && q.y < h.y && h.y - q.y < 700) ? 'tap' : 'falling bleach';
+        lastHurt = why; if (miss) say(`hurt by ${why} while he does '${task}' at ${h.x | 0}, ${h.y | 0}, gut ${gut()}`); hurts.push({ t: steps / 60, x: h.x | 0, y: h.y | 0, v: e.v, why, zone: zone(), task, pad: best });
+      } else if (e.type === 'die') { deaths++; say(`flushed at ${h.x | 0}, ${h.y | 0} by ${lastHurt}, gut ${gut()}`); }
+      else if (e.type === 'powerup') { for (let c = 0; c < 2; c++) for (let s = 0; s < 3; s++) { const want = c === 0 ? (s === 2 ? 'nugget' : null) : s === 0 ? 'coffee' : null; w.equip(c, s, want); } }   // the first cannon stays the building one
+    }
+    w.events.length = 0; return w.state === 'play';
+  }
+  // ---- enemies
+  const sees = (x, y) => { const x0 = h.x, y0 = h.y - 30, n = Math.ceil(Math.hypot(x - x0, y - y0) / 10); for (let k = 1; k < n - 2; k++) if (full(x0 + (x - x0) * k / n, y0 + (y - y0) * k / n)) return false; return true; };
+  let idle = 0, idleAt = 0; const foe = (r, any) => { if (idleAt !== steps) { idleAt = steps; idle = 0; } else if (++idle > 1e5) throw new Error('the bot hangs while it does ' + task); let b = null, d = r; for (const f of D.foes) { if (f.dead >= 0 || (!any && f.proof)) continue; const q = Math.hypot(f.x - h.x, f.y - 20 - (h.y - 28)); if (q < d && sees(f.x, f.y - (f.kind === 'bubble' ? 0 : 16))) { d = q; b = f; } } return b; };
+  /** on the ground: deal with what is near and with what is about to fall on him. False = he was flushed */
+  function guard() {
+    for (let k = 0; k < 150 && w.state === 'play' && h.onGround; k++) {
+      const s = D.falls.find(f => f.kind !== 'food' && (f.warn > 0 || f.y < h.y) && f.stuck <= 0 && Math.abs(f.x - h.x) < 34); if (s) { const d = h.x >= s.x ? 1 : -1, ok = q => { for (let j = -8; j < 14; j += 4) if (full(h.x + q * 26, h.y + j)) return !full(h.x + q * 26, h.y - 30); return false; }; step({ x: ok(d) ? d : ok(-d) ? -d : 0 }); continue; }
+      const f = foe(170); if (!f || !gut()) break; if (k % 30 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (f.kind === 'bubble' ? 0 : 16) } }); } else step();
+    }
+    if (w.state === 'play' && h.onGround && w.pools.length >= 0) { const f = foe(120, true); if (f && f.kind !== 'bubble' && Math.abs(f.y - h.y) < 30 && (f.proof || !gut())) { tally.stomps = (tally.stomps || 0) + 1; for (let k = 0; k < 70; k++) { step({ jump: k < 16, x: Math.abs(f.x - h.x) > 6 ? Math.sign(f.x - h.x) : 0 }); if (k > 12 && h.onGround) break; } } }
+    return w.state === 'play';
+  }
+  const settle = (n = 90) => { for (let k = 0; k < n && w.state === 'play' && !h.onGround && !h.swim; k++) step(); };
+
+  // ---- planning
+  const wetCells = () => { const R = []; for (let i = 0; i < w.water.n; i++) if (w.water.dir[i] === 0) R.push([w.water.x0[i] / 4 - 3, w.water.x1[i] / 4 + 3, w.water.y0[i] / 4, w.water.y1[i] / 4]); return R.length ? (x, y) => { for (const r of R) if (x > r[0] && x < r[1] && y > r[2] && y < r[3]) return true; return false; } : null; };
+  const here = () => { const gx = Math.round(h.x / 4), gy = Math.round(h.y / 4), l = []; for (const dx of [0, -1, 1, -2, 2]) for (const dy of [0, -1, 1, 2, -2]) if (C.stands(gx + dx, gy + dy)) { l.push((gy + dy) * GW + gx + dx); return l; } for (const dy of [0, -1, -2, 1]) if (C.free(gx, gy + dy)) return [(gy + dy) * GW + gx]; return l; };
+  const isOn = (p, n) => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > p.x0 - 8 && x < p.x1 + 8 && y >= p.y - 24 && y <= p.low + 8 && C.stands(n % GW, n / GW | 0); };
+  const padAt = n => { for (let k = P.length - 1; k > 0; k--) if (isOn(P[k], n)) return k; return 0; };
+  /** everything he can reach from here on foot, by jumping, swimming; returns { k: the furthest platform, n: a node on it } */
+  function explore(dry) {
+    C.heavy = dry ? null : wetCells(); C.ban = (n, k) => (bans.get(n * 16 + k) || 0) > 1; C.look((h.y >> 2) - 170, (h.y >> 2) + 90, w.pools); const s = here(); if (!s.length) return null; const top = Math.max(padAt(s[0]) + 3, best); let k = 0, n = -1;
+    C.go(s, m => { const y = (m / GW | 0) * 4; if (n >= 0 && y > P[k].low + 10) return false; for (let q = P.length - 1; q > k; q--) if (isOn(P[q], m)) { k = q; n = m; break; } return k >= top; }); return { k, n, from: s[0] };
+  }
+  const C0 = climber(level.cells), why = {};   // the level as it was made: when he finds no way on, was there one, and what took it away?
+  function blame(c, r) {
+    if (!c || P[c + 1]?.gate) return 'gate'; const d = explore(true); if (d && d.k > c) return 'water'; C0.look((P[c].y >> 2) - 60, (P[c].low >> 2) + 60, level.pools); const s = []; for (let y = (P[c].y >> 2) - 4; y <= (P[c].low >> 2) + 2; y++) for (let x = Math.max(4, P[c].x0 >> 2); x < Math.min(GW - 4, P[c].x1 >> 2); x++) if (C0.stands(x, y)) s.push(y * GW + x);
+    let hit = -1; C0.go(s, m => isIn(P[c + 1], m) && (hit = m, true)); return hit >= 0 ? 'terrain changed' : 'never was one';
+  }
+  const isIn = (p, n) => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > p.x0 - 8 && x < p.x1 + 8 && y >= p.y - 24 && y <= p.low + 8; };
+  /** walk along the ground to px x; true when he stands there */
+  function walk(x, secs = 3) { for (let k = 0; k < secs * 60 && w.state === 'play'; k++) { const d = x - h.x; if (Math.abs(d) < 3 && Math.abs(h.vx) < 40) return true; if (!h.onGround && !h.swim && k > 8) { settle(); return false; } if (h.onGround && k % 12 === 0 && (foe(150) && gut() || D.falls.some(f => Math.abs(f.x - h.x) < 34 && f.warn > 0))) { const y = h.y; if (!guard() || Math.abs(h.y - y) > 20) return false; } step({ x: Math.abs(d) > 11 || Math.abs(h.vx) < 90 ? Math.sign(d) : 0, jump: h.swim && k % 40 < 3 }); } return false; }
+  /** he could not walk to where a jump begins: after a few times, plan without that jump */
+  const blocked = (way, i) => { if (i < way.length && w.state === 'play') { const b = way[i - 1][0] * 16 + way[i][1]; bans.set(b, (bans.get(b) || 0) + .4); } return false; };
+  /** go along a planned way; stops (false) when something goes otherwise than planned, for a new plan */
+  function follow(way) {
+    let i = 1; const X = n => (n % GW) * 4, Y = n => (n / GW | 0) * 4;
+    while (i < way.length) {
+      if (w.state !== 'play') return false;
+      if (h.swim || C.pool(way[i - 1][0] % GW, way[i - 1][0] / GW | 0)) {   // in a pond: to the bank and out, jumping as he goes
+        let j = i; while (j < way.length - 1 && C.pool(way[j][0] % GW, way[j][0] / GW | 0)) j++; const x = X(way[j][0]); for (let k = 0; k < 300 && w.state === 'play'; k++) { step({ x: Math.abs(x - h.x) > 4 ? Math.sign(x - h.x) : 0, jump: k % 36 < 24 }); if (k > 5 && h.onGround && !C.pool(h.x >> 2, h.y >> 2)) return false; } const b = way[j - 1][0] * 16 + way[j][1]; bans.set(b, 9); return false;
+      }
+      let j = i; while (j < way.length && way[j][1] === 40) j++; if (j > i) { if (!walk(X(way[j - 1][0]))) return blocked(way, j); i = j; if (Math.abs(h.y - Y(way[j - 1][0])) > 16 && !h.swim) return false; continue; }
+      const [n, k] = way[i], a = way[i - 1][0], pathX = []; if (!guard()) return false; if (!walk(X(a), 1)) return blocked(way, i);
+      // wait for a tap on the way to have dripped, and for an enemy to be gone from where he will come down
+      for (let t = 0; t < 130 && w.state === 'play'; t++) { const lo = Math.min(h.x, X(n)) - 22, hi = Math.max(h.x, X(n)) + 22; if (!(D.taps.some(q => !q.gone && !q.shut && q.x > lo && q.x < hi && q.y < h.y && h.y - q.y < 420 && q.wait < .7) || w.debug.drops.n && [...Array(D.drops.n).keys()].some(q => D.drops.splat[q] < 0 && D.drops.x[q] > lo && D.drops.x[q] < hi && D.drops.y[q] < h.y && D.drops.y[q] > h.y - 260) || D.foes.some(f => f.dead < 0 && Math.abs(f.x - X(n)) < 60 && Math.abs(f.y - Y(n)) < 60))) break; if (t % 20 === 19 && !guard()) return false; const f = foe(260); if (f && gut() > 1 && t % 34 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (f.kind === 'bubble' ? 0 : 16) } }); } else step(); }
+      if (Math.abs(h.x - X(a)) > 5 && !walk(X(a), 1)) return blocked(way, i); if (w.state !== 'play') return false;
+      C.fly(a % GW, a / GW | 0, k, x => pathX.push(x * 4)); const y0 = h.y; tally.jumps++; step(); let c = 0, landed = false;
+      for (; c < 130 && w.state === 'play'; c++) { const x = pathX[Math.min(pathX.length - 1, c + 1)] ?? X(n), d = x - h.x; step({ jump: k >= 0, x: Math.abs(d) > 2.5 ? Math.sign(d) : 0 }); if (c > 3 && (h.onGround || h.swim)) { landed = true; break; } }
+      if (w.state !== 'play') return false;
+      if (!landed || Math.abs(h.y - Y(n)) > 24 || Math.abs(h.x - X(n)) > 40) { tally.missed++; if (loud > 1 || miss) say(`missed: from ${X(a)}, ${Y(a)} by ${k} to ${X(n)}, ${Y(n)}, came to ${h.x | 0}, ${h.y | 0}${lastHurt && hurts.length && steps / 60 - hurts[hurts.length - 1].t < 1 ? ' (hit)' : ''}`); if (h.y > Y(n) + 24 || Math.abs(h.x - X(a)) + Math.abs(h.y - y0) < 24) bans.set(a * 16 + k, (bans.get(a * 16 + k) || 0) + 1); else bans.set(a * 16 + k, (bans.get(a * 16 + k) || 0) + .4); settle(); return false; } i++;
+    }
+    return true;
+  }
+
+  // ---- rising where there is no way on foot
+  /** is what is over him solid within d px? */
+  const over = d => { for (let y = h.y - 56; y >= h.y - d; y -= 4) for (let x = h.x - 24; x <= h.x + 24; x += 8) if (full(x, y)) return h.y - y; return 0; };
+  /** the cheapest column, among the places he can stand now, that brings him within a jump of platform k. cost ~ seconds */
+  function column(k, wide) {
+    const p = P[k], up = p.gate === 'build' || p.kind !== 'mass'; let b = null, bc = 1e9;
+    for (let gx = 12; gx < GW - 12; gx += 2) for (let gy = Math.min(GH - 2, (h.y >> 2) + 40); gy > Math.max(20, p.y >> 2); gy--) {
+      const n = gy * GW + gx; if (!C.been(n) || !C.stands(gx, gy)) continue; if (C.pool(gx, gy)) continue; const x = gx * 4, px = Math.max(p.x0, Math.min(p.x1, x)), out = Math.abs(x - px), inside = x > p.x0 - 20 && x < p.x1 + 20, goal = up && !inside ? p.y + 70 : p.y; if (up && !inside && out > (wide ? 900 : 110)) continue; if (failed.has(gx >> 2)) continue;
+      let c = out * .02 + Math.abs(x - h.x) * .006; const rise = Math.max(0, gy * 4 - goal); let sum = 0; for (let y = gy - 14; y > goal / 4 - 2; y--) for (let q = -TW; q <= TW; q++) { const i = y * GW + gx + q; if (occ[i]) sum += tough(i); }
+      c += rise * .03 + sum / (2 * TW + 1) * .06; for (const q of w.pools) if (q.kind === 'bleach' && x > q.x0 - 30 && x < q.x1 + 30 && gy * 4 > q.y0 - 70) c += 9; if (w.water.n) for (let i = 0; i < w.water.n; i++) if (w.water.dir[i] === 0 && x > w.water.x0[i] - 30 && x < w.water.x1[i] + 30 && w.water.y0[i] < gy * 4) c += 5; for (const q of D.taps) if (!q.gone && Math.abs(q.x - x) < 30 && q.y < gy * 4 && q.y > gy * 4 - 600) c += 6; if (c < bc) { bc = c; b = { n, x, k, goal: up && !inside ? p.y - 20 : goal, c }; }
+    }
+    return b;
+  }
+  const failed = new Set(), tries = new Map();
+  /** go to node n (already explored) */
+  const goTo = n => { task = 'walk'; const way = C.path(n); return way.length < 2 || follow(way); };
+  /** up from where he stands to height goal: eats what is overhead, poops himself up. Ends when there is a way on, or it gets nowhere */
+  function rise(goal, k) {
+    let t0 = steps, y0 = h.y, look = steps + 40, x = h.x; failed.delete(-1);
+    while (w.state === 'play' && steps - t0 < 60 * 60) {
+      if (h.y < y0 - 10) { y0 = h.y; t0 = Math.max(t0, steps - 45 * 60); } if (h.y <= goal + 2 && h.onGround) return true; if (h.y > y0 + 60) return false;
+      const g = gut(), o = over(80);
+      if (steps > look && h.onGround) { look = steps + 50; const r = explore(); if (r && r.k >= k) return true; }
+      if (h.onGround && foe(150) && g) { task = 'fight'; const n = steps; if (!guard()) return false; if (steps > n) continue; }
+      if (o && g < GUT) { task = 'eat up'; tally.bored++; step({ eat: true, aim: { x: h.x, y: h.y - 300 }, x: Math.abs(h.x - x) > 5 ? Math.sign(x - h.x) : 0 }); continue; }
+      if (g && (!o || o > 62)) { task = 'pile'; tally.piled++; step({ fire1: true, aim: { x: h.x, y: h.y + 200 }, x: Math.abs(h.x - x) > 5 ? Math.sign(x - h.x) : 0 }); continue; }
+      if (g) { task = 'empty'; for (let q = 0; q < 50; q++) step({ fire1: true, aim: { x: h.x - 200, y: h.y - 30 } }); continue; }   // full, and his head at the ceiling: some of it goes sideways
+      const far = over(180); if (far) { task = 'eat up'; const e = steps; for (let q = 0; q < 50 && w.state === 'play'; q++) { step({ jump: q < 24, eat: true, aim: { x: h.x, y: h.y - 300 }, x: Math.abs(h.x - x) > 5 ? Math.sign(x - h.x) : 0 }); if (q > 20 && h.onGround) break; } if (gut() || over(80)) continue; void e; }
+      return false;   // nothing left in him and nothing overhead
+    }
+    return false;
+  }
+  /** fill the gut: at the nearest place from which something soft can be eaten */
+  const barren = new Map(), keep = new Uint8Array(occ.length); let hungry = 0;   // keep: what he will have to stand on again if he falls
+  for (const p of P.slice(2)) for (let y = p.y >> 2; y < (p.low >> 2) + 8; y++) for (let x = Math.max(0, p.x0 >> 2); x < Math.min(GW, p.x1 >> 2); x++) keep[y * GW + x] = 1;
+  function eat(want, reach = 1e9) {
+    if (gut() >= want) return true; const r = explore(); if (!r) return false; task = 'eat'; tally.meals++; const FX = h.x, FY = h.y, opts = [];
+    for (let gy = Math.max(20, (h.y >> 2) - 90); gy < Math.min(GH - 2, (h.y >> 2) + 80); gy += 1) for (let gx = 14; gx < GW - 14; gx += 3) { const n = gy * GW + gx; if (!C.been(n) || !C.stands(gx, gy)) continue; const wet = w.pools.some(q => gx * 4 > q.x0 - 20 && gx * 4 < q.x1 + 20 && gy * 4 > q.y0 - 40 && gy * 4 < q.y1 + 20); if (wet) continue;
+      for (const d of [-1, 1, 0]) { if (barren.get((gx >> 2) * 1000 + (gy >> 2) * 4 + d) > 1) continue; let s = 0; if (!d) for (let y = gy; y < gy + 7; y += 2) for (let q = -6; q < 7; q += 2) { const i = y * GW + gx + q; if (occ[i] && !keep[i] && tough(i) <= 1.5) s += 3; } else for (let y = gy - 15; y < gy - 1; y += 2) for (let q = 4; q < 22; q += 2) { const i = y * GW + gx + q * d; if (gx + q * d > 8 && gx + q * d < GW - 8 && occ[i] && !(keep[i] && level.materials[mat(i)]?.name.startsWith('Soft'))) { const t = tough(i); s += t <= 1.5 ? 4 : t <= 3 ? 1 : 0; } } if (s > 24) opts.push({ n, d, c: Math.hypot(gx * 4 - FX, (gy * 4 - FY) * 1.6) - Math.min(s, 200) * .9, key: (gx >> 2) * 1000 + (gy >> 2) * 4 + d }); } }
+    opts.sort((a, b) => a.c - b.c); if (!opts.length) { hungry++; return false; }
+    const o = opts[0]; if (o.c > reach) return false; barren.set(o.key, (barren.get(o.key) || 0) + 1); if (!goTo(o.n)) return false; const g0 = gut(); task = 'eat'; let idle = 0, was = D.matter && w.stats.eaten;
+    for (let k = 0; k < 60 * 9 && w.state === 'play' && gut() < want; k++) { if (k % 15 === 0) { if (foe(150) && gut() && !guard()) return false; if (w.stats.eaten === was) { if (++idle > 6) break; } else idle = 0; was = w.stats.eaten; const e = h.x + o.d * 24; let floor = !o.d; for (let y = h.y - 8; y < h.y + 40; y += 4) if (full(e, y)) floor = true; if (!floor) break; } step({ eat: true, x: o.d, aim: o.d ? { x: h.x + o.d * 150, y: h.y - 34 } : { x: h.x, y: h.y + 200 } }); }
+    if (gut() > g0) barren.delete(o.key); return gut() > g0;
+  }
+
+  /** no plan at all (in a pond with steep banks, say): eat his way toward the next platform for two seconds, slanting up; what fills him goes out behind */
+  let side = 0; function wander(p) {
+    task = 'wander'; tally.lost = (tally.lost || 0) + 1; const x0 = h.x, y0 = h.y, d = side || (p.x0 + p.x1 > 2 * h.x ? 1 : -1);
+    for (let k = 0; k < 120 && w.state === 'play'; k++) { const f = gut() >= GUT || (k % 60 > 40 && gut() > 5); step(f ? { fire1: true, jump: k % 50 < 25, aim: { x: h.x - d * 40, y: h.y + 120 }, x: d } : { x: d, jump: k % 50 < 25, eat: true, aim: { x: h.x + d * 100, y: h.y - 90 } }); }
+    side = Math.abs(h.x - x0) < 12 && Math.abs(h.y - y0) < 12 ? -d : tally.lost % 6 === 5 ? -d : side;
+  }
+
+  // ---- the climb
+  for (let k = 0; k < wait; k++) step();
+  let home = false, trouble = '', atStep = -9, numb = 0, forgiven = -1e9, bank = 0, sunk = 0, snack = -1e9; const end = P[P.length - 1], F = level.arena.flag, T0 = performance.now(); while (!home && w.state !== 'won' && steps < limit * 60) {
+    if (steps < atStep + 3) { step({ x: steps % 90 < 45 ? 1 : -1 }); if (++numb > 12) { numb = 0; wander(P[Math.min(P.length - 1, best + 1)]); } } else numb = 0; atStep = steps;   // a plan that leads to nothing, again and again: do something else if (performance.now() - T0 > wall * 1000) { trouble = 'the test ran out of real time; ' + trouble; break; }
+    if (w.state !== 'play') { task = 'dead'; step(); if (w.state === 'play') { failed.clear(); bans.clear(); } continue; }
+    if (!h.onGround && !h.swim) { settle(); continue; } task = 'walk';
+    if (h.swim) { bank = -bank || ((P[best].x0 + P[best].x1) / 2 > h.x ? 1 : -1); for (let k = 0; k < 420 && w.state === 'play'; k++) { step({ x: bank, jump: k % 36 < 24 }); if (k > 5 && h.onGround && !w.pools.some(p => h.x > p.x0 && h.x < p.x1 && h.y > p.y0)) break; } if (h.swim) { if (++sunk > 2) for (let k = 0; k < 4; k++) wander(P[best]); continue; } bank = sunk = 0; }   // out of the pond first if (!guard()) continue;
+    const r = explore(); if (!r) { if (h.y > level.H - 8) { say('at the very bottom'); if (gut()) for (let k = 0; k < 60; k++) step({ fire1: true, aim: { x: h.x, y: h.y + 200 } }); else wander(P[2]); } step({ x: steps & 32 ? 1 : -1, jump: steps % 40 < 20 }); continue; }
+    const c = padAt(r.from); if (Math.max(c, r.k) > best) { best = Math.max(c, r.k); bestAt = steps; failed.clear(); hungry = 0; barren.clear(); }
+    if ((steps - bestAt) / 60 > 420) { trouble = `no further than platform ${best} of ${P.length - 1} (${P[best].kind} at ${P[best].y}) for 420 s, next is the ${P[best + 1]?.kind} at ${P[best + 1]?.y}${P[best + 1]?.gate ? ' behind a ' + P[best + 1].gate : ''}; gut ${gut()}, ${trouble}`; break; }
+    if (h.y <= end.low + 10 && h.x > end.x0 - 10 && h.x < end.x1 + 10) { if (walk(F.x, 2)) { home = true; break; } if (w.state === 'won') break; }
+    if (gut() < 3 && steps - snack > 600) { snack = steps; if (eat(6, 170)) continue; if (w.state !== 'play') continue; const q = explore(); if (!q) continue; Object.assign(r, q); }   // never on with an empty gut when there is something at hand
+    if (r.k > c || (r.n >= 0 && r.k === P.length - 1 && c < r.k)) { const y = steps; follow(C.path(r.n)); if (steps === y) step({ x: steps & 1 ? 1 : -1 }); continue; }
+    // no way on by jumping: rise somewhere
+    let k0 = Math.max(c, r.k); if (!k0) while (k0 < P.length - 2 && P[k0 + 1].y > h.y - 8) k0++; let next = Math.min(P.length - 1, k0 + 1); if (gut() < 4 && hungry < 3) { if (eat(6)) continue; trouble = 'nothing to eat in reach'; if (w.state !== 'play') continue; explore(); }
+    if (bans.size && steps - forgiven > 1500) { bans.clear(); forgiven = steps; continue; }   // what failed may work now, but not at once again { const b = blame(c, r); if (b !== 'gate' && !why[c]) { why[c] = b; say(`no way from platform ${c} (${P[c].kind} at ${P[c].y}) to the next: ${b}; he is at ${h.x | 0}, ${h.y | 0}`); } explore(); }
+    let col = null; for (const wide of [0, 1]) for (let k = next; k < Math.min(P.length, next + 3) && !(wide && col); k++) { const q = column(k, wide); if (q && (!col || q.c < col.c - 1)) col = q; } if (col) next = col.k; if (!col) { trouble = 'no place to rise from'; say(`no place to rise from at ${h.x | 0}, ${h.y | 0}: platform ${c}, reach ${r.k}, next ${next}`); failed.clear(); hungry = 0; wander(P[next]); continue; }
+    const s0 = steps; if (!goTo(col.n)) { if (miss) say(`did not get from ${h.x | 0}, ${h.y | 0} to the column at ${col.x}, ${(col.n / GW | 0) * 4} for platform ${next}`); const q = -1 - (col.x >> 4); tries.set(q, (tries.get(q) || 0) + 1); if (tries.get(q) > 2) { failed.add(col.x >> 4); tries.delete(q); } if (steps === s0) step(); continue; } say(`rising at ${col.x} from ${h.y | 0} to ${col.goal} for platform ${next} (${P[next].gate || P[next].kind}), gut ${gut()}`);
+    const y0 = h.y; if (!rise(col.goal, next) && h.y > y0 - 30) { trouble = `rising at ${col.x}, ${h.y | 0} got nowhere`; if (gut()) failed.add(col.x >> 4); hungry = 0; }
+  }
+  const lost = hurts.reduce((s, q) => s + q.v, 0);
+  // what it looks like where he gave up: # terrain, : soft, + where he can stand, X he, digits the last figure of the platform there
+  const map = []; if (!home) { explore(); for (let y = (h.y >> 2) - 62; y < (h.y >> 2) + 26; y += 2) { let s = ''; for (let x = 6; x < GW - 6; x += 2) { const n = y * GW + x, k = [0, 1, GW, GW + 1].map(d => C.stands((n + d) % GW, (n + d) / GW | 0) && C.been(n + d) ? n + d : -1).find(v => v >= 0) ?? -1; s += Math.abs(x * 4 - h.x) < 5 && Math.abs(y * 4 - h.y) < 5 ? 'X' : occ[n] ? tough(n) > 1.5 ? '#' : ':' : k >= 0 ? (padAt(k) ? String(padAt(k) % 10) : '+') : w.pools.some(p => x * 4 > p.x0 && x * 4 < p.x1 && y * 4 > p.y0 && y * 4 < p.y1) ? '~' : ' '; } map.push(String(y * 4).padStart(5) + ' ' + s); } }
+  return { map, why, mins, seed: level.seed, won: home, time: steps / 60, deaths, lost, hurts, pad: best, pads: P.length - 1, trouble: home ? '' : trouble || 'out of time', secs, tally, at: [h.x | 0, h.y | 0], log, booms: w.stats.booms, kills: w.stats.kills, eaten: w.stats.eaten };
+}
+
+// ---------------------------------------------------------------- many seeds at once, one process each
+if (process.send && process.argv[2] === '--child') {
+  globalThis.ImageData ??= class { constructor(a, b) { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } }; const { createWorld } = await import('../world.js'), kit = readyKit(); process.send({ ready: 1 });
+  process.on('disconnect', () => process.exit()); process.on('message', m => { let r; try { const l = generate(kit, { seed: m.seed, look: false }); r = play(createWorld, l, m); for (let k = 1; k <= m.again && !r.won; k++) { const q = play(createWorld, l, { ...m, wait: 47 * k }); if (q.won) { r.later = k + 1; r.laterTime = q.time; break; } } } catch (e) { r = { seed: m.seed, error: e.stack }; } process.send(r); });
+} else if (process.argv[1]?.endsWith('level-play.mjs')) {
+  const A = process.argv.slice(2), num = (k, d) => +(A.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d), count = +(A.find(a => /^\d+$/.test(a)) || 20), from = num('from', 1), limit = num('limit', 900), loud = A.includes('-v'), todo = Array.from({ length: count }, (_, i) => from + i), out = [];
+  await new Promise(done => { let live = Math.min(count, num('jobs', Math.min(12, Math.max(1, availableParallelism() >> 1)))); for (let k = live; k--;) { const c = fork(new URL(import.meta.url), ['--child']); let at = 0; if (loud) setInterval(() => at && console.error('playing', at), 60000).unref(); c.on('message', m => { if (!m.ready) out.push(m); at = 0; if (todo.length) c.send({ seed: at = todo.shift(), limit, wall: num('wall', 600), miss: A.includes('-m'), again: num('again', 0) }); else { c.disconnect(); if (!--live) done(); } }); } });
+  out.sort((a, b) => a.seed - b.seed); const by = {}, zone = { bottom: 0, middle: 0, top: 0 }, wins = out.filter(r => r.won);
+  for (const r of out) {
+    if (r.error) { console.log(`seed ${r.seed}: ERROR ${r.error}`); continue; } const why = {}; for (const q of r.hurts) { why[q.why] = (why[q.why] || 0) + q.v; by[q.why] = (by[q.why] || 0) + q.v; zone[q.zone] += q.v; }
+    console.log(`seed ${String(r.seed).padStart(3)}: ${r.won ? 'finished' : r.later ? `finished on try ${r.later} (${r.laterTime.toFixed(0)} s); first try stuck` : 'STUCK   '} ${r.time.toFixed(0).padStart(4)} s, platform ${r.pad}/${r.pads}, ${r.deaths} deaths, ${r.lost} hearts (${Object.entries(why).map(([k, v]) => k + ' ' + v).join(', ')}), ${r.tally.jumps} jumps ${r.tally.missed} missed${Object.keys(r.why).length ? ', no way on foot: ' + Object.entries(r.why).map(([k, v]) => k + ' ' + v).join(', ') : ''}${r.won ? '' : `\n          at ${r.at}: ${r.trouble}`}`); if (A.includes('-w') && r.map) for (const l of r.map) console.log(l); if (loud) { console.log('         ', Object.entries(r.secs).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '), 's;', JSON.stringify(r.tally)); for (const l of r.log.slice(-40)) console.log('            ' + l); }
+  }
+  const bz = {}; let mz = { bottom: 0, middle: 0, top: 0 }; for (const r of out) if (r.mins) { for (const k in mz) mz[k] += r.mins[k]; for (const q of r.hurts) ((bz[q.zone] ||= {})[q.why] = (bz[q.zone][q.why] || 0) + q.v); } console.log('\nhearts lost per minute: ' + Object.keys(mz).map(z => `${z} ${(Object.values(bz[z] || {}).reduce((a, b) => a + b, 0) / mz[z]).toFixed(2)} (${mz[z].toFixed(0)} min: ${Object.entries(bz[z] || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / mz[z]).toFixed(2)).join(', ')})`).join('\n                        '));
+  const t = wins.map(r => r.time).sort((a, b) => a - b), sum = k => out.reduce((s, r) => s + (r[k] || 0), 0); console.log(`\n${wins.length} of ${out.length} finished at the first try, ${wins.length + out.filter(r => r.later).length} within ${num('again', 0) + 1}${t.length ? `, median ${t[t.length >> 1].toFixed(0)} s (${t[0].toFixed(0)} to ${t[t.length - 1].toFixed(0)})` : ''}; ${sum('deaths')} deaths, ${sum('lost')} hearts lost: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}; by third: bottom ${zone.bottom}, middle ${zone.middle}, top ${zone.top}`);
+}

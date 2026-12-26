@@ -1,0 +1,19 @@
+// The world in real generated levels: the scripted fighter against the monkey, then the playground. node dev/world-real.mjs [seeds, e.g. 7,11,21] [fights each]
+import { readFileSync } from 'node:fs';
+import { parse } from '../../../../claycraft/js/io/project.js';
+import { itemPolygons, itemCanvasBounds, pointInPolys } from '../../../../claycraft/js/geom/path.js';
+import { toLocal } from '../../../../claycraft/js/core/doc.js';
+const { fight } = await import('./world-boss-test.mjs'), { createWorld } = await import(process.env.WORLD || '../world.js'), { readKit, pieceOf, generate, playground } = await import('../level.js');
+const { doc } = parse(readFileSync(new URL('../kit.claycraft', import.meta.url), 'utf8')), K = readKit(doc), items = K.of('pieces').flatMap(r => r.layer.items).filter(i => i.visible && i.type !== 'paint').map(i => ({ i, b: itemCanvasBounds(i), g: itemPolygons(i, .25) }));
+const kit = { ...K, name: doc.name, panels: [], far: [], front: [], pieces: K.boxes.filter(b => b.kind !== 'wall' && b.kind !== 'far').map(b => { const own = items.filter(q => q.b.x1 > b.x0 && q.b.x0 < b.x1 && q.b.y1 > b.y0 && q.b.y0 < b.y1); return pieceOf(b, (x, y) => own.some(q => pointInPolys(q.g, ...toLocal(q.i, b.x0 + x, b.y0 + y))) ? 1 : 0); }) };
+const N = +process.argv[3] || 4;
+for (const seed of (process.argv[2] || '7,11,21').split(',').map(Number)) {
+  const l = generate(kit, { seed, look: false }), A = l.arena, R = [], P = [];
+  for (let k = 0; k < N; k++) { const w = createWorld({ ...l, sprites: null, exit: { ...l.exit } }), D = w.debug; w.debug.toBoss(); const to = D.toBoss; D.toBoss = () => { to(); D.teleport(A.door.x0 > 640 ? A.door.x0 - 60 : A.door.x1 + 60, A.floor); w.hero.x += k; }; const r = fight(seed, 'plain', {}, 12, w); R.push(r); }
+  { const w = createWorld({ ...l, sprites: null }); for (const p of [0, .4, 1]) { w.tune.powerups = p; w.restart(); P.push(w.debug.picks.filter(q => q.kind === 'powerup' && !q.gone).length); } }
+  const u = {}; for (const r of R) for (const k in r.states) u[k] = (u[k] || 0) + r.states[k]; console.log(`seed ${seed}: won ${R.filter(r => r.win).length} of ${N}, ${R.map(r => r.time.toFixed(0) + (r.win ? '' : ' lost at ' + r.hp.toFixed(0))).join(', ')} s, hearts ${R.map(r => r.lost).join(' ')}, no food ${(100 * R.reduce((s, r) => s + r.dry, 0) / N).toFixed(1)} % of the time; power-ups at 0, 0.4, 1: ${P.join(' ')}\n   ${JSON.stringify(u)}`);
+}
+const p = playground(kit, { seed: 7, look: false }), w = createWorld({ ...p, sprites: null }); let most = 0, empty = 0, dead = 0, bad = 0, ms = 0, worst = 0; const kinds = {}, ids = w.library.slice(), N1 = 60 * 300;
+for (let i = 0; i < N1; i++) { const s = i / 60; if (i % 600 === 0) { const q = ids.slice().sort((a, b) => Math.sin(a.charCodeAt(1) * i) - Math.sin(b.charCodeAt(1) * i)); w.debug.load(0, ...q.slice(0, 3)); q.slice(3, 6).forEach((id, k) => w.equip(1, k, id)); } const t = performance.now(); w.step(1 / 60, { x: Math.sin(s * .7) > 0 ? 1 : -1, jump: i % 70 < 25, eat: false, fire1: i % 200 < 120, fire2: i % 300 > 200, aim: { x: 640 + 500 * Math.sin(s), y: w.hero.y - 60 + 200 * Math.cos(s * 1.3) } }); const d = performance.now() - t; ms += d; worst = Math.max(worst, d); const live = w.debug.foes.filter(e => e.dead < 0); most = Math.max(most, live.length); for (const e of live) kinds[e.kind] = 1; if (!w.hero.gut[0]) empty++; if (w.state !== 'play') dead++; if (!Number.isFinite(w.hero.x + w.hero.y)) bad++; w.events.length = 0; }
+let fill = 0; for (const o of w.debug.occ) fill += o; let was = 0; for (const c of p.cells) was += c ? 1 : 0;
+console.log(`playground, five minutes of everything: ${Object.keys(kinds).join(' ')}, ${most} at most, ${w.stats.kills} squashed, gut empty ${empty} steps, not playing ${dead}, NaN ${bad}; cells ${was} to ${fill}; ${(ms / N1).toFixed(2)} ms a step, worst ${worst.toFixed(1)}`);

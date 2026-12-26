@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>style frame</title>
+<style>html,body{margin:0;background:#111}canvas{display:block;width:100vw;height:auto}pre{color:#f88;padding:12px;white-space:pre-wrap}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// view.html?f=<id>            draws styles/<id>.js full width
+// view.html?f=<id>&zoom=3&x=400&y=200   magnifies, with (x, y) of the 1600x900 picture at the top-left corner
+const q = new URLSearchParams(location.search), id = q.get('f') || 'cutout';
+const s = document.createElement('script');
+s.src = id + '.js?' + Date.now();
+s.onerror = () => { document.title = 'ERROR'; document.body.insertAdjacentHTML('beforeend', '<pre>could not load ' + id + '.js</pre>'); };
+s.onload = () => {
+  const c = document.getElementById('c'), t0 = performance.now();
+  const fail = (e) => { document.title = 'ERROR'; document.body.insertAdjacentHTML('beforeend', '<pre>' + (e.stack || e) + '</pre>'); console.error(e); };
+  // draw may return a promise that resolves when the picture has finished refining; the title says "working" until then
+  try {
+    const r = window.Frames[id].draw(c);
+    if (r && r.then) { document.title = id + ' working'; r.then(() => { document.title = id + ' ok ' + Math.round(performance.now() - t0) + ' ms'; }, fail); }
+    else document.title = id + ' ok ' + Math.round(performance.now() - t0) + ' ms';
+  } catch (e) { fail(e); }
+  const z = +q.get('zoom') || 1;
+  c.style.width = (z * 100) + 'vw';
+  c.style.marginLeft = (-(+q.get('x') || 0) / 1600 * z * 100) + 'vw';
+  c.style.marginTop = (-(+q.get('y') || 0) / 1600 * z * 100) + 'vw';
+};
+document.body.appendChild(s);
+</script></body></html>

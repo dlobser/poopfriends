@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>Flushed: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #241a22; color: #f6e9dc; margin: 24px auto; max-width: 980px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #5b3a4a; color: inherit; border: 0; border-radius: 8px; padding: 7px 12px; margin: 0 6px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #8a4f63 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin-right: 22px } input[type=range] { width: 190px } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; white-space: pre-wrap } canvas { background: #17101a; border-radius: 8px; vertical-align: top }
+</style>
+<h1>Flushed: sound test</h1>
+<p>Press any button once to switch the sound on (browsers insist).</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="sfx" type="range" min="0" max="1" step=".01"></label><label><input id="mute" type="checkbox"> mute</label></div>
+<h2>Music</h2><div id="tracks"></div><div id="themes"></div>
+<h2>Effects</h2><div><label>left <input id="pan" type="range" min="0" max="1280" step="1" value="640"> right</label><label>how hard <input id="v" type="range" min=".1" max="1" step=".01" value="1"></label><label>px out of view <input id="far" type="range" min="0" max="480" step="1" value="0"></label></div><div id="sounds" style="margin-top:10px"></div>
+<h2>The room</h2><div id="rooms"></div><div style="display:flex;gap:14px;margin-top:8px"><canvas id="map" width="320" height="180"></canvas><pre id="read" style="margin:0;flex:1"></pre></div>
+<h2>Measure</h2><button id="measure">Measure every effect (silently)</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio, readRoom, LEVEL } from '../audio.js';
+const $ = id => document.getElementById(id), audio = createAudio(), W = 320, H = 180, C = 4;
+const materials = [null, { name: 'poo' }, { name: 'soft clay', tough: 1, shine: .1 }, { name: 'glazed tile', tough: 10, fixed: true, shine: .9 }, { name: 'platform', tough: 6, fixed: true, shine: .3 }];
+// ---- rooms to stand in (a grid like the game's)
+function make(kind) {
+  const mat = new Uint8Array(W * H), box = (x0, y0, x1, y1, m) => { for (let y = Math.max(0, y0 / C | 0); y < Math.min(H, y1 / C); y++) for (let x = Math.max(0, x0 / C | 0); x < Math.min(W, x1 / C); x++) mat[y * W + x] = m; };
+  const room = (x0, y0, x1, y1, m) => { mat.fill(m); box(x0, y0, x1, y1, 0); }, pools = [], water = { n: 0, x0: new Float32Array(4), y0: new Float32Array(4), x1: new Float32Array(4), y1: new Float32Array(4), dir: new Int8Array(4) }; let y = 660;
+  if (kind === 'cavern, tiled') room(20, 20, 1260, 660, 3); if (kind === 'cavern, clay') room(20, 20, 1260, 660, 2);
+  if (kind === 'tunnel, tiled') room(300, 596, 980, 660, 3); if (kind === 'tunnel, poop') room(300, 596, 980, 660, 1); if (kind === 'middling, platforms') room(380, 420, 900, 660, 4);
+  if (kind === 'under water') { room(20, 20, 1260, 660, 3); pools.push({ kind: 'water', x0: 20, y0: 500, x1: 1260, y1: 660 }); }
+  if (kind === 'waterfall left, bleach right') { room(20, 20, 1260, 660, 4); water.n = 1; water.x0[0] = 200; water.x1[0] = 250; water.y0[0] = 20; water.y1[0] = 660; pools.push({ kind: 'bleach', x0: 900, y0: 640, x1: 1200, y1: 700 }); }
+  return { hero: { x: 640, y }, cam: { y: 0 }, grid: { w: W, h: H, cell: C, mat }, level: { materials }, pools, water };
+}
+const ROOMS = ['cavern, tiled', 'cavern, clay', 'middling, platforms', 'tunnel, tiled', 'tunnel, poop', 'under water', 'waterfall left, bleach right']; let world = make(ROOMS[2]), where = ROOMS[2];
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.resume(); fn(b); }; $(host).append(b); return b; };
+function map() { const c = $('map').getContext('2d'), im = c.createImageData(W, H), P = [[23, 16, 26], [94, 54, 30], [170, 100, 90], [120, 190, 200], [190, 140, 70]]; for (let i = 0; i < W * H; i++) { const p = P[world.grid.mat[i]]; im.data.set([...p, 255], i * 4); } c.putImageData(im, 0, 0); c.fillStyle = '#3bd'; for (const q of world.pools) c.fillRect(q.x0 / 4, q.y0 / 4, (q.x1 - q.x0) / 4, (q.y1 - q.y0) / 4); c.fillStyle = '#ff4fa3'; c.fillRect(world.hero.x / 4 - 3, world.hero.y / 4 - 13, 7, 13); }
+for (const r of ROOMS) btn('rooms', r, () => { world = make(r); where = r; map(); setTimeout(() => audio.event({ type: 'pop', x: 640, y: 600 }, world.cam), 700); }); map();
+for (const t of ['climb', 'boss', 'victory', 'none']) btn('tracks', t, () => audio.music(t)); btn('tracks', 'the monkey falls (fanfare, then victory)', () => { audio.event({ type: 'bossdown', x: 640, y: 300, v: 1 }, world.cam); audio.music('victory'); });
+for (const k in audio.themes) { const l = document.createElement('label'), s = document.createElement('select'); l.append(k + ' theme ', s); for (const n of audio.themes[k]) s.append(new Option(n, n)); s.value = audio.getTheme(k); s.onchange = () => { audio.resume(); audio.setTheme(k, s.value); audio.music(k); }; $('themes').append(l); }
+const act = (state, secs) => btn('sounds', `(${state}, ${secs} s)`, () => { const t0 = performance.now(); world.boss = { awake: true, hp: 1, state, x: 200, y: 500 }; const go = setInterval(() => { const k = (performance.now() - t0) / 1000 / secs; if (k >= 1) { clearInterval(go); world.boss = null; } else if (state !== 'eat') world.boss.x = 150 + 980 * k; }, 16); }); act('walk', 3); act('eat', 3.5); act('roll', 2);
+for (const n of audio.names) btn('sounds', n, () => audio.event({ type: n, x: +$('pan').value, y: -$('far').value, v: n === 'boom' ? 64 * $('v').value : n === 'bosshit' ? 8 * $('v').value : +$('v').value }, world.cam)); btn('sounds', 'jump off a gum pad', () => audio.event({ type: 'jump', x: +$('pan').value, y: 300, v: 1.6 }, world.cam));
+for (const b of ['music', 'sfx']) { $(b).value = audio.getVolume(b); $(b).oninput = e => { audio.resume(); audio.setVolume(b, +e.target.value); }; } $('mute').onchange = e => audio.setMuted(e.target.checked);
+let tap = null, peak = 0; const buf = new Float32Array(4096);
+setInterval(() => {
+  audio.tick(.05, world); if (audio.context && !tap) { tap = audio.context.createAnalyser(); tap.fftSize = 4096; audio.output.connect(tap); } let p = 0; if (tap) { tap.getFloatTimeDomainData(buf); for (const x of buf) p = Math.max(p, Math.abs(x)); } peak = Math.max(p, peak * .96);
+  const r = audio.room, s = audio.stats; $('read').textContent = `${where}\nopenness    ${r.open.toFixed(2)}\nhardness    ${r.hard.toFixed(2)}\nunder water ${r.under ? 'yes' : 'no'}\n\nsound ${audio.context ? audio.context.state : 'off'}, level before the limiter ${peak.toFixed(2)}\nmusic ${JSON.stringify(audio.tracks)}\ntick ${(s.tickMs / Math.max(1, s.ticks)).toFixed(4)} ms (most ${s.tickMax.toFixed(2)}), an effect ${(s.eventMs / Math.max(1, s.events)).toFixed(3)} ms`;
+}, 50);
+
+// ---- measuring, without a sound: one effect at a time through the whole desk
+export async function render(events, { room = 'middling, platforms', secs = 3.5, sfx = 1, settle = .8 } = {}) {
+  const ctx = new OfflineAudioContext(2, Math.ceil((secs + settle) * 48000), 48000), a = createAudio({ context: ctx, quiet: true }), w = make(room); a.setVolume('sfx', sfx); a.resume(); for (let i = 0; i < 30; i++) a.tick(.25, i % 2 ? w : { ...w, boss: null }); 
+  ctx.suspend(settle).then(() => { for (const e of [].concat(events)) a.event({ y: 300, x: 640, v: 1, ...e }, w.cam); ctx.resume(); }); const b = await ctx.startRendering(); return { L: b.getChannelData(0).subarray(settle * 48000), R: b.getChannelData(1).subarray(settle * 48000), sr: 48000, room: { ...a.room } };
+}
+export const peakOf = x => { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); return p; }, rmsOf = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
+/** loudest 100 ms, after taking away everything under 250 Hz (about what a laptop speaker does) */
+export function small(x, sr = 48000) { const k = Math.exp(-2 * Math.PI * 250 / sr); let y = 0, px = 0, y2 = 0, py = 0, best = 0, s = 0; const n = sr / 10 | 0, q = new Float32Array(x.length); for (let i = 0; i < x.length; i++) { y = k * (y + x[i] - px); px = x[i]; y2 = k * (y2 + y - py); py = y; q[i] = y2; s += y2 * y2; if (i >= n) s -= q[i - n] * q[i - n]; best = Math.max(best, s); } return { rms: Math.sqrt(best / n), peak: peakOf(q) }; }
+/** how long until what is left is 60 dB down, from the energy still to come (Schroeder) between -5 and -35 dB */
+export function tail(L, R, sr = 48000) { const e = new Float64Array(L.length + 1); for (let i = L.length - 1; i >= 0; i--) e[i] = e[i + 1] + L[i] * L[i] + R[i] * R[i]; const at = d => { const t = e[0] * Math.pow(10, d / 10); let i = 0; while (i < L.length && e[i] > t) i++; return i / sr; }; return { to20: at(-20), to40: at(-40), rt60: (at(-35) - at(-5)) * 2 }; }
+export const centroid = (x, sr = 48000) => { let a = 0, b = 0, p = 0; for (const v of x) { a += (v - p) * (v - p); b += v * v; p = v; } return Math.sqrt(a / b) * sr / 2 / Math.PI; };
+Object.assign(window, { LEVEL, audio, make, render, peakOf, rmsOf, small, tail, centroid, readRoom, ROOMS });
+$('measure').onclick = async () => { let t = 'effect        peak   loudest 0.1 s on a small speaker\n'; for (const n of audio.names) { const r = await render({ type: n, v: n === 'boom' ? 40 : n === 'bosshit' ? 4 : 1 }), s = small(r.L); t += n.padEnd(12) + peakOf(r.L).toFixed(2).padStart(6) + s.rms.toFixed(3).padStart(10) + '\n'; $('out').textContent = t; } };
+</script>

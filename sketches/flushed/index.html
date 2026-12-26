@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flushed platformer plan</title>
+<meta name="claude:search" content="A plan and a styleframe for Flushed, a platformer about climbing out of a sewer by eating the level and pooping it back out as building material. The page opens with an animated pixel-art picture of one room, lit by glowing fungus, with labels you can switch on. Below it are the core mechanic, controls, world structure, animals, build stages, open risks and the decisions still to make. Also called a game design document or pitch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* one dark world, matching the frame: deep sewer blue, fungus cyan for links and marks, exit amber for emphasis */
+    --ink: #0b0e1c;
+    --panel: #131830;
+    --line: #262e52;
+    --text: #dfe4f5;
+    --muted: #97a1c6;
+    --glow: #72e6f2;
+    --warm: #f5b961;
+    --display: "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Karla", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ink); }
+  body { margin: 0; background: var(--ink); color: var(--text); font: 400 17px/1.6 var(--body); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 20px 80px; display: flex; flex-direction: column; gap: 28px; }
+  .col { max-width: 70ch; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; flex-direction: column; gap: 6px; }
+  .eyebrow { color: var(--warm); font: 500 14px/1.3 var(--display); letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font: 700 clamp(44px, 8vw, 76px)/0.95 var(--display); margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+  .lede { color: var(--muted); font-size: 20px; max-width: 46ch; margin: 6px 0 0; }
+  h2 { font: 700 28px/1.15 var(--display); margin: 26px 0 0; color: var(--text); text-wrap: balance; }
+  h3 { font: 700 17px/1.3 var(--body); margin: 8px 0 0; color: var(--warm); }
+  p { margin: 0; }
+  ul, ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  strong { color: #fff; font-weight: 700; }
+  em { color: var(--glow); font-style: normal; }
+
+  figure { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+  .stage { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .pin { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--ink); color: var(--warm);
+         border: 2px solid var(--warm); font: 700 13px/20px var(--body); text-align: center; font-variant-numeric: tabular-nums; }
+  .stage:not(.labelled) .pin { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  button { font: 500 15px/1 var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; cursor: pointer; }
+  button:hover { border-color: var(--glow); }
+  button:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+  button[aria-pressed="true"] { border-color: var(--warm); color: var(--warm); }
+  figcaption { color: var(--muted); font-size: 15px; flex: 1 1 320px; }
+  .key { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; counter-reset: k; font-size: 15.5px; }
+  .key li { counter-increment: k; display: grid; grid-template-columns: 26px 1fr; gap: 8px; color: var(--text); }
+  .key li::before { content: counter(k); color: var(--warm); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; max-width: 880px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; min-width: 520px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 700; color: var(--muted); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; background: var(--panel); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { color: #fff; font-weight: 500; white-space: nowrap; }
+  td.out { color: var(--glow); font-weight: 500; white-space: nowrap; }
+  .note { border-left: 3px solid var(--warm); padding: 4px 0 4px 14px; color: var(--muted); max-width: 70ch; }
+  .steps { list-style: none; padding: 0; counter-reset: s; gap: 14px; max-width: 70ch; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+  .steps li::before { content: counter(s); font: 700 26px/1 var(--display); color: var(--glow); }
+  .ask { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px 22px; max-width: 880px; display: flex; flex-direction: column; gap: 12px; }
+  .ask h2 { margin: 0; }
+  @media (max-width: 480px) { body { font-size: 16px; } .wrap { padding: 24px 16px 60px; } td:first-child, td.out { white-space: normal; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Plan and styleframe · nothing built yet</div>
+    <h1>Flushed</h1>
+    <p class="lede">Working title. You flushed yourself down the toilet. The only way home is up.</p>
+  </header>
+
+  <figure>
+    <div class="stage" id="stage">
+      <canvas id="frame" role="img" aria-label="Pixel-art styleframe of one sewer room. A small wombat sits on a tower of cube-shaped poo it has built to reach a ledge by a glowing exit pipe. Behind it is a tunnel bitten through a wall of moss, a pool with stepping stones, glowing fungus, and a large culvert with two eyes in it."></canvas>
+      <span class="pin" style="left:16%;top:50%">1</span>
+      <span class="pin" style="left:79.5%;top:66%">2</span>
+      <span class="pin" style="left:42%;top:74%">3</span>
+      <span class="pin" style="left:63.5%;top:68%">4</span>
+      <span class="pin" style="left:21.7%;top:44%">5</span>
+      <span class="pin" style="left:19%;top:77%">6</span>
+      <span class="pin" style="left:89.5%;top:69%">7</span>
+      <span class="pin" style="left:51%;top:62%">8</span>
+      <span class="pin" style="left:94.5%;top:38%">9</span>
+      <span class="pin" style="left:12.5%;top:8.5%">10</span>
+    </div>
+    <div class="bar">
+      <button type="button" id="labels" aria-pressed="false">Show labels</button>
+      <button type="button" id="motion" aria-pressed="false">Pause motion</button>
+      <figcaption>A drawing made in code, at the grain and with the lighting I would build. It is not the game running, and nothing in it is simulated.</figcaption>
+    </div>
+    <ol class="key">
+      <li>The way in was blocked by moss. He ate a tunnel through it, with one side trip he gave up on.</li>
+      <li>What he ate came out as cubes. He is riding a tower of them up to the ledge.</li>
+      <li>Two piles dropped into the pool as stepping stones. One has a seedling on it.</li>
+      <li>A seed dropping that sprouted into a vine you can climb.</li>
+      <li>Glow paste smeared on the tunnel roof as a lamp.</li>
+      <li>A sealed pocket holding a lost ring. The pale seam above it is the way in, once his teeth can manage grout.</li>
+      <li>A dung beetle making off with a ball of his work.</li>
+      <li>Something in the culvert is watching.</li>
+      <li>The way up.</li>
+      <li>The gut: what is inside him, in the order it will come out.</li>
+    </ol>
+  </figure>
+
+  <section class="col">
+    <h2>The idea</h2>
+    <p>A platformer where your gut is the tool. <strong>You eat parts of the room and poop them back out somewhere more useful.</strong> Bite a tunnel through a wall of moss, and the moss comes out as blocks you can stack into stairs. Each room is one screen with one thing to work out. The rooms stack upward from the bottom of the sewer to the inside of a toilet bowl.</p>
+    <ul>
+      <li>The destructible world becomes the point of the game. You can't get anywhere without eating some of it.</li>
+      <li>Matter is conserved. A room holds a fixed amount of stuff, so a staircase costs you a wall. The puzzles come from that.</li>
+      <li>It keeps what worked in Poofighter: food decides what comes out, and each kind of poo does a different job.</li>
+    </ul>
+  </section>
+
+  <section class="col" style="max-width:none">
+    <h2>Eat it, then put it somewhere better</h2>
+    <ol class="col" style="gap:6px">
+      <li><strong>Soft things are food.</strong> Hold Eat and steer to chew through them.</li>
+      <li><strong>What goes in decides what comes out.</strong> The table below is the whole menu.</li>
+      <li><strong>First in, first out.</strong> The gut is a queue you can see on screen, so you eat things in the order you will need them.</li>
+      <li><strong>Rooms reset when you leave.</strong> You can't eat yourself into a corner for good.</li>
+    </ol>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>You eat</th><th>It comes out as</th><th>What it is for</th></tr></thead>
+        <tbody>
+          <tr><td>Moss, roots, leaves</td><td class="out">Cubes</td><td>Stack into stairs, towers, bridges and plugs. Heavy enough to hold a switch down.</td></tr>
+          <tr><td>Glow fungus</td><td class="out">Glow paste</td><td>Sticks where it lands and shines. Lights dark rooms, keeps roaches away, draws moths.</td></tr>
+          <tr><td>Fat and grease</td><td class="out">Slick</td><td>A runny trail. You and anything heavy slide on it. Floats on water. Burns.</td></tr>
+          <tr><td>Beans, fizzy water</td><td class="out">Gas</td><td>Lifts you for a moment, blows light things about, fills bladders, catches fire.</td></tr>
+          <tr><td>Seeds and fruit</td><td class="out">Seed droppings</td><td>Sprout where they land: vines to climb, plants that other animals come to eat.</td></tr>
+          <tr><td>Grit, grout, bones</td><td class="out">Pellets</td><td>Small, hard and fast. Knock things down, trip switches, stun.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The first playable version needs only the first three rows.</p>
+
+    <h3>Four ways to poop, carried over from Poofighter</h3>
+    <div class="scroll">
+      <table>
+        <tbody>
+          <tr><td>Squat</td><td>On the ground. Builds under you and lifts you on the pile.</td></tr>
+          <tr><td>Drop</td><td>In the air. Falls straight down and kicks you upward, so it doubles as a second jump.</td></tr>
+          <tr><td>Lob</td><td>Hold, then release. It flies in a backward arc, so you turn your back on the target.</td></tr>
+          <tr><td>Slam</td><td>Down and Poop in the air. A bum-first dive that breaks crumbly floor and flattens small animals.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Controls</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Action</th><th>Gamepad</th><th>Keyboard</th></tr></thead>
+        <tbody>
+          <tr><td>Move and aim</td><td>Left stick or D-pad</td><td>W A S D or arrows</td></tr>
+          <tr><td>Jump</td><td>A</td><td>Space</td></tr>
+          <tr><td>Eat</td><td>X</td><td>J</td></tr>
+          <tr><td>Poop</td><td>B</td><td>K</td></tr>
+          <tr><td>Sniff</td><td>Y</td><td>L</td></tr>
+          <tr><td>Map and pause</td><td>Start</td><td>Esc</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><strong>Sniff</strong> is my answer to your Poofighter note about not always knowing what you can do and when. Hold it and the room shows what you can eat, what each thing would come out as, and faint trails toward anything hidden.</p>
+  </section>
+
+  <section class="col" style="max-width:none">
+    <h2>The world</h2>
+    <ul class="col" style="gap:6px">
+      <li><strong>One screen per room.</strong> Exits are on the edges. A map fills in as you go.</li>
+      <li><strong>Rooms forget, the world remembers.</strong> Leaving a room puts its matter back. Opened doors, found treasures and shortcuts stay.</li>
+      <li><strong>Teeth are the keys.</strong> Baby teeth eat moss, fungus and fat. Molars eat grout and roots. A gold tooth eats rust. Porcelain and steel are never edible: they are the bones of each room, and they stop you chewing around a puzzle.</li>
+      <li><strong>Lost things are the secrets.</strong> Rings, dentures, a phone that is still ringing. Each is sealed somewhere you have to eat your way into.</li>
+    </ul>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Bottom to top</th><th>What it is like</th><th>What it teaches</th></tr></thead>
+        <tbody>
+          <tr><td>The Sump</td><td>Where you land. Dark, still water, glowing fungus.</td><td>Eating, cubes, light</td></tr>
+          <tr><td>The Fatberg</td><td>White waxy caves of old grease.</td><td>Sliding and fire</td></tr>
+          <tr><td>The Root Garden</td><td>Tree roots have broken in. The most alive part.</td><td>Seeds, vines, feeding animals</td></tr>
+          <tr><td>Lost Property</td><td>Where flushed things end up. Goldfish grown huge, toy soldiers, one alligator.</td><td>Gas, machines, being hunted</td></tr>
+          <tr><td>The House</td><td>Clean pipes, hot water, the U-bend, the bowl, daylight.</td><td>Everything at once</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="col" style="max-width:none">
+    <h2>Who lives down there</h2>
+    <p class="col">Every animal answers to the same three things: <em>stomp it</em>, <em>poop on it</em>, or <em>feed it</em>. Three hearts. Being pooped on costs no heart, but it leaves you slow and trailed by flies until you wash.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Animal</th><th>What it does</th><th>What you do with it</th></tr></thead>
+        <tbody>
+          <tr><td>Flies</td><td>Gather on anything fresh.</td><td>Bait. Frogs and bats go where the flies are.</td></tr>
+          <tr><td>Dung beetles</td><td>Roll loose cubes into a ball and take it home.</td><td>Free haulage for weights and switches.</td></tr>
+          <tr><td>Roaches</td><td>Eat what you build. Hate light.</td><td>Glow paste keeps a bridge standing.</td></tr>
+          <tr><td>Snails</td><td>Slow and armoured. Leave sticky trails.</td><td>Stomp one into its shell and it is a block.</td></tr>
+          <tr><td>Frogs</td><td>Tongue anything that flies, including you in the air.</td><td>Lure with flies. A frog's back is a spring.</td></tr>
+          <tr><td>Bats</td><td>Hang over the path and poop on you.</td><td>Their guano makes seed droppings sprout at once.</td></tr>
+          <tr><td>Rats</td><td>Steal food before you reach it. Throw pellets.</td><td>Bury them.</td></tr>
+          <tr><td>Flushed goldfish</td><td>Big and calm.</td><td>Feed one and it carries you across water.</td></tr>
+          <tr><td>The alligator</td><td>There is one. Seen more often than met.</td><td>Not something you fight.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>How I would build it</h2>
+    <ul>
+      <li><strong>A new simulator for the world.</strong> Each room is a grid of 480 by 270 small cells, and every cell is a material with simple rules: moss holds its shape, water flows, cubes stack, gas rises, fire spreads. Noita works this way. Poofighter's particle simulator stops at 5,000 bits, which is far too few for a room you can eat all of. So the poo rules and moves carry over, and the simulator under them is new.</li>
+      <li><strong>Kept from Poofighter and Poopainter.</strong> The fluid simulation for farts and fumes, the sound engine and the music that changes as you play, keyboard and gamepad input, the menus, and the way of working: I write the plan and the shared rules, Opus agents write the parts, I assemble and test.</li>
+      <li><strong>Rooms are pictures.</strong> A room is a small image where each colour is a material, plus a short list of animals. You can paint rooms in any image editor, and I would add a room painter to the game.</li>
+      <li><strong>Light.</strong> Rooms are dark. Everything that glows lights what is near it, as in the frame.</li>
+      <li><strong>Characters.</strong> Placeholders again, until yours are ready.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>Three stages</h2>
+    <ol class="steps">
+      <li><div><strong>One room you can play.</strong> The room in the frame, working: eating, three kinds of poo, squat, drop and lob, water, two animals, light and sound. Its job is to find out whether eating and building feels good in the hand. We stop here and decide.</div></li>
+      <li><div><strong>The Sump.</strong> Ten to twelve rooms, the map, saving, the first tooth, six animals, the room painter, and music for the region.</div></li>
+      <li><div><strong>The climb.</strong> The other four regions, about forty to fifty rooms in all, and the ending.</div></li>
+    </ol>
+  </section>
+
+  <section class="col">
+    <h2>What I am unsure about</h2>
+    <ul>
+      <li><strong>Whether it is fun.</strong> I test by stepping the game one frame at a time. That tells me it works, not how it feels. Stage one exists to put it in your hands early.</li>
+      <li><strong>Room design.</strong> Building the engine is the part I am good at. Forty good puzzle rooms is harder, and I expect you to throw out many of my first drafts.</li>
+      <li><strong>Speed.</strong> A full grid of cells plus lighting on an ordinary laptop is unmeasured. The frame above proves nothing about it.</li>
+      <li><strong>Eating everything.</strong> A player who can eat anything can eat around a puzzle. Teeth, inedible room bones and the fixed amount of matter are my answer, and that answer needs testing.</li>
+    </ul>
+  </section>
+
+  <section class="ask">
+    <h2>What I need from you</h2>
+    <ol>
+      <li><strong>The heart of it.</strong> Is eating to dig and pooping to build the right mechanic?</li>
+      <li><strong>The look.</strong> Chunky cells and coloured light as in the frame, or something smoother?</li>
+      <li><strong>The hero.</strong> I drew a wombat because real wombats burrow and make cube-shaped poo. Any animal works.</li>
+      <li><strong>Your characters.</strong> At this grain the hero is about 19 by 14 cells, so rendered images would have to be redrawn as small sprites. If you would rather keep rendered characters, I can draw them at full resolution over a pixel world, which is a different look.</li>
+      <li><strong>Where to start.</strong> Stage one on its own first?</li>
+      <li><strong>The name.</strong></li>
+    </ol>
+  </section>
+
+</div>
+
+<script src="frame.js"></script>
+<script>
+  (function () {
+    const stage = document.getElementById('stage');
+    const frame = Styleframe.mount(document.getElementById('frame'));
+    const labels = document.getElementById('labels'), motion = document.getElementById('motion');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let wanted = !still, visible = true;
+
+    function sync() {
+      if (wanted && visible) frame.play(); else frame.stop();
+      motion.textContent = wanted ? 'Pause motion' : 'Play motion';
+      motion.setAttribute('aria-pressed', String(!wanted));
+    }
+    motion.addEventListener('click', () => { wanted = !wanted; sync(); });
+    labels.addEventListener('click', () => {
+      const on = stage.classList.toggle('labelled');
+      labels.textContent = on ? 'Hide labels' : 'Show labels';
+      labels.setAttribute('aria-pressed', String(on));
+    });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; sync(); }).observe(stage);
+    }
+    document.addEventListener('visibilitychange', () => { visible = !document.hidden; sync(); });
+    sync();
+  })();
+</script>
+</body>
+</html>

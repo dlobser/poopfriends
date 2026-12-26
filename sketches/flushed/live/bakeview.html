@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>bake view loading</title>
+<style>body{margin:0;background:#3a3a3e;color:#eee;font:12px/1.4 Consolas,monospace}canvas{display:block;image-rendering:pixelated}#bar{padding:4px 6px}#bar button{margin:0 3px 3px 0}#log{white-space:pre-wrap;padding:6px}</style></head>
+<body><div id="bar"></div><canvas id="c"></canvas><div id="log">baking</div>
+<script type="module">
+// Runs bake.js and shows every output. show(name, zoom, x, y): magnify, with world (x, y) at the top-left corner.
+// ?mod=mockbake.js to look at the stand-in; ?cold makes the driver compile the shaders afresh.
+import { W, H, CELL, GW, GH } from './consts.js';
+const q = new URLSearchParams(location.search), cv = document.getElementById('c'), g = cv.getContext('2d'), logEl = document.getElementById('log');
+let url = './' + (q.get('mod') || 'bake.js') + '?t=' + Date.now();
+if (q.has('cold')) { let s = await (await fetch(url)).text(); const n = (Date.now() % 1e6) / 1e12; s = s.replace(/'\.\/consts\.js'/, "'" + new URL('./consts.js', location.href) + "'").replace(/precision highp int;/, 'precision highp int; const float COLD=' + n.toExponential(9) + ';').replace('return fract((p.x+p.y)*p.z); }', 'return fract((p.x+p.y)*p.z+COLD); }'); url = URL.createObjectURL(new Blob([s], { type: 'text/javascript' })); }
+const stalls = window.stalls = []; let t00 = performance.now(), longest = 0, lastT = performance.now(), run = true; (function beat() { const c = new MessageChannel(); c.port1.onmessage = () => { const n = performance.now(); if (n - lastT > 60) stalls.push([Math.round(lastT - t00), Math.round(n - lastT)]); longest = Math.max(longest, n - lastT); lastT = n; if (run) c.port2.postMessage(0); }; c.port2.postMessage(0); })();
+try {
+  const mod = await import(url), t0 = t00 = performance.now(), b = window.b = await mod.bake({ progress: (f, l) => { logEl.textContent = Math.round(f * 100) + '% ' + l; } }), ms = performance.now() - t0; run = false;
+  const { atlas, frames } = b.sprites, AW = atlas.albedo.width, AH = atlas.albedo.height;
+  const over = (d, s, dx = 0, dy = 0, flip = false, sx = 0, sy = 0, sw = s.width, sh = s.height, mode) => { for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const X = dx + (flip ? sw - 1 - x : x), Y = dy + y; if (X < 0 || Y < 0 || X >= d.width || Y >= d.height) continue; const i = ((sy + y) * s.width + sx + x) * 4, j = (Y * d.width + X) * 4, a = (mode ? mode.data[i + 3] : s.data[i + 3]) / 255; for (let c = 0; c < 4; c++) { let v = s.data[i + c]; if (mode && flip && c === 0) v = 255 - v; d.data[j + c] = d.data[j + c] * (1 - a) + v * a; } if (!mode && a > .02) d.data[j + 3] = 255; } return d; };
+  const plain = (w, h, c) => { const d = new ImageData(w, h); for (let i = 0; i < d.data.length; i += 4) d.data.set(c, i); return d; };
+  const put = (d, s, x, y, name, face) => { const f = frames[name], flip = face < 0; over(d, s === 'a' ? atlas.albedo : atlas.relief, Math.round(x) - (flip ? f.w - f.ax : f.ax), Math.round(y) - f.ay, flip, f.x, f.y, f.w, f.h, s === 'a' ? null : atlas.albedo); };
+  // crude lighting from relief alone: key (point or direction) plus ambient
+  const lamp = (alb, rel, L, back) => { const d = new ImageData(alb.width, alb.height); for (let y = 0; y < alb.height; y++) for (let x = 0; x < alb.width; x++) { const i = (y * alb.width + x) * 4, a = alb.data[i + 3] / 255, n = [0, 1, 2].map(c => rel.data[i + c] / 127.5 - 1); let l = L.p ? [L.p[0] - x, L.p[1] - y, L.p[2] - rel.data[i + 3] / 255 * 40] : L.d, r = Math.hypot(...l), nl = Math.max(0, (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]) / r), k = L.p ? 5 / (1 + (r / 260) ** 2) : 1.7; for (let c = 0; c < 3; c++) { const v = Math.pow(alb.data[i + c] / 255, 2.2) * (nl * k * (L.c ? L.c[c] : 1) + .22), o = Math.pow(1 - Math.exp(-v * 1.3), 1 / 2.2) * 255; d.data[i + c] = o * a + (back ? back.data[i + c] : 60) * (1 - a); } d.data[i + 3] = 255; } return d; };
+  const stage = (cast) => { const a = over(plain(W, H, [0, 0, 0, 0]), b.set.albedo), r = new ImageData(W, H); r.data.set(b.set.relief.data); for (let i = 0; i < a.data.length; i += 4) a.data[i + 3] = b.set.albedo.data[i + 3];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (b.clay[(y / CELL | 0) * GW + (x / CELL | 0)]) { a.data.set([92, 38, 102, 255], (y * W + x) * 4); r.data.set([128, 128, 255, 180], (y * W + x) * 4); }
+    for (const [n, x, y, f] of cast) { const al = []; for (let i = 0; i < W * H; i++) al.push(a.data[i * 4 + 3]); put(r, 'r', x, y, n, f || 1); put(a, 'a', x, y, n, f || 1); } return [a, r]; };
+  const cast = [...b.actors.map(a => [a.frame, a.x, a.y, a.face]), ['kengo.stand', b.spawn.x, b.spawn.y], ...[[950, 568, 0], [990, 568, 1], [950, 528, 2], [990, 528, 0], [970, 488, 1]].map(([x, y, n]) => ['cube.' + n, x, y]), ['kengo.squat', 970, 468], ['kengo.run0', 250, 230], ['kengo.eat', 345, 588, -1], ['kengo.stand', 662, 548], ['bulb', b.lights[0].x, b.lights[0].y]];
+  const views = {
+    far: () => b.far, fg: () => over(plain(W, H, [120, 120, 125, 255]), b.fg),
+    'wall.albedo': () => over(plain(W, H, [255, 0, 255, 255]), b.wall.albedo), 'wall.normal': () => over(plain(W, H, [0, 0, 0, 255]), rgb(b.wall.relief, b.wall.albedo)), 'wall.height': () => hgt(b.wall.relief),
+    'set.albedo': () => over(plain(W, H, [130, 130, 134, 255]), b.set.albedo), 'set.normal': () => over(plain(W, H, [0, 0, 0, 255]), rgb(b.set.relief, b.set.albedo)), 'set.height': () => hgt(b.set.relief),
+    masks: () => { const d = views['set.albedo'](); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y / CELL | 0) * GW + (x / CELL | 0), t = b.solid[i] ? [255, 60, 40] : b.clay[i] ? [70, 160, 255] : null; if (t) for (let c = 0; c < 3; c++) d.data[(y * W + x) * 4 + c] = d.data[(y * W + x) * 4 + c] * .5 + t[c] * .5; } return d; },
+    atlas: () => over(plain(AW, AH, [130, 130, 134, 255]), atlas.albedo), 'atlas.normal': () => over(plain(AW, AH, [0, 0, 0, 255]), rgb(atlas.relief, atlas.albedo)), 'atlas.height': () => hgt(atlas.relief), 'atlas.lit': () => lamp(atlas.albedo, atlas.relief, { d: [-.6, -.6, .55] }),
+    lit: () => { const back = over(over(plain(W, H, [0, 0, 0, 255]), b.far), lamp(b.wall.albedo, b.wall.relief, { p: [745, 170, 130], c: [1, .85, .66] }, b.far)), [a, r] = stage(cast); return over(lamp(a, r, { p: [745, 170, 90], c: [1, .85, .66] }, back), b.fg); }
+  };
+  const rgb = (r, a) => { const d = new ImageData(r.width, r.height); d.data.set(r.data); for (let i = 3; i < d.data.length; i += 4) d.data[i] = a.data[i]; return d; }, hgt = r => { const d = new ImageData(r.width, r.height); for (let i = 0; i < d.data.length; i += 4) d.data.set([r.data[i + 3], r.data[i + 3], r.data[i + 3], 255], i); return d; };
+  window.show = (name, z = 1, x = 0, y = 0) => { const im = views[name](), t = new OffscreenCanvas(im.width, im.height); t.getContext('2d').putImageData(im, 0, 0); cv.width = Math.min(im.width * z, 1280); cv.height = Math.min(im.height * z, 720); g.imageSmoothingEnabled = false; g.drawImage(t, -x * z, -y * z, im.width * z, im.height * z);
+    if (name.startsWith('atlas') && !q.has('clean')) { g.strokeStyle = '#0f0'; g.fillStyle = '#f00'; for (const n in frames) { const f = frames[n]; g.strokeRect((f.x - x) * z + .5, (f.y - y) * z + .5, f.w * z, f.h * z); g.fillRect((f.x + f.ax - x) * z - 1, (f.y + f.ay - y) * z - 1, 3, 3); } }
+    if (name === 'masks') for (const l of b.lights) { g.strokeStyle = '#ff0'; g.beginPath(); g.arc((l.x - x) * z, (l.y - y) * z, l.radius * z, 0, 7); g.stroke(); } return name; };
+  for (const n in views) { const e = document.createElement('button'); e.textContent = n; e.onclick = () => show(n); document.getElementById('bar').append(e); }
+  show(q.get('v') || 'lit'); logEl.textContent = 'baked in ' + Math.round(ms) + ' ms, longest stall ' + Math.round(longest) + ' ms\nlights ' + JSON.stringify(b.lights) + '\nframes ' + JSON.stringify(frames) + '\n' + (b.log || []).join('\n'); document.title = 'bake ok ' + Math.round(ms) + ' ms';
+} catch (e) { run = false; document.title = 'ERROR'; logEl.textContent = e.stack || e; console.error(e); }
+</script></body></html>

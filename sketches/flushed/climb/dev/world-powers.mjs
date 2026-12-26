@@ -1,0 +1,36 @@
+// What each power-up does in each slot, in numbers, and whether every combination is good for something. node dev/world-powers.mjs [all]
+globalThis.ImageData = class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } };
+const { loadLevel } = await import('../mocklevel.js'), { createWorld } = await import(process.env.WORLD || '../world.js'), C = await import('../consts.js');
+const base = await loadLevel(), { CELL, GW } = C, DT = 1 / 60, F = 1040, H = 1120, IDS = Object.keys(C.POWERUPS);
+const clay = { skin: [.6, .5, .3], flesh: [.8, .7, .5], flesh2: [.7, .6, .4] }; base.materials.length = 5; base.materials.push({ name: 'shaft', ...clay, tough: 10, fixed: true });
+function room(boxes, o = {}) {
+  const cells = new Uint8Array(GW * H / CELL), put = (x0, y0, x1, y1, v) => { for (let r = y0 / CELL | 0; r < y1 / CELL; r++) for (let c = x0 / CELL | 0; c < x1 / CELL; c++) cells[r * GW + c] = v; }; put(0, F, 1280, H, 5); put(0, 0, 40, H, 5); put(1240, 0, 1280, H, 5); for (const b of boxes) put(...b);
+  const w = createWorld({ ...base, H, seed: 3, cells, enemies: [], pools: [], lamps: [], pickups: [], streams: [], checkpoints: [], spawn: { x: 200, y: F }, exit: { x: 640, y: 20, r: 10 }, ...o }); Object.assign(w.tune, { drops: 0, goo: 0, armoured: 0, proof: 0, throwers: 0, enemySpeed: 0 }); w.restart(); w.debug.god = true; return w;
+}
+const load = (w, q, n) => { w.debug.load(0, ...q); w.debug.fill(n); };
+/** one slot fired level: where it lands (mean, spread), how fast it is then, how many chunks */
+function flight(q) { const w = room([]); load(w, q, 1); const seen = new Set, xs = []; let v = 0, n = 0; for (let i = 0; i < 240; i++) { w.step(DT, { fire1: i < 60, aim: { x: 900, y: F - 230 } }); const p = w.parts; for (let k = 0; k < p.n; k++) { const id = p.seed[k]; if (!seen.has(id) && p.y[k] > F - 14 && p.x[k] > 235) { seen.add(id); xs.push(p.x[k]); } } n = Math.max(n, p.n); w.events.length = 0; } const m = xs.reduce((a, b) => a + b, 0) / (xs.length || 1); let hang = 0; for (let i = 0; i < GW * (F - 28) / CELL; i++) if (w.debug.occ[i] && i % GW > 11 && i % GW < GW - 11) hang++; return { hang, reach: xs.length ? m - 200 : 0, spread: Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length || 1)), n }; }
+/** one slot at three soaps in a row, the target `off` px above the nearest: soaps killed, and seconds they spend slipped or glued */
+function fight(q, off, move, x0 = 420) {
+  const w = room([], { enemies: [0, 60, 120].map(x => ({ kind: 'soap', x: x + x0, y: F, rank: 0 })) }); if (move) w.tune.enemySpeed = 1; load(w, q, 1); let kills = 0, held = 0; const foes = w.debug.foes;
+  for (let i = 0; i < 200; i++) { w.step(DT, { fire1: i < 60, aim: { x: x0, y: F - 26 - off } }); for (const e of foes) { if (e.dead >= 0) { kills++; e.dead = -1; e.hp = 1; } else if (e.slip > 0 || e.glue > 0) held += DT; } w.events.length = 0; } for (const e of foes) kills += 1 - e.hp; return { kills, held };
+}
+/** one slot at a wall of soft clay: cells gone; and at the ground in front: cells of poop that stay, and how high */
+function dig(q) { const w = room([[300, F - 300, 1000, F, 2]]); load(w, q, 1); const c = () => { let n = 0; for (let i = 0; i < w.grid.amt.length; i++) if (w.grid.mat[i] === 2) n += w.grid.amt[i]; return n / 255; }, a = c(); for (let i = 0; i < 260; i++) { w.step(DT, { fire1: i < 60, aim: { x: 700, y: F - 120 } }); w.events.length = 0; } return a - c(); }
+function heap(q) { const w = room([]); load(w, q, 3); for (let i = 0; i < 420; i++) { w.step(DT, { fire1: i < 180, aim: { x: 330, y: F - 4 } }); w.events.length = 0; } let top = 0, n = 0, hang = 0, lo = 1e9, hi = 0; for (let r = 0; r < F / CELL; r++) for (let c = 11; c < GW - 11; c++) { const i = r * GW + c; if (w.debug.occ[i]) { n++; top = top || F - r * CELL; if (!w.debug.occ[i + GW]) hang++; lo = Math.min(lo, c); hi = Math.max(hi, c); } } return { top, n, wide: n ? (hi - lo + 1) * CELL : 0, pads: w.debug.loose.some(v => v === 4) }; }
+/** spraying down under him: how high two slots take him, and how high the jet carries him in the air */
+function lift(q) { const w = room([]); load(w, q, 2); let up = 0; for (let i = 0; i < 260; i++) { w.step(DT, { fire1: i < 130, aim: { x: 200, y: F + 400 } }); w.events.length = 0; up = Math.max(up, F - w.debug.feet); } return { up, stays: F - w.debug.feet }; }
+const all = q => { const f = flight(q), a = fight(q, 0), b = fight(q, 60), m = fight(q, 30, true), k = fight(q, 0, false, 285), h = heap(q), l = lift(q); return { reach: f.reach, spread: f.spread, n: f.n, hang: f.hang, close: k.kills, kills: a.kills, near: b.kills, moving: m.kills, held: Math.max(a.held, k.held), dig: dig(q), heap: h.top, wide: h.wide, cells: h.n, up: l.up, stays: l.stays, pads: h.pads }; };
+const f0 = v => String(Math.round(v)).padStart(5), f1 = v => v.toFixed(1).padStart(5), row = (name, r) => console.log(name.padEnd(34) + f0(r.reach) + f0(r.spread) + f0(r.n) + f1(r.close) + f1(r.kills) + f1(r.near) + f1(r.moving) + f1(r.held) + f0(r.dig) + f0(r.heap) + f0(r.wide) + f0(r.cells) + f0(r.up) + f0(r.stays) + f0(r.hang) + (r.pads ? '  pad' : ''));
+console.log('one slot of gut each'.padEnd(34) + 'reach  +-    n close kills near  mov held   dig heap wide cells  up stays hang'); const P = all([null, null, null]); row('plain', P); let bad = 0; const T = {};
+for (const id of IDS) for (let s = 0; s < 3; s++) { const q = [null, null, null]; q[s] = id; row(id + ' ' + s, T[id + s] = all(q)); }
+const KEYS = ['hang', 'reach', 'spread', 'n', 'close', 'kills', 'near', 'moving', 'held', 'dig', 'heap', 'wide', 'cells', 'up', 'stays'], SIZE = { hang: 60, close: 2.5, reach: 60, spread: 25, n: 25, kills: 2.5, near: 2.5, moving: 2.5, held: 4, dig: 60, heap: 16, wide: 60, cells: 150, up: 25, stays: 20 };
+const far = (a, b) => Math.sqrt(KEYS.reduce((s, k) => s + Math.min(3, Math.abs(a[k] - b[k]) / SIZE[k]) ** 2, 0)) + (a.pads !== b.pads ? 1 : 0), names = Object.keys(T); let dull = [], twins = [];
+for (const a of names) { if (far(T[a], P) < 1) dull.push(`${a} (${far(T[a], P).toFixed(1)})`); for (const b of names) if (a < b && far(T[a], T[b]) < .8) twins.push(a + ' = ' + b); }
+if (dull.length || twins.length) bad++; console.log(`\nhardly different from plain: ${dull.join(', ') || 'none'}\nhardly different from each other: ${twins.join(', ') || 'none'}`);
+if (process.argv[2] === 'all') {                  // good for something = at least as good as plain at one of: hurting, hurting on a near miss, holding, digging, building, lifting
+  const use = r => Math.max(r.close / P.close, r.kills / 6, r.near / Math.max(1, P.near), r.moving / P.moving, r.held / 6, r.hang / 100, r.dig / 60, r.stays / P.stays, r.cells / P.cells, r.up / 160); let least = [], n = 0;
+  for (const a of IDS) for (const b of IDS) for (const c of IDS) if (a !== b && b !== c && a !== c) { const r = all([a, b, c]); least.push([use(r), a + ' > ' + b + ' > ' + c, r]); n++; } least.sort((p, q) => p[0] - q[0]);
+  console.log(`\n${n} full loadouts; the least useful:`); for (const [u, name, r] of least.slice(0, 12)) row(u.toFixed(2) + ' ' + name, r); if (least[0][0] < .5) bad++;
+}
+console.log(bad ? '\nlook at these' : '\nall useful'); process.exit(bad ? 1 : 0);

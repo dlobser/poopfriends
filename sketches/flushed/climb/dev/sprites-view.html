@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>sprites loading</title>
+<style>body{margin:0;background:#4a4442;color:#eee;font:12px/1.4 Consolas,monospace}canvas{display:block}#log{white-space:pre-wrap;padding:6px}</style></head>
+<body><canvas id="c"></canvas><div id="log">baking</div>
+<script type="module">
+/* Every frame of sprites.js, lit roughly from its relief, on its anchor (green cross); yellow ring and tail = the butt (bx, by, ba) of the pooping frames. Icons at the bottom.
+   Sizes are world px: a frame with s = 2 is drawn twice as large. Pink ring = the monkey's throwing hand (hx, hy).
+   ?z=2 magnify   ?only=soap,bubble   ?view=lit|albedo|normal|height|alpha   ?bg=light|dark|clay   ?lx=-.6&ly=-.6 light direction   ?flip   ?rot=20 degrees
+   ?boss the monkey at world size with the hero beside him and a ball in his hand; ?spin what he throws, the ball he rolls into, the feasts, turning; ?curl every Kengo with his curl pointing about; ?fresh bake even if kept; ?src=file another copy of sprites.js in this folder
+   ?plain no crosses   ?mock the stand-in sprites   ?gear helmets and shields on the enemies, the firing poses turned by 22.5 degrees   ?cmp compare Kengo with the engine test's (slow: bakes that whole room) */
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d'), log = [];
+let gap = 0, was = performance.now(), run = true; (function beat() { const c = new MessageChannel(); c.port1.onmessage = () => { const n = performance.now(); gap = Math.max(gap, n - was); was = n; if (run) c.port2.postMessage(0); }; c.port2.postMessage(0); })();
+try {
+  const mod = await import((q.has('mock') ? '../mocklevel.js' : q.has('src') ? './' + q.get('src') : '../sprites.js') + '?t=' + Date.now()), t0 = was = performance.now(); gap = 0;
+  const b = window.b = await mod.bakeSprites({ cache: q.has('fresh') || q.has('src') && !q.has('keep') ? false : undefined, log, progress: (f, l) => { $('log').textContent = Math.round(f * 100) + '% ' + l; } }), ms = performance.now() - t0; run = false;
+  const { atlas: { albedo: A, relief: R }, frames } = b, W = A.width, H = A.height, z = +q.get('z') || 2, view = q.get('view') || 'lit', only = (q.get('only') || '').split(',').filter(Boolean);
+  const L = [+(q.get('lx') || -.55), +(q.get('ly') || -.6), .6], len = Math.hypot(...L), im = new ImageData(W, H), d = im.data, a = A.data, r = R.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = [0, 1, 2].map(c => r[i + c] / 127.5 - 1), nl = Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / len);
+    for (let c = 0; c < 3; c++) d[i + c] = view === 'albedo' ? a[i + c] : view === 'normal' ? r[i + c] : view === 'height' ? r[i + 3] : view === 'alpha' ? a[i + 3] : 255 * Math.pow(1 - Math.exp(-1.35 * Math.pow(a[i + c] / 255, 2.2) * (nl * [2.0, 1.8, 1.55][c] + [.24, .24, .30][c])), 1 / 2.2);
+    d[i + 3] = view === 'alpha' ? 255 : a[i + 3];
+  }
+  const sheet = new OffscreenCanvas(W, H); sheet.getContext('2d').putImageData(im, 0, 0);
+  const list = Object.keys(frames).filter(n => !only.length || only.some(o => n.startsWith(o))), M = 14, VW = 1270; let x = M, y = M, rowH = 0; const at = [];
+  for (const n of list) { const f = frames[n], u = z * (f.s || 1); if (x + f.w * u + M > VW) { x = M; y += rowH + M + 14; rowH = 0; } at.push([n, x, y]); x += f.w * u + M; rowH = Math.max(rowH, f.h * u); }
+  cv.width = VW; const iconY = y + rowH + M + 14; cv.height = iconY + (b.icons ? 78 : 0); g.fillStyle = { light: '#d8cbb0', dark: '#15101a', clay: '#8a6f4c' }[q.get('bg')] || '#75695f'; g.fillRect(0, 0, cv.width, cv.height);
+  const ring = (x, y, c, a) => { g.strokeStyle = c; g.beginPath(); g.arc(x, y, 6, 0, 7); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.moveTo(x, y - 10); g.lineTo(x, y + 10); if (a != null) { g.moveTo(x, y); g.lineTo(x + Math.cos(a * Math.PI / 180) * 26, y + Math.sin(a * Math.PI / 180) * 26); } g.stroke(); };
+  for (const [n, X, Y] of at) { const f = frames[n], u = z * (f.s || 1), x = X + f.ax * u, y = Y + f.ay * u; g.save(); g.translate(x, y); g.scale(q.has('flip') ? -u : u, u); g.rotate((+q.get('rot') || 0) * Math.PI / 180); g.drawImage(sheet, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h); g.restore();
+    if (q.has('plain')) continue;
+    g.strokeStyle = '#0008'; g.strokeRect(X + .5, Y + .5, f.w * u, f.h * u); g.strokeStyle = '#2f4'; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + 6, y); g.moveTo(x, y - 6); g.lineTo(x, y + 6); g.stroke();
+    if (f.bx != null) ring(x + f.bx * z, y + f.by * z, '#ff0', f.ba); if (f.hx != null) ring(x + f.hx * z, y + f.hy * z, '#f4a');
+    g.fillStyle = '#fff'; g.font = '11px Consolas'; g.fillText(n + ' ' + f.w + 'x' + f.h + (f.s > 1 ? ' x' + f.s : ''), X, Y + f.h * u + 12); }
+  if (b.icons) Object.values(b.icons).forEach((im, i) => { const t = new OffscreenCanvas(64, 64); t.getContext('2d').putImageData(im, 0, 0); g.drawImage(t, M + i * 74, iconY); });
+  if (q.has('gear')) {
+    const draw = (n, x, y, a = 0) => { const f = frames[n]; g.save(); g.translate(x * z, y * z); g.scale(z, z); g.rotate(a * Math.PI / 180); g.drawImage(sheet, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h); g.restore(); };
+    cv.height = 420 * z; g.fillStyle = '#75695f'; g.fillRect(0, 0, cv.width, cv.height);
+    // where the helmet's rim and the shield's middle go, relative to each enemy's anchor
+    const HAT = window.HAT = { 'soap.0': [3, -30], 'soap.1': [2, -33], 'sponge.0': [2, -33], 'sponge.1': [-1, -50], 'duck.0': [9, -48], 'duck.1': [4, -50], 'bubble.0': [1, -13] };
+    Object.entries(HAT).forEach(([n, [hx, hy]], i) => { const x = 44 + i * 82, f = frames[n], mid = n.startsWith('bubble') ? 0 : n.startsWith('duck') ? -29 : n === 'sponge.1' ? -28 : -20; draw(n, x, 90); draw('helmet', x + hx, 90 + hy); draw(n, x, 190); draw('shield', x, 190 + mid); });
+    ['poop', 'poopdiagup', 'poopup', 'poopdiagdown', 'poopdown'].forEach((n, i) => { draw('kengo.' + n, 66 + i * 124, 320, -22.5); draw('kengo.' + n, 80 + i * 124, 412, 22.5); });
+  }
+  if (q.has('curl')) {
+    const draw = (n, x, y, a = 0) => { const f = frames[n]; g.save(); g.translate(x * z, y * z); g.scale(z, z); g.rotate(a * Math.PI / 180); g.drawImage(sheet, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h); g.restore(); };
+    const K = Object.keys(frames).filter(n => n.startsWith('kengo.') && n !== 'kengo.tuft'), bgs = ['#75695f', '#4a2c14', '#5a2466', '#14615f', '#d8cbb0', '#c08a3a']; cv.height = 6 * 136 * z;
+    bgs.forEach((c, j) => { g.fillStyle = c; g.fillRect(0, j * 136 * z, cv.width, 136 * z); K.forEach((n, i) => { const f = frames[n], x = 60 + i * 112, y = 128 + j * 136; draw(n, x, y); draw('kengo.tuft', x + f.tx, y + f.ty, (j * 5 + i) * 47); }); });
+  }
+  if (q.has('boss') || q.has('spin')) {
+    const draw = (n, x, y, a = 0) => { const f = frames[n], u = z * (f.s || 1); g.save(); g.translate(x * z, y * z); g.scale(u, u); g.rotate(a * Math.PI / 180); g.drawImage(sheet, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h); g.restore(); };
+    cv.height = (q.has('spin') ? 1160 : 2100) * z; g.fillStyle = '#75695f'; g.fillRect(0, 0, cv.width, cv.height);
+    if (q.has('spin')) Object.keys(frames).filter(n => /^(dung|suds|toss)/.test(n)).forEach((n, i) => { for (let j = 0; j < 8; j++) draw(n, 50 + j * 74, 40 + i * 74, j * 45); }), ['feast.melon', 'feast.cake', 'feast.ham', 'monkey.roll'].forEach((n, i) => { for (let j = 0; j < 4; j++) draw(n, 700 + j * (i > 2 ? 320 : 130), i > 2 ? 720 : 70 + i * 130, j * 90 + 20); });
+    else ['sit0', 'squat', 'pick', 'reach', 'wind', 'throw', 'roar', 'jump', 'hurt', 'sit1', 'out', 'walk0', 'walk1', 'eat0', 'eat1', 'pound0', 'pound1', 'moon'].forEach((n, i) => { const m = frames['monkey.' + n], x = 310 + i % 4 * 580, y = 470 + (i >> 2) * 400; draw('monkey.' + n, x, y); if (n === 'wind' || n === 'pick') draw('dung', x + m.hx, y + m.hy); draw('kengo.stand', x + 270, y); });
+  }
+  // does any frame touch its own border (= cut off, or leaking into a neighbour)?
+  const cut = []; for (const n in frames) { const f = frames[n]; let m = 0; for (let i = 0; i < f.w; i++) for (const Y of [f.y, f.y + f.h - 1]) m = Math.max(m, a[(Y * W + f.x + i) * 4 + 3]); for (let i = 0; i < f.h; i++) for (const X of [f.x, f.x + f.w - 1]) m = Math.max(m, a[((f.y + i) * W + X) * 4 + 3]); if (m > 0) cut.push(n + ':' + m); }
+  let stray = 0; const inside = new Uint8Array(W * H); for (const n in frames) { const f = frames[n]; for (let j = 0; j < f.h; j++) inside.fill(1, (f.y + j) * W + f.x, (f.y + j) * W + f.x + f.w); } for (let i = 0; i < W * H; i++) if (!inside[i] && a[i * 4 + 3]) stray++;
+  let cmp = ''; if (q.has('cmp')) { const o = (await (await import('../../live/bake.js')).bake({})).sprites; for (const n in o.frames) if (n.startsWith('kengo') && frames[n]) { const e = o.frames[n], f = frames[n]; let worst = 0, diff = 0; const bare = (s, i) => !s.atlas.albedo.data[i + 3]; for (const [s, t] of [[o.atlas.albedo, A], [o.atlas.relief, R]]) for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) for (let c = 0; c < 4; c++) { const I = ((e.y + j) * s.width + e.x + i) * 4, J = ((f.y + j) * W + f.x + i) * 4; if (bare(o, I) && bare(b, J)) break; const v = Math.abs(s.data[I + c] - t.data[J + c]); if (v) diff++; worst = Math.max(worst, v); } cmp += '\n' + n + ': values that differ ' + diff + ', worst ' + worst; } }
+  $('log').textContent = window.report = `baked in ${Math.round(ms)} ms, longest stall ${Math.round(gap)} ms, atlas ${W}x${H}\ntouching the frame border: ${cut.join(' ') || 'none'}   pixels outside every frame: ${stray}\n${log.join('  ')}${cmp}\n${Object.entries(frames).map(([n, f]) => `${n} ${f.w}x${f.h} (${f.ax}, ${f.ay})${f.bx != null ? ` butt ${f.bx}, ${f.by}${f.ba != null ? `, ${f.ba} deg` : ''}` : ''}${f.hx != null ? ` hand ${f.hx}, ${f.hy}` : ''}${f.s > 1 ? ` s ${f.s}` : ''}${f.tx != null ? ` curl ${f.tx}, ${f.ty}` : ''}`).join('   ')}`; document.title = 'sprites ok ' + Math.round(ms) + ' ms';
+} catch (e) { run = false; document.title = 'ERROR'; $('log').textContent = window.report = e.stack || String(e); console.error(e); }
+</script></body></html>

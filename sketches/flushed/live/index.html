@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>live test loading</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f0e10; color: #e9e4da; font: 13px/1.45 ui-monospace, Consolas, Menlo, monospace; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  #c { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; touch-action: none; }
+  #info { position: fixed; left: 10px; right: 10px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+  #hud { white-space: pre-wrap; padding: 6px 9px; background: rgba(15, 14, 16, .72); border-radius: 4px; }
+  #help { color: #b9b2a6; padding: 0 9px; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; }
+  b { color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1280" height="720"></canvas></div>
+<div id="load">Preparing the room</div>
+<div id="info"><div id="hud"></div>
+<div id="help"><b>A D</b> move &nbsp; <b>Space</b> jump &nbsp; <b>J</b> eat &nbsp; <b>K</b> poop a cube &nbsp; <b>L</b> spray &nbsp; <b>W S</b> aim &nbsp; drag the <b>bulb</b> &nbsp; <b>1 2 3</b> quality &nbsp; <b>H</b> hide numbers &nbsp; (gamepad: A jump, X eat, B poop, Y spray)</div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

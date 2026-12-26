@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flushed style directions</title>
+<meta name="claude:search" content="Six styleframes for Flushed, a sewer platformer, each showing the same room drawn in a very different art direction: Victorian cut-out collage, thick pink oil paint, a surreal sunlit plain, a wobbly ink-drawn candy factory, and a collage of cut-out clay photographs. Each picture has a short note on what the look would mean for building the game. Use it to compare looks and pick one. Also called a style exploration, look development or art direction board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* a neutral gallery wall so four loud palettes can be compared fairly; one warm mark colour for letters and links */
+    --wall: #17171b;
+    --panel: #212127;
+    --line: #34343d;
+    --text: #ececf1;
+    --muted: #a3a3b2;
+    --mark: #ffb84d;
+    --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Karla", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--wall); scroll-behavior: smooth; }
+  body { margin: 0; background: var(--wall); color: var(--text); font: 400 17px/1.6 var(--body); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 36px 20px 80px; display: flex; flex-direction: column; gap: 44px; }
+  header { display: flex; flex-direction: column; gap: 10px; }
+  .eyebrow { color: var(--mark); font: 500 14px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; }
+  h1 { font: 800 clamp(34px, 5.4vw, 58px)/1.02 var(--display); margin: 0; text-wrap: balance; max-width: 18ch; }
+  .lede { color: var(--muted); max-width: 64ch; margin: 0; }
+  nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  nav a { display: flex; flex-direction: column; gap: 8px; color: var(--text); text-decoration: none; font-weight: 500; font-size: 15px; }
+  nav a canvas, .thumb { width: 100%; aspect-ratio: 16 / 9; display: block; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+  nav a:hover canvas { border-color: var(--mark); }
+  nav a:focus-visible { outline: 2px solid var(--mark); outline-offset: 4px; }
+  nav b { color: var(--mark); font-weight: 700; margin-right: 6px; }
+  article { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 16px; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+  .letter { font: 800 30px/1 var(--display); color: var(--mark); }
+  h2 { font: 800 30px/1.1 var(--display); margin: 0; }
+  .after { color: var(--muted); font-size: 15.5px; }
+  .frame { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--panel); aspect-ratio: 16 / 9; }
+  .frame canvas { display: block; width: 100%; height: 100%; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 32px; }
+  .notes div { display: flex; flex-direction: column; gap: 4px; }
+  .notes h3 { margin: 0; font: 700 13px/1.3 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .notes p { margin: 0; font-size: 16px; }
+  .close { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+  .close h2 { font-size: 24px; }
+  .close p, .close ul { margin: 0; max-width: 70ch; }
+  .close ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  strong { color: #fff; }
+  @media (max-width: 760px) { nav { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 460px) { nav { grid-template-columns: repeat(2, 1fr); } }
+  .new { font: 700 12px/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--wall); background: var(--mark); border-radius: 3px; padding: 4px 7px; align-self: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Flushed · look exploration</div>
+    <h1>The same room, six ways</h1>
+    <p class="lede">Each picture shows the same moment: the hero has eaten a tunnel through something soft, built a tower of cubes from it, and is one squat away from the ledge and the way up. F is the newest: E's clay, built as one lit set with your original characters. All six are pictures made in code. None is the game running.</p>
+  </header>
+
+  <nav aria-label="The six looks">
+    <a href="#clayset"><canvas data-thumb="clayset" width="480" height="270" aria-hidden="true"></canvas><span><b>F</b>Clay set</span></a>
+    <a href="#clay"><canvas data-thumb="clay" width="480" height="270" aria-hidden="true"></canvas><span><b>E</b>Clay cut-outs</span></a>
+    <a href="#cutout"><canvas data-thumb="cutout" width="480" height="270" aria-hidden="true"></canvas><span><b>A</b>Cut-out</span></a>
+    <a href="#pink"><canvas data-thumb="pink" width="480" height="270" aria-hidden="true"></canvas><span><b>B</b>Pink room</span></a>
+    <a href="#drysea"><canvas data-thumb="drysea" width="480" height="270" aria-hidden="true"></canvas><span><b>C</b>Dry sea</span></a>
+    <a href="#works"><canvas data-thumb="works" width="480" height="270" aria-hidden="true"></canvas><span><b>D</b>The Works</span></a>
+  </nav>
+
+  <article id="clayset">
+    <div class="head"><span class="letter">F</span><h2>Clay set</h2><span class="new">New</span><span class="after">one lit miniature set, with Kengo, Junji and Momo from your old game</span></div>
+    <div class="frame"><canvas data-frame="clayset" role="img" aria-label="The room as a photograph of a miniature clay set lit by a bare bulb, with a teal antlered hero on a tower of poo cubes, a sharp middle and soft out-of-focus background and foreground."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>A tabletop set built of clay and shot with a real lens. The bulb, the daylight in the exit pipe and the lamps in the far halls light everything together, with shadows and two bounces. Six layers of depth go out of focus behind and in front of the play layer.</p></div>
+      <div><h3>Eating and pooping</h3><p>The room is real shapes in a light volume, so a bite or a new cube changes the shadows and the bounce around it. That is the promise of this look. It takes about 3 to 7 seconds to render once here, and I have not tested it at game speed.</p></div>
+      <div><h3>Your characters</h3><p>Kengo is the hero, Junji eats pizza under the ledge and Momo stands out of focus in the left arch. They are remodelled from your sprites as clay lumps. Kengo's face came out a hotter pink than yours, and Momo is simplified.</p></div>
+    </div>
+  </article>
+
+  <article id="clay">
+    <div class="head"><span class="letter">E</span><h2>Clay cut-outs</h2><span class="after">B's cast, remade as photographed clay and collaged, in mid-century colours</span></div>
+    <div class="frame"><canvas data-frame="clay" role="img" aria-label="The room as a paper collage of cut-out photographs of modelling-clay sculptures, in neutral tones with teal, brown, purple and hot pink."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>B's lumpen cast rebuilt in modelling clay, photographed piece by piece, cut out with scissors and glued onto flat paper. Neutral papers and bone-coloured clay carry most of the picture. Teal, chocolate, plum and hot pink do the talking.</p></div>
+      <div><h3>Eating and pooping</h3><p>Clay suits the mechanic: a bite shows the layers inside the mound, and every cube is an object you can pick out at a glance. In a game each piece would be rendered once into a cut-out and reused, so the cost is paid while loading. Things that change shape freely, like runny poo or a half-eaten wall, need their own trick.</p></div>
+      <div><h3>Your characters</h3><p>A good fit. Rendered characters work if they are lit softly and cut out the same way. Real clay models photographed on a table would fit best of all.</p></div>
+    </div>
+  </article>
+
+  <article id="cutout">
+    <div class="head"><span class="letter">A</span><h2>Cut-out</h2><span class="after">after Terry Gilliam's animation and the 1990s Monty Python CD-ROMs</span></div>
+    <div class="frame"><canvas data-frame="cutout" role="img" aria-label="The room as a collage of hand-tinted Victorian engravings cut out with scissors and pinned to a stage set."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>A paper theatre. Everything is a hand-tinted engraving cut out with scissors, numbered like a catalogue plate and captioned with a straight face. Half the jokes are in the labels.</p></div>
+      <div><h3>Eating and pooping</h3><p>A bite tears a scalloped hole with a white paper edge, which this look does for free. Cubes are separate cut-outs, so stacks stay crisp. Liquids are the weak spot: water and runny poo become stage-prop waves and paper drips, not flowing matter.</p></div>
+      <div><h3>Your characters</h3><p>Paper puppets with limbs on brass fasteners. A rendered character cut into parts and given an engraving treatment would fit, and jointed limbs are cheap to animate.</p></div>
+    </div>
+  </article>
+
+  <article id="pink">
+    <div class="head"><span class="letter">B</span><h2>Pink room</h2><span class="after">after Philip Guston's late paintings</span></div>
+    <div class="frame"><canvas data-frame="pink" role="img" aria-label="The room as a thick, clumsy oil painting in salmon pink, red, black and dirty white."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>One big clumsy oil painting. Few shapes, heavy slow outlines, and a narrow palette of pink, red, black and dirty white. Funny and a little sad.</p></div>
+      <div><h3>Eating and pooping</h3><p>Everything is paint, so eating can scrape it away and pooping can lay it back down in fat strokes. Repainting as things move is the risk. This picture takes about 0.6 seconds to paint once, so the game would need a far cheaper brush.</p></div>
+      <div><h3>Your characters</h3><p>They would have to be painted in this hand. Smooth rendered images would look pasted on.</p></div>
+    </div>
+  </article>
+
+  <article id="drysea">
+    <div class="head"><span class="letter">C</span><h2>Dry sea</h2><span class="after">after Salvador Dalí's dream landscapes</span></div>
+    <div class="frame"><canvas data-frame="drysea" role="img" aria-label="The room as a vast sunlit plain with long shadows, melting plumbing and smooth, precise rendering."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>The sewer opens onto a silent, sunlit plain. Smooth, solid and precise, with long shadows and plumbing that melts. It is funny because it is so serious.</p></div>
+      <div><h3>Eating and pooping</h3><p>Sculpted cubes and a bitten form read very clearly here. This picture is built from real 3D shapes lit by one sun, so the game would be a 3D scene played side-on. That is a different and heavier build than the grid of cells in the plan.</p></div>
+      <div><h3>Your characters</h3><p>The best fit for rendered characters. Your images would sit in this world with no treatment at all.</p></div>
+    </div>
+  </article>
+
+  <article id="works">
+    <div class="head"><span class="letter">D</span><h2>The Works</h2><span class="after">after Dr. Seuss's drawing and Willy Wonka's factory</span></div>
+    <div class="frame"><canvas data-frame="works" role="img" aria-label="The room as a teetering candy factory drawn in wobbly ink with flat turquoise, yellow, pink and chocolate brown."></canvas></div>
+    <div class="notes">
+      <div><h3>The idea</h3><p>A teetering candy factory drawn with a shaky pen. Flat printed colour, stripes, silly signs, nothing straight. The river is chocolate and the joke is left alone.</p></div>
+      <div><h3>Eating and pooping</h3><p>Flat colour and ink line are the cheapest look to simulate. A bite is a new wobbly outline, and the chocolate river maps straight onto flowing poo. The shaggy blue fringe marks every surface you can stand on.</p></div>
+      <div><h3>Your characters</h3><p>They need an ink outline and flat colour, so rendered images would be redrawn. The drawings are simple, and big eyes read well at small sizes.</p></div>
+    </div>
+  </article>
+
+  <section class="close">
+    <h2>How to read these</h2>
+    <ul>
+      <li><strong>Same contents, different staging.</strong> Each frame has the hero on a tower of cubes, the eaten tunnel, water with stepping stones, the culvert with eyes, the way up, the animals and a small heart-and-gut display. The layouts differ because each was composed separately.</li>
+      <li><strong>How they were made.</strong> I wrote one art direction per look and a separate Opus agent drew each in code. C, E and F use the graphics card and take a few seconds to appear the first time.</li>
+      <li><strong>Fit with the plan.</strong> The grid-of-cells simulator in the plan suits D and A, because both are flat shapes with an edge treatment. E works as cut-out pieces over flat paper, with the edible parts needing pre-made clay edges. F needs the room as shapes in a light volume, which is a different engine from the grid of cells and has to be proven at game speed first. B is possible with a cheaper brush. C would change the build to 3D.</li>
+      <li><strong>They mix.</strong> A's captions and figure numbers would work over any of the others, and D's standing-surface fringe is worth keeping whatever the look.</li>
+      <li><strong>Borrowed motifs.</strong> These lean on their sources on purpose, to test the direction. The pom-pom stalks in D sit close to a famous picture book. A real version would need its own plants, creatures and props.</li>
+    </ul>
+  </section>
+
+</div>
+
+<script src="clayset.js"></script>
+<script src="clay.js"></script>
+<script src="cutout.js"></script>
+<script src="pink.js"></script>
+<script src="drysea.js"></script>
+<script src="works.js"></script>
+<script>
+  // Draw each frame once, one after another so the page stays responsive, then copy it into its thumbnail.
+  (function () {
+    const ids = ['clayset', 'clay', 'cutout', 'pink', 'drysea', 'works'];
+    function next(k) {
+      if (k >= ids.length) return;
+      const id = ids[k], big = document.querySelector('[data-frame="' + id + '"]'), small = document.querySelector('[data-thumb="' + id + '"]');
+      // a frame may finish later (it returns a promise): the thumbnail and the next frame wait for it
+      const thumb = () => { const c = small.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, small.width, small.height); };
+      const go = () => setTimeout(() => next(k + 1), 30);
+      try {
+        const r = window.Frames[id].draw(big);
+        if (r && r.then) { r.then(thumb, e => console.error(id, e)).then(go); return; }
+        thumb();
+      } catch (e) { console.error(id, e); }
+      go();
+    }
+    next(0);
+  })();
+</script>
+</body>
+</html>

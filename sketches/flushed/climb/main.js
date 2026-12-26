@@ -1,0 +1,439 @@
+// Flushed, the climb: the shell. Bakes the kit and the sprites once, makes a fresh level for every run, feeds input
+// (keys, mouse, gamepad), runs a fixed 60 Hz step, and owns everything around the picture: title, pause, win, hints,
+// the height meter, the cannon panel (Tab), the developer panel (` or F2), sound.
+//   ?level=mock    plain-box stand-in level            ?sprites=mock   plain-box stand-in sprites
+//   ?world=stub    canned motion instead of the game   ?render=debug   2D debug view (world.debugDraw)
+//   ?manual        no loop: drive with app.step(n) / app.bench(n)      ?start[=hard]   skip the title
+//   ?seed=N        the first level's seed              ?debug   show the numbers        ?dev   open the developer panel
+// A real module that fails to load falls back to its stand-in, with a console warning.
+import { VW, VH, STREAM, POWERUPS, TUNE } from './consts.js';
+import { createAudio } from './audio.js';
+
+const q = new URLSearchParams(location.search), bust = '?t=' + Date.now();
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const note = (f, s) => { $('bar').firstElementChild.style.width = Math.round(f * 100) + '%'; if (s) $('loadnote').textContent = s; };
+
+async function pick(real, want, key) {
+  if (want !== 'mock' && want !== 'stub') { try { return await import(real + bust); } catch (e) { console.warn(key + ': ' + real + ' did not load, using the stand-in', e); } }
+  return import((key === 'world' ? './stubworld.js' : './mocklevel.js') + bust);
+}
+
+function debugRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
+  return { stats: {}, draw(world) { world.debugDraw(ctx); }, finish() {}, setQuality() {}, setLevel() {}, debug: true };
+}
+
+const DT = 1 / 60;
+const keys = new Set();
+// Every key the player can change (the Keys menu). Saved under 'flushed.keys'; the mouse buttons, the gamepad, Esc, Enter and the developer keys are not in it.
+const DEFAULT_KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp'], down: ['ArrowDown', 'KeyS'], jump: ['Space', 'KeyW'], eat: ['KeyE', 'KeyJ', 'KeyX', 'ShiftLeft'], fire1: ['KeyK', 'KeyC'], fire2: ['KeyL', 'KeyV'],
+  cannons: ['Tab'], pause: ['KeyP'], restart: ['KeyR'], another: ['KeyN'], mute: ['KeyM'], full: ['KeyF'] };
+const KEY_ACTIONS = [['left', 'Move left'], ['right', 'Move right'], ['jump', 'Jump'], ['down', 'Down'], ['up', 'Up (aim with no mouse)'], ['eat', 'Eat'], ['fire1', 'First cannon'], ['fire2', 'Second cannon'],
+  ['cannons', 'Your cannons'], ['pause', 'Pause'], ['restart', 'Start again'], ['another', 'New shaft'], ['mute', 'Sound on and off'], ['full', 'Full screen']];
+const FIXED_KEYS = new Set(['Escape', 'Enter', 'Backspace', 'Delete', 'Backquote', 'F2', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'MetaLeft', 'MetaRight', 'ContextMenu']);
+const KEYS_SAVE = 'flushed.keys', MAX_KEYS = 4;
+const KEYMAP = {}; for (const n in DEFAULT_KEYS) KEYMAP[n] = [...DEFAULT_KEYS[n]];
+try { const saved = JSON.parse(localStorage.getItem(KEYS_SAVE) || 'null'); if (saved) for (const n in DEFAULT_KEYS) if (Array.isArray(saved[n]) && saved[n].length && saved[n].every(k => typeof k === 'string' && !FIXED_KEYS.has(k))) KEYMAP[n] = saved[n].slice(0, MAX_KEYS); } catch (e) { }
+const is = (n, code) => KEYMAP[n].includes(code), boundKey = code => { for (const n in KEYMAP) if (KEYMAP[n].includes(code)) return n; return null; };
+const KEY_NAMES = { ArrowLeft: '\u2190', ArrowRight: '\u2192', ArrowUp: '\u2191', ArrowDown: '\u2193', Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', CapsLock: 'Caps Lock', IntlBackslash: '\\' };
+const keyName = code => KEY_NAMES[code] || (code || '').replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
+const mainKey = n => keyName(KEYMAP[n].find(k => !k.startsWith('Arrow')) || KEYMAP[n][0]);   // the one to show in a hint: a letter before an arrow
+/** hints written with the usual keys in them, said with the player's own */
+const keyed = text => text.replace('A and D to move, Space or W to jump', `${mainKey('left')} and ${mainKey('right')} to move, ${KEYMAP.jump.slice(0, 2).map(keyName).join(' or ')} to jump`).replace(/\bTab\b/g, keyName(KEYMAP.cannons[0])).replace('hold E or', `hold ${mainKey('eat')} or`);
+const held = n => KEYMAP[n].some(k => keys.has(k));
+// the mouse: where it is in the VIEW (0..VW, 0..VH), which buttons are down, and when it last did anything
+const mouse = { x: VW / 2, y: VH / 2, b1: false, b2: false, b3: false, t: -1e9 };   // b1 left, b2 right, b3 middle (eat)
+let padStart = false, aimView = null;                         // aimView: the target in the view (0..VW, 0..VH), or null
+function readInput(forced, world, now) {
+  const mouseOn = mouse.b1 || mouse.b2 || mouse.b3 || now - mouse.t < 4000;
+  const inp = { x: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), y: (held('down') ? 1 : 0) - (held('up') ? 1 : 0), jump: held('jump') || (mouseOn && held('up')), eat: held('eat') || mouse.b3,
+    fire1: held('fire1') || mouse.b1, fire2: held('fire2') || mouse.b2, aim: mouseOn ? { x: mouse.x, y: mouse.y + world.cam.y } : null };
+  const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
+  if (pad) {
+    const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), dz = v => Math.abs(v) > .3 ? Math.sign(v) : 0;
+    inp.x = inp.x || dz(pad.axes[0]) || (b(15) ? 1 : 0) - (b(14) ? 1 : 0); inp.y = inp.y || dz(pad.axes[1]) || (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
+    inp.jump = inp.jump || b(0); inp.eat = inp.eat || b(2); inp.fire1 = inp.fire1 || b(7) || b(1); inp.fire2 = inp.fire2 || b(6) || b(3);
+    const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (!inp.aim && Math.hypot(rx, ry) > .35) inp.aim = { x: world.hero.x + rx * 240, y: world.hero.y - 30 + ry * 240 };   // right stick aims
+    inp.start = b(9); inp.select = b(8);
+  }
+  if (forced) Object.assign(inp, forced);
+  aimView = inp.aim ? { x: inp.aim.x, y: inp.aim.y - world.cam.y } : null;
+  return inp;
+}
+const NONE = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null };
+const clock = s => { const m = s / 60 | 0, r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
+const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
+
+(async function start() {
+  const levelMod = await pick('./level.js', q.get('level'), 'level');
+  const spriteMod = await pick('./sprites.js', q.get('sprites'), 'sprites');
+  const worldMod = await pick('./world.js', q.get('world'), 'world');
+  const renderMod = q.get('render') === 'debug' ? null : await import('./render.js' + bust).catch(e => { console.warn('render: render.js did not load, using the debug view', e); return null; });
+  const mockMod = () => import('./mocklevel.js' + bust);
+
+  // ---- the developer's numbers (kept between visits) ----
+  const tune = { ...TUNE }, stream = { ...STREAM };
+  try { const s = JSON.parse(localStorage.getItem('flushed.dev') || 'null'); if (s) { for (const k in TUNE) if (isFinite(s.tune && s.tune[k])) tune[k] = +s.tune[k]; for (const k in STREAM) if (isFinite(s.stream && s.stream[k])) stream[k] = +s.stream[k]; } } catch { /* private mode */ }
+  const saveDev = () => { try { localStorage.setItem('flushed.dev', JSON.stringify({ tune, stream })); } catch { /* private mode */ } };
+
+  // ---- bake once: the kit and the sprites ----
+  const t0 = performance.now();
+  let kit = null, sprites, makeLevel;
+  try {
+    if (levelMod.loadKit) { kit = await levelMod.loadKit({ progress: (f, s) => note(f * .8, s || 'Shaping the clay') }); makeLevel = seed => levelMod.generate(kit, { seed, tune }); }
+    else makeLevel = () => levelMod.loadLevel({});
+  } catch (e) { console.warn('level: the kit did not bake, using the stand-in', e); const m = await mockMod(); makeLevel = () => m.loadLevel({}); }
+  try { sprites = await spriteMod.bakeSprites({ progress: (f, s) => note(.8 + f * .2, s || 'Waking the cast') }); }
+  catch (e) { console.warn('sprites: the bake failed, using the stand-in', e); sprites = await (await mockMod()).bakeSprites({}); }
+  const loadMs = performance.now() - t0;
+
+  const canvas = $('c'); canvas.width = VW; canvas.height = VH;
+  const audio = createAudio();
+  // ---- the two volumes (kept between visits) ----
+  const vol = { music: .6, sfx: .8 }, volInputs = [];
+  try { const v = JSON.parse(localStorage.getItem('flushed.sound') || 'null'); if (v) for (const k in vol) if (isFinite(v[k])) vol[k] = Math.max(0, Math.min(1, +v[k])); } catch { /* private mode */ }
+  const setVol = (bus, v) => { vol[bus] = v; if (audio.setVolume) audio.setVolume(bus, v); try { localStorage.setItem('flushed.sound', JSON.stringify(vol)); } catch { /* private mode */ } for (const [b, i, o] of volInputs) if (b === bus) { if (+i.value !== v) i.value = v; o.textContent = Math.round(v * 100); } };
+  /** a Music and an Effects slider; there are several copies (title, pause, developer) and they move together */
+  function soundRows(host) {
+    for (const [bus, label] of [['music', 'Music'], ['sfx', 'Effects']]) {
+      const row = el('label', 'vrow'), out = el('output', '', Math.round(vol[bus] * 100)), inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 1; inp.step = .01; inp.value = vol[bus];
+      inp.addEventListener('input', () => { audio.resume(); setVol(bus, +inp.value); }); inp.addEventListener('change', () => { if (bus === 'sfx') audio.event({ type: 'gulp', x: VW / 2, y: (world ? world.cam.y : 0) + VH / 2, v: 1 }, world && world.cam); });
+      row.append(el('span', '', label), inp, out); host.append(row); volInputs.push([bus, inp, out]);
+    }
+  }
+  for (const k in vol) if (audio.setVolume) audio.setVolume(k, vol[k]);
+  // ---- which tunes play (kept between visits); only when the sound module offers a choice ----
+  const themeSel = [], themes = () => audio.themes || null, nice = n => String(n).replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
+  const setTheme = (kind, name) => { try { audio.setTheme(kind, name); const t = JSON.parse(localStorage.getItem('flushed.themes2') || '{}'); t[kind] = name; localStorage.setItem('flushed.themes2', JSON.stringify(t)); } catch (e) { /* private mode, or no such tune */ } for (const [k, sel] of themeSel) if (k === kind && sel.value !== name) sel.value = name; };
+  try { const t = JSON.parse(localStorage.getItem('flushed.themes2') || 'null'); if (t && themes()) for (const kind in themes()) if (themes()[kind].includes(t[kind])) audio.setTheme(kind, t[kind]); } catch (e) { /* private mode */ }
+  function themeRows(host) {
+    if (!themes() || !audio.setTheme) return;
+    for (const [kind, label] of [['climb', 'Climb tune'], ['boss', 'Boss tune']]) {
+      const list = themes()[kind]; if (!list || list.length < 2) continue;
+      const row = el('label', 'vrow trow'), sel = el('select'); for (const n of list) { const o = el('option', '', nice(n)); o.value = n; sel.append(o); }
+      sel.value = audio.getTheme ? audio.getTheme(kind) : list[0]; sel.addEventListener('change', () => { audio.resume(); setTheme(kind, sel.value); sel.blur(); });
+      row.append(el('span', '', label), sel); host.append(row); themeSel.push([kind, sel]);
+    }
+  }
+  let tune_ = null; const music = name => { if (tune_ === name) return; tune_ = name; try { if (audio.music) audio.music(name); } catch (e) { console.warn('music:', e); } };
+  let level, world, renderer, seed = +q.get('seed') || newSeed(), genMs = 0;
+  /** a fresh level and a fresh world for it; `carry` keeps the power-ups he has collected */
+  async function newLevel(s = newSeed(), carry = false, kind = '') {
+    const a = performance.now(), old = world;
+    seed = s; try { level = kind === 'playground' ? await levelMod.playground(kit, { seed, tune }) : await makeLevel(seed); } catch (e) { console.warn('level: generate failed, using the stand-in', e); level = await (await mockMod()).loadLevel({}); }
+    level.sprites = sprites;
+    world = worldMod.createWorld(level);
+    if (!world.level) world.level = level;                      // the sound module reads the materials around the hero from here
+    if (!world.tune) world.tune = {}; Object.assign(world.tune, tune); if (!world.stream) world.stream = {}; Object.assign(world.stream, stream);
+    if (carry && old && world.carry) world.carry(old);
+    if (level.playground && world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id);   // everything is free in the playground
+    if (!renderer) renderer = renderMod ? renderMod.createRenderer(canvas, level) : debugRenderer(canvas);
+    else if (renderer.setLevel) renderer.setLevel(level); else renderer = renderMod.createRenderer(canvas, level);
+    genMs = performance.now() - a; markMeter(); toastT = 0; $('toast').style.opacity = 0;   // nothing said about the old level lingers if ($('seed')) $('seed').value = seed;
+    return level;
+  }
+
+  // ---- state ----
+  let state = 'title', time = 0, forced = null, toastT = 0, wonT = 0, userQuality = false, slow = 0, back = 'play', fresh = 0, busy = false;
+  const show = (id, on) => { $(id).hidden = !on; };
+  function setState(s) {
+    state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
+    const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', pg); show('hud', s === 'play' || s === 'pause' || s === 'cannons');
+    if (s === 'cannons') drawPanel();
+  }
+  function go(mode) { started = true; audio.resume(); world.hard = mode === 'hard'; world.restart(); Object.assign(world.tune, tune); wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); }
+  // ---- the veil: anything that makes the player wait says so ----
+  let started = false;
+  /** resolves once the browser has had the chance to paint (at once when the game is driven by hand) */
+  const paint = () => q.has('manual') ? Promise.resolve() : new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 160); });
+  async function veiled(text, work) {
+    if (busy) return; busy = true; $('veilnote').textContent = text; show('veil', true); const t = performance.now(); await paint();
+    try { await work(); } catch (e) { console.error(e); toast('That did not work: ' + (e && e.message || e), 3); }
+    await paint(); const left = 380 - (performance.now() - t); if (left > 0 && !q.has('manual')) await new Promise(r => setTimeout(r, left));   // never a flicker
+    show('veil', false); busy = false;
+  }
+  /** start or restart from a button or a key: the first start wakes the sound and warms the picture, so it gets the veil */
+  const start = mode => started ? go(mode) : veiled('Filling the shaft', async () => { go(mode); draw(); if (renderer.finish) renderer.finish(); });
+  const kindNow = () => level && level.playground ? 'playground' : '';
+  /** a different level: after a win (keeping what he found), after a flush on hard, or when asked */
+  const another = (carry, s) => veiled(kindNow() ? 'Rearranging the playground' : 'Digging a new shaft', async () => { const mode = world.hard ? 'hard' : 'easy'; await newLevel(s, carry, kindNow()); world.hard = mode === 'hard'; wonT = 0; fresh = 0; setState('play'); drawHud(); music('climb'); });
+  /** the playground: a simple room, endless food, every power-up, enemies that keep coming */
+  function playground() {
+    if (!levelMod.playground || !kit) { toast('The playground is not built yet', 2.2); return; }
+    veiled('Setting up the playground', async () => { started = true; audio.resume(); await newLevel(newSeed(), false, 'playground'); world.hard = false; wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); });
+  }
+  const toTitle = () => veiled('Back to the shaft', async () => { await newLevel(newSeed(), false); wonT = 0; fresh = 0; music('none'); setState('title'); drawHud(); });
+  function toast(text, secs = 1.8) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = secs; }
+  function onEvent(e) {
+    if (e.type === 'flag') toast('Flag! Hearts refilled');
+    else if (e.type === 'die') { toast(world.hard ? 'Flushed. A new shaft awaits' : 'Flushed. Back to the flag', 2.2); if (world.hard) fresh = 1.15; }
+    else if (e.type === 'heart') toast('Heart');
+    else if (e.type === 'powerup') { const p = POWERUPS[e.id]; const inRight = (world.cannons || [])[1] && world.cannons[1].includes(e.id); toast(p ? `${p.name}: ${p.does}. ${inRight ? `Loaded in your right-button cannon. ${keyName(KEYMAP.cannons[0])} to change` : `${keyName(KEYMAP.cannons[0])} to load it`}` : 'Power-up', 3.4); drawHud(); }
+    else if (e.type === 'full') toast('Full! Poop to make room', 1.2);
+    else if (e.type === 'boss') { toast('The Monkey wakes!', 2.4); music('boss'); }
+    else if (e.type === 'bossdown') { toast('The Monkey is down! The way out is open', 3.5); music('victory'); }
+    else if (e.type === 'lock') toast('Locked in with the Monkey!', 2);
+    else if (e.type === 'bosseat') toast('He is eating: hit him now!', 1.8);
+    else if (e.type === 'respawn') music(world.boss && world.boss.awake ? 'boss' : 'climb');
+    else if (e.type === 'win') {
+      const s = world.stats || {}; wonT = 1.6; state = 'won'; music(s.boss ? 'victory' : 'none');
+      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; Cleaners squashed <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>The Monkey fell in <b>${clock(s.boss)}</b>` : '');
+    }
+  }
+
+  // ---- the meter, the clock, hints ----
+  let span = 1; const up = y => Math.max(0, Math.min(1, (level.spawn.y - y) / span));
+  function markMeter() { span = Math.max(1, level.spawn.y - level.exit.y); $('meter').querySelectorAll('b').forEach(b => b.remove()); for (const c of level.checkpoints || []) { const b = el('b'); b.style.top = (1 - up(c.y)) * 100 + '%'; $('meter').append(b); } }
+  const dot = $('meter').firstElementChild;
+  let hintNow = null, bossF = -1;
+  function ui() {
+    const h = world.hero; dot.style.top = (1 - up(h.y)) * 100 + '%'; $('clock').textContent = clock(world.time || 0);
+    let text = null; if (state === 'play') for (const k of level.hints || []) if (h.x >= k.x0 && h.x <= k.x1 && h.y >= k.y0 && h.y <= k.y1) { text = k.text; break; }
+    if (text !== hintNow) { hintNow = text; if (text) $('hint').textContent = keyed(text); $('hint').style.opacity = text ? 1 : 0; }
+    const b = world.boss, on = !!(b && b.awake && b.hp > 0 && state !== 'title');
+    if ($('boss').hidden === on) { $('boss').hidden = !on; if (on) $('bossname').textContent = b.name || 'The Boss'; }
+    if (on) { const f = Math.max(0, Math.min(1, b.hp / (b.max || 1))); if (f !== bossF) { bossF = f; $('bossfill').style.width = f * 100 + '%'; $('boss').dataset.phase = b.phase | 0; } }
+    const auto = !!h.auto && state === 'play'; if ($('auto').hidden === auto) $('auto').hidden = !auto;
+    { const ex = level.exit, over = !!ex && ex.x < 230 && ex.y - world.cam.y > VH - 190 && ex.y - world.cam.y < VH + 60, hud = $('hud'); if (hud.classList.contains('faint') !== over) hud.classList.toggle('faint', over); }   // the cannons step aside for an exit behind them
+    const aim = state === 'play' && !busy && aimView, ring = $('aim');     // the bold target; the system cursor hides while it shows
+    if (ring.hidden === !!aim) { ring.hidden = !aim; $('frame').classList.toggle('aiming', !!aim); }
+    if (aim) ring.style.transform = `translate(${(aim.x / VW * 100).toFixed(2)}cqw, ${(aim.y / VW * 100).toFixed(2)}cqw) translate(-50%, -50%)`;
+  }
+
+  // ---- power-up pictures for the panels (lit icons from the sprite bake; a coloured disc if there are none) ----
+  const iconUrl = {};
+  for (const id in POWERUPS) {
+    const im = sprites.icons && sprites.icons['pu.' + id], c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    if (im) g.putImageData(im, 0, 0); else { g.fillStyle = `hsl(${Object.keys(POWERUPS).indexOf(id) * 36} 70% 55%)`; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText(POWERUPS[id].name[0], 32, 43); }
+    iconUrl[id] = c.toDataURL();
+  }
+  const STAGE = ['out of the butt', 'in the air', 'where it lands'], BTN = ['Left button', 'Right button'];
+  const cannons = () => world.cannons || [[null, null, null], [null, null, null]], library = () => world.library || [];
+  /** the two cannons, small, in the corner of the game */
+  function drawHud() {
+    const h = $('hud'); h.textContent = '';
+    cannons().forEach((c, i) => { const row = el('div', 'hrow'); row.append(el('span', 'hbtn', i ? 'R' : 'L')); for (const id of c) { const s = el('i', id ? '' : 'empty'); if (id) s.style.backgroundImage = `url(${iconUrl[id]})`; row.append(s); } h.append(row); });
+    h.append(el('small', '', keyName(KEYMAP.cannons[0])));
+  }
+  /** what a cannon does, in the player's words: one phrase per filled slot, in order */
+  const describe = c => { const parts = c.map((id, k) => id && POWERUPS[id] ? POWERUPS[id].slots[k] : null).filter(Boolean); return parts.length ? parts.join(', then ') : 'plain poop: piles up, sets hard, boosts your jumps'; };
+  let picked = null;   // { id, from: [cannon, slot] | null }: the power-up in hand
+  function equip(c, s, id) { if (world.equip) world.equip(c, s, id); else cannons()[c][s] = id; }
+  function drop(c, s) {   // put what is in hand into a slot (swapping with what was there), or pick up what is there
+    const there = cannons()[c][s];
+    if (!picked) { if (there) picked = { id: there, from: [c, s] }; drawPanel(); return; }
+    if (picked.from && (picked.from[0] !== c || picked.from[1] !== s)) { equip(c, s, picked.id); if (there) equip(picked.from[0], picked.from[1], there); }
+    else if (!picked.from) equip(c, s, picked.id);
+    picked = null; audio.event({ type: 'heart', x: 640, y: world.cam.y + 360 }, world.cam); drawPanel(); drawHud();
+  }
+  function shelve() { if (picked && picked.from) { equip(picked.from[0], picked.from[1], null); } picked = null; drawPanel(); drawHud(); }
+  function drawPanel() {
+    const box = $('cannonbox'); box.textContent = '';
+    cannons().forEach((c, i) => {
+      const row = el('div', 'cannon'); row.append(el('b', '', BTN[i]));
+      const slots = el('div', 'slots');
+      c.forEach((id, k) => {
+        const s = el('button', 'slot' + (picked && picked.from && picked.from[0] === i && picked.from[1] === k ? ' held' : '')); s.draggable = !!id;
+        if (id) { const im = el('img'); im.src = iconUrl[id]; im.draggable = false; s.append(im, el('span', '', POWERUPS[id].name)); } else s.append(el('span', 'none', 'empty'));
+        s.append(el('small', '', STAGE[k]));
+        s.onclick = () => drop(i, k);
+        s.ondragstart = e => { picked = { id, from: [i, k] }; e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; };
+        s.ondragover = e => e.preventDefault(); s.ondrop = e => { e.preventDefault(); if (picked) drop(i, k); };
+        slots.append(s); if (k < 2) slots.append(el('i', 'arrow', '\u2192'));
+      });
+      row.append(slots, el('p', 'does', describe(c))); box.append(row);
+    });
+    const lib = $('library'); lib.textContent = ''; const used = new Set(cannons().flat().filter(Boolean)), own = library();
+    for (const id in POWERUPS) {
+      const have = own.includes(id), b = el('button', 'item' + (have ? '' : ' locked') + (used.has(id) ? ' used' : '') + (picked && !picked.from && picked.id === id ? ' held' : '')); b.disabled = !have; b.draggable = have && !used.has(id);
+      const im = el('img'); im.src = iconUrl[id]; im.draggable = false; b.append(im, el('span', '', have ? POWERUPS[id].name : '?'), el('small', '', have ? POWERUPS[id].does : 'not found yet'));
+      b.onclick = () => { if (used.has(id)) { const c = cannons(); for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) if (c[i][k] === id) picked = { id, from: [i, k] }; } else picked = picked && picked.id === id ? null : { id, from: null }; drawPanel(); };
+      b.ondragstart = e => { picked = { id, from: null }; e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; };
+      lib.append(b);
+    }
+    lib.ondragover = e => e.preventDefault(); lib.ondrop = e => { e.preventDefault(); shelve(); };
+    $('unload').hidden = !(picked && picked.from);
+    $('panelnote').textContent = picked ? `Holding ${POWERUPS[picked.id].name}: click a slot to put it there` : 'Click a power-up, then a slot. The order is the life of the poop: out of the butt, in the air, where it lands.';
+  }
+  function panel(open) { if (open) { back = state === 'title' ? 'title' : 'play'; picked = null; setState('cannons'); } else { picked = null; setState(back); drawHud(); } }
+  $('cannonsdone').onclick = () => panel(false); $('cannonsbtn').onclick = () => panel(true); $('unload').onclick = shelve;
+
+  // ---- the developer panel: the numbers behind the game, live ----
+  const DEV = [
+    ['heroSpeed', 'Your speed', .5, 2, .05, ''], ['enemySpeed', 'Enemy speed', 0, 3, .05, ''], ['enemyCount', 'How many enemies', 0, 3, .05, 'restart'],
+    ['armoured', 'Armoured (two stomps)', 0, 1, .05, 'restart'], ['proof', 'Poop-proof', 0, 1, .05, 'restart'], ['drops', 'Things falling from above', 0, 3, .05, ''],
+    ['streams', 'Water push', 0, 3, .05, ''], ['gutBlocks', 'A full gut stops eating', 0, 1, 1, ''],
+    ['throwers', 'Enemies that throw', 0, 1, .05, 'restart'], ['bossHealth', 'Boss health', .25, 3, .05, 'restart'], ['bossSpeed', 'Boss speed', .5, 2, .05, ''],
+    ['powerups', 'Power-ups in a shaft', 0, 1, .05, 'restart'], ['goo', 'Edible goo from above', 0, 3, .05, ''], ['bossFood', 'Food in the boss room', .25, 3, .05, ''],
+  ];
+  const BASE = [['size', 'Size'], ['weight', 'Weight'], ['spread', 'Spread'], ['runny', 'Runny'], ['power', 'Power']];
+  function slider(host, label, min, max, step, get, set, tag) {
+    const row = el('label', 'drow'), out = el('output', '', (+get()).toFixed(2)), inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+    inp.addEventListener('input', () => { set(+inp.value); out.textContent = (+inp.value).toFixed(2); saveDev(); });
+    row.append(el('span', '', label + (tag ? ' *' : '')), inp, out); host.append(row); return inp;
+  }
+  function buildDev() {
+    const host = $('devrows'); host.textContent = '';
+    for (const [k, label, min, max, step, tag] of DEV) slider(host, label, min, max, step, () => tune[k], v => { tune[k] = v; if (world.tune) world.tune[k] = v; }, tag);
+    host.append(el('h4', '', 'Plain poop (an empty cannon)'));
+    for (const [k, label] of BASE) slider(host, label, 0, 1, .01, () => stream[k], v => { stream[k] = v; if (world.stream) world.stream[k] = v; });
+  }
+  for (const id of ['titlesound', 'pausesound', 'devsound']) { soundRows($(id)); themeRows($(id)); }
+  buildDev();
+  $('devnew').onclick = () => another(true, +$('seed').value || newSeed()); $('devrandom').onclick = () => another(true);
+  $('devrestart').onclick = () => start(world.hard ? 'hard' : 'easy');
+  $('devall').onclick = () => { if (world.debug && world.debug.giveAll) world.debug.giveAll(); else if (world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id); toast('Every power-up is in your library', 1.6); if (state === 'cannons') drawPanel(); };
+  $('devgod').onchange = e => { if (world.debug) world.debug.god = e.target.checked; };
+  $('devfill').onclick = () => { if (world.debug && world.debug.fill) world.debug.fill(8); };
+  $('devboss').onclick = () => { if (world.debug && world.debug.toBoss) { if (kindNow()) { toast('Leave the playground first', 1.6); return; } if (state !== 'play') go(world.hard ? 'hard' : 'easy'); world.debug.toBoss(); toast('The rest, under the boss room', 1.6); } else toast('This world has no boss yet', 1.6); };
+  $('devreset').onclick = () => { Object.assign(tune, TUNE); Object.assign(stream, STREAM); Object.assign(world.tune, tune); Object.assign(world.stream, stream); saveDev(); buildDev(); };
+  const dev = on => { show('dev', on); };
+  $('devclose').onclick = () => dev(false); $('devbtn').onclick = () => dev($('dev').hidden);
+
+  // ---- the Keys menu: every action, its keys as chips; click one and press the new key ----
+  let listen = null;     // { n, i }: the chip waiting for a key
+  const kbd = t => el('kbd', '', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
+  function drawKeysHint() {
+    const h = $('keyshint'); h.textContent = ''; const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
+    const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
+    h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),
+      words(M('eat'), ' or ', kbd('middle button'), ' hold to eat toward the cursor, tap to keep eating', sp, K('cannons'), ' load your cannons', sp, K('pause'), ' pause', sp, K('restart'), ' start again', sp, K('another'), ' new shaft'), el('br'),
+      words(K('mute'), ' sound', sp, K('full'), ' full screen', sp, kbd('`'), ' developer', sp, 'no mouse: ', K('fire1'), ' ', K('fire2'), ' fire, ', K('up'), ' ', K('down'), ' aim', sp, 'gamepad: A jump, X eat, triggers fire, right stick aims'));
+  }
+  const KEYNOTE = 'Click a key to change it, or + to add another. The mouse buttons, the gamepad and Esc stay as they are.';
+  function drawKeys(note) {
+    const box = $('keylist'); box.textContent = '';
+    for (const [n, label] of KEY_ACTIONS) {
+      box.append(el('b', '', label)); const chips = el('div', 'kchips');
+      KEYMAP[n].forEach((k, i) => { const on = listen && listen.n === n && listen.i === i, c = el('button', 'kchip' + (on ? ' listen' : ''), on ? 'press a key' : keyName(k)); c.onclick = () => { listen = { n, i }; drawKeys('Press the new key. Backspace takes this one away, Esc leaves it.'); }; chips.append(c); });
+      if (KEYMAP[n].length < MAX_KEYS) { const on = listen && listen.n === n && listen.i === KEYMAP[n].length, c = el('button', 'kchip add' + (on ? ' listen' : ''), on ? 'press a key' : '+'); c.onclick = () => { listen = { n, i: KEYMAP[n].length }; drawKeys('Press the key to add. Esc leaves it.'); }; chips.append(c); }
+      box.append(chips);
+    }
+    $('keynote').textContent = note || KEYNOTE;
+  }
+  function saveKeys() { try { localStorage.setItem(KEYS_SAVE, JSON.stringify(KEYMAP)); } catch (e) { } drawKeysHint(); if (world) drawHud(); }
+  const labelOf = n => KEY_ACTIONS.find(a => a[0] === n)[1];
+  function keyMenuKey(e) {
+    const code = e.code;
+    if (!listen) { if (code === 'Escape' || code === 'Enter') keysMenu(false); return; }
+    const { n, i } = listen, list = KEYMAP[n], had = list[i];
+    if (code === 'Escape') { listen = null; drawKeys(); return; }
+    if (code === 'Backspace' || code === 'Delete') {
+      if (had == null) { listen = null; drawKeys(); return; }
+      if (list.length < 2) { listen = null; drawKeys(`${labelOf(n)} needs at least one key.`); return; }
+      list.splice(i, 1); listen = null; saveKeys(); drawKeys(); return;
+    }
+    if (FIXED_KEYS.has(code) || !code) { drawKeys(`${keyName(code) || 'That key'} is kept for the game itself. Press another, or Esc.`); return; }
+    const other = boundKey(code); let note = '';
+    if (other === n) { listen = null; drawKeys(list.indexOf(code) === i ? '' : `${keyName(code)} already does ${labelOf(n)}.`); return; }
+    if (other && !(other === n && list.indexOf(code) === i)) {            // someone has it already: it moves here
+      const ol = KEYMAP[other], at = ol.indexOf(code);
+      if (other !== n && ol.length < 2) { if (had == null) { drawKeys(`${keyName(code)} is the only key for ${labelOf(other)}. Give that another key first, or press a different one.`); return; } ol[at] = had; note = `${labelOf(other)} is now ${keyName(had)}.`; }   // a swap, so nothing is left without a key
+      else { ol.splice(at, 1); if (other !== n) note = `${keyName(code)} no longer does ${labelOf(other)}.`; }
+    }
+    const j = Math.min(i, list.length); if (!list.includes(code)) list[j] = code;
+    listen = null; keys.clear(); saveKeys(); drawKeys(note);
+  }
+  function keysMenu(open) { listen = null; keys.clear(); show('keysmenu', open); if (open) drawKeys(); }
+  $('keysbtn').onclick = $('keysbtn2').onclick = () => keysMenu(true); $('keysdone').onclick = () => keysMenu(false);
+  $('keysreset').onclick = () => { for (const n in DEFAULT_KEYS) KEYMAP[n] = [...DEFAULT_KEYS[n]]; listen = null; saveKeys(); drawKeys('Back to the usual keys.'); };
+  drawKeysHint();
+
+  // ---- input ----
+  addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.code !== 'Tab' && e.code !== 'Escape' && e.code !== 'Backquote' && e.code !== 'F2') return;   // sliders and the seed box keep their keys
+    const mine = !e.ctrlKey && !e.metaKey && (boundKey(e.code) || ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code));   // keys the page must not act on itself
+    if (!$('keysmenu').hidden) { e.preventDefault(); if (!e.repeat) keyMenuKey(e); return; }
+    if (e.repeat) { if (mine) e.preventDefault(); return; }
+    audio.resume(); keys.add(e.code);
+    if (e.code === 'Backquote' || e.code === 'F2') { e.preventDefault(); dev($('dev').hidden); return; }
+    if (is('cannons', e.code)) { e.preventDefault(); keys.delete(e.code); if (state === 'cannons') panel(false); else if (state === 'play' || state === 'title' || state === 'pause') { if (state === 'pause') state = 'play'; panel(true); } return; }
+    if (state === 'cannons') { if (e.code === 'Escape' || e.code === 'Enter') panel(false); return; }
+    if (mine) e.preventDefault();
+    if (busy) return;
+    if (state === 'title') { if (e.code === 'Enter' || e.code === 'Space') { start('easy'); keys.delete(e.code); } }
+    else if (is('pause', e.code) || e.code === 'Escape') setState(state === 'pause' ? 'play' : state === 'play' ? 'pause' : state);
+    else if (is('restart', e.code)) start(world.hard ? 'hard' : 'easy');
+    else if (is('another', e.code)) another(true);
+    else if (state === 'won' && wonT <= 0 && e.code === 'Enter') another(true);
+    if (is('mute', e.code)) { audio.setMuted(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on', 1); }
+    if (e.code === 'KeyH') $('numbers').hidden = !$('numbers').hidden;
+    if (is('full', e.code)) { if (document.fullscreenElement) document.exitFullscreen(); else $('stage').requestFullscreen && $('stage').requestFullscreen().catch(() => {}); }
+    if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { userQuality = true; renderer.setQuality(+e.code.slice(5) - 1); }
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => { keys.clear(); mouse.b1 = mouse.b2 = mouse.b3 = false; if (state === 'play' && !q.has('manual')) setState('pause'); });
+  $('easy').onclick = () => start('easy'); $('hard').onclick = () => start('hard'); $('playbtn').onclick = playground; $('totitle').onclick = toTitle;
+  $('resume').onclick = () => setState('play'); $('again').onclick = () => start(world.hard ? 'hard' : 'easy'); $('fresh').onclick = () => another(true);
+  $('next').onclick = () => another(true); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
+  const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VW, (e.clientX - r.left) / r.width * VW)); mouse.y = Math.max(0, Math.min(VH, (e.clientY - r.top) / r.height * VH)); mouse.t = performance.now(); };
+  // which buttons are down comes from `buttons` (1 left, 2 right, 4 middle) on every pointer event, because pressing a second
+  // button while one is held arrives as a pointermove, not a pointerdown
+  const read = e => { place(e); mouse.b1 = !!(e.buttons & 1); mouse.b2 = !!(e.buttons & 2); mouse.b3 = !!(e.buttons & 4); };
+  canvas.addEventListener('pointerdown', e => { audio.resume(); read(e); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a made-up pointer in tests */ } e.preventDefault(); });
+  canvas.addEventListener('pointermove', read); canvas.addEventListener('pointerup', read);
+  canvas.addEventListener('pointercancel', () => { mouse.b1 = mouse.b2 = mouse.b3 = false; });
+  canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll compass on the middle button
+  canvas.addEventListener('auxclick', e => e.preventDefault()); canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---- one step, one picture ----
+  const simStep = () => {
+    const a = performance.now(), inp = readInput(forced, world, a);
+    if (inp.start && !padStart && (state === 'play' || state === 'pause')) setState(state === 'pause' ? 'play' : 'pause'); padStart = !!inp.start;
+    if (state === 'title' && !busy && (inp.jump || inp.start) && !keys.size) start('easy');
+    if (state === 'pause' || state === 'cannons' || busy) return 0;
+    world.step(DT, state === 'play' ? inp : NONE); time += DT;
+    if (world.events.length) { for (const e of world.events) { audio.event(e, world.cam); onEvent(e); } world.events.length = 0; }
+    if (fresh > 0) { fresh -= DT; if (fresh <= 0) another(false); }
+    if (wonT > 0) { wonT -= DT; if (wonT <= 0) setState('won'); }
+    if (toastT > 0) { toastT -= DT; if (toastT <= 0) $('toast').style.opacity = 0; }
+    audio.tick(DT, world);
+    return performance.now() - a;
+  };
+  const draw = () => { const a = performance.now(); renderer.draw(world, time); return performance.now() - a; };
+
+  const ema = { frame: 16.7, sim: 0, draw: 0 };
+  const numbers = () => {
+    if ($('numbers').hidden) return;
+    const s = world.stats || {}, r = renderer.stats || {}, h = world.hero;
+    $('numbers').textContent = (1000 / ema.frame).toFixed(0) + ' fps   frame ' + ema.frame.toFixed(1) + ' ms   sim ' + ema.sim.toFixed(2) + ' ms   draw call ' + ema.draw.toFixed(2) + ' ms' + (r.gpuMs ? '   gpu ' + r.gpuMs.toFixed(1) + ' ms' : '') +
+      '\nchunks ' + (s.live | 0) + '   hero ' + (h.x | 0) + ', ' + (h.y | 0) + '   cam ' + (world.cam.y | 0) + '   shaft ' + seed + '   baked in ' + (loadMs / 1000).toFixed(1) + ' s, level in ' + genMs.toFixed(0) + ' ms' + (r.quality != null ? '   quality ' + (r.quality + 1) + '/3' : '') +
+      (level.mock ? '   [stand-in level]' : '') + (sprites.mock ? '   [stand-in sprites]' : '') + (world.stub ? '   [stand-in world]' : '') + (renderer.debug ? '   [debug view]' : '');
+  };
+  if (q.has('debug')) $('numbers').hidden = false;
+
+  await newLevel(seed);
+  $('load').remove();
+
+  // app: for driving the game by hand (the pane this is tested in throttles animation while hidden)
+  const app = window.app = {
+    get level() { return level; }, get world() { return world; }, get renderer() { return renderer; }, audio, get state() { return state; }, get seed() { return seed; }, get genMs() { return genMs; },
+    tune, stream, sprites, loadMs,
+    go, newLevel: async (s, carry) => { await newLevel(s, carry); setState(state === 'title' ? 'title' : 'play'); drawHud(); return level; },
+    setTune(k, v) { tune[k] = v; if (world.tune) world.tune[k] = v; }, equip(c, s, id) { equip(c, s, id); drawHud(); }, panel,
+    press(o) { forced = o; },                                   // e.g. app.press({ x: -1, eat: true, aim: { x: 600, y: 3000 } }); app.press(null)
+    step(n = 1) { for (let i = 0; i < n; i++) simStep(); draw(); ui(); numbers(); return { state, hero: { x: +world.hero.x.toFixed(1), y: +world.hero.y.toFixed(1), hearts: world.hero.hearts }, cam: +world.cam.y.toFixed(1) }; },
+    bench(n = 120) {                                                 // real cost per frame, waiting for the graphics card each time
+      let sim = 0, drw = 0, worst = 0;
+      for (let i = 0; i < n; i++) { sim += simStep(); const a = performance.now(); renderer.draw(world, time); renderer.finish(); const d = performance.now() - a; drw += d; worst = Math.max(worst, d); }
+      numbers(); return { frames: n, simMs: +(sim / n).toFixed(3), drawMs: +(drw / n).toFixed(3), worstDrawMs: +worst.toFixed(2), live: world.stats && world.stats.live };
+    },
+  };
+
+  setState('title'); drawHud();
+  if (q.has('dev')) dev(true);
+  if (q.has('start')) go(q.get('start') === 'hard' ? 'hard' : 'easy');
+  if (q.has('manual')) { app.step(1); document.title = 'Flushed: the climb (manual)'; return; }
+  let last = performance.now(), acc = 0;
+  (function loop(now) {
+    const dtMs = Math.min(100, now - last); last = now; acc += dtMs / 1000;
+    let s = 0, n = 0; while (acc >= DT && n < 3) { s += simStep(); acc -= DT; n++; } if (acc > DT) acc = 0;
+    const d = draw(); ui();
+    ema.frame += (dtMs - ema.frame) * .05; ema.sim += (s - ema.sim) * .1; ema.draw += (d - ema.draw) * .1;
+    // a machine that cannot keep up gets a lighter picture, once, unless the player chose a quality
+    if (!userQuality && renderer.stats && renderer.stats.quality > 0) { slow = ema.frame > 21 ? slow + 1 : 0; if (slow > 150) { renderer.setQuality(renderer.stats.quality - 1); slow = 0; ema.frame = 16.7; } }
+    numbers(); requestAnimationFrame(loop);
+  })(last);
+})().catch(e => { const n = document.getElementById('loadnote'); if (n) n.textContent = 'Error: ' + (e && e.message || e); document.title = 'ERROR'; console.error(e); });
