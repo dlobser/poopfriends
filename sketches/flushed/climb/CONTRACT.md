@@ -17,6 +17,26 @@ clayCraft is in `claycraft/` (read `claycraft/CONTRACT.md`): import from it, nev
 edit them. If the contract is wrong or lacks something you need, say so in your report and work to the
 contract as written; do not work around it by changing a shared file or another agent's module.
 
+## TOUCH (2026-12-26): phones and tablets (touch.js, touch.css, main.js)
+
+- **touch.js** gathers fingers and lays the page out; **touch.css** holds every rule for it, all behind the class `touch` on
+  `<html>`. The world is not involved: `touch.input(inp, world)` fills the same object as the keys, once a step, in `readInput()`.
+- On from the start on a device whose main pointer is a finger, else at the first touch; off again at a mouse move or a
+  game key. `?touch` forces it on.
+- **Left thumb**: a floating stick (left half of the screen, its base trails the thumb): walk; up = jump, or "up" while he
+  eats; down = drop faster, dive, aim down. **Right thumb**: Jump; the mouth, 1 and 2 are sticks as well: hold = the way he
+  faces, drag 12 px or more = that way (`aim` = hero + direction x 160..440 px, further out for a longer drag). A cannon waits
+  7 steps for a drag before it fires; a shorter tap is a 6-step puff. A tap on the mouth keeps him eating (the world's rule),
+  in the direction it was flicked. While firing, a cannon's direction goes before the mouth's.
+- Each control keeps its own `pointerId`. `release()` lets go of everything: cancel, blur, hidden page, rotation, any menu.
+- **Layout** (`layout()`, on a change of size only): with more than 90 px to spare under the picture (`stacked`: portrait,
+  most tablets) the controls go below it; otherwise the picture sits left of centre and the buttons overlap its right edge,
+  fading when the hero or his target is behind them. Safe areas are read from `.safeprobe`.
+- In touch mode the menus (`.over`) are moved from `#frame` to `#stage`, so they use the whole screen; a new menu needs its
+  sizes in touch.css too (`cqw` means the picture only inside `#frame`).
+- The ring round 1 and 2 is the gut; grey = nothing to fire; the small squares are the slots; a big poop alone = plain.
+- **A new hint that names a key or the mouse needs a line in `THUMBS` (main.js)**, as `keyed()` does for keys.
+
 ## ROUND 5 (2026-12-26): a bigger boss fight, a playground, and fixes. This section overrides everything below.
 
 The user's words after playing round 4 ("pretty great"):

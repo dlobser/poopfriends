@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
 <title>Flushed: the climb</title>
 <style>
   :root { --ink: #f3ece0; --dim: #b9ae9d; --plum: #5c2666; --pink: #ee4290; --teal: #17a3a3; --bone: #efe6d6; --dark: #131114; }
@@ -103,6 +107,7 @@
   #boss[data-phase="1"] i { background: linear-gradient(#ffb45e, #f0701e); } #boss[data-phase="2"] i { background: linear-gradient(#ff6a5e, #d21f1f); }
   #auto { position: absolute; left: 2.6cqw; top: 15.5%; font-size: 1.05cqw; font-weight: 700; letter-spacing: .08em; color: #1b1710; background: #ffd84d; border-radius: 1cqw; padding: .2cqw .8cqw; pointer-events: none; }
 </style>
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <div id="stage"><div id="frame">
@@ -121,7 +126,7 @@
   <div id="title" class="over shade" hidden><div class="card">
     <h1>FLUSHED</h1><h2>the climb</h2>
     <div class="row"><button id="easy">Easy<small>flags save your place</small></button><button id="hard" class="alt">Hard<small>one life</small></button></div>
-    <div class="row"><button id="playbtn" class="ghost">Playground</button><button id="cannonsbtn" class="ghost">Your cannons</button><button id="keysbtn" class="ghost">Keys</button><button id="devbtn" class="ghost">Developer</button></div>
+    <div class="row"><button id="playbtn" class="ghost">Playground</button><button id="cannonsbtn" class="ghost">Your cannons</button><button id="keysbtn" class="ghost">Keys</button><button id="devbtn" class="ghost">Developer</button><button id="fullbtn" class="ghost touchonly" hidden>Full screen</button></div>
     <div class="sound" id="titlesound"></div>
     <div class="keys" id="keyshint"></div>
   </div></div>
@@ -141,7 +146,7 @@
     <div class="row"><button id="keysreset" class="ghost">Back to the usual keys</button><button id="keysdone">Done</button></div>
   </div></div>
 
-  <div id="pause" class="over shade" hidden><div class="card"><p class="big">Paused</p><div class="row"><button id="resume">Carry on</button><button id="again" class="alt">Start again</button><button id="fresh" class="ghost">New shaft</button><button id="keysbtn2" class="ghost">Keys</button><button id="totitle" class="ghost" hidden>Leave the playground</button></div><div class="sound" id="pausesound"></div></div></div>
+  <div id="pause" class="over shade" hidden><div class="card"><p class="big">Paused</p><div class="row"><button id="resume">Carry on</button><button id="again" class="alt">Start again</button><button id="fresh" class="ghost">New shaft</button><button id="keysbtn2" class="ghost">Keys</button><button id="fullbtn2" class="ghost touchonly" hidden>Full screen</button><button id="totitle" class="ghost" hidden>Leave the playground</button></div><div class="sound" id="pausesound"></div></div></div>
 
   <div id="won" class="over shade" hidden><div class="card"><p class="big">Out you pop!</p><div class="stats" id="wonstats"></div><div class="row"><button id="next">Next shaft</button><button id="replay" class="ghost">This one again</button></div></div></div>
   <div id="veil" class="over" hidden><div class="card"><div class="spin"></div><p id="veilnote">Loading</p></div></div>

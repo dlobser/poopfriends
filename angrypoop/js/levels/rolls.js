@@ -1,0 +1,23 @@
+// Scores for one, two and three toilet rolls. Written by dev/levels-solve.mjs --write; do not edit by hand.
+export const ROLLS = {
+  'bathroom-1': [2000,3500,4500],
+  'bathroom-2': [2000,4500,6500],
+  'bathroom-3': [4000,6000,8000],
+  'bathroom-4': [2000,4000,6000],
+  'bathroom-5': [2000,6000,9500],
+  'kitchen-1': [5000,10500,16000],
+  'kitchen-2': [2000,5000,8000],
+  'kitchen-3': [4000,7500,11000],
+  'kitchen-4': [4000,7500,11000],
+  'kitchen-5': [5000,8500,12000],
+  'garden-1': [4000,7000,10000],
+  'garden-2': [5000,7500,10000],
+  'garden-3': [5500,9500,13000],
+  'garden-4': [4000,8000,12000],
+  'garden-5': [4000,8000,11500],
+  'sewer-1': [4000,11000,17500],
+  'sewer-2': [9000,13000,16500],
+  'sewer-3': [4000,9000,13500],
+  'sewer-4': [7000,12500,17500],
+  'sewer-5': [10000,24500,39000],
+};

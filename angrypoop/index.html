@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Angry Poop: pull back, let go, and land it in the toilet.">
+<title>Angry Poop</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the 16:9 playing field fitted inside it.
+       #gl       WebGL2: everything in the world (js/render)
+       #overlay  2D, on top: score numbers, health bars (js/ui)
+       #ui       screens and the HUD (js/ui), sized in --u = CSS px per world unit -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="ui"></div>
+    <div id="veil"><div id="veilbox"><b>Angry Poop</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<!-- a phone held upright (html.is-tall, set by js/main.js); the button is wired in js/ui/index.js -->
+<section id="turn"><div>
+  <svg viewBox="0 0 240 200" aria-hidden="true"><g class="phone"><rect x="78" y="22" width="84" height="156" rx="15" fill="#1b1218" stroke="#5c2666" stroke-width="7"/><rect x="87" y="38" width="66" height="124" rx="5" fill="#46a9a6"/><path d="M87 120q20-9 33 0t33 0v42H87z" fill="#d07c84"/><path d="M106 116h28l-4 20h-20z" fill="#f4eee0"/><rect x="102" y="110" width="36" height="8" rx="4" fill="#f0227a"/><path d="M120 60q9 5 3 11 12 1 9 10 9 3 5 12-17 7-34 0-4-9 5-12-3-9 8-11z" fill="#7a4524"/><circle cx="114" cy="86" r="3" fill="#fff"/><circle cx="126" cy="86" r="3" fill="#fff"/></g>
+  <path d="M30 78A96 96 0 0 1 72 26M210 122a96 96 0 0 1-42 52" fill="none" stroke="#fabc34" stroke-width="8" stroke-linecap="round"/><path d="M56 24l18 1-4 18M184 176l-18-1 4-18" fill="none" stroke="#fabc34" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>Turn me sideways</h1><p>Poo needs room to fly.</p>
+  <button type="button" id="turnbtn">My screen will not turn</button><small>Then the game lies down, and you tip the phone.</small></div></section>
+
+<noscript>Angry Poop needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

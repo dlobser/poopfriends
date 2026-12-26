@@ -8,6 +8,7 @@
 // A real module that fails to load falls back to its stand-in, with a console warning.
 import { VW, VH, STREAM, POWERUPS, TUNE } from './consts.js';
 import { createAudio } from './audio.js';
+import { createTouch } from './touch.js';
 
 const q = new URLSearchParams(location.search), bust = '?t=' + Date.now();
 const $ = id => document.getElementById(id);
@@ -42,6 +43,15 @@ const keyName = code => KEY_NAMES[code] || (code || '').replace(/^Key/, '').repl
 const mainKey = n => keyName(KEYMAP[n].find(k => !k.startsWith('Arrow')) || KEYMAP[n][0]);   // the one to show in a hint: a letter before an arrow
 /** hints written with the usual keys in them, said with the player's own */
 const keyed = text => text.replace('A and D to move, Space or W to jump', `${mainKey('left')} and ${mainKey('right')} to move, ${KEYMAP.jump.slice(0, 2).map(keyName).join(' or ')} to jump`).replace(/\bTab\b/g, keyName(KEYMAP.cannons[0])).replace('hold E or', `hold ${mainKey('eat')} or`);
+// the same hints for thumbs (nothing about keys, buttons of a mouse or a cursor)
+const THUMBS = [['press Tab to look, and to change the order', 'tap the button with three slots to look, and to change the order'], ['A and D to move, Space or W to jump', 'Left thumb: drag to walk, push up to jump. Or use the arrow button'],
+  ['Aim with the mouse. Left button: first cannon. Right button: second', '1 and 2 are your cannons: hold to fire, drag to aim'], ['hold E or the middle button to eat toward the cursor', 'hold the mouth button and drag toward it'],
+  ['Tap E to keep eating', 'Tap the mouth button to keep eating'], ['hold E or the middle button and eat your way up, toward the cursor', 'hold the mouth button, drag up, and eat your way through'],
+  ['aim at your feet and poop a pile to climb on', 'hold a cannon, drag down, and poop a pile to climb on'], ['Tab: load your cannons', 'The button with three slots: load your cannons']];
+const thumbed = text => THUMBS.reduce((t, [a, b]) => t.replace(a, b), text);
+const touch = createTouch({ stage: $('stage'), frame: $('frame'), VW, VH, resume: () => wakeSound() });
+let wakeSound = () => {};                                        // the sound's resume(), once there is one
+if (q.has('touch') || matchMedia('(hover: none) and (pointer: coarse)').matches) touch.set(true);      // a phone: right from the loading screen
 const held = n => KEYMAP[n].some(k => keys.has(k));
 // the mouse: where it is in the VIEW (0..VW, 0..VH), which buttons are down, and when it last did anything
 const mouse = { x: VW / 2, y: VH / 2, b1: false, b2: false, b3: false, t: -1e9 };   // b1 left, b2 right, b3 middle (eat)
@@ -58,8 +68,9 @@ function readInput(forced, world, now) {
     const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (!inp.aim && Math.hypot(rx, ry) > .35) inp.aim = { x: world.hero.x + rx * 240, y: world.hero.y - 30 + ry * 240 };   // right stick aims
     inp.start = b(9); inp.select = b(8);
   }
+  if (touch.on) touch.input(inp, world);
   if (forced) Object.assign(inp, forced);
-  aimView = inp.aim ? { x: inp.aim.x, y: inp.aim.y - world.cam.y } : null;
+  aimView = !inp.aim ? null : touch.on ? touch.show(inp.aim, world) : { x: inp.aim.x, y: inp.aim.y - world.cam.y };
   return inp;
 }
 const NONE = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null };
@@ -90,7 +101,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const loadMs = performance.now() - t0;
 
   const canvas = $('c'); canvas.width = VW; canvas.height = VH;
-  const audio = createAudio();
+  const audio = createAudio(); wakeSound = () => audio.resume();
   // ---- the two volumes (kept between visits) ----
   const vol = { music: .6, sfx: .8 }, volInputs = [];
   try { const v = JSON.parse(localStorage.getItem('flushed.sound') || 'null'); if (v) for (const k in vol) if (isFinite(v[k])) vol[k] = Math.max(0, Math.min(1, +v[k])); } catch { /* private mode */ }
@@ -142,6 +153,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
     const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', pg); show('hud', s === 'play' || s === 'pause' || s === 'cannons');
     if (s === 'cannons') drawPanel();
+    touch.update(world, s === 'play' && !busy, null);
   }
   function go(mode) { started = true; audio.resume(); world.hard = mode === 'hard'; world.restart(); Object.assign(world.tune, tune); wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); }
   // ---- the veil: anything that makes the player wait says so ----
@@ -170,7 +182,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (e.type === 'flag') toast('Flag! Hearts refilled');
     else if (e.type === 'die') { toast(world.hard ? 'Flushed. A new shaft awaits' : 'Flushed. Back to the flag', 2.2); if (world.hard) fresh = 1.15; }
     else if (e.type === 'heart') toast('Heart');
-    else if (e.type === 'powerup') { const p = POWERUPS[e.id]; const inRight = (world.cannons || [])[1] && world.cannons[1].includes(e.id); toast(p ? `${p.name}: ${p.does}. ${inRight ? `Loaded in your right-button cannon. ${keyName(KEYMAP.cannons[0])} to change` : `${keyName(KEYMAP.cannons[0])} to load it`}` : 'Power-up', 3.4); drawHud(); }
+    else if (e.type === 'powerup') { const p = POWERUPS[e.id]; const inRight = (world.cannons || [])[1] && world.cannons[1].includes(e.id); toast(p ? `${p.name}: ${p.does}. ${inRight ? touch.on ? 'Loaded in cannon 2. The button with three slots changes it' : `Loaded in your right-button cannon. ${keyName(KEYMAP.cannons[0])} to change` : touch.on ? 'The button with three slots loads it' : `${keyName(KEYMAP.cannons[0])} to load it`}` : 'Power-up', 3.4); drawHud(); }
     else if (e.type === 'full') toast('Full! Poop to make room', 1.2);
     else if (e.type === 'boss') { toast('The Monkey wakes!', 2.4); music('boss'); }
     else if (e.type === 'bossdown') { toast('The Monkey is down! The way out is open', 3.5); music('victory'); }
@@ -191,7 +203,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   function ui() {
     const h = world.hero; dot.style.top = (1 - up(h.y)) * 100 + '%'; $('clock').textContent = clock(world.time || 0);
     let text = null; if (state === 'play') for (const k of level.hints || []) if (h.x >= k.x0 && h.x <= k.x1 && h.y >= k.y0 && h.y <= k.y1) { text = k.text; break; }
-    if (text !== hintNow) { hintNow = text; if (text) $('hint').textContent = keyed(text); $('hint').style.opacity = text ? 1 : 0; }
+    if (text !== hintNow) { hintNow = text; if (text) $('hint').textContent = touch.on ? thumbed(text) : keyed(text); $('hint').style.opacity = text ? 1 : 0; }
     const b = world.boss, on = !!(b && b.awake && b.hp > 0 && state !== 'title');
     if ($('boss').hidden === on) { $('boss').hidden = !on; if (on) $('bossname').textContent = b.name || 'The Boss'; }
     if (on) { const f = Math.max(0, Math.min(1, b.hp / (b.max || 1))); if (f !== bossF) { bossF = f; $('bossfill').style.width = f * 100 + '%'; $('boss').dataset.phase = b.phase | 0; } }
@@ -199,7 +211,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     { const ex = level.exit, over = !!ex && ex.x < 230 && ex.y - world.cam.y > VH - 190 && ex.y - world.cam.y < VH + 60, hud = $('hud'); if (hud.classList.contains('faint') !== over) hud.classList.toggle('faint', over); }   // the cannons step aside for an exit behind them
     const aim = state === 'play' && !busy && aimView, ring = $('aim');     // the bold target; the system cursor hides while it shows
     if (ring.hidden === !!aim) { ring.hidden = !aim; $('frame').classList.toggle('aiming', !!aim); }
-    if (aim) ring.style.transform = `translate(${(aim.x / VW * 100).toFixed(2)}cqw, ${(aim.y / VW * 100).toFixed(2)}cqw) translate(-50%, -50%)`;
+    if (aim) ring.style.transform = `translate(${(aim.x / VW * 100).toFixed(2)}cqw, ${(aim.y / VW * 100).toFixed(2)}cqw) translate(-50%, -50%)${touch.on ? ' scale(var(--aim))' : ''}`;
+    touch.update(world, state === 'play' && !busy, aim || null);
   }
 
   // ---- power-up pictures for the panels (lit icons from the sprite bake; a coloured disc if there are none) ----
@@ -209,13 +222,13 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (im) g.putImageData(im, 0, 0); else { g.fillStyle = `hsl(${Object.keys(POWERUPS).indexOf(id) * 36} 70% 55%)`; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText(POWERUPS[id].name[0], 32, 43); }
     iconUrl[id] = c.toDataURL();
   }
-  const STAGE = ['out of the butt', 'in the air', 'where it lands'], BTN = ['Left button', 'Right button'];
+  const STAGE = ['out of the butt', 'in the air', 'where it lands'], BTN = ['Left button', 'Right button'], BTN_TOUCH = ['Cannon 1', 'Cannon 2'];
   const cannons = () => world.cannons || [[null, null, null], [null, null, null]], library = () => world.library || [];
   /** the two cannons, small, in the corner of the game */
   function drawHud() {
     const h = $('hud'); h.textContent = '';
     cannons().forEach((c, i) => { const row = el('div', 'hrow'); row.append(el('span', 'hbtn', i ? 'R' : 'L')); for (const id of c) { const s = el('i', id ? '' : 'empty'); if (id) s.style.backgroundImage = `url(${iconUrl[id]})`; row.append(s); } h.append(row); });
-    h.append(el('small', '', keyName(KEYMAP.cannons[0])));
+    h.append(el('small', '', keyName(KEYMAP.cannons[0]))); touch.cannons(cannons(), iconUrl);
   }
   /** what a cannon does, in the player's words: one phrase per filled slot, in order */
   const describe = c => { const parts = c.map((id, k) => id && POWERUPS[id] ? POWERUPS[id].slots[k] : null).filter(Boolean); return parts.length ? parts.join(', then ') : 'plain poop: piles up, sets hard, boosts your jumps'; };
@@ -232,10 +245,10 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   function drawPanel() {
     const box = $('cannonbox'); box.textContent = '';
     cannons().forEach((c, i) => {
-      const row = el('div', 'cannon'); row.append(el('b', '', BTN[i]));
+      const row = el('div', 'cannon'); row.append(el('b', '', (touch.on ? BTN_TOUCH : BTN)[i]));
       const slots = el('div', 'slots');
       c.forEach((id, k) => {
-        const s = el('button', 'slot' + (picked && picked.from && picked.from[0] === i && picked.from[1] === k ? ' held' : '')); s.draggable = !!id;
+        const s = el('button', 'slot' + (picked && picked.from && picked.from[0] === i && picked.from[1] === k ? ' held' : '')); s.draggable = !!id && !touch.on;
         if (id) { const im = el('img'); im.src = iconUrl[id]; im.draggable = false; s.append(im, el('span', '', POWERUPS[id].name)); } else s.append(el('span', 'none', 'empty'));
         s.append(el('small', '', STAGE[k]));
         s.onclick = () => drop(i, k);
@@ -247,7 +260,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     });
     const lib = $('library'); lib.textContent = ''; const used = new Set(cannons().flat().filter(Boolean)), own = library();
     for (const id in POWERUPS) {
-      const have = own.includes(id), b = el('button', 'item' + (have ? '' : ' locked') + (used.has(id) ? ' used' : '') + (picked && !picked.from && picked.id === id ? ' held' : '')); b.disabled = !have; b.draggable = have && !used.has(id);
+      const have = own.includes(id), b = el('button', 'item' + (have ? '' : ' locked') + (used.has(id) ? ' used' : '') + (picked && !picked.from && picked.id === id ? ' held' : '')); b.disabled = !have; b.draggable = have && !used.has(id) && !touch.on;
       const im = el('img'); im.src = iconUrl[id]; im.draggable = false; b.append(im, el('span', '', have ? POWERUPS[id].name : '?'), el('small', '', have ? POWERUPS[id].does : 'not found yet'));
       b.onclick = () => { if (used.has(id)) { const c = cannons(); for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) if (c[i][k] === id) picked = { id, from: [i, k] }; } else picked = picked && picked.id === id ? null : { id, from: null }; drawPanel(); };
       b.ondragstart = e => { picked = { id, from: null }; e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; };
@@ -255,7 +268,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     }
     lib.ondragover = e => e.preventDefault(); lib.ondrop = e => { e.preventDefault(); shelve(); };
     $('unload').hidden = !(picked && picked.from);
-    $('panelnote').textContent = picked ? `Holding ${POWERUPS[picked.id].name}: click a slot to put it there` : 'Click a power-up, then a slot. The order is the life of the poop: out of the butt, in the air, where it lands.';
+    $('panelnote').textContent = picked ? `Holding ${POWERUPS[picked.id].name}: ${touch.on ? 'tap' : 'click'} a slot to put it there` : (touch.on ? 'Tap' : 'Click') + ' a power-up, then a slot. The order is the life of the poop: out of the butt, in the air, where it lands.';
   }
   function panel(open) { if (open) { back = state === 'title' ? 'title' : 'play'; picked = null; setState('cannons'); } else { picked = null; setState(back); drawHud(); } }
   $('cannonsdone').onclick = () => panel(false); $('cannonsbtn').onclick = () => panel(true); $('unload').onclick = shelve;
@@ -296,7 +309,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   let listen = null;     // { n, i }: the chip waiting for a key
   const kbd = t => el('kbd', '', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
   function drawKeysHint() {
-    const h = $('keyshint'); h.textContent = ''; const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
+    const h = $('keyshint'); h.textContent = '';
+    if (touch.on) { for (const [b, t] of [['Left thumb', ': drag to walk, push up to jump, down to drop or dive'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
+    const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
     const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
     h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),
       words(M('eat'), ' or ', kbd('middle button'), ' hold to eat toward the cursor, tap to keep eating', sp, K('cannons'), ' load your cannons', sp, K('pause'), ' pause', sp, K('restart'), ' start again', sp, K('another'), ' new shaft'), el('br'),
@@ -341,11 +356,22 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   $('keysreset').onclick = () => { for (const n in DEFAULT_KEYS) KEYMAP[n] = [...DEFAULT_KEYS[n]]; listen = null; saveKeys(); drawKeys('Back to the usual keys.'); };
   drawKeysHint();
 
+  // ---- touch: the small buttons, and saying things for thumbs when there are thumbs ----
+  const fullEl = $('stage'), canFull = !!(fullEl.requestFullscreen || fullEl.webkitRequestFullscreen) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const flipFull = () => { try { const p = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (fullEl.requestFullscreen || fullEl.webkitRequestFullscreen).call(fullEl); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ } };
+  for (const id of ['fullbtn', 'fullbtn2']) if ($(id)) { $(id).hidden = !canFull; $(id).onclick = flipFull; }
+  touch.pauseBtn.onclick = () => { if (state === 'play' && !busy) setState('pause'); }; touch.cannonsBtn.onclick = () => { if (state === 'play' && !busy) panel(true); };
+  touch.onmode = v => { mouse.t = -1e9; mouse.b1 = mouse.b2 = mouse.b3 = false; aimView = null; hintNow = null; if (v) keysMenu(false); drawKeysHint(); if (!world) return; drawHud(); if (state === 'cannons') drawPanel(); };
+  touch.refresh = () => world && touch.update(world, state === 'play' && !busy, null);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && touch.on && state === 'play' && !q.has('manual')) setState('pause'); });     // another app in front: a phone does not always say blur
+
   // ---- input ----
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.code !== 'Tab' && e.code !== 'Escape' && e.code !== 'Backquote' && e.code !== 'F2') return;   // sliders and the seed box keep their keys
     const mine = !e.ctrlKey && !e.metaKey && (boundKey(e.code) || ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code));   // keys the page must not act on itself
     if (!$('keysmenu').hidden) { e.preventDefault(); if (!e.repeat) keyMenuKey(e); return; }
+    if (mine || e.code === 'Enter' || e.code === 'Escape') touch.away(true);
     if (e.repeat) { if (mine) e.preventDefault(); return; }
     audio.resume(); keys.add(e.code);
     if (e.code === 'Backquote' || e.code === 'F2') { e.preventDefault(); dev($('dev').hidden); return; }
@@ -371,8 +397,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VW, (e.clientX - r.left) / r.width * VW)); mouse.y = Math.max(0, Math.min(VH, (e.clientY - r.top) / r.height * VH)); mouse.t = performance.now(); };
   // which buttons are down comes from `buttons` (1 left, 2 right, 4 middle) on every pointer event, because pressing a second
   // button while one is held arrives as a pointermove, not a pointerdown
-  const read = e => { place(e); mouse.b1 = !!(e.buttons & 1); mouse.b2 = !!(e.buttons & 2); mouse.b3 = !!(e.buttons & 4); };
-  canvas.addEventListener('pointerdown', e => { audio.resume(); read(e); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a made-up pointer in tests */ } e.preventDefault(); });
+  const read = e => { if (e.pointerType === 'touch') return; place(e); mouse.b1 = !!(e.buttons & 1); mouse.b2 = !!(e.buttons & 2); mouse.b3 = !!(e.buttons & 4); };
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; audio.resume(); read(e); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a made-up pointer in tests */ } e.preventDefault(); });
   canvas.addEventListener('pointermove', read); canvas.addEventListener('pointerup', read);
   canvas.addEventListener('pointercancel', () => { mouse.b1 = mouse.b2 = mouse.b3 = false; });
   canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll compass on the middle button
@@ -409,7 +435,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
 
   // app: for driving the game by hand (the pane this is tested in throttles animation while hidden)
   const app = window.app = {
-    get level() { return level; }, get world() { return world; }, get renderer() { return renderer; }, audio, get state() { return state; }, get seed() { return seed; }, get genMs() { return genMs; },
+    get level() { return level; }, get world() { return world; }, get renderer() { return renderer; }, audio, touch, get state() { return state; }, get seed() { return seed; }, get genMs() { return genMs; },
     tune, stream, sprites, loadMs,
     go, newLevel: async (s, carry) => { await newLevel(s, carry); setState(state === 'title' ? 'title' : 'play'); drawHud(); return level; },
     setTune(k, v) { tune[k] = v; if (world.tune) world.tune[k] = v; }, equip(c, s, id) { equip(c, s, id); drawHud(); }, panel,

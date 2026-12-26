@@ -1,0 +1,897 @@
+{
+ "bathroom-1": {
+  "score": 8810,
+  "shots": [
+   {
+    "a": -1.2,
+    "p": 0.73,
+    "t": 0.35
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 5400,
+    "bounces": 1,
+    "swish": true
+   }
+  ]
+ },
+ "bathroom-2": {
+  "score": 9170,
+  "shots": [
+   {
+    "a": -0.24,
+    "p": 0.73,
+    "t": 1.25
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 3600,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "kitchen-2": {
+  "score": 12630,
+  "shots": [
+   {
+    "a": -1.38,
+    "p": 0.66,
+    "t": 0.35
+   },
+   {
+    "a": 0.18,
+    "p": 0.87,
+    "t": 0.9
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 5850,
+    "bounces": 1,
+    "swish": true
+   }
+  ]
+ },
+ "bathroom-5": {
+  "score": 17710,
+  "shots": [
+   {
+    "a": -0.6,
+    "p": 0.6775,
+    "t": 1.25
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 11550,
+    "bounces": 4,
+    "swish": true
+   },
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 300,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 330,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 350,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 380,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "bathroom-3": {
+  "score": 15440,
+  "shots": [
+   {
+    "a": -1.3875,
+    "p": 0.66,
+    "t": 0.9
+   },
+   {
+    "a": -0.9,
+    "p": 0.45,
+    "t": 1.25
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 6300,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 4500,
+    "bounces": 1,
+    "swish": true
+   }
+  ]
+ },
+ "kitchen-4": {
+  "score": 22060,
+  "shots": [
+   {
+    "a": -1.44,
+    "p": 0.87
+   },
+   {
+    "a": -0.915,
+    "p": 0.576,
+    "t": 1.25,
+    "food": [
+     "sprinkles"
+    ]
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 1,
+    "points": 4800,
+    "bounces": 1,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 4500,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 280,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 300,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 330,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 350,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 380,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 400,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 430,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 450,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 480,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "kitchen-1": {
+  "score": 25500,
+  "shots": [
+   {
+    "a": -0.24,
+    "p": 0.31,
+    "t": 0.35
+   },
+   {
+    "a": -1.2,
+    "p": 0.73,
+    "t": 0.35
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 18000,
+    "bounces": 5,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 3250,
+    "bounces": 0,
+    "swish": true
+   }
+  ]
+ },
+ "garden-2": {
+  "score": 17770,
+  "shots": [
+   {
+    "a": -0.63,
+    "p": 0.94,
+    "t": 1.3,
+    "tx": 2300,
+    "ty": 870
+   },
+   {
+    "a": -1.44,
+    "p": 0.576,
+    "t": 1.25,
+    "food": [
+     "marshmallow"
+    ]
+   }
+  ],
+  "careful": "11 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 1,
+    "points": 3500,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 7500,
+    "bounces": 2,
+    "swish": false
+   }
+  ]
+ },
+ "garden-3": {
+  "score": 17660,
+  "shots": [
+   {
+    "a": -0.96,
+    "p": 0.73,
+    "t": 0.9,
+    "tx": 1410,
+    "ty": 423.40209667385557
+   },
+   {
+    "a": -0.36,
+    "p": 0.9575
+   },
+   {
+    "a": -1.44,
+    "p": 0.8175
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 1,
+    "points": 5000,
+    "bounces": 2,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 2,
+    "points": 4400,
+    "bounces": 1,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 4500,
+    "bounces": 1,
+    "swish": true
+   }
+  ]
+ },
+ "bathroom-4": {
+  "score": 10740,
+  "shots": [
+   {
+    "a": -0.48,
+    "p": 0.45
+   },
+   {
+    "a": -0.9,
+    "p": 0.52
+   },
+   {
+    "a": -1.47,
+    "p": 0.653,
+    "t": 0.9,
+    "food": [
+     "nut"
+    ]
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 6300,
+    "bounces": 1,
+    "swish": true
+   }
+  ]
+ },
+ "garden-1": {
+  "score": 19030,
+  "shots": [
+   {
+    "a": -0.96,
+    "p": 0.66
+   },
+   {
+    "a": -0.06,
+    "p": 0.73,
+    "t": 0.35
+   },
+   {
+    "a": -0.24,
+    "p": 0.94,
+    "t": 0.6
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 6500,
+    "bounces": 2,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 1,
+    "points": 7800,
+    "bounces": 2,
+    "swish": false
+   }
+  ]
+ },
+ "kitchen-3": {
+  "score": 18580,
+  "shots": [
+   {
+    "a": -0.48,
+    "p": 0.38,
+    "t": 0.35
+   },
+   {
+    "a": -1.2,
+    "p": 0.73,
+    "t": 1.25
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 8500,
+    "bounces": 3,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 5400,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 330,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 350,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 380,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "sewer-3": {
+  "score": 19510,
+  "shots": [
+   {
+    "a": -1.08,
+    "p": 0.59
+   },
+   {
+    "a": -1.32,
+    "p": 0.8
+   },
+   {
+    "a": -1.248,
+    "p": 0.912,
+    "t": 0.6,
+    "food": [
+     "sprinkles"
+    ]
+   }
+  ],
+  "careful": "11 of 12",
+  "plops": [
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 8500,
+    "bounces": 3,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 1,
+    "points": 5400,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 1,
+    "points": 330,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 1,
+    "points": 350,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "kitchen-5": {
+  "score": 22860,
+  "shots": [
+   {
+    "a": -0.48,
+    "p": 0.52
+   },
+   {
+    "a": -0.93,
+    "p": 0.5025,
+    "t": 0.35
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 2200,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 13000,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 500,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "garden-5": {
+  "score": 15610,
+  "shots": [
+   {
+    "a": -1.23,
+    "p": 0.73,
+    "t": 0.6
+   },
+   {
+    "a": -1.26,
+    "p": 0.94
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 6750,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 2750,
+    "bounces": 0,
+    "swish": true
+   }
+  ]
+ },
+ "garden-4": {
+  "score": 30260,
+  "shots": [
+   {
+    "a": -1.32,
+    "p": 0.87
+   },
+   {
+    "a": -1.02,
+    "p": 0.8,
+    "t": 0.35
+   },
+   {
+    "a": -1.14,
+    "p": 0.45
+   },
+   {
+    "a": -0.288,
+    "p": 0.576,
+    "t": 0.9,
+    "food": [
+     "coffee"
+    ]
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 1,
+    "points": 4500,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 2,
+    "points": 13200,
+    "bounces": 1,
+    "swish": false
+   },
+   {
+    "shot": 4,
+    "toilet": 0,
+    "points": 10000,
+    "bounces": 4,
+    "swish": false
+   }
+  ]
+ },
+ "sewer-2": {
+  "score": 28120,
+  "shots": [
+   {
+    "a": -1.44,
+    "p": 0.24,
+    "t": 0.35
+   },
+   {
+    "a": -0.72,
+    "p": 0.8
+   },
+   {
+    "a": -0.24,
+    "p": 0.6513,
+    "t": 0.9
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 2,
+    "points": 4500,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 14500,
+    "bounces": 3,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 4000,
+    "bounces": 0,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 280,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 300,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 330,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 350,
+    "bounces": 0,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 0,
+    "points": 380,
+    "bounces": 0,
+    "swish": false
+   }
+  ]
+ },
+ "sewer-1": {
+  "score": 25260,
+  "shots": [
+   {
+    "a": -1.095,
+    "p": 0.415,
+    "t": 0.6
+   },
+   {
+    "a": -1.4475,
+    "p": 0.688,
+    "t": 0.35,
+    "food": [
+     "gum"
+    ]
+   }
+  ],
+  "careful": "11 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 12500,
+    "bounces": 5,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 8000,
+    "bounces": 3,
+    "swish": false
+   }
+  ]
+ },
+ "sewer-4": {
+  "score": 32030,
+  "shots": [
+   {
+    "a": -1.02,
+    "p": 0.8,
+    "t": 0.6
+   },
+   {
+    "a": 0,
+    "p": 0.94
+   },
+   {
+    "a": -0.288,
+    "p": 0.8,
+    "t": 0.9,
+    "tx": 1910,
+    "ty": 553.3468612936092,
+    "food": [
+     "nugget"
+    ]
+   }
+  ],
+  "careful": "12 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 2,
+    "points": 7200,
+    "bounces": 1,
+    "swish": true
+   },
+   {
+    "shot": 2,
+    "toilet": 0,
+    "points": 6500,
+    "bounces": 2,
+    "swish": true
+   },
+   {
+    "shot": 3,
+    "toilet": 1,
+    "points": 12000,
+    "bounces": 1,
+    "swish": false
+   }
+  ]
+ },
+ "sewer-5": {
+  "score": 56200,
+  "shots": [
+   {
+    "a": -0.9,
+    "p": 0.45,
+    "t": 1.25
+   },
+   {
+    "a": -1.44,
+    "p": 0.87
+   },
+   {
+    "a": -0.9,
+    "p": 0.765,
+    "t": 0.35,
+    "food": [
+     "nugget"
+    ]
+   }
+  ],
+  "careful": "11 of 12",
+  "plops": [
+   {
+    "shot": 1,
+    "toilet": 0,
+    "points": 36000,
+    "bounces": 5,
+    "swish": false
+   },
+   {
+    "shot": 2,
+    "toilet": 1,
+    "points": 5200,
+    "bounces": 1,
+    "swish": false
+   },
+   {
+    "shot": 3,
+    "toilet": 2,
+    "points": 8800,
+    "bounces": 1,
+    "swish": false
+   }
+  ]
+ }
+}

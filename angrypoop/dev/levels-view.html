@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Angry Poop: levels as outlines</title>
+<style>
+  body { margin: 0; background: #1d2428; color: #e8e0d0; font: 14px/1.4 system-ui, sans-serif; overflow: hidden }
+  #bar { position: fixed; left: 0; right: 0; top: 0; padding: 8px 12px; background: #1d2428e0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  button, select, input { font: inherit; padding: 4px 10px }
+  #info { opacity: .8 } #bad { color: #ff8a7a; white-space: pre-line }
+  canvas { display: block; touch-action: none; cursor: grab }
+</style>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button id="prev">Previous</button><select id="pick"></select><button id="next">Next</button>
+  <button id="wars">New Poo Wars map</button><button id="fit">Whole level</button>
+  <input id="shot" placeholder="angle power trick" size="18" title="fires a shot in the real world and draws its path"><button id="go">Shoot</button>
+  <span id="info"></span><span id="bad"></span>
+</div>
+<script type="module">
+// ?i=<n> a campaign level; ?wars=<seed>[&theme=]; &shoot=<angle>,<power>,<trick time> draws that shot's path (needs js/game). Drag to pan, wheel to zoom.
+import { LEVELS, warsMap, check } from '../js/levels/index.js';
+import { parts, toiletBox, toiletMouth, floorY } from '../js/levels/geom.js';
+import { TOILETS, THEMES, PHYS, GADGETS } from '../js/core/catalog.js';
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), c = $('c'), g = c.getContext('2d');
+let i = +(q.get('i') || 0), wars = q.has('wars') ? +q.get('wars') || 1 : 0, L, P, cam = { x: 0, y: 0, z: 1 }, paths = [];
+LEVELS.forEach((l, n) => $('pick').add(new Option(`${n}. ${l.name} (${l.id})`, n)));
+const COL = { soap: '#ff9ec4', card: '#c9a06a', wood: '#b5713c', glass: '#9fe3ea', tile: '#f3efe4', iron: '#8b95a0', rubber: '#f0227a' };
+function load() {
+  L = wars ? warsMap(wars, q.get('theme') || undefined) : LEVELS[i = (i + LEVELS.length) % LEVELS.length];
+  P = parts(L); paths = [];
+  $('pick').value = i;
+  $('info').textContent = `${wars ? 'wars ' + wars + ' ' + L.name : L.hint}  |  ${L.W} x ${L.H}  |  ${(L.queue || []).join(', ')}  |  rolls ${(L.rolls || []).join(' / ')}`;
+  $('bad').textContent = check(L).join('\n');
+  history.replaceState(0, '', wars ? `?wars=${wars}` : `?i=${i}`);
+  fit();
+}
+function fit() { const h = innerHeight - 60; cam.z = Math.min(innerWidth / L.W, h / (L.H + 300)); cam.x = L.W / 2; cam.y = (L.H - 300) / 2 - 30 / cam.z; draw(); }
+const line = (pts, shut = true) => { g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); if (shut) g.closePath(); };
+const shape = (p) => { if (p.r) { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); } else line(p.pts); };
+const text = (s, x, y, col = '#fff') => { g.fillStyle = col; g.font = `${Math.max(16, 11 / cam.z)}px system-ui`; g.fillText(s, x, y); };
+const arrow = (x, y, a, l, col) => { g.strokeStyle = col; g.beginPath(); g.moveTo(x, y); const u = x + Math.cos(a) * l, v = y + Math.sin(a) * l; g.lineTo(u, v); for (const s of [2.6, -2.6]) { g.moveTo(u, v); g.lineTo(u + Math.cos(a + s) * 18, v + Math.sin(a + s) * 18); } g.stroke(); };
+function draw() {
+  const d = devicePixelRatio || 1; c.width = innerWidth * d; c.height = innerHeight * d; c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+  const T = THEMES[L.theme], rgb = (a) => `rgb(${a})`;
+  g.setTransform(d * cam.z, 0, 0, d * cam.z, d * (innerWidth / 2 - cam.x * cam.z), d * (innerHeight / 2 - cam.y * cam.z));
+  g.fillStyle = '#2c383e'; g.fillRect(0, -400, L.W, L.H + 400);
+  const lw = 2 / cam.z; g.lineWidth = lw; g.lineJoin = 'round';
+  g.fillStyle = rgb(T.dirt); g.strokeStyle = rgb(T.crust);
+  line([...L.ground, [L.W, L.H], [0, L.H]]); g.fill(); g.stroke();
+  for (const p of L.lumps || []) { line(p); g.fill(); g.stroke(); }
+  g.fillStyle = '#2c383e'; for (const p of L.holes || []) { line(p); g.fill(); g.stroke(); }
+  for (const p of P) {
+    shape(p); g.strokeStyle = p.kind === 'block' ? COL[p.m] : { static: '#d9cbb0', toilet: '#ffffff', lid: '#ffd84a', critter: '#8ef08a', food: '#ffb02e', gadget: '#ff5fae' }[p.kind];
+    g.fillStyle = g.strokeStyle; g.globalAlpha = 0.25; g.fill(); g.globalAlpha = 1; g.stroke();
+  }
+  (L.toilets || []).forEach((t, n) => {
+    g.strokeStyle = '#5fd0ff'; line(toiletBox(t, TOILETS[t.t].sensor)); g.stroke();
+    g.strokeStyle = '#ff3b3b'; g.lineWidth = lw * 2; line(toiletMouth(t), false); g.stroke(); g.lineWidth = lw;
+    if (t.hang) { g.strokeStyle = '#fff'; line([[t.hang.x, t.hang.y], [t.x, t.y - TOILETS[t.t].h / 2]], false); g.stroke(); }
+    text(`${n} ${t.t}${t.goal ? '' : ' (extra)'}`, t.x - 40, t.y + TOILETS[t.t].h / 2 + 22);
+  });
+  (L.critters || []).forEach((o) => { if (Math.hypot(o.x2 - o.x, o.y2 - o.y) > 5) { g.strokeStyle = '#8ef08a88'; line([[o.x, o.y], [o.x2, o.y2]], false); g.stroke(); } text(o.t + (o.food ? ': ' + o.food : ''), o.x - 30, o.y - 40, '#8ef08a'); });
+  (L.food || []).forEach((o) => text(o.id, o.x - 20, o.y - 26, '#ffb02e'));
+  (L.gadgets || []).forEach((o) => {
+    text(o.t, o.x - 30, o.y - 46, '#ff8fc4');
+    if (o.t === 'fan') { arrow(o.x, o.y, o.a, GADGETS.fan.reach, '#9fe3ea'); }
+    if (o.t === 'pipe') { arrow(o.x, o.y, o.a, 80, '#ff5fae'); arrow(o.x2, o.y2, o.a2, 80, '#ff5fae'); g.globalAlpha = 0.4; line([[o.x, o.y], [o.x2, o.y2]], false); g.stroke(); g.globalAlpha = 1; }
+    if (o.t === 'mover') { g.strokeStyle = '#ff5fae88'; line([[o.x, o.y], [o.x2, o.y2]], false); g.stroke(); }
+    if (o.t === 'lever') { const e = L.gadgets[o.gate]; g.strokeStyle = '#ffd84a88'; line([[o.x, o.y], [e.x, e.y]], false); g.stroke(); }
+    if (o.t === 'balloon' && o.holds) { const e = { block: L.blocks, toilet: L.toilets, food: L.food }[o.holds.kind][o.holds.index]; g.strokeStyle = '#fff'; line([[o.x, o.y + 36], [e.x, e.y]], false); g.stroke(); }
+  });
+  if (L.sling) { const s = L.sling, f = floorY(L, s.x, s.y); g.strokeStyle = '#ffd84a'; g.lineWidth = lw * 2; line([[s.x, f], [s.x, s.y + 50], [s.x - 30, s.y - 10], [s.x, s.y + 50], [s.x + 30, s.y - 10]], false); g.stroke(); g.beginPath(); g.arc(s.x, s.y, 21, 0, 7); g.stroke(); g.setLineDash([8, 8]); g.beginPath(); g.arc(s.x, s.y, PHYS.maxPull, 0, 7); g.stroke(); g.setLineDash([]); g.lineWidth = lw; }
+  (L.spawns || []).forEach((s, n) => { g.strokeStyle = n ? '#289a9c' : '#f0227a'; g.lineWidth = lw * 2; g.strokeRect(s.x - 35, s.y - 150, 70, 150); g.lineWidth = lw; });
+  for (const p of paths) { g.strokeStyle = '#ffe14a'; line(p, false); g.stroke(); }
+}
+async function shoot(angle, power, trickAt) {
+  try {
+    const { createWorld } = await import('../js/game/index.js');
+    const w = createWorld({ level: L, mode: 'solo', players: [{ animal: L.queue[0], name: 'x', cpu: 0 }], seed: 1 });
+    for (let k = 0; k < 900 && w.state.phase !== 'aim'; k++) w.step(1 / 60);
+    w.debug.fire(angle, power, { trickAt: trickAt ?? null });
+    const path = [], log = [];
+    for (let k = 0; k < 900 && (k < 5 || w.state.phase === 'flight'); k++) {
+      w.step(1 / 60);
+      for (let n = 0; n < w.itemN; n++) { const o = w.items[n]; if (o.s === 'poo.' + L.queue[0] && o.layer === 2) { path.push([o.x, o.y]); break; } }
+      for (const e of w.events) if (['plop', 'bounce', 'break', 'pipe', 'critter'].includes(e.type)) log.push(e.type + (e.points ? ' ' + e.points : ''));
+    }
+    paths.push(path); $('bad').textContent = log.join(', '); draw();
+  } catch (e) { $('bad').textContent = 'no shot: ' + e.message; }
+}
+$('go').onclick = () => { const [a, p, t] = $('shot').value.trim().split(/[ ,]+/).map(Number); shoot(a, p, Number.isFinite(t) ? t : null); };
+$('prev').onclick = () => { wars = 0; i--; load(); }; $('next').onclick = () => { wars = 0; i++; load(); };
+$('pick').onchange = () => { wars = 0; i = +$('pick').value; load(); };
+$('wars').onclick = () => { wars = wars ? wars + 1 : 1; load(); }; $('fit').onclick = fit;
+let drag = null;
+c.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); };
+c.onpointermove = (e) => { if (!drag) return; cam.x -= (e.clientX - drag[0]) / cam.z; cam.y -= (e.clientY - drag[1]) / cam.z; drag = [e.clientX, e.clientY]; draw(); };
+c.onpointerup = () => { drag = null; };
+c.onwheel = (e) => { e.preventDefault(); const k = Math.exp(-e.deltaY * 0.0012), x = (e.clientX - innerWidth / 2), y = (e.clientY - innerHeight / 2); cam.x += x / cam.z - x / (cam.z * k); cam.y += y / cam.z - y / (cam.z * k); cam.z *= k; draw(); };
+addEventListener('resize', fit);
+const first = (q.get('shoot') || '').split(',').map(Number), firing = q.has('shoot');
+load(); window.view = { shoot, get level() { return L; } };
+if (firing) shoot(first[0], first[1], Number.isFinite(first[2]) ? first[2] : null);
+</script>
