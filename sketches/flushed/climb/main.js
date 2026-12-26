@@ -75,8 +75,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
 
   // ---- the developer's numbers (kept between visits) ----
   const tune = { ...TUNE }, stream = { ...STREAM };
-  try { const s = JSON.parse(localStorage.getItem('flushed.dev') || 'null'); if (s) { for (const k in TUNE) if (isFinite(s.tune && s.tune[k])) tune[k] = +s.tune[k]; for (const k in STREAM) if (isFinite(s.stream && s.stream[k])) stream[k] = +s.stream[k]; } } catch { /* private mode */ }
-  const saveDev = () => { try { localStorage.setItem('flushed.dev', JSON.stringify({ tune, stream })); } catch { /* private mode */ } };
+  try { const s = JSON.parse(localStorage.getItem('flushed.dev') || 'null'); if (s) { if (s.v !== 2 && s.tune) delete s.tune.gutBlocks;      /* saved before a full gut stopped blocking by default: that 1 was the old default, not a choice */ for (const k in TUNE) if (isFinite(s.tune && s.tune[k])) tune[k] = +s.tune[k]; for (const k in STREAM) if (isFinite(s.stream && s.stream[k])) stream[k] = +s.stream[k]; } } catch { /* private mode */ }
+  const saveDev = () => { try { localStorage.setItem('flushed.dev', JSON.stringify({ v: 2, tune, stream })); } catch { /* private mode */ } };
 
   // ---- bake once: the kit and the sprites ----
   const t0 = performance.now();

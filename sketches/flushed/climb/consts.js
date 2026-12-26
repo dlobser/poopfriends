@@ -76,7 +76,7 @@ export const POWERUPS = {
 };
 export const START = { library: ['nugget', 'coffee'], cannons: [[null, null, 'nugget'], ['coffee', null, null]] };
 // The developer's numbers (world.tune). main.js has a panel for them.
-export const TUNE = { heroSpeed: 1, enemySpeed: 1, enemyCount: 1, armoured: 0.3, proof: 0.15, drops: 1, streams: 1, gutBlocks: 1,
+export const TUNE = { heroSpeed: 1, enemySpeed: 1, enemyCount: 1, armoured: 0.3, proof: 0.15, drops: 1, streams: 1, gutBlocks: 0,
   throwers: 0.3, bossHealth: 1, bossSpeed: 1,
   powerups: 0.4, goo: 1, bossFood: 1 };   // round 5: share of a shaft's power-up pickups that are there (restart); how much edible goo falls from above; how much food falls in the boss room   // round 4: share of soaps and sponges that throw (restart); the boss's health (restart) and how fast he acts
 export const ARENA = 720;                                // round 4's boss room height. From round 5 the generator owns the height (about 1200): read level.arena and level.H, not this

@@ -516,7 +516,7 @@ Level = {
   frame as drawn, 0 = right, 90 = down): `kengo.poop` 0, `kengo.poopdiagup` -45, `kengo.poopup` -90,
   `kengo.poopdiagdown` 45, `kengo.poopdown` 90. Mirror for the other side.
 - He is faster: `MOVE.run` 240 (x `tune.heroSpeed`). Jump height unchanged.
-- **A full gut stops eating** (`tune.gutBlocks`, on by default): event `full` (at most once a second) so the
+- **A full gut stops eating** (`tune.gutBlocks`, off by default since 2026-12-27: the user asked for 0): event `full` (at most once a second) so the
   shell can say so. Everything eaten fills the gut, whatever it is.
 
 ### R3.4 Two cannons, three slots, a library of power-ups
