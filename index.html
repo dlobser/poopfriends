@@ -48,7 +48,7 @@ a.tile:active .art{transform:scale(.96)}
 .name{position:relative;margin-top:calc(var(--t) * -.05);padding:.28em .8em .34em;border-radius:999px;background:#6d4318;color:#fff6dc;border:calc(var(--t) * .016) solid #fffaf0;
   font-size:calc(var(--t) * .105);font-weight:900;letter-spacing:.01em;white-space:nowrap;box-shadow:0 calc(var(--t) * .022) 0 rgba(70,45,5,.3);transition:background .2s}
 a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
-.say{margin-top:.5em;font-size:calc(var(--t) * .062);font-weight:700;color:#4a3410;text-align:center;line-height:1.15;max-width:calc(var(--t) * 1.02)}
+.say{margin-top:.5em;font-size:calc(var(--t) * .062);font-weight:700;color:#4a3410;text-align:center;line-height:1.15;max-width:var(--t)}
 
 /* Flushed: the toilet */
 .flushed .toilet{left:19%;top:5%;width:62%;animation:rock 4.2s ease-in-out infinite;transform-origin:50% 100%}
@@ -65,6 +65,10 @@ a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
 .angry .ball{left:10%;bottom:30%;width:38%;aspect-ratio:96/86;animation:strain 1.6s ease-in-out infinite}
 .angry .ball img{inset:0;width:100%}
 .angry .ball svg{inset:0}
+/* Poo Golf: one flies at the flag in the toilet */
+.golf .toilet{right:4%;bottom:0;width:44%}
+.golf svg{right:17%;bottom:36%;width:20%;height:52%;overflow:visible;transform-origin:20% 100%;animation:swing 2.6s ease-in-out infinite}
+.golf .ball{left:6%;bottom:6%;width:20%;animation:drive 2.4s cubic-bezier(.3,.1,.6,1) infinite}
 /* Scraggle Band: Kengo dances */
 .band .dance{left:20%;bottom:0;width:60%;aspect-ratio:263/336;background:url(menu/kengo-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite;filter:drop-shadow(0 4px 3px rgba(70,50,0,.28))}
 .band .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
@@ -90,6 +94,7 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
 @keyframes dab{0%,100%{transform:rotate(25deg)}50%{transform:rotate(17deg) translateY(-4%)}}
 @keyframes flinch{0%,60%,100%{transform:rotate(0)}75%{transform:rotate(9deg) translateX(4%)}}
 @keyframes lob{0%{transform:translate(0,0) rotate(0) scale(.7);opacity:0}8%{opacity:1}50%{transform:translate(110%,-170%) rotate(200deg) scale(1)}70%{opacity:1}75%,100%{transform:translate(215%,-30%) rotate(330deg) scale(1);opacity:0}}
+@keyframes drive{0%{transform:translate(0,0) rotate(0) scale(.8);opacity:0}6%{opacity:1}45%{transform:translate(150%,-230%) rotate(260deg) scale(1)}78%{opacity:1}84%,100%{transform:translate(285%,-150%) rotate(520deg) scale(.7);opacity:0}}
 @keyframes strain{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(-9%,5%) rotate(-10deg)}}
 @keyframes dance{from{background-position-x:0}to{background-position-x:100%}}
 @keyframes note{0%,100%{transform:translateY(0) rotate(-10deg)}50%{transform:translateY(-22%) rotate(12deg)}}
@@ -129,6 +134,12 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
         </span>
       </span>
       <span class="name">Angry Poop</span><span class="say">Pull back. Let go. Hit the toilet.</span>
+    </a>
+    <a class="tile golf" href="poogolf/">
+      <span class="art"><img class="toilet" src="menu/toilet.png" alt="">
+        <svg viewBox="0 0 40 100" aria-hidden="true"><path d="M8 100V4" stroke="#3b2410" stroke-width="5" stroke-linecap="round"/><path d="M10 6h26l-8 11 8 11H10z" fill="#f0227a" stroke="#3b2410" stroke-width="3" stroke-linejoin="round"/></svg>
+        <img class="ball" src="menu/poop.png" alt=""></span>
+      <span class="name">Poo Golf</span><span class="say">Endless. No clubs needed.</span>
     </a>
     <a class="tile band" href="music/">
       <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>

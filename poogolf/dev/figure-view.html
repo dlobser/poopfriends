@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><title>Poo Golf: the cast</title>
+<style>body{margin:0;background:#cfd8d4;font:12px system-ui;color:#345}canvas{display:block}#bar{padding:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#bar input[type=range]{width:110px}#stage{position:relative}#stage canvas{position:absolute;left:0;top:0}#more{padding:8px}</style>
+<!-- The live figures on their own canvas. By hand: pick an animal and a pose, drag pull and aim, or act out a whole stroke. The line is the way the poo
+     goes, from GOLF.butt. From a script (a hidden tab barely animates; window.HOLD = 1 stops the page's own frames): V.set({id, pose, pull, aim, left}),
+     V.step(n, dt); V.grid(poses, t, scale, ids, extra) stills; V.bends(pull, [degrees], left) everybody bent over; V.moments(pose, [seconds]) everybody in one pose at some moments, live;
+     V.strip(id, script, gap) a film strip, script = [[pose, seconds, {pull, to, aim}], ...] or 'shot'; V.bench() ms a frame. They land under the stage. -->
+<div id="bar"><select id="id"></select><select id="pose"></select>
+<label>pull <input id="pull" type="range" min="0" max="1" step="0.01" value="0"></label><label>aim up <input id="aim" type="range" min="-20" max="90" value="35"></label>
+<label>zoom <input id="zoom" type="range" min="0.4" max="3" step="0.05" value="1.6"></label><label><input id="left" type="checkbox"> target on the left</label><label><input id="two" type="checkbox"> two of them</label><label><input id="line" type="checkbox" checked> aim line</label>
+<button id="act">Act out a whole stroke</button><button id="all">Every pose</button><span id="info"></span></div>
+<div id="stage"><canvas id="c" width="1280" height="600"></canvas><canvas id="o" width="1280" height="600"></canvas></div>
+<div id="gap" style="height:600px"></div><div id="more"></div>
+<script type="module">
+import { ANIMAL_IDS, GOLF } from '../js/core/catalog.js';
+import { createFigures } from '../js/figure/index.js';
+const $ = (i) => document.getElementById(i), cv = $('c'), gl = cv.getContext('webgl2', { alpha: false, antialias: false }), o = $('o').getContext('2d'), W = cv.width, H = cv.height;
+const POSES = 'idle bend poop drop land dive watch cheer wince eat'.split(' ');
+ANIMAL_IDS.forEach((a) => $('id').add(new Option(a))); POSES.forEach((a) => $('pose').add(new Option(a)));
+const t0 = performance.now(), F = createFigures(gl), built = performance.now() - t0;
+const dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?';
+const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; };
+const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, 'uniform vec4 b,t; out vec2 v; void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); v=mix(t.xy,t.zw,c); gl_Position=vec4(mix(b.xy,b.zw,c),0.,1.); }'));
+gl.attachShader(P, sh(gl.FRAGMENT_SHADER, 'uniform sampler2D s; in vec2 v; out vec4 c; void main(){ c=texture(s,v); }')); gl.linkProgram(P);
+const uB = gl.getUniformLocation(P, 'b'), uT = gl.getUniformLocation(P, 't'), vao = gl.createVertexArray();
+
+// the pretend world: the ground at y 0, his feet at x 0, the target to the right (or the left)
+let time = 0, script = null, at = 0;
+const mk = () => ({ id: 'rabbit', x: 0, y: 0, face: 1, pose: 'idle', poseT: 0, pull: 0, aim: 0, mood: '', scale: 1, pop: 1 });
+const f = mk(), g = mk();
+const flip = () => ($('left').checked ? -1 : 1);
+function read() { f.id = $('id').value; if (!script) { if (f.pose !== $('pose').value) { f.pose = $('pose').value; f.poseT = 0; } f.pull = +$('pull').value; f.el = +$('aim').value * Math.PI / 180; } }
+function place(q, s) { const el = q.el ?? 0.6, back = q.pose === 'bend' || q.pose === 'poop'; q.aim = s > 0 ? -el : Math.PI + el; q.face = back ? -s : s; q.y = q.pose === 'drop' ? -60 : q.pose === 'dive' ? Math.min(0, -90 * Math.min(1, Math.max(0, (q.poseT - 0.16) / 0.3))) : 0; }
+/** the whole performance: [pose, seconds, what else] */
+const SHOT = [['drop', 0.5], ['land', 1.0], ['idle', 0.6], ['bend', 1.5, { to: 1 }], ['bend', 0.4, { pull: 1 }], ['poop', 1.5], ['watch', 1.0], ['wince', 1.5], ['eat', 1.4], ['cheer', 1.2], ['dive', 1.0]];
+function play(dt) {
+  if (!script) { f.poseT += dt; return; }
+  at += dt; let u = at, i = 0; while (i < script.length && u >= script[i][1]) u -= script[i++][1];
+  if (i >= script.length) { script = null; return; }
+  const [pose, sec, e = {}] = script[i]; if (f.i !== i) { if (f.pose !== pose || pose !== 'bend') f.poseT = 0; f.i = i; f.pose = pose; }
+  f.pull = e.to ? Math.min(1, u / sec * 1.1) * e.to : e.pull ?? (pose === 'poop' ? f.pull : 0); if (e.aim !== undefined) f.el = e.aim; f.poseT += dt;
+}
+function draw(z = +$('zoom').value, list) {
+  const cx = W / 2 , cy = H - 70, X = (x) => cx + x * z, Y = (y) => cy + y * z;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0.80, 0.86, 0.80, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, W, 70); gl.clearColor(0.78, 0.52, 0.50, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
+  if (F.tex) {
+    gl.useProgram(P); gl.bindVertexArray(vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const q of F.quads) { gl.uniform4f(uB, X(q.x) / W * 2 - 1, 1 - Y(q.y) / H * 2, X(q.x + q.w) / W * 2 - 1, 1 - Y(q.y + q.h) / H * 2); gl.uniform4f(uT, q.u0, q.v0, q.u1, q.v1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.disable(gl.BLEND);
+  }
+  o.clearRect(0, 0, W, H); o.lineCap = 'round';
+  if ($('line').checked) for (const q of list) if (q.pose === 'bend' || q.pose === 'poop') {
+    const s = Math.cos(q.aim) > 0 ? -1 : 1, x = q.x - s * GOLF.butt.back, y = -GOLF.butt.up; o.strokeStyle = '#7a3b1d'; o.lineWidth = 2; o.setLineDash([3, 5]); o.beginPath(); o.moveTo(X(x), Y(y)); o.lineTo(X(x + Math.cos(q.aim) * 150), Y(y + Math.sin(q.aim) * 150)); o.stroke(); o.setLineDash([]);
+    o.fillStyle = '#c02'; o.beginPath(); o.arc(X(x), Y(y), 3, 0, 7); o.fill();
+  }
+}
+function step(n = 1, dt = 1 / 60, show = true) {
+  let list;
+  for (let i = 0; i < n; i++) {
+    read(); play(dt); time += dt; place(f, flip()); list = [f];
+    if ($('two').checked) { Object.assign(g, { ...f, id: ANIMAL_IDS[(ANIMAL_IDS.indexOf(f.id) + 4) % 8] }); place(g, -flip()); g.x = f.x + 260 * flip(); list = [f, g]; }
+    F.update(list, time, dt, +$('zoom').value * (window.PXU ?? 1));
+  }
+  if (show) draw(undefined, list);
+  const s = F.stats; $('info').textContent = `gpu ${s.gpuMs.toFixed(2)} ms (level ${s.level}, ${s.px.toFixed(2)} px/unit), pose ${(s.poseMs || 0).toFixed(2)} ms, deal+draw ${s.jsMs.toFixed(2)} ms, ${s.lumps} lumps, ${s.tiles} tiles, cut ${s.cut}; shaders ${built.toFixed(0)} ms; ${gpu.slice(0, 60)}`;
+}
+const put = (c) => { $('more').replaceChildren(c); return [c.width, c.height]; };
+const paper = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#c9dace'; x.fillRect(0, 0, w, h); x.font = '11px system-ui'; x.textAlign = 'center'; return [c, x]; };
+window.V = { F, GOLF, gl, f, step, built, gpu, SHOT,
+  set(e) { for (const k of ['id', 'pose', 'pull', 'zoom']) if (e[k] !== undefined) $(k).value = e[k]; if (e.aim !== undefined) $('aim').value = e.aim; if (e.left !== undefined) $('left').checked = e.left; if (e.two !== undefined) $('two').checked = e.two; script = null; },
+  grid(poses = POSES, t = 0.4, s = 0.62, ids = ANIMAL_IDS, extra) {
+    const w = Math.round(210 * s), h = Math.round(212 * s), [c, x] = paper(w * poses.length, h * ids.length);
+    ids.forEach((id, r) => poses.forEach((p, i) => { const e = { pull: 0.5, aim: -Math.PI + 0.6, ...extra }, im = F.still(id, p, t, s, e); if (im) { const k = document.createElement('canvas'); k.width = im.data.width; k.height = im.data.height; k.getContext('2d').putImageData(im.data, 0, 0); x.drawImage(k, i * w + w / 2 - im.ax, r * h + h - 10 - im.ay); } x.fillStyle = '#456'; x.fillText(id + ' ' + p, i * w + w / 2, r * h + 10); }));
+    return put(c);
+  },
+  strip(id, list = 'shot', gap = 0.1, z = 0.62, per = 8, fw = 160, fh = 130, el, from = 0) {
+    this.set({ id, zoom: z }); script = (list === 'shot' ? SHOT : list).map((a) => a.slice()); at = 0; f.i = -1; F.update([], 0, 0); if (el !== undefined) $('aim').value = el; f.el = +$('aim').value * Math.PI / 180;
+    const total = script.reduce((a, b) => a + b[1], 0), n = Math.floor((total - from) / gap), [c, x] = paper(fw * per, fh * Math.ceil(n / per)); let next = 0, i = 0;
+    next = from; for (let t = 0; i < n; t += 1 / 60) { step(1, 1 / 60, t >= next - 1e-6); if (t >= next - 1e-6) { const X = (i % per) * fw, Y = Math.floor(i / per) * fh, mid = W / 2  ; x.save(); x.beginPath(); x.rect(X, Y, fw - 1, fh - 1); x.clip(); for (const k of [cv, $('o')]) x.drawImage(k, mid - fw / 2, H - fh - 55, fw, fh, X, Y, fw, fh); x.restore(); x.fillStyle = '#234'; x.fillText(f.pose + ' ' + f.poseT.toFixed(2), X + fw / 2, Y + 11); i++; next += gap; } if (!script) break; }
+    script = null; return put(c);
+  },
+  /** everybody at one moment of a script: V.cast([['bend', 1.5, { to: 1 }]], 1.4) */
+  cast(list, when, z = 1.1, el = 35, per = 3, fw = 420, fh = 250, off = 0, ids = ANIMAL_IDS) {
+    const [c, x] = paper(fw * per, fh * Math.ceil(ids.length / per)); $('zoom').value = z; $('aim').value = el;
+    ids.forEach((id, i) => { $('id').value = id; script = list.map((a) => a.slice()); at = 0; f.i = -1; f.el = el * Math.PI / 180; F.update([], 0, 0); const n = Math.round(when * 60); for (let k = 0; k < n; k++) step(1, 1 / 60, k === n - 1); const X = (i % per) * fw, Y = Math.floor(i / per) * fh; for (const k of [cv, $('o')]) x.drawImage(k, W / 2  - fw / 2 - off * flip(), H - fh - 40, fw, fh, X, Y, fw - 2, fh - 2); });
+    script = null; return put(c);
+  },
+  /** everybody bent over: one row for each animal, one column for each angle, live and settled */
+  bends(pull = 0, els = [0, 45, 80], left = false, z = 0.8, ids = ANIMAL_IDS, fw = 211, fh = 178) { $('left').checked = left; return this.sheet(ids, els.map((e) => ({ pose: 'bend', pull, el: e, t: 1.2 })), z, fw, fh); },
+  moments(pose, ts = [0.1, 0.3, 0.6], z = 0.8, ids = ANIMAL_IDS, fw = 211, fh = 178, before = 'idle', el = 40) { return this.sheet(ids, ts.map((t) => ({ pose, t, before: pose === 'poop' ? 'bend' : before, el, pull: 0.8 })), z, fw, fh); },
+  /** only the sheets, nothing else, and the page's own frames stopped: for screenshots */
+  bare() { window.HOLD = 1; for (const i of ['bar', 'stage', 'gap']) $(i).style.display = 'none'; $('more').style.padding = 0; },
+  /** ids laid out two to a row */
+  sheet(ids, cells, z, fw, fh) {
+    const n = cells.length, per = Math.max(1, Math.floor(1270 / (fw * n))), [c, x] = paper(fw * n * per, fh * Math.ceil(ids.length / per)); $('zoom').value = z; script = null;
+    ids.forEach((id, r) => cells.forEach((e, i) => { $('id').value = id; $('pull').value = e.pull; $('aim').value = e.el; F.update([], 0, 0);
+      if (e.before) { $('pose').value = e.before; f.poseT = 0.5; f.pose = e.before; step(45, 1 / 60, false); } $('pose').value = e.pose; f.pose = e.pose; f.poseT = 0; step(Math.max(1, Math.round(e.t * 60)));
+      const X = ((r % per) * n + i) * fw, Y = Math.floor(r / per) * fh; for (const k of [cv, $('o')]) x.drawImage(k, W / 2 - fw / 2 - (e.pose === 'bend' || e.pose === 'poop' ? 30 * z * flip() : 0), H - 70 - fh + 12, fw, fh, X, Y, fw - 1, fh - 1); x.fillStyle = '#234'; x.fillText(`${id} ${e.pose} ${e.pose === 'bend' ? e.el : e.t}`, X + fw / 2, Y + 11); }));
+    return put(c);
+  },
+  /** ms a frame, everything included, by finishing the GPU's work: { level: ms } */
+  bench(id = 'cow', other = null, pose = 'bend', n = 60, pxu = 0, levels = [0, 1, 2, 3]) {
+    const px = new Uint8Array(4), out = {}, sync = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }, a = { ...mk(), id, pose, pull: 0.8, aim: -2.5, x: 300, y: 500 }, b = { ...mk(), id: other, pose: 'idle', x: 900, y: 500 }, list = other ? [a, b] : [a];
+    for (const L of levels) { F.level(L); let best = 1e9; for (let r = 0; r < 4; r++) { sync(); const t = performance.now(); for (let i = 0; i < n; i++) { a.poseT = b.poseT = i / 60; F.update(list, i / 60, 1 / 60, pxu); } sync(); best = Math.min(best, (performance.now() - t) / n); } out[L] = +best.toFixed(2); }
+    F.level(null); return out;
+  } };
+$('act').onclick = () => { script = SHOT.map((a) => a.slice()); at = 0; f.i = -1; };
+$('all').onclick = () => V.grid();
+let last = 0; const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000); last = n; if (dt > 0 && !window.HOLD) step(1, dt); }; requestAnimationFrame(loop);
+step(); window.ready = true;
+</script>

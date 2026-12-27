@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>Poo Golf: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 } .ev button { background: #8a2f5c } .ev button:hover { background: #c33a80 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin-right: 22px } input[type=range] { width: 170px } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px } #bar { height: 14px; background: #17101a; border-radius: 7px; overflow: hidden } #bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #28a0a2 60%, #fabc34 85%, #f0227a) }
+</style>
+<h1>Poo Golf: sound test</h1><p>The first button you press switches the sound on (browsers insist).</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label><label>left <input id="pan" type="range" min="0" max="1600" value="800"> right</label><label>power <input id="power" type="range" min="0" max="1" step=".01" value="1"></label></div>
+<h2>Level at the speakers</h2><div id="bar"><i></i></div><pre id="stat">-</pre>
+<h2>Music</h2><div id="tunes"></div>
+<h2>Events, as the game sends them</h2><div id="events" class="ev"></div>
+<h2>Every sound</h2><div id="sounds"></div>
+<h2>Measure (makes no sound)</h2><button id="m1">Every sound, through the whole desk</button><button id="m2">Twenty things break at once</button><button id="m3">The tunes</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { clicks, loudest } from '../js/audio/dsp.js';
+import { SOUNDS, SCORES, CRITTER_IDS, KNOCKS, BREAKS, ANIMALS } from '../js/audio/sounds.js';
+import { TUNES, renderSong } from '../js/audio/music.js';
+import { TOILETS } from '../js/core/catalog.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+const $ = (id) => document.getElementById(id), audio = createAudio(), queue = [];
+const makeWorld = (theme = 'bathroom', animal = 'rabbit') => ({ theme, cam: { x: 800, y: 450, zoom: 1 }, figures: [{ id: animal, x: 300, y: 700, pose: 'idle' }], state: { phase: 'aim', lie: { x: 300, y: 700 }, result: null }, level: { toilets: [], gadgets: [] } });
+const world = makeWorld();
+// the events, one of each
+export const EVENTS = { arrive: {}, land: {}, ...Object.fromEntries([.05, .3, .5, .7, 1].map((p) => ['stroke ' + p, { power: p }])), rest: {}, poof: {}, pop: {}, splash: {}, far: {}, lost: {}, flag: {}, dive: {},
+  ...Object.fromEntries(SCORES.map((name, i) => ['holed ' + name, { name, strokes: i ? i + 1 : 1, par: 5, diff: i ? i - 4 : -4 }])), ...Object.fromEntries([...KNOCKS, 'bouncer'].map((m) => ['bounce ' + m, { speed: 900, material: m }])), ...Object.fromEntries(KNOCKS.map((m) => ['hit ' + m, { speed: 700, material: m }])), ...Object.fromEntries(BREAKS.map((m) => ['break ' + m, { material: m }])),
+  crumble: {}, crater: { radius: 46 }, 'splat small': { size: .4 }, 'splat plain': { size: 1 }, 'splat big': { size: 2 }, ...Object.fromEntries(CRITTER_IDS.map((id) => ['critter ' + id, { id }])), food: { id: 'gum' }, gulp: { id: 'gum' }, ...Object.fromEntries(Object.keys(TOILETS).map((t) => ['plop ' + t, { toilet: t }])), flush: {}, lid: { open: false }, 'lid opens': { open: true }, 'explode beans': { radius: 230, kind: 'beans' }, 'explode chili': { radius: 250, kind: 'chili' }, 'bounce balloon': { speed: 500, material: 'balloon' }, pipe: {}, 'pipe out': { out: true }, fan: {}, cheer: {}, groan: {} };
+const event = (k, x = 800) => ({ type: k.split(' ')[0], x, y: 450, ...EVENTS[k] });
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.unlock(); fn(); }; $(host).append(b); };
+for (const t of ['bathroom', 'kitchen', 'garden', 'sewer']) btn('tunes', 'level: ' + t, () => { world.theme = t; audio.music('level', t); }); for (const t of ['title', 'card', 'none']) btn('tunes', t, () => audio.music(t, 'bathroom'));
+btn('events', 'a whole stroke: strain, fart, wind, poof, pop', () => { const t0 = performance.now(), go = setInterval(() => { const t = (performance.now() - t0) / 1000; if (t > 1.6) { clearInterval(go); world.state.phase = 'flight'; queue.push({ ...event('stroke 1'), power: +$('power').value }); setTimeout(() => { world.state.phase = 'aim'; queue.push(event('rest'), event('poof'), event('pop')); }, 3200); } else if (t < 1.1) queue.push({ type: 'stretch', x: +$('pan').value, y: 450, pull: +$('power').value * Math.pow(t / 1.1, .8) }); }, 16); });
+btn('events', 'in the cup: flag, plop, score, flush, dive', () => { queue.push(event('flag'), event('plop toilet'), event('holed Flusher'), event('flush')); setTimeout(() => queue.push(event('dive')), 1400); });
+btn('events', 'twenty things break', () => { for (let i = 0; i < 20; i++) queue.push({ type: 'break', x: 200 + i * 60, y: 450, material: BREAKS[i % 5] }); queue.push(event('explode beans')); });
+for (const k in EVENTS) btn('events', k, () => queue.push(event(k, +$('pan').value)));
+for (const n in SOUNDS) for (let s = 0; s < SOUNDS[n][2]; s++) { const names = { score: SCORES, critter: CRITTER_IDS }[n] || (SOUNDS[n][2] === 8 ? ANIMALS : null); btn('sounds', SOUNDS[n][2] > 1 ? `${n} ${names ? names[s] : s}` : n, () => audio.play(n, { step: s, pan: $('pan').value / 800 - 1 })); }
+for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); }
+let hold = 0; setInterval(() => { audio.handle(queue.splice(0), world); const s = audio.stats; hold = Math.max(s.level, hold * .93); $('bar').firstChild.style.width = Math.min(100, hold * 100) + '%'; $('stat').textContent = `peak ${hold.toFixed(2)}   sound ${s.context}   voices ${s.voices} (most ${s.most})   played ${s.played}, held back ${s.dropped}, cut short ${s.stolen}\ntakes ready ${s.bank.takes}, to come ${s.bank.pending}   handle() ${s.handleMs.toFixed(3)} ms   music ${JSON.stringify(s.music && { want: s.music.want, playing: s.music.playing, kept: s.music.kept })}`; }, 16);
+
+// ---- measuring, in an OfflineAudioContext: `script` = [[seconds, events]], through the same desk as the speakers
+export async function render(script, { secs = 4, theme = 'bathroom', vol = 1, animal = 'rabbit', state = null } = {}) {
+  await loadRecordings();
+  const lead = .3, sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil((secs + lead) * sr), sr), a = createAudio({ context: ctx }), w = makeWorld(theme, animal); a.setVolume('fx', vol); a.unlock(); const at = new Map();
+  for (let t = 0; t < secs; t += 1 / 30) at.set(Math.round((lead + t) * sr / 128), []); for (const [t, ev] of script) { const k = Math.round((lead + Math.round(t * 30) / 30) * sr / 128); at.set(k, (at.get(k) || []).concat(ev)); }
+  for (const [k, ev] of at) if (k * 128 < ctx.length) ctx.suspend(k * 128 / sr).then(() => { if (state) state(w, k * 128 / sr - lead); a.handle(ev, w); ctx.resume(); });
+  const b = await ctx.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), stats: a.stats, lead };
+}
+export function measure({ L, R, lead }) { const sr = 48000, c = clicks([L, R], .15, sr), w = 480; let top = 0, end = 0; const e = []; for (let i = 0; i + w <= L.length; i += w) { let s = 0; for (let j = 0; j < w; j++) s += L[i + j] ** 2 + R[i + j] ** 2; e.push(s); top = Math.max(top, s); } for (let i = 0; i < e.length; i++) if (e[i] > top * 1e-4) end = i + 1; return { ...c, loud: Math.max(loudest(L, sr), loudest(R, sr)), length: +Math.max(0, end / 100 - lead).toFixed(2) }; }
+const row = (n, m) => n.padEnd(20) + m.peak.toFixed(2).padStart(6) + m.loud.toFixed(3).padStart(8) + String(m.length).padStart(7) + String(m.steps).padStart(8) + m.worst.toFixed(3).padStart(8) + m.lone.toFixed(0).padStart(7);
+export async function measureAll(names = Object.keys(EVENTS)) { const out = []; for (const k of names) { const m = measure(await render([[0, [event(k)]]], { secs: 5, animal: k.startsWith('stroke') ? 'bird' : 'rabbit' })); out.push([k, m]); $('out').textContent = 'event                 peak    loud length steps>.15 worst corner\n' + out.map(([a, b]) => row(a, b)).join('\n'); } return out; }
+export const crowd = (n = 20) => { const ev = []; for (let i = 0; i < n; i++) ev.push({ type: 'break', x: 200 + i * 60, y: 450, material: BREAKS[i % 5] }, { type: 'hit', x: 200 + i * 60, y: 450, speed: 1500, material: KNOCKS[i % 8] }); ev.push(event('explode beans'), event('stroke 1'), event('splat big'), event('critter rat')); return ev; };
+/** a whole stroke through the desk: 1.1 s of straining, the drop, 2.6 s high up, and so on. For the held sounds. */
+export const whole = (animal = 'bird', power = 1) => render([...Array.from({ length: 33 }, (_, i) => [i / 30, [{ type: 'stretch', x: 800, y: 450, pull: power * Math.pow(i / 33, .8) }]]), [1.1, [{ ...event('stroke 1'), power }]], [3.8, [event('bounce dirt'), event('splat plain')]], [4.3, [event('rest'), event('poof'), event('pop')]]], { secs: 6, animal, state: (w, t) => { w.state.phase = t < 1.1 ? 'pull' : t < 4.3 ? 'flight' : 'aim'; w.cam.y = t > 1.1 && t < 3.8 ? 450 - 900 * Math.sin((t - 1.1) / 2.7 * Math.PI) : 450; } });
+Object.assign(window, { whole, audio, world, queue, render, measure, measureAll, crowd, EVENTS, event, renderSong, TUNES, row, clicks });
+$('m1').onclick = () => measureAll(); $('m2').onclick = async () => { const r = await render([[0, crowd()], [.1, crowd()], [.2, crowd()]]); $('out').textContent = row('three frames of 20', measure(r)) + '\n' + JSON.stringify(r.stats); };
+$('m3').onclick = async () => { $('out').textContent = ''; for (const k in TUNES) { const r = await renderSong(TUNES[k].file, TUNES[k].once); $('out').textContent += k.padEnd(10) + JSON.stringify(r.info) + '\n'; } };
+</script>

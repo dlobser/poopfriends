@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Poo Golf: holes as outlines</title>
+<style>
+  body { margin: 0; background: #1d2428; color: #e8e0d0; font: 14px/1.4 system-ui, sans-serif; overflow: hidden }
+  #bar { position: fixed; left: 0; right: 0; top: 0; padding: 6px 12px; background: #1d2428e0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  button, input { font: inherit; padding: 3px 9px } input { width: 70px }
+  #bad { color: #ff8a7a } canvas { display: block }
+</style>
+<canvas id="c"></canvas>
+<div id="bar"><button id="prev">Previous</button><input id="n" type="number" min="1"><button id="next">Next</button> seed <input id="seed" type="number"><button id="ns">Next seed</button><button id="many">Twelve at once</button><button id="lies">Plan</button><button id="phone">Phone frames</button><span id="info"></span><span id="bad"></span></div>
+<script type="module">
+// ?seed=&n= ; &many=1 twelve holes on a sheet ; &lies=1 where the planner's poo stops and the strokes from there ; &phone=1 what an upright phone sees from the tee and at the cup.
+// Keys: left / right the hole, up / down the seed, M many, L plan, P phone.
+import { hole, check } from '../js/course/index.js';
+import { parts, toiletBox, toiletMouth } from '../js/course/geom.js';
+import { plan } from '../js/course/plan.js';
+import { TOILETS, THEMES, GADGETS } from '../js/core/catalog.js';
+const q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
+let seed = +(q.get('seed') || 1), n = Math.max(1, +(q.get('n') || 1)), many = q.has('many'), lies = q.has('lies'), phone = q.has('phone');
+const COL = { soap: '#ff9ec4', card: '#c9a06a', wood: '#b5713c', glass: '#9fe3ea', tile: '#f3efe4', iron: '#8b95a0', rubber: '#f0227a' };
+const line = (p, shut = true) => { g.beginPath(); p.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); if (shut) g.closePath(); };
+function draw() {
+  const d = devicePixelRatio || 1; c.width = innerWidth * d; c.height = innerHeight * d; c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+  history.replaceState(0, '', `?seed=${seed}&n=${n}${many ? '&many=1' : ''}${lies ? '&lies=1' : ''}${phone ? '&phone=1' : ''}`); $('n').value = n; $('seed').value = seed; $('bad').textContent = '';
+  g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#1d2428'; g.fillRect(0, 0, innerWidth, innerHeight);
+  const top = 44, W = innerWidth, H = innerHeight - top;
+  if (many) { for (let k = 0; k < 12; k++) one(hole(seed, n + k), (k % 3) * W / 3, top + Math.floor(k / 3) * H / 4, W / 3 - 6, H / 4 - 6); $('info').textContent = `holes ${n} to ${n + 11}`; return; }
+  const t = performance.now(), L = hole(seed, n), ms = performance.now() - t; one(L, 0, top, W, H); const b = check(L);
+  $('info').textContent = `${L.hint}  |  ${L.W} x ${L.H}  |  ${ms.toFixed(0)} ms`; $('bad').textContent = b.join('; '); window.level = L;
+}
+function one(L, ox, oy, w, h) {
+  const z = Math.min(w / L.W, h / (L.H + 160)); g.save(); g.beginPath(); g.rect(ox, oy, w, h); g.clip(); g.translate(ox + (w - L.W * z) / 2, oy + (h - L.H * z)); g.scale(z, z);
+  const T = THEMES[L.theme], rgb = (a) => `rgb(${a})`, lw = 1.6 / z, f = (s) => { g.font = `${s / z}px system-ui`; }, text = (s, x, y, col = '#fff') => { g.fillStyle = col; g.fillText(s, x, y); }; g.lineWidth = lw; g.lineJoin = 'round'; f(11);
+  g.fillStyle = '#2c383e'; g.fillRect(0, -4000, L.W, L.H + 4000);
+  for (const p of L.ponds) { g.fillStyle = '#4fb4c8'; g.fillRect(p.x0, p.y, p.x1 - p.x0, 190); }
+  g.fillStyle = rgb(T.dirt); g.strokeStyle = rgb(T.crust); line([...L.ground, [L.W, L.H], [0, L.H]]); g.fill(); g.stroke();
+  for (const p of L.lumps) { line(p); g.fill(); g.stroke(); } g.fillStyle = '#2c383e'; for (const p of L.holes) { line(p); g.fill(); g.stroke(); }
+  for (const p of parts(L)) { if (p.r) { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); } else line(p.pts); g.strokeStyle = g.fillStyle = p.kind === 'block' ? COL[p.m] : { static: '#d9cbb0', toilet: '#ffffff', critter: '#8ef08a', food: '#ffb02e', gadget: '#ff5fae' }[p.kind] || '#fff'; g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.stroke(); }
+  L.toilets.forEach((t, k) => { if (k !== L.cup) return; g.strokeStyle = '#ff3b3b'; g.lineWidth = lw * 2; line(toiletMouth(t), false); g.stroke(); g.lineWidth = lw; const [a, b] = toiletMouth(t), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; g.strokeStyle = '#fff'; line([[x, y + 20], [x, y - 190]], false); g.stroke(); g.fillStyle = '#ff3b3b'; g.fillRect(x, y - 190, 60, 40); if (t.hang) { line([[t.hang.x, t.hang.y], [t.x, t.y - TOILETS[t.t].h / 2]], false); g.stroke(); } });
+  for (const o of L.gadgets) { if (o.t === 'fan') { g.strokeStyle = '#9fe3ea'; line([[o.x, o.y], [o.x + Math.cos(o.a) * GADGETS.fan.reach, o.y + Math.sin(o.a) * GADGETS.fan.reach]], false); g.stroke(); } if (o.t === 'pipe') { g.strokeStyle = '#ff5fae88'; line([[o.x, o.y], [o.x2, o.y2]], false); g.stroke(); g.strokeStyle = '#ff5fae'; line([[o.x, o.y], [o.x + Math.cos(o.a) * 90, o.y + Math.sin(o.a) * 90]], false); g.stroke(); } if (o.t === 'mover') { g.strokeStyle = '#ff5fae'; line([[o.x, o.y], [o.x2, o.y2]], false); g.stroke(); } }
+  for (const o of L.critters) if (o.food) text(o.food, o.x - 40, o.y - 44, '#ffb02e'); for (const o of L.food) text(o.id, o.x - 30, o.y - 30, '#ffb02e');
+  g.fillStyle = '#ffe14a'; g.fillRect(L.tee.x - 70, L.tee.y - 6, 140, 12); g.fillRect(L.tee.x - 20, L.tee.y - 150, 40, 144);
+  g.strokeStyle = '#ff8a7a'; g.setLineDash([10 / z, 6 / z]); line([[L.far, -400], [L.far, L.H]], false); g.stroke(); g.setLineDash([]);
+  if (phone) { g.strokeStyle = '#ffe14a'; for (const x of [Math.max(0, L.tee.x - 430), Math.min(L.W - 1300, L.toilets[L.cup].x - 650)]) g.strokeRect(x, L.tee.y - 1900, 1300, 2800); }
+  if (lies) { const p = plan(L); for (const l of p.lies) { g.fillStyle = l.v > 14 ? '#f00' : '#ffe14a'; g.fillRect(l.x - 5, l.y - 10, 10, 10); text(l.v.toFixed(1), l.x - 14, l.y - 16, '#ffe14a'); } }
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.font = '13px system-ui'; g.fillStyle = '#fff'; g.fillText(`${L.n}. ${L.name}  par ${L.par}  (${(L.ideas || []).join(' + ')})`, ox + 8, oy + 16); g.restore();
+}
+$('prev').onclick = () => { n = Math.max(1, n - (many ? 12 : 1)); draw(); }; $('next').onclick = () => { n += many ? 12 : 1; draw(); }; $('ns').onclick = () => { seed++; draw(); };
+$('n').onchange = () => { n = Math.max(1, +$('n').value); draw(); }; $('seed').onchange = () => { seed = +$('seed').value; draw(); };
+$('many').onclick = () => { many = !many; draw(); }; $('lies').onclick = () => { lies = !lies; draw(); }; $('phone').onclick = () => { phone = !phone; draw(); };
+addEventListener('keydown', (e) => { const k = e.key; if (k === 'ArrowRight') $('next').click(); else if (k === 'ArrowLeft') $('prev').click(); else if (k === 'ArrowUp') { seed++; draw(); } else if (k === 'ArrowDown') { seed--; draw(); } else if (k === 'm') $('many').click(); else if (k === 'l') $('lies').click(); else if (k === 'p') $('phone').click(); });
+addEventListener('resize', draw); draw();
+window.show = (s, h, m = many) => { seed = s; n = h; many = m; draw(); };
+</script>
