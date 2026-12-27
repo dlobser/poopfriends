@@ -792,3 +792,12 @@ The user: "i need to be able to transform points together when they're selected"
 - Rough takes -1 to 1 ("i want negative roughness - my highlights are still too soft"). Below 0 the LIGHT shader narrows every highlight by `shp` = 1 + 0.72 rough
   (0.28 at -1; 0.08 was tried and left highlights thinner than a pixel): the material's own width, what the bend of the surface adds, what the light's size or highlight size adds, and the coat's highlight.
   The peak rises by 1 / sqrt(shp), so a tighter highlight does not look dimmer.
+
+## Dotted seams on sheer edges (2026-12-27)
+
+Seen on the user's rabbit file: where one piece stands on another with a sheer step, a slanted edge showed a dotted light line, because
+the 3 x 3 slope differs from texel to texel along the staircase and a tight highlight lit every other one. Two changes in `render/shaders.js`:
+- NORMAL: above a slope of `CLIFF_LO` (2 px per px) the slope goes over to a 5 x 5 neighbourhood (fully at `CLIFF_HI`, 6). Gentler
+  surfaces and creases are computed as before.
+- LIGHT: highlights (material and coat) fade out on walls whose normal has z between `WALL_HI` (0.42) and `WALL_LO` (0.31), that is
+  on steps steeper than about 6 to 20 px per px, which are one texel wide and seen edge-on.

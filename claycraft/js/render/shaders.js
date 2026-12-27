@@ -19,6 +19,8 @@ export const LOOK = {
   SPECKLE: 0.30,      // its effect on the colour
   MOTTLE_DARK: 0.55,  // the shade mottling goes to when there is no second colour
   SLOPE_EASE: 0.30,   // steep walls are turned a little toward the viewer so that their colour is not lost
+  WALL_LO: 0.31, WALL_HI: 0.42,   // z of the normal between which highlights fade out: with SLOPE_EASE 0.30 that is a slope of about 20 down to 6 px per px
+  CLIFF_LO: 2.0, CLIFF_HI: 6.0,   // slopes (height per px) between which the normal goes over from its 3 x 3 to its 5 x 5 neighbourhood: cliffs only, so creases stay crisp
   BUMP_EASE: 0.03,    // the steepest bumps of a normal picture are held back a little
   BUMP_WALL: 0.12,    // and no bump turns the surface further away from the viewer than this (z of the normal)
   // light
@@ -340,7 +342,13 @@ uniform sampler2D uBp;
 uniform sampler2D uH; uniform float uS,uDepth; uniform vec2 uOrg,uDoc; out vec4 o; // normal, hollowness (positive in creases)
 float c; float h(ivec2 i){ float v=texelFetch(uH,clamp(i,ivec2(0),textureSize(uH,0)-1),0).r; return v==0.?c:v; } // where there is no clay the surface is taken to go on: its rim is cut, not bent down
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy); c=texelFetch(uH,i,0).r; float l=h(i-ivec2(1,0)),r=h(i+ivec2(1,0)),u=h(i-ivec2(0,1)),d=h(i+ivec2(0,1)),e=h(i+ivec2(1,1)),f=h(i-ivec2(1,1)),q=h(i+ivec2(1,-1)),t=h(i+ivec2(-1,1));
-  vec2 g=(vec2(r-l,d-u)*.28+vec2(e-f+q-t,e-f-q+t)*.11)*uS*uDepth; g/=1.+length(g)*SLOPE_EASE; o=vec4(normalize(vec3(-g,1.)),clamp((l+r+u+d-4.*c)*uS*.5,-2.,2.));
+  vec2 g=(vec2(r-l,d-u)*.28+vec2(e-f+q-t,e-f-q+t)*.11)*uS*uDepth;
+  float st=length(g); if(st>CLIFF_LO){ // a cliff (one piece standing on another, a cut): on a slanted edge the 3 x 3 slope differs from texel to texel along the staircase,
+    // and a tight highlight then lit every other one, a dotted line (seen on the user's shoe, 2026-12-27). There the slope is taken from 5 x 5 texels instead
+    vec2 w=vec2(0.); const float sm[5]=float[5](1.,4.,6.,4.,1.),dv[5]=float[5](-1.,-2.,0.,2.,1.);
+    for(int y=0;y<5;y++)for(int x=0;x<5;x++){ float v=h(i+ivec2(x-2,y-2)); w+=v*vec2(dv[x]*sm[y],sm[x]*dv[y]); }
+    g=mix(g,w*(uS*uDepth/128.),smoothstep(CLIFF_LO,CLIFF_HI,st)); }
+  g/=1.+length(g)*SLOPE_EASE; o=vec4(normalize(vec3(-g,1.)),clamp((l+r+u+d-4.*c)*uS*.5,-2.,2.));
 #ifdef TEX
   vec2 b=texelFetch(uBp,i,0).rg; if(b.x!=0.||b.y!=0.){ b/=1.+dot(b,b)*BUMP_EASE; vec3 t=o.xyz+vec3(0.,0.,1.),v=normalize(vec3(-b,1.)); t=t*(dot(t,v)/t.z)-v; o.xyz=normalize(vec3(t.xy,max(t.z,BUMP_WALL))); } // the picture's normal turned as the surface under it is; never away from the viewer
 #endif
@@ -523,13 +531,14 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec2 uv=gl_FragCoord.xy/vec2(textur
     if(R.w>0.)for(int j=uLn;j<uLm;j++){ vec3 I; float w; vec3 L=toward(j,P,0.,I,w); c+=I*max(-L.z,0.)*T.rgb*R.w*CLEAR_BACK; }
 #endif
 #endif
-    c+=sp*m.y*mix(vec3(1.),al/max(mx,.05),.15*rough)*mix(1.,occ,.6);
+    float wall=smoothstep(WALL_LO,WALL_HI,nv); // a sheer wall one texel wide (one piece standing on another) is seen edge-on: no highlight on it, or its staircase glints as a dotted line
+    c+=sp*wall*m.y*mix(vec3(1.),al/max(mx,.05),.15*rough)*mix(1.,occ,.6);
     if(m.z>0.){ float F=.05+.95*pow(1.-nv,4.); vec3 R=reflect(-V3,N); float sky=smoothstep(-.6,.9,-R.y)*.75+.25; sky*=.35+.65*smoothstep(-.3,.9,R.z); // clear coat: sharp highlight and a dim room
       vec3 room=vec3(0.); for(int j=0;j<uLn;j++){ vec3 I; float w; vec3 L=toward(j,P,h,I,w); room+=I; } room=room*.35+uAmb.rgb; c*=1.-.5*F*m.z;
 #ifdef CLEAR
       T.rgb*=1.-.5*F*m.z;
 #endif
-      c+=m.z*(ct*COAT*.5+room*sky*F*COAT_SKY)*mix(1.,occ,.7); }
+      c+=m.z*(ct*wall*COAT*.5+room*sky*F*COAT_SKY)*mix(1.,occ,.7); }
     o0=vec4(clamp(tone(c)+gr,0.,1.)*a.a,a.a);
 #ifdef LOSS
     cl=vec2(1.-uShadow*lost.y,1.);
