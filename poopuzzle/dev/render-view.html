@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Backed Up: renderer</title>
+<style>html,body{margin:0;background:#222;color:#eee;font:13px system-ui}canvas{display:block;width:100vw;height:56.25vw;max-height:100vh;object-fit:contain}#bar{position:fixed;left:6px;bottom:6px;background:#0009;padding:5px 8px;border-radius:6px}select,button{font:inherit}</style>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="bar"><select id="theme"></select> <select id="q"><option>0</option><option selected>1</option><option>2</option></select> <button id="run">Run</button> <button id="bench">Bench</button> <span id="s"></span></div>
+<script type="module">
+// The renderer on a made-up stage (render-stage.js). ?theme= &q= &run &up (a phone held upright) &box (both in their boxes) &fill=0..1 (their box) &skin=0..1 &four (four fluids) &a=cow &b=goose
+// &noart (no pictures at all: pink boxes) &nofig &nobar. In the console: view.step(n), view.look(x, y, zoom), view.bench(), view.flood(), view.stage(theme, options), view.nothing() (drawn with no stage)
+import { madeUpStage } from './render-stage.js';
+import { THEME_IDS, VIEW } from '../js/core/catalog.js';
+import { createRenderer } from '../js/render/index.js';
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), n = (k) => (Q.has(k) ? +Q.get(k) : undefined);
+for (const t of THEME_IDS) $('theme').add(new Option(t)); $('theme').value = Q.get('theme') || 'bathroom'; $('q').value = Q.get('q') || '1'; if (Q.has('nobar')) $('bar').hidden = true;
+if (Q.has('up')) { VIEW.w = 900; VIEW.h = 1948; $('c').width = 720; $('c').height = 1558; $('c').style.cssText = 'width:auto;height:100vh;margin:auto'; }
+const t0 = performance.now(), art = Q.has('noart') ? null : await (await import('../js/art/index.js')).bakeArt({ progress: (f, l) => { $('s').textContent = `${(f * 100) | 0}% ${l}`; } });
+const figures = Q.has('nofig') ? null : (await import('../js/figure/index.js')).createFigures, r = createRenderer($('c'), { art, figures, quality: +$('q').value, preserve: true });
+let world = null, t = 0, on = Q.has('run'); const opt = { a: Q.get('a') || undefined, b: Q.get('b') || undefined, box: Q.has('box'), four: Q.has('four'), fill: n('fill'), skin: n('skin') };
+if (r.figures && r.figures.stills) r.figures.stills().then((s) => { r.setStills(s); }).catch((e) => console.warn(e));
+const gl = r.gl, px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const view = window.view = { r, art, bakeMs: performance.now() - t0, get world() { return world; },
+  async stage(name = $('theme').value, o) { world = madeUpStage(name, { ...opt, ...o }); $('theme').value = name; r.setLevel(world, art && await art.backdrop(name)); return view.step(1); },
+  step(k = 1) { for (let i = 0; i < k; i++) { t += 1 / 60; world.tick(t); r.draw(world, t, 1 / 60); } $('s').textContent = `cpu ${r.stats.cpu.toFixed(2)} gpu ${r.stats.gpu.toFixed(2)} ms, ${r.stats.draws} draws, ${r.stats.sprites} sprites`; return { ...r.stats }; },
+  look(x, y, zoom) { world.cam = { x, y, zoom }; return view.step(1); }, nothing() { r.draw(null, t, 1 / 60); return gl.getError(); },
+  /** many frames in a row, waiting for the card once: what a frame costs it, uploads and all */
+  flood(k = 60) { view.step(2); wait(); const s = performance.now(); for (let i = 0; i < k; i++) { for (const f of world.fluids) f.version++; for (const f of world.figures) f.poseT += 1 / 60; r.draw(world, t += 1 / 60, 1 / 60); } wait(); return +((performance.now() - s) / k).toFixed(2); },
+  /** the time from the first call to the last pixel, waiting for the card each time (a little more than a frame costs when nobody waits) */
+  bench(k = 60) { const a = [], c = []; view.step(3); wait(); for (let i = 0; i < k; i++) { t += 1 / 60; world.tick(t); const s = performance.now(); r.draw(world, t, 1 / 60); c.push(performance.now() - s); wait(); a.push(performance.now() - s); } a.sort((x, y) => x - y); c.sort((x, y) => x - y); return { q: r.quality, median: +a[k >> 1].toFixed(2), p90: +a[(k * 0.9) | 0].toFixed(2), cpu: +c[k >> 1].toFixed(2), sprites: r.stats.sprites }; } };
+view.nothing(); await view.stage();
+$('theme').onchange = () => view.stage($('theme').value); $('q').onchange = () => { r.setQuality(+$('q').value); view.step(1); }; $('run').onclick = () => { on = !on; }; $('bench').onclick = () => { $('s').textContent = JSON.stringify(view.bench()); };
+(function loop() { requestAnimationFrame(loop); if (on) view.step(1); })();
+view.ready = true;
+</script>

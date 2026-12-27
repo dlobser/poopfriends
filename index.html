@@ -77,6 +77,10 @@ a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
 .toones .dance{left:3%;bottom:0;width:94%;aspect-ratio:360/340;background:url(menu/pootoones-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite}
 .toones .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
 .toones .n1{left:4%;top:10%}.toones .n2{right:4%;top:4%;animation-delay:-.8s}
+/* Backed Up: one drops into a pipe of bites */
+.puzzle svg{left:16%;bottom:0;width:68%;height:96%;overflow:visible}
+.puzzle .ball{left:39%;top:0;width:22%;animation:backup 2.2s cubic-bezier(.5,0,.8,.6) infinite}
+@keyframes backup{0%{transform:translateY(-30%) scale(.9);opacity:0}12%{opacity:1}55%,80%{transform:translateY(118%) scale(1.06,.9);opacity:1}100%{transform:translateY(118%) scale(1.3,.5);opacity:0}}
 /* the original */
 .legacy .q{left:36%;top:9%;width:28%;animation:swing 2.8s ease-in-out infinite;transform-origin:50% 0}
 .legacy .flower{left:8%;bottom:0;width:21%}
@@ -140,6 +144,12 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
         <svg viewBox="0 0 40 100" aria-hidden="true"><path d="M8 100V4" stroke="#3b2410" stroke-width="5" stroke-linecap="round"/><path d="M10 6h26l-8 11 8 11H10z" fill="#f0227a" stroke="#3b2410" stroke-width="3" stroke-linejoin="round"/></svg>
         <img class="ball" src="menu/poop.png" alt=""></span>
       <span class="name">Poo Golf</span><span class="say">Endless. No clubs needed.</span>
+    </a>
+    <a class="tile puzzle" href="poopuzzle/">
+      <span class="art">
+        <svg viewBox="0 0 100 86" aria-hidden="true"><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="#4a3a47" stroke="#3b2410" stroke-width="9" stroke-linejoin="round"/><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="none" stroke="#fff6dc" stroke-width="5" stroke-linejoin="round"/><circle cx="31" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="72" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="54" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="54" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="54" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="36" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="35.5" r="1.3" fill="#1a1010"/></svg>
+        <img class="ball" src="menu/poop.png" alt=""></span>
+      <span class="name">Backed Up</span><span class="say">Clear your pipe. Clog theirs.</span>
     </a>
     <a class="tile band" href="music/">
       <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>
