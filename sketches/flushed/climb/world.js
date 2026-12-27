@@ -2030,13 +2030,22 @@ export function createWorld(level) {
   let camSide = 0, camLean = 0, camTurn = 0, camHold = 0;      // the side he looks to, and what it takes to change that: 48 px on foot, or .6 s of work on the other side
   const riseGoal = () => { const room = B && py <= AR.floor + 1; return camGoal(room && B.awake ? camRef : room ? Math.min(AR.floor, camRef + camLook) : camRef + camLook); };
   const holdHero = () => { const h = VIEW.h, fight = B && B.awake && py <= AR.floor + 1; cam.y = clamp(clamp(cam.y, py - (VIEW.upright ? h * .8 : h - 40), py - HH - (fight ? 40 : 60)), 0, low()); cam.x = clamp(clamp(cam.x, hero.x - VIEW.w + 60, hero.x - 60), 0, VW - VIEW.w); };
-  function snapCam() { camRef = py; camLook = climbT = peekT = camSide = camHold = 0; camTurn = hero.x; camLean = inRoom() ? leanGoal() : 0; cam.y = camGoal(py); cam.x = camGoalX(hero.x); }
+  function snapCam() { pan.x = pan.y = pan.ax = pan.ay = 0; camRef = py; camLook = climbT = peekT = camSide = camHold = 0; camTurn = hero.x; camLean = inRoom() ? leanGoal() : 0; cam.y = camGoal(py); cam.x = camGoalX(hero.x); }
   /** the view has changed shape: the camera goes to where it now belongs */
   function resize() {
-    camLean = leanGoal(); if (world.state === 'dead') { cam.y = clamp(riseGoal(), 0, low()); cam.x = camGoalX(hero.x); } else { cam.y = riseGoal(); cam.x = camGoalX(hero.x); holdHero(); }
+    pan.x = pan.y = pan.ax = pan.ay = 0; camLean = leanGoal(); if (world.state === 'dead') { cam.y = clamp(riseGoal(), 0, low()); cam.x = camGoalX(hero.x); } else { cam.y = riseGoal(); cam.x = camGoalX(hero.x); holdHero(); }
     wasTop = NaN; courseT = 0; buildSprites();
   }
-  function stepCam(dt, ix, iy, busy, aim) {
+  // Looking about (2026-12-26, the owner on a phone: "if i drag on the top of the screen i can pan the camera"): inp.look = { x, y } level px, or null.
+  // The camera's own life goes on underneath as if nobody looked; the look is laid on top and comes off again by itself when the finger lifts.
+  const pan = { x: 0, y: 0, ax: 0, ay: 0 };       // where the look is now, and how much of it is in cam at this moment
+  function stepCam(dt, ix, iy, busy, aim, look) {
+    cam.x -= pan.ax; cam.y -= pan.ay; stepCam0(dt, ix, iy, busy, aim);
+    const gx = look ? clamp(look.x, -VIEW.w * .9, VIEW.w * .9) : 0, gy = look ? clamp(look.y, -VIEW.h * .6, VIEW.h * .6) : 0, k = 1 - Math.exp(-dt * (look ? 30 : 7));
+    pan.x += (gx - pan.x) * k; pan.y += (gy - pan.y) * k; if (!look && Math.abs(pan.x) + Math.abs(pan.y) < .3) pan.x = pan.y = 0;
+    const x = clamp(cam.x + pan.x, 0, VW - VIEW.w), y = clamp(cam.y + pan.y, 0, low()); pan.ax = x - cam.x; pan.ay = y - cam.y; cam.x = x; cam.y = y;
+  }
+  function stepCam0(dt, ix, iy, busy, aim) {
     let k = 4.5;
     if (world.state === 'dead') { if (!world.hard && deadT > .55) { const q = 1 - Math.exp(-dt * 8); cam.y += (camGoal(flagY()) - cam.y) * q; camLean -= camLean * q; cam.x += (camGoalX(flagX()) - cam.x) * q; } return; }
     const old = camRef; camRef = hero.onGround || swim ? py : clamp(camRef, py, py + 110);
@@ -2105,7 +2114,7 @@ export function createWorld(level) {
   const NONE = {}, INP = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null };
   function step(dt, input) {
     const T0 = performance.now(), raw = world.state === 'play' && input || NONE, inp = INP;
-    inp.x = raw.x; inp.y = raw.y; inp.jump = raw.jump; inp.fire1 = raw.fire1; inp.fire2 = raw.fire2; inp.aim = raw.aim; inp.eat = chew(dt, !!raw.eat, world.state !== 'play' || !!raw.fire1 || !!raw.fire2);
+    inp.x = raw.x; inp.y = raw.y; inp.jump = raw.jump; inp.fire1 = raw.fire1; inp.fire2 = raw.fire2; inp.aim = raw.aim; inp.look = raw.look || null; inp.eat = chew(dt, !!raw.eat, world.state !== 'play' || !!raw.fire1 || !!raw.fire2);
     const ix = Math.sign(inp.x || 0), iy = Math.sign(inp.y || 0), aim = inp.aim || null;
     t += dt; hero.t = t; if (world.state !== 'won') world.time += dt;
     if (hero.y !== shownY) { py = hero.y; lift = 0; hero.onGround = false; }       // moved from outside
@@ -2135,7 +2144,7 @@ export function createWorld(level) {
     stepLamps(dt); stepFoes(dt); if (B) stepMonkey(dt); stepShots(dt); stepPatches(dt); stepTaps(dt); stepAbove(dt); stepSet(dt); stepWater(dt); if (PG) stepPlay(dt); stepGame(dt);
     hero.y = shownY = py + lift; hero.swim = swim;
     hero.pose = spraying ? poopPose : hurtT > 0 || world.state === 'dead' ? 'hurt' : inp.eat ? 'eat' : swim ? 'swim' : !hero.onGround ? wasIn ? 'swim' : 'jump' : Math.abs(hero.vx) > 20 ? 'run' : 'stand';
-    stepCam(dt, ix, iy, inp.eat || inp.fire1 || inp.fire2, aim);
+    stepCam(dt, ix, iy, inp.eat || inp.fire1 || inp.fire2, aim, inp.look || null);
     buildSprites();
     if (changed) { grid.version++; changed = false; }
     stats.live = parts.n; stats.simMs = performance.now() - T0;

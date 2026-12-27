@@ -172,7 +172,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   }
 
   // ---- the shape of the view (R6.1): lying down 1280 x 720; on a tall window a 640 wide piece of the level, as tall as the glass ----
-  const stand = q.has('upright'), MAXH = 1400, UPW = Math.max(240, Math.min(VW, +q.get('wide') || 320));   // upright: how many px of the level fit across the glass (640 was "too far away", 2026-12-26; ?wide=640 for the old view)
+  const stand = q.has('upright'), MAXH = 1400, UPW = Math.max(240, Math.min(VW, +q.get('wide') || 400));   // upright: how many px of the level fit across the glass (640 was "too far away", 2026-12-26; ?wide=640 for the old view)
   function fitView() {
     if (!world || !renderer) return; const W = $('stage').clientWidth, H = $('stage').clientHeight; if (!W || !H) return;
     const up = H > W * 1.15 && (stand || (world.flex === true && renderer.flex === true)); let w = VW, h = VH;
@@ -355,7 +355,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const kbd = t => el('kbd', '', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
   function drawKeysHint() {
     const h = $('keyshint'); h.textContent = '';
-    if (touch.on) { for (const [b, t] of [['Left thumb', ': anywhere on the left, drag to walk, up to jump, down to drop or dive'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
+    if (touch.on) { for (const [b, t] of [['Left thumb', ': anywhere on the lower left, drag to walk, up to jump, down to drop or dive'], ['Top of the screen', ': drag to look around'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
     const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
     const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
     h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),

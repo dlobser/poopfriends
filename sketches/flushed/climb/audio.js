@@ -60,10 +60,13 @@ export function createAudio(opts = {}) {
     }
     return b;
   }
+  // A phone (2026-12-26, the owner on a Pixel: "audio performance was getting a little chunky"): the sound card is asked for a little more
+  // time per block, the rooms ring for a shorter time, and (everywhere) a noise that has ended is taken out of the graph at once.
+  const light = !opts.context && typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   function boot() {
     if (ctx) return true;
     try {
-      if (opts.context) ctx = opts.context; else { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; ctx = new AC({ latencyHint: 'interactive' }); try { if (navigator.audioSession && navigator.audioSession.type === 'auto') navigator.audioSession.type = 'playback'; } catch { /* only iPhones have it */ } }
+      if (opts.context) ctx = opts.context; else { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; ctx = new AC({ latencyHint: light ? 'balanced' : 'interactive' }); try { if (navigator.audioSession && navigator.audioSession.type === 'auto') navigator.audioSession.type = 'playback'; } catch { /* only iPhones have it */ } }
       const sr = ctx.sampleRate; noiseBuf = ctx.createBuffer(1, sr * 2, sr); { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
       // bleach: a soft, even fizz that swells and sinks slowly. NO pops: the first version crackled, and the user took it for a fault
       crackleBuf = ctx.createBuffer(1, sr * 3, sr); { const d = crackleBuf.getChannelData(0), n = d.length; let lp = 0; for (let i = 0; i < n; i++) { const u = i / n * Math.PI * 2, swell = .62 + .2 * Math.sin(u * 5) + .14 * Math.sin(u * 13 + 1.3); lp += (Math.random() * 2 - 1 - lp) * .55; d[i] = lp * swell; } }   // whole turns in the swell, so the loop has no seam
@@ -75,7 +78,7 @@ export function createAudio(opts = {}) {
       // three rooms, always there; the terrain decides how much of each is heard
       const rooms = { tight: [.2, .7, .006], tile: [.9, .95, .017, .031], cavern: [2.7, .55, .05] }; N.rooms = {};
       N.tone = F('highshelf', 2600, .7, 0); N.dull = F('lowpass', 9000); N.lean = ctx.createStereoPanner ? ctx.createStereoPanner() : G(1);
-      let wait = 0; for (const k in rooms) { const g = G(0), c = ctx.createConvolver(), fill = () => { c.buffer = impulse(...rooms[k]); }; c.normalize = true; if (opts.context) fill(); else setTimeout(fill, wait += 60);        // (one at a time: each takes a few milliseconds)
+      let wait = 0; for (const k in rooms) { const g = G(0), c = ctx.createConvolver(), fill = () => { const r = rooms[k]; c.buffer = impulse(r[0] * (light ? .6 : 1), ...r.slice(1)); }; c.normalize = true; if (opts.context) fill(); else setTimeout(fill, wait += 60);        // (one at a time: each takes a few milliseconds)
         link(N.send, g, c, N.tone); N.rooms[k] = g.gain; }
       link(N.tone, N.dull, N.wet, N.lean, N.sfx);
       // beds: two waters (left and right), one bleach. Each has its own place and loudness.
@@ -134,7 +137,8 @@ export function createAudio(opts = {}) {
   function voice(pan, level, far, send) {
     const g = G(level), t = ctx.currentTime; let end = g; if (far > .02) end = link(g, F('lowpass', 16000 * Math.pow(.06, Math.min(1, far)), .5));
     if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(num(pan, 0), -1, 1); end.connect(p); end = p; }
-    end.connect(N.sfx); const s = G(send * (1 + far)); end.connect(s); s.connect(N.send); return { to: g, t };
+    end.connect(N.sfx); const s = G(send * (1 + far)); end.connect(s); s.connect(N.send);
+    const o = { to: g, t, n: 0, src(node) { o.n++; node.onended = () => { if (--o.n > 0) return; try { g.disconnect(); if (end !== g) end.disconnect(); s.disconnect(); } catch { /* already gone */ } }; } }; return o;       // src: every source of this voice says so; when the last has ended the voice is unhooked (its echo lives on in the room)
   }
   const env = (g, t, d, vol, attack, hold = 0) => { g.setValueAtTime(0, t); g.linearRampToValueAtTime(vol, t + attack); if (hold) g.setValueAtTime(vol, t + attack + hold); g.exponentialRampToValueAtTime(vol * .002, t + Math.max(attack + hold + .01, d)); };
   /** a tone gliding from f0 to f1 (or through a list of [when 0..1, Hz]) */
@@ -143,13 +147,13 @@ export function createAudio(opts = {}) {
     if (Array.isArray(f0)) f0.forEach(([k, f], i) => i ? s.frequency.exponentialRampToValueAtTime(f, t + k * d) : s.frequency.setValueAtTime(f, t)); else { s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); }
     const mod = (f, k) => { const m = ctx.createOscillator(), mg = G(k); m.frequency.value = f; m.connect(mg); mg.connect(s.frequency); m.start(t); m.stop(t + d + .05); };
     const base = Array.isArray(f0) ? f0[0][1] : f0; if (vib) mod(rate, vib * base); if (fm) mod(base * ratio, fm * base);
-    env(g.gain, t, d, vol, attack, hold); s.connect(g); g.connect(o.to); s.start(t); s.stop(t + d + .05);
+    env(g.gain, t, d, vol, attack, hold); s.connect(g); g.connect(o.to); if (o.src) o.src(s); s.start(t); s.stop(t + d + .05);
   }
   /** noise through a filter that slides from f0 to f1 */
   function noise(o, f0, f1, d, { type = 'bandpass', q = 1.2, vol = .3, at = 0, attack = .002, hold = 0 } = {}) {
     const t = o.t + at, s = ctx.createBufferSource(), f = F(type, f0, q), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); env(g.gain, t, d, vol, attack, hold);
-    s.connect(f); f.connect(g); g.connect(o.to); s.start(t, Math.random() * 1.8); s.stop(t + d + .05);
+    s.connect(f); f.connect(g); g.connect(o.to); if (o.src) o.src(s); s.start(t, Math.random() * 1.8); s.stop(t + d + .05);
   }
   /** a throat: a buzz whose pitch follows `pitch` ([[0..1, Hz]...]) through two mouth shapes ([from Hz, to Hz]) */
   function throat(o, pitch, d, { a = [500, 700], b = [1100, 1300], vol = .5, at = 0, rough = 0, rate = 30, vib = 0, breath = .12, attack = .02, hold = 0, type = 'sawtooth' } = {}) {
@@ -158,7 +162,7 @@ export function createAudio(opts = {}) {
     const lfo = (f, k, to) => { const m = ctx.createOscillator(), mg = G(k); m.frequency.value = f; m.connect(mg); mg.connect(to); m.start(t); m.stop(t + d + .05); };
     if (vib) lfo(6.5, vib * pitch[0][1], s.frequency); if (rough) { amp.gain.value = 1 - rough / 2; lfo(rate, rough / 2, amp.gain); }
     for (const [m, q, k] of [[a, 5, 1], [b, 7, .7], [[2700, 2900], 6, .22]]) { const f = F('bandpass', m[0], q), fg = G(k * 2.4); f.frequency.setValueAtTime(m[0], t); f.frequency.exponentialRampToValueAtTime(m[1], t + d); link(mix, f, fg, amp); }
-    env(g.gain, t, d, vol, attack, hold); link(amp, g, o.to); s.start(t); s.stop(t + d + .05);
+    env(g.gain, t, d, vol, attack, hold); link(amp, g, o.to); if (o.src) o.src(s); s.start(t); s.stop(t + d + .05);
   }
   const tune = (o, fs, gap, d, x = {}) => fs.forEach((f, i) => { if (f) { tone(o, f, f * 1.004, d, { type: 'triangle', vol: .4, ...x, at: (x.at || 0) + i * gap }); tone(o, f * 2, f * 2, d * .6, { type: 'sine', vol: .14, at: (x.at || 0) + i * gap }); } });
   const squelch = (o, k = 1, at = 0) => { noise(o, R(700, 950) * k, 260 * k, .09, { q: 3, vol: .7, at }); noise(o, 380 * k, R(1300, 1800) * k, .08, { q: 4, vol: .45, at: at + .055 }); };       // wet: closes, then sucks open

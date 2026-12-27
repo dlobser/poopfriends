@@ -29,7 +29,7 @@ export function createTouch({ stage, frame, resume }) {
   const jump = make('jump', 38, GLYPH.jump), eat = make('eat', 33, GLYPH.eat);
   const guns = [0, 1].map(i => make('fire' + (i + 1), 35, `<em>${i + 1}</em>${GLYPH.poop}<span><u></u><u></u><u></u></span>`)), btns = [jump, eat, ...guns];
   stage.append(layer);
-  const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0, up: false };
+  const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0, up: false }, look = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 }, TOP = .45; let picW = 0;     // look: the finger that drags the view about; it lands in the top TOP of the glass
   let on = false, live = false, seq = 0, W = 0, H = 0, full = -1, linger = 0, lastTouch = -1e9;
 
   // ---- where everything goes. Run on a change of size only; nothing here is read or written per frame ----
@@ -42,7 +42,7 @@ export function createTouch({ stage, frame, resume }) {
     if (up) { w = W; h = H; x = y = 0; k = Math.max(.9, Math.min(1.15, W / 340)); }                  // the picture is the whole screen
     else if (stacked) { w = uw; h = w / wide; const spare = uh - h; x = sL; y = sT + Math.max(0, (spare - 420) * .5); k = Math.max(.9, Math.min(k, (uh - (y - sT) - h - 28) / 160)); }
     else { h = Math.min(uh, uw / wide); w = h * wide; x = Math.max(sL, Math.min(W - w - sR, (W - w) * .3)); y = sT + (uh - h) / 2; }   // more of the spare width goes to the busier thumb
-    const S = root.style; S.setProperty('--fx', x + 'px'); S.setProperty('--fy', y + 'px'); S.setProperty('--fw', w + 'px');
+    picW = w; const S = root.style; S.setProperty('--fx', x + 'px'); S.setProperty('--fy', y + 'px'); S.setProperty('--fw', w + 'px');
     root.classList.toggle('stacked', stacked);
     const tall = stacked && uh - h > 420; if (tall) k = Math.max(k, Math.min(1.15, W / 340)); const right = W - sR - 12, foot = H - sB - (tall ? 30 : up ? 22 : 12);
     for (const b of btns) { b.r = b.size * k; b.el.style.width = b.el.style.height = b.r * 2 + 'px'; b.el.style.fontSize = 16 * k + 'px'; }
@@ -63,9 +63,11 @@ export function createTouch({ stage, frame, resume }) {
     for (const b of btns) { const d = Math.hypot(x - b.x, y - b.y) / b.r; if (d < bd) { bd = d; best = b; } }
     if (best && bd < (x < W * .5 ? 1 : 1.45)) {      // a near miss still counts, but not in the stick's half: there only the button itself does
       if (best.id !== null) return; Object.assign(best, { id: e.pointerId, sx: x, sy: y, dx: 0, dy: 0, dragged: false, age: 0, puff: 0, seq: ++seq }); best.el.classList.add('down');
-    } else if (x < W * .5 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, up: false }); base.classList.add('down'); knob.style.transform = ''; put(base, x - STICK, y - STICK); }
+    } else if (y < H * TOP && look.id === null) { Object.assign(look, { id: e.pointerId, sx: x, sy: y, dx: 0, dy: 0 });      // the top of the glass: a finger there drags the view about
+    } else if (y >= H * TOP && x < W * .5 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, up: false }); base.classList.add('down'); knob.style.transform = ''; put(base, x - STICK, y - STICK); }
   }
   function move(e) {
+    if (look.id === e.pointerId) { look.dx = e.clientX - look.sx; look.dy = e.clientY - look.sy; return; }
     if (stick.id === e.pointerId) {
       let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy);
       if (d > LEASH) { const s = (d - LEASH) / d; stick.ox += dx * s; stick.oy += dy * s; dx -= dx * s; dy -= dy * s; put(base, stick.ox - STICK, stick.oy - STICK); }     // the start stays where it was put; only a thumb that has gone far pulls it along, so turning back stays quick
@@ -83,10 +85,11 @@ export function createTouch({ stage, frame, resume }) {
     if (b === eat) linger = clean ? 3 : 0; else if (b !== jump) b.puff = clean && !b.dragged && b.age < WAIT ? PUFF : 0;
   }
   function lift(id, clean) {
+    if (look.id === id) { look.id = null; look.dx = look.dy = 0; }
     if (stick.id === id) { stick.id = null; stick.dx = stick.dy = 0; stick.up = false; base.classList.remove('down'); }
     for (const b of btns) if (b.id === id) letGo(b, clean);
   }
-  function release() { if (stick.id !== null) lift(stick.id, false); for (const b of btns) { letGo(b, false); b.puff = 0; b.dragged = false; } linger = 0; }
+  function release() { look.id = null; look.dx = look.dy = 0; if (stick.id !== null) lift(stick.id, false); for (const b of btns) { letGo(b, false); b.puff = 0; b.dragged = false; } linger = 0; }
 
   layer.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || e.target.closest('button')) return; e.preventDefault(); resume(); try { layer.setPointerCapture(e.pointerId); } catch { /* a made-up pointer in tests */ } press(e); });
   addEventListener('pointermove', e => { if (live) move(e); });
@@ -133,6 +136,7 @@ export function createTouch({ stage, frame, resume }) {
       guns.forEach((b, i) => { let fire = false; if (b.id !== null) { b.age++; fire = b.dragged || b.age >= WAIT; } else if (b.puff > 0) { b.puff--; fire = true; } if (fire) { inp['fire' + (i + 1)] = true; if (!shot || b.seq > shot.seq) shot = b; } });
       if (shot) a = shot.dragged ? shot : null;                                       // a cannon's direction goes before the mouth's
       inp.aim = a ? { x: h.x + a.ux * a.far, y: h.y - 28 + a.uy * a.far } : null;
+      if (look.id !== null) { const k = VIEW.w / (picW || W); inp.look = { x: -look.dx * k, y: -look.dy * k }; }      // the view goes with the finger, as a page does
     },
     /** where to show the target: on the same line from him, but always inside the view */
     show(aim, world) {

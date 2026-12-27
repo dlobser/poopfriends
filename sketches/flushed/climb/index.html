@@ -114,7 +114,7 @@
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"e0d76237a9","consts.js":"fd847abcb2","kitdoc.js":"99992f7748","level.js":"35011f9070","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"f9d7871f4c","mocklevel.js":"daab467a24","music.js":"7254a9f13a","render.js":"6ff3122c8c","sprites.js":"074c5deed7","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"740c8070a3","world.js":"384a616064"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"5c4090df8c","consts.js":"fd847abcb2","kitdoc.js":"99992f7748","level.js":"35011f9070","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"5e847f491b","mocklevel.js":"daab467a24","music.js":"7254a9f13a","render.js":"6ff3122c8c","sprites.js":"074c5deed7","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"de14ba1ba4"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
