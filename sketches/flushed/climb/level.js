@@ -5,25 +5,27 @@
 // runs in the page, in smaller steps. The baked kit is kept in IndexedDB under a hash of the file, so only a new or edited kit
 // is baked.
 //
-// generate(kit, { seed }) needs no WebGL. How it works: first the ROUTE, platform by platform from the floor to the exit, each
+// generate(kit, { seed, stage }) needs no WebGL. What makes a shaft that stage's shaft is in the table GEN (and in the stage's own record, stages.js). How it works: first the ROUTE, platform by platform from the floor to the exit, each
 // one tried out with the hero's own jump before the next is laid, with a few gates between them that he must eat, blast or build
 // his way past; then the clay is poured in AROUND the route (everything further from it than a distance that changes from
 // section to section and wanders with noise), which gives the caves, hills and overhangs; then water, lamps, food and foes. The
 // last ledge is the rest; over it raise() builds the boss's arena and moves the climb down below it.
-import { VW, VH, CELL, GW, RELIEF, POO, MOVE, POWERUPS, BOSS_FOODS, FEASTS } from './consts.js';
+import { VW, VH, CELL, GW, RELIEF, POO, MOVE, POOLS, POWERUPS, BOSS_FOODS, FEASTS } from './consts.js';
+import { stageOf } from './stages.js';
 import * as geom from '../../../claycraft/js/geom/path.js';
 import { createStore } from '../../../claycraft/js/core/store.js';
 import { parse, decodeAssets } from '../../../claycraft/js/io/project.js';
 import { pause } from '../../../claycraft/js/io/bytes.js';
+import { toLocal } from '../../../claycraft/js/core/doc.js';
 
 const WORKER = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
-const H = 3600, GH = H / CELL, N = GW * GH;   // of the climb; the boss's room is put on top of it at the end (raise), so a level is H + ROOM tall
 const TILE = WORKER ? 900 : 240;   // px of height of the sheet read in one go
 const LIP = 60;                    // px a wall or far panel lies over the one above it
-const FAR_SCALE = 2, FAR_BLUR = 19, FAR_HAZE = .56, FAR_DEPTH = 2.4, GLOW = 7, HEAD = 1.12;   // HEAD: how much brighter than white the blur lets white be
+const FAR_SCALE = 2, FAR_COARSE = 4, FAR_BLUR = 19, FAR_HAZE = .56, FAR_DEPTH = 2.4, GLOW = 7, HEAD = 1.12;   // HEAD: how much brighter than white the blur lets white be
+// FAR_COARSE: px of the level to a px of a far layer named 'far 0.4 coarse', against FAR_SCALE for the others: out of focus nobody sees it, and it bakes four times as fast
 const FRONT_BLUR = 11, FRONT_DIM = .5;
 const VERSION = 'kit1';            // change when the bake itself changes: cached kits are then made again
-const KINDS = ['ledge', 'ramp', 'arc', 'dip', 'wave', 'bowl', 'block', 'stone'];
+const PLATFORMS = ['ledge', 'ramp', 'arc', 'dip', 'wave', 'bowl', 'block', 'stone'], EXTRAS = ['shroom', 'drip', 'coat'], KINDS = [...PLATFORMS, ...EXTRAS];   // extras stand on, hang from or lie over platforms; a kit may have none
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
@@ -37,7 +39,7 @@ const stuff = (m, over) => { const skin = hex(m.color); return { name: m.name, s
 
 /** What is on the sheet: the boxes with their pictures' names, the layers by role, the game materials, the light. Throws a plain sentence when the kit cannot be used. */
 export function readKit(doc) {
-  const bad = m => { throw new Error('This kit cannot be used: ' + m); }, layers = doc.layers.map(layer => { const w = layer.name.trim().toLowerCase().split(/\s+/); return { role: w[0], par: parseFloat(w[1]), layer }; });
+  const bad = m => { throw new Error('This kit cannot be used: ' + m); }, layers = doc.layers.map(layer => { const w = layer.name.trim().toLowerCase().split(/\s+/); return { role: w[0], par: parseFloat(w[1]), coarse: w[2] === 'coarse', layer }; });
   const of = role => layers.filter(l => l.role === role && l.layer.visible && l.layer.items.some(i => i.visible)), boxes = [];
   for (const { role, layer } of layers) if (role === 'boxes') for (const it of layer.items) {
     const b = geom.itemCanvasBounds(it), w = it.name.trim().toLowerCase().split(/\s+/); if (!b || !(w[0] === 'wall' || w[0] === 'far' || KINDS.includes(w[0]))) continue;
@@ -49,25 +51,30 @@ export function readKit(doc) {
   for (const b of boxes) if ((b.kind === 'wall' || b.kind === 'far') && Math.abs(b.x1 - b.x0 - VW) > 4) bad(`a "${b.kind}" box must be ${VW} px wide (one is ${b.x1 - b.x0}).`); else if (b.x1 - b.x0 < 24 || b.y1 - b.y0 < 24) bad(`a "${b.kind}" box is too small.`);
   for (const b of boxes) if (b.kind === 'wall' || b.kind === 'far') { b.x1 = b.x0 + VW; if (b.y1 - b.y0 < 240) bad(`a "${b.kind}" box must be at least 240 px tall.`); }
   // materials of the terrain without pictures, by the first words of their names
-  const pal = { soft: [], tough: [], hang: [], side: [], floor: [], food: {} };
+  const pal = { soft: [], mould: [], tough: [], hang: [], side: [], floor: [], food: {} }, own = new Map();   // own: materials that keep their own cells inside a piece (a mushroom's cap and stalk, slime)
   for (const m of doc.materials) {
     const n = m.name.toLowerCase();
     if (n.startsWith('soft clay')) pal.soft.push(stuff(m)); else if (n.startsWith('tough clay')) pal.tough.push(stuff(m, { tough: 3 })); else if (n.startsWith('hanging clay')) pal.hang.push(stuff(m, { tough: 2, fixed: true }));
     else if (n.startsWith('side wall')) pal.side.push(stuff(m, { tough: 10, fixed: true })); else if (n.startsWith('floor')) pal.floor.push(stuff(m, { tough: 10, fixed: true }));
+    else if (n.startsWith('mould')) pal.mould.push(stuff(m, { tough: .6 }));
+    else if (n.startsWith('mushroom cap')) own.set(m.id, stuff(m, { tough: 4, art: true, bounce: true, glow: mix(hex(m.color).map(lin), [1, .8, .6], .15) })); else if (n.startsWith('mushroom stalk')) own.set(m.id, stuff(m, { tough: 2, art: true })); else if (n.startsWith('slime')) own.set(m.id, stuff(m, { tough: .5, art: true, slick: true }));
     else if (n.startsWith('food ')) pal.food[n.slice(5).split(' ')[0]] = stuff(m, { tough: m.kind === 'plastic' || m.kind === 'shiny' ? 2 : m.kind === 'wet' ? .5 : 1 });
   }
   for (const k of ['soft', 'tough', 'hang', 'side', 'floor']) if (!pal[k].length) bad(`it has no material whose name starts with "${{ soft: 'Soft clay', tough: 'Tough clay', hang: 'Hanging clay', side: 'Side wall', floor: 'Floor' }[k]}".`);
   for (const k of FOODS_USED) if (!pal.food[k]) pal.food[k] = { ...pal.soft[0], name: 'Food ' + k };
   // the look of a platform = the material of the biggest thing in its box
   const looks = [], pieces = of('pieces').flatMap(r => r.layer.items).filter(i => i.visible && i.type !== 'paint' && i.op !== 'subtract').map(i => ({ i, b: geom.itemCanvasBounds(i) })).filter(q => q.b);
-  for (const b of boxes) if (KINDS.includes(b.kind)) {
+  const ownIds = [...own.keys()];
+  for (const b of boxes) if (EXTRAS.includes(b.kind)) {   // whose cells are whose: the topmost item made of such a material
+    b.look = -1; b.parts = pieces.filter(({ i, b: c }) => own.has(i.material) && c.x1 > b.x0 && c.x0 < b.x1 && c.y1 > b.y0 && c.y0 < b.y1).map(({ i }) => ({ own: ownIds.indexOf(i.material), item: i, polys: geom.itemPolygons(i, .25) })); if (!b.parts.length) bad(`a "${b.kind}" box has nothing in it that is made of a "Mushroom ..." or "Slime ..." material.`);
+  } else if (PLATFORMS.includes(b.kind)) {
     let best = null, area = 0; for (const { i, b: c } of pieces) { const a = (Math.min(c.x1, b.x1) - Math.max(c.x0, b.x0)) * (Math.min(c.y1, b.y1) - Math.max(c.y0, b.y0)); if (Math.min(c.x1, b.x1) > Math.max(c.x0, b.x0) && Math.min(c.y1, b.y1) > Math.max(c.y0, b.y0) && a > area) { area = a; best = i; } }
     if (!best) bad(`a "${b.kind}" box has nothing in it.`);
     const m = doc.materials.find(q => q.id === best.material) || doc.materials[0], c = best.color || m.color; let k = looks.findIndex(q => q.id === m.id + c); if (k < 0) { k = looks.length; looks.push({ id: m.id + c, ...stuff({ ...m, color: c }, { name: m.name + ' platform', tough: 6, fixed: true, art: true }) }); } b.look = k;
   }
   const s = doc.lights.find(l => l.on && l.type === 'sun' && l.power > 0), r = doc.render.ambient; let sun = null;
   if (s) { const v = [s.x - doc.canvas.w / 2, s.y - doc.canvas.h / 2, s.z], n = Math.hypot(...v); sun = { dir: v.map(c => c / n), color: hex(s.color).map(lin), power: s.power }; }
-  return { boxes, of, pal, looks: looks.map(({ id, ...m }) => m), light: { ambient: hex(r.color).map(c => lin(c) * r.power), sun } };
+  return { boxes, of, pal, own: [...own.values()], looks: looks.map(({ id, ...m }) => m), light: { ambient: hex(r.color).map(c => lin(c) * r.power), sun } };
 }
 const FOODS_USED = ['cheese', 'peas', 'corn', 'carrot', 'crust', 'dough', 'sausage', 'icing', 'chip'];
 
@@ -80,7 +87,8 @@ export function pieceOf(box, cover) {
   for (let i = 0; i < w * h; i++) if (raw[i] && !lab[i]) { id++; let n = 0; q.push(i); lab[i] = id; while (q.length) { const j = q.pop(), x = j % w; n++; for (const [k, okay] of [[j - 1, x > 0], [j + 1, x < w - 1], [j - w, j >= w], [j + w, j < w * h - w]]) if (okay && raw[k] && !lab[k]) { lab[k] = id; q.push(k); } } if (n > size) { size = n; best = id; } }
   const mask = raw.map((_, i) => lab[i] === best && best ? 1 : 0); let line = h, x0 = w, x1 = 0; for (let i = 0; i < w * h; i++) if (mask[i]) { line = Math.min(line, i / w | 0); x0 = Math.min(x0, i % w); x1 = Math.max(x1, i % w + 1); }
   if (!size) throw new Error(`This kit cannot be used: a "${box.kind}" box has nothing in it.`);
-  return { kind: box.kind, look: box.look, w, h, mask, line, x0, x1 };   // line: row of its highest point; x0..x1: columns it fills
+  let part = null; if (box.parts) { part = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { part[y * w + x] = 1 + box.parts[0].own; for (const q of box.parts) if (geom.pointInPolys(q.polys, ...toLocal(q.item, box.x0 + x * CELL + 2, box.y0 + y * CELL + 2))) part[y * w + x] = 1 + q.own; } }
+  return { kind: box.kind, look: box.look, w, h, mask, line, x0, x1, ...(part && { part }) };   // line: row of its highest point; x0..x1: columns it fills
 }
 
 // ---------------------------------------------------------------- pictures
@@ -178,15 +186,15 @@ async function bake(doc, paint, assets, progress) {
       for (const [i, r] of list.entries()) {
         // one document for all panels of a layer (loading one costs more than reading a panel); a lamp in another panel is too far away to matter
         const mine = boxes('far').filter(q => Math.abs(q.par - r.par) < .001), out = [], lit = [], lights = doc.lights.filter(l => l.type === 'sun' || mine.some(b => l.x > b.x0 && l.x < b.x1 && l.y > b.y0 && l.y < b.y1)).map(l => l.type === 'sun' ? l : { ...l, power: l.power * .8, shadows: false });
-        const base = { render: { ...doc.render, depth: Math.min(4, doc.render.depth * FAR_DEPTH), grain: 0 }, lights }, plain = only([r], base), rectOf = b => ({ x: b.x0, y: b.y0, w: VW, h: b.y1 - b.y0 & ~1 }), itemsOf = b => inBox([r], b.x0, b.y0, b.x1, b.y1, 100);
-        for (const b of mine) { progress(.65 + .22 * n / total, 'Building the distance'); lit.push((await baker.read(plain, { scale: 1 / FAR_SCALE, rect: rectOf(b), items: itemsOf(b), background: i === 0, shadow: false, maps: ['lit'] })).lit); await tick(true); }
+        const base = { render: { ...doc.render, depth: Math.min(4, doc.render.depth * FAR_DEPTH), grain: 0 }, lights }, plain = only([r], base), S = r.coarse ? FAR_COARSE : FAR_SCALE, rectOf = b => ({ x: b.x0, y: b.y0, w: VW, h: b.y1 - b.y0 & -S }), itemsOf = b => inBox([r], b.x0, b.y0, b.x1, b.y1, 100);
+        for (const b of mine) { progress(.65 + .22 * n / total, 'Building the distance'); lit.push((await baker.read(plain, { scale: 1 / S, rect: rectOf(b), items: itemsOf(b), background: i === 0, shadow: false, maps: ['lit'] })).lit); await tick(true); }
         const shines = r.layer.items.some(it => it.visible && /^glow/i.test(it.name)), g = shines && only([r], { ...base, lights: [], materials: doc.materials.map(q => ({ ...q, ...PLAIN })) });
         if (g) g.layers = g.layers.map(l => ({ ...l, items: l.items.filter(it => it.type !== 'paint').map(it => /^glow/i.test(it.name) ? it : { ...it, color: '#000000' }) }));
         for (const [k, b] of mine.entries()) {
-          progress(.65 + .22 * n++ / total, 'Building the distance'); const glow = g ? (await baker.read(g, { scale: 1 / FAR_SCALE, rect: rectOf(b), items: itemsOf(b), detail: false, maps: ['albedo'] })).albedo : null; await tick(true);
-          out.push(await defocus(lit[k], glow, FAR_BLUR * (1 - r.par) / FAR_SCALE, farColor, FAR_HAZE * (1 - r.par), 1, i === 0));
+          progress(.65 + .22 * n++ / total, 'Building the distance'); const glow = g ? (await baker.read(g, { scale: 1 / S, rect: rectOf(b), items: itemsOf(b), detail: false, maps: ['albedo'] })).albedo : null; await tick(true);
+          out.push(await defocus(lit[k], glow, FAR_BLUR * (1 - r.par) / S, farColor, FAR_HAZE * (1 - r.par), 1, i === 0));
         }
-        if (out.length) far.push({ parallax: r.par, panels: out });
+        if (out.length) far.push({ parallax: r.par, scale: S, panels: out });
       }
     });
 
@@ -205,36 +213,43 @@ async function bake(doc, paint, assets, progress) {
         }
       }
     });
-    return { name: doc.name, pieces, panels, far, front, looks: K.looks, pal: K.pal, light: K.light, farColor: hex(doc.canvas.bg.color), bake: { ms: Math.round(performance.now() - t0), longestBlockMs: Math.round(worst), times, cached: false } };
+    return { name: doc.name, pieces, panels, far, front, looks: K.looks, own: K.own, pal: K.pal, light: K.light, farColor: hex(doc.canvas.bg.color), bake: { ms: Math.round(performance.now() - t0), longestBlockMs: Math.round(worst), times, cached: false } };
   } finally { baker.free(); }
 }
 
-// ---------------------------------------------------------------- the cache: one baked kit, as it is
-const DB = 'flushed-climb', openDB = () => new Promise((ok, no) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('level'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error || new Error('blocked')); });
+// ---------------------------------------------------------------- the cache: the baked kits of the last three stages, each under the address of its file
+const DB = 'flushed-climb', KEEP = 3, openDB = () => new Promise((ok, no) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('level'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error || new Error('blocked')); });
 async function hashOf(text) { try { const b = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text))); return VERSION + '-' + [...b].map(v => v.toString(16).padStart(2, '0')).join(''); } catch { return null; } }   // no crypto (a plain http address): no cache
-async function fromCache(key) {
-  try { const db = await openDB(); try { return await new Promise((ok, no) => { const q = db.transaction('level').objectStore('level').get('last'); q.onsuccess = () => ok(q.result && q.result.key === key ? q.result.kit : null); q.onerror = () => no(q.error); }); } finally { db.close(); } } catch { return null; }
+const asked = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+/** 'last' is where the one kit was kept before there were stages: still good while the file is the same */
+async function fromCache(name, key) {
+  try { const db = await openDB(); try { for (const at of [name, 'last']) { const r = await asked(db.transaction('level').objectStore('level').get(at)); if (r && r.key === key) return r.kit; } return null; } finally { db.close(); } } catch { return null; }
 }
-async function toCache(key, kit) {   // the data is copied before the first await returns, so the caller may hand the kit on at once
-  try { const db = await openDB(), t = db.transaction('level', 'readwrite'), done = new Promise(ok => { t.oncomplete = t.onerror = t.onabort = () => { db.close(); ok(); }; }); t.objectStore('level').put({ key, kit }, 'last'); return { done }; } catch { return { done: Promise.resolve() }; }
+async function toCache(name, key, kit) {   // the data is copied before the first await returns, so the caller may hand the kit on at once
+  try {
+    const db = await openDB(), t = db.transaction('level', 'readwrite'), s = t.objectStore('level'), done = new Promise(ok => { t.oncomplete = t.onerror = t.onabort = () => { db.close(); ok(); }; }); s.put({ key, kit }, name);
+    // which kits are there, oldest first; the oldest go. (The list is kept apart so that nobody has to read the kits to know.)
+    const q = s.get('kits'); q.onsuccess = () => { let l = (Array.isArray(q.result) ? q.result : ['last']).filter(n => n !== name); if (/kit\.claycraft$/.test(name)) { l = l.filter(n => n !== 'last'); s.delete('last'); } l.push(name); while (l.length > KEEP) s.delete(l.shift()); s.put(l, 'kits'); };
+    return { done };
+  } catch { return { done: Promise.resolve() }; }
 }
 
 /** text of a project file -> Kit */
-async function make(text, cache, progress) {
+async function make(text, name, cache, progress) {
   const t0 = performance.now(), key = cache ? await hashOf(text) : null;
-  if (key) { const k = await fromCache(key); if (k) { k.bake = { ...k.bake, cached: true, ms: Math.round(performance.now() - t0) }; return { kit: k, saved: Promise.resolve() }; } }
-  const p = parse(text), assets = await decodeAssets(p.assets), kit = await bake(p.doc, p.paint, assets.map, progress), s = key ? await toCache(key, kit) : null;
+  if (key) { const k = await fromCache(name, key); if (k) { k.bake = { ...k.bake, cached: true, ms: Math.round(performance.now() - t0) }; return { kit: k, saved: Promise.resolve() }; } }
+  const p = parse(text), assets = await decodeAssets(p.assets), kit = await bake(p.doc, p.paint, assets.map, progress), s = key ? await toCache(name, key, kit) : null;
   return { kit, saved: s ? s.done : Promise.resolve() };
 }
 const buffersOf = k => [...k.pieces, ...k.panels].flatMap(p => [p.albedo.buffer, p.relief.buffer, p.mat.buffer]).concat(k.far.flatMap(f => f.panels.map(i => i.data.buffer)), k.front.map(f => f.image.data.buffer));
 
 if (WORKER) self.onmessage = async ({ data }) => {
   try {
-    const { kit, saved } = await make(data.text, data.cache, (f, s) => self.postMessage({ f, s }));
+    const { kit, saved } = await make(data.text, data.name, data.cache, (f, s) => self.postMessage({ f, s }));
     self.postMessage({ kit }, buffersOf(kit)); await saved; self.postMessage({ end: true });
   } catch (e) { self.postMessage({ error: e.message, play: /^This kit cannot|clayCraft|project/.test(e.message) }); }
 };
-function inWorker(text, cache, progress) {
+function inWorker(text, name, cache, progress) {
   return new Promise((ok, no) => {
     const w = new Worker(import.meta.url, { type: 'module' }), t = setTimeout(() => { w.terminate(); no(new Error('no answer')); }, 90000);
     w.onerror = e => { clearTimeout(t); w.terminate(); no(new Error(e.message || 'the worker did not start')); };
@@ -243,17 +258,17 @@ function inWorker(text, cache, progress) {
       else if (d.kit) { clearTimeout(t); ok(d.kit); }
       else { clearTimeout(t); w.terminate(); if (d.error) no(Object.assign(new Error(d.error), { play: d.play })); }
     };
-    w.postMessage({ text, cache });
+    w.postMessage({ text, name, cache });
   });
 }
 
-/** The baked kit; once per page. cache: false = bake it now, whatever is stored. worker: false = in the page. */
-export async function loadKit({ url = './kit.claycraft', progress = () => {}, cache = true, worker = true } = {}) {
+/** The baked kit of a stage. url: its file (left out: the stage's own, or the wall's). cache: false = bake it now, whatever is stored. worker: false = in the page. */
+export async function loadKit({ stage = null, url = stage?.kit || './kit.claycraft', progress = () => {}, cache = true, worker = true } = {}) {
   progress(0, 'Fetching the kit');
   const at = new URL(url, import.meta.url), res = await fetch(at, { cache: 'no-cache' }); if (!res.ok) throw new Error(`The kit file could not be read: ${at.pathname} (${res.status})`);
-  const text = await res.text(); let kit = null;
-  if (worker && typeof OffscreenCanvas !== 'undefined') try { kit = await inWorker(text, cache, progress); } catch (e) { if (e.play) throw e; console.warn('level: the bake did not work in a worker, doing it in the page', e.message); }
-  if (!kit) kit = (await make(text, cache, progress)).kit;
+  const text = await res.text(), name = at.pathname; let kit = null;
+  if (worker && typeof OffscreenCanvas !== 'undefined') try { kit = await inWorker(text, name, cache, progress); } catch (e) { if (e.play) throw e; console.warn('level: the bake did not work in a worker, doing it in the page', e.message); }
+  if (!kit) kit = (await make(text, name, cache, progress)).kit;
   progress(1, 'Ready'); return kit;
 }
 
@@ -265,16 +280,22 @@ function noise2(rnd) {
   const T = Float32Array.from({ length: 4096 }, rnd), s = t => t * t * (3 - 2 * t), at = (x, y) => T[(x * 57 + y * 131 & 4095)];
   return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = s(x - i), v = s(y - j), a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v; };
 }
-const FLOOR = 3480, TOP = 284, LEFT = 40, RIGHT = VW - 40, HW = 4, HT = 14;   // hero: 8 cells wide, 14 tall
+let H = 3600, GH = H / CELL, N = GW * GH, FLOOR = H - 120;   // of the climb; the boss's room is put on top of it at the end (raise), so a level is H + ROOM tall. generate() sets them for the stage it makes (it runs in one go: nobody sees them change)
+const sizeOf = shaft => { H = Math.round(shaft / 80) * 80; GH = H / CELL; N = GW * GH; FLOOR = H - 120; };
+const TOP = 284, LEFT = 40, RIGHT = VW - 40, HW = 4, HT = 14;   // hero: 8 cells wide, 14 tall
 let work = 0;   // flights simulated since generate() began: its clock. Counted, not timed, so that a seed gives the same level on a slow machine
 const FLIGHTS = []; for (const d of [-1, 1]) for (const v of [MOVE.run, 120]) for (const wait of [0, .13, .27]) FLIGHTS.push([d * v, wait]); FLIGHTS.push([0, 0]);
 const AIR = 1800 / 60;   // how fast he gets going in the air (px/s per step, as in world.js): every jump is judged from a standing start
+
+const burns = p => POOLS[p.kind]?.hurt > 0, slows = p => POOLS[p.kind]?.slow < 1, WEAK = .6;   // WEAK: a jump out of oil, against one from the ground. He wades there, he does not float
 
 /** Where the hero can get to by walking, jumping and swimming; nothing eaten, nothing built. (dev/level-play.mjs plans its way with it too: heavy(gx, gy) = falling water there, ban = flights not to try.) */
 export function climber(G) {
   const N = G.length, GH = N / GW;
   const run = new Int32Array(GW), F = new Uint8Array(N + GW), seen = new Uint32Array(N), from = new Int32Array(N), how = new Int8Array(N); let id = 0, r0 = 0, r1 = GH, pools = [];
-  const S = { heavy: null, ban: null,
+  /** is what is under his feet something that throws him up again? Nobody stands there, and no way may count on it */
+  const springy = (gx, gy) => { if (gy < GH) for (let a = gy * GW + gx - HW, x = 0; x < 2 * HW; x++) if (S.bounce[G[a + x]]) return true; return false; };
+  const S = { heavy: null, ban: null, bounce: null,   // bounce: per material id, 1 = a trampoline (null: there are none)
     /** look at rows y0..y1 only (and count what is solid there now) */
     look(y0 = 0, y1 = GH, ponds = []) {   // run[x]: how many free cells in a column end at this row; he fits where all his columns have HT of them
       r0 = Math.max(0, y0); r1 = Math.min(GH, y1); pools = ponds; F.fill(0, r0 * GW, Math.min(GH + 1, r1 + 1) * GW); run.fill(0);
@@ -284,18 +305,18 @@ export function climber(G) {
     anew() { id++; return S; },
     /** is there room for him with his feet on row gy? */
     free: (gx, gy) => gy >= r0 && gy <= r1 && F[gy * GW + gx] === 1,
-    stands: (gx, gy) => gy < r1 && S.free(gx, gy) && !S.free(gx, gy + 1),
+    stands: (gx, gy) => gy < r1 && S.free(gx, gy) && !S.free(gx, gy + 1) && !(S.bounce !== null && springy(gx, gy)),
     pool(gx, gy, kind) { for (const p of pools) if ((!kind || p.kind === kind) && gx * 4 > p.x0 && gx * 4 < p.x1 && gy * 4 > p.y0 + 8 && gy * 4 <= p.y1 + 8) return p; return null; },
     /** one flight; returns the node he lands on (gy * GW + gx), or -1. each(gx, gy) sees every step. */
     fly(gx, gy, k, each) {
-      work++; const jump = k >= 0, [vx, wait] = jump ? FLIGHTS[k] : [k === -1 ? -MOVE.run : k === -2 ? MOVE.run : k === -3 ? -120 : 120, 0]; const heavy = S.heavy; let x = gx, cx = gx, cy = gy, y = gy * 4, vy = jump ? pools.length && S.pool(gx, gy) ? -520 : -MOVE.jumpV : 0, u = jump ? 0 : vx;
+      work++; const jump = k >= 0, [vx, wait] = jump ? FLIGHTS[k] : [k === -1 ? -MOVE.run : k === -2 ? MOVE.run : k === -3 ? -120 : 120, 0]; const heavy = S.heavy, bath = pools.length && jump ? S.pool(gx, gy) : null, mire = bath !== null && slows(bath); let x = gx, cx = gx, cy = gy, y = gy * 4, vy = jump ? mire ? -WEAK * MOVE.jumpV : bath ? -520 : -MOVE.jumpV : 0, u = jump ? 0 : vx;
       for (let t = 0; t < 1.7; t += 1 / 60) {
-        if (vx && t >= wait) { u += clamp(vx - u, -AIR, AIR); const nx = x + u / 240, c = nx + .5 | 0; if (c === cx) x = nx; else if (cy >= r0 && F[cy * GW + c] === 1) { x = nx; cx = c; } else u = 0; }
+        if (vx && t >= wait) { u += clamp((mire ? vx * .5 : vx) - u, -AIR, AIR); const nx = x + u / 240, c = nx + .5 | 0; if (c === cx) x = nx; else if (cy >= r0 && F[cy * GW + c] === 1) { x = nx; cx = c; } else u = 0; }
         vy = Math.min(900, vy + (vy < 0 ? MOVE.gUp : MOVE.gFall) * (heavy !== null && heavy(cx, cy - 7) ? 1.7 : 1) / 60); let ny = y + vy / 60; const to = Math.ceil(ny / 4 - 1e-6);
         while (cy > to) { if (cy <= r0 || F[(cy - 1) * GW + cx] !== 1) { ny = cy * 4; vy = 0; break; } cy--; }
-        while (cy < to) { if (cy >= r1 || F[(cy + 1) * GW + cx] !== 1) { if (each) each(cx, cy); return cy >= r1 ? -1 : cy * GW + cx; } cy++; if (cy >= r1) return -1; }
+        while (cy < to) { if (cy >= r1 || F[(cy + 1) * GW + cx] !== 1) { if (each) each(cx, cy); return cy >= r1 || S.bounce !== null && springy(cx, cy) ? -1 : cy * GW + cx; } cy++; if (cy >= r1) return -1; }
         y = ny; if (each) each(cx, cy);
-        if (pools.length && vy > 0) { const p = S.pool(cx, cy); if (p) return p.kind === 'water' ? cy * GW + cx : -1; }
+        if (pools.length && vy > 0) { const p = S.pool(cx, cy); if (p && !slows(p)) return burns(p) ? -1 : cy * GW + cx; }
       }
       return -1;
     },
@@ -304,12 +325,12 @@ export function climber(G) {
       const q = []; const push = (n, f, k) => { if (n < 0 || n >= N || seen[n] === id) return false; seen[n] = id; from[n] = f; how[n] = k; q.push(n); return hit ? hit(n, k) : false; };
       for (const n of starts) if (push(n, -1, 0)) return n;
       for (let i = 0; i < q.length; i++) {
-        const n = q[i], gx = n % GW, gy = n / GW | 0, wet = pools.length ? S.pool(gx, gy) : null; if (wet && wet.kind !== 'water') continue;
+        const n = q[i], gx = n % GW, gy = n / GW | 0, pool = pools.length ? S.pool(gx, gy) : null, wet = pool && !slows(pool) ? pool : null; if (wet && burns(wet)) continue;
         if (wet) { const s = Math.round((wet.y0 + 27) / 4); for (let x = Math.ceil(wet.x0 / 4); x <= wet.x1 / 4; x++) if (S.free(x, s) && seen[s * GW + x] !== id) if (push(s * GW + x, n, 40)) return s * GW + x; }
         let edge = false;
         if (!wet || !S.free(gx, gy + 1)) for (const d of [-1, 1]) {
           let y = gy, k = 0; while (k < 3 && !S.free(gx + d, y)) { k++; y--; } if (k === 3) { edge = true; continue; }
-          let drop = 0; while (drop < 4 && y < r1 && S.free(gx + d, y + 1)) { y++; drop++; } if (drop < 4) { if (push(y * GW + gx + d, n, 40)) return y * GW + gx + d; } else { edge = true; for (const f of d < 0 ? [-1, -3] : [-2, -4]) { const m = S.fly(gx, gy, f); if (push(m, n, f)) return m; } }
+          let drop = 0; while (drop < 4 && y < r1 && S.free(gx + d, y + 1)) { y++; drop++; } if (drop < 4) { if (S.bounce !== null && springy(gx + d, y)) { edge = true; continue; } if (push(y * GW + gx + d, n, 40)) return y * GW + gx + d; } else { edge = true; for (const f of d < 0 ? [-1, -3] : [-2, -4]) { const m = S.fly(gx, gy, f); if (push(m, n, f)) return m; } }
         }
         if (edge || wet || (gx & (quick ? 3 : 1)) === 0) for (let k = 0; k < FLIGHTS.length; k++) { if (quick && (k % 6 === 1 || k % 6 > 3) && k < 12) continue; if (S.ban && S.ban(n, k)) continue; const m = S.fly(gx, gy, k); if (push(m, n, k)) return m; }
       }
@@ -340,58 +361,109 @@ function course(G, s, pools) {
   return falls;
 }
 
-// How the sections of a shaft differ: which platforms, how wide, how steep, and `air`, the space left round the route before the clay begins.
-const SECTIONS = {
-  ledges: { mix: { ledge: 6, block: 1.4, isle: 1, shelf: 1.4 }, w: [130, 300], rise: [64, 86], air: 112 },
-  curves: { mix: { arc: 3, ramp: 3, dip: 2, wave: 3, isle: 1.6 }, w: [120, 260], rise: [52, 84], air: 96 },
-  cliffs: { mix: { shelf: 7, ledge: 2, isle: 1 }, w: [120, 240], rise: [62, 86], air: 80 },
-  cavern: { mix: { isle: 4, shelf: 4, ledge: 1.5, ramp: 1, arc: 1 }, w: [110, 200], rise: [56, 84], air: 40 },
-  isles: { mix: { isle: 7, block: 1 }, w: [110, 260], rise: [58, 84], air: 170 },
-  stairs: { mix: { block: 4, ledge: 3, ramp: 1 }, w: [100, 180], rise: [56, 80], air: 88, steady: .93 },
+// ---------------------------------------------------------------- what makes a stage's shaft: a table. `gen` in the stage's record (stages.js) comes over it.
+// sections: which platforms, how wide, how steep, and `air`, the space left round the route before the clay begins (steady: how seldom it turns).
+const GEN = {
+  wall: {
+    shaft: 3600,
+    sections: {
+      ledges: { mix: { ledge: 6, block: 1.4, isle: 1, shelf: 1.4 }, w: [130, 300], rise: [64, 86], air: 112 },
+      curves: { mix: { arc: 3, ramp: 3, dip: 2, wave: 3, isle: 1.6 }, w: [120, 260], rise: [52, 84], air: 96 },
+      cliffs: { mix: { shelf: 7, ledge: 2, isle: 1 }, w: [120, 240], rise: [62, 86], air: 80 },
+      cavern: { mix: { isle: 4, shelf: 4, ledge: 1.5, ramp: 1, arc: 1 }, w: [110, 200], rise: [56, 84], air: 40 },
+      isles: { mix: { isle: 7, block: 1 }, w: [110, 260], rise: [58, 84], air: 170 },
+      stairs: { mix: { block: 4, ledge: 3, ramp: 1 }, w: [100, 180], rise: [56, 80], air: 88, steady: .93 },
+    },
+    drop: ['cavern', 'curves'], notFirst: 'cavern',      // what a simpler layout goes without, first and second; what no shaft begins with
+    gap: 1, lift: 82, ramp: [100, 170],                  // how far apart platforms are; the most the last few rise each; how much a ramp climbs
+    gates: { always: ['plug', 'build'], one: ['lid', 'plug', 'door'], maybe: ['door', .4], least: 2 }, plug: [170, 280], build: [168, 200],      // what he must eat, blast or build his way past; how thick, how high
+    pond: .5, pondKind: 'water', bowls: { pond: ['bleach', ['bleach', .5]], none: ['water', 'bleach'] }, bowlRise: [48, 84], pools: null,      // chance of a pond at the bottom, the bowls further up when there is one and when there is none ([kind, chance]; ' small': a pan). pools: kinds for all of them in turn, where a bowl says '*'
+    pan: 160,                                            // the least width of what is in a bowl
+    mould: 1, veins: .032, patches: .34,                 // how much filling; how broad the tough veins are; share of the filling in the second colour
+    flags: 4, streams: [3, 5], powerups: 1, hearts: 1, food: 36,      // powerups, hearts: 1 = all of them
+    lamps: 10, lampColours: ['#ffcf96', '#ffd9a8', '#ffc890', '#fff0c4', '#ffb070', '#ffd2a0', '#ffc6b0'], roomLamp: '#ffd2a0', exitLamp: '#cfe6ff',
+    shrooms: 0, slick: 0, drips: 0, lifts: 0,
+    low: ['soap', 'soap', 'soap', 'drip'], instead: { low: ['soap', 'drip', 'sponge'], any: ['soap', 'sponge', 'bubble', 'drip'] },      // foes near the bottom; what comes where there is no place for the one that was drawn
+    room: 'monkey', thrown: { 'Monkey dung': ['#2c1a10', '#3d2616', { tough: 99, fixed: true, inedible: true, shine: .9 }] },
+    hints: {
+      powerup: 'A power-up! It goes into a cannon: press Tab to look, and to change the order', move: 'A and D to move, Space or W to jump', aim: 'Aim with the mouse. Left button: first cannon. Right button: second',
+      food: 'Food is fuel: hold E or the middle button to eat toward the cursor. It colours what comes out', nibble: 'Tap E to keep eating. Hold it to nibble',
+      plug: 'No way round: hold E or the middle button and eat your way up, toward the cursor', tough: 'Tough clay in the way: chew through it, or blast it', plug2: 'Eat through, blast it or dissolve it: your choice', tough2: 'This clay is tough. Eating is slow: blasting or acid is quicker', build: 'Too high to jump: aim at your feet and poop a pile to climb on',
+      foes: [['soap', 'Soap bites! Land on it, or shoot it', 200, 110, 20], ['bubble', 'Bubbles come after you. Shoot them, or land on them', 220, 180, 140], ['sponge', 'Sponges hop: run under, or land on them', 200, 120, 20], ['drip', 'That tap drips bleach. Wait for the drop, then go', 100, 0, 260]],
+      pools: { water: 'You float: jump to climb out', bleach: 'Bleach burns. Hop across the stones' }, stream: 'Falling water pushes you down. Go round, dash through, or block it with poop',
+      upstairs: 'Fill up. Something big lives upstairs', gone: 'When he is gone, jump into the light',
+    },
+  },
+  sump: {      // the first level: broad ledges, small steps, soft filling
+    sections: {
+      ledges: { mix: { ledge: 7, block: .8, isle: 1, shelf: 1.2 }, w: [160, 310], rise: [54, 78], air: 122 },
+      curves: { mix: { arc: 3, ramp: 2, dip: 3, wave: 3, isle: 1.2 }, w: [200, 320], rise: [48, 76], air: 104 },
+      banks: { mix: { shelf: 6, ledge: 3, isle: 1 }, w: [150, 290], rise: [54, 78], air: 92 },
+      grove: { mix: { isle: 5, ledge: 3, arc: 1 }, w: [140, 260], rise: [52, 78], air: 150 },
+      stairs: { mix: { block: 2.5, ledge: 5, ramp: 1 }, w: [130, 230], rise: [52, 74], air: 98, steady: .93 },
+    },
+    drop: ['banks', 'curves'], notFirst: 'banks', gap: .85, lift: 78,
+    gates: { always: ['plug', 'build'], one: null, maybe: ['plug', .3], least: 2 }, insist: true, plug: [110, 170], build: [150, 182],
+    pond: 1, bowls: { pond: ['*', '*', '* small', '* small'], none: ['*', '*', '* small', '* small'] }, bowlRise: [44, 70], pan: 130,
+    veins: .02, patches: .42, roomLamp: '#c8ffd4', exitLamp: '#ffe9cf',
+    low: ['shroomling', 'shroomling', 'slimer'], instead: { low: ['shroomling', 'slimer'], any: ['shroomling', 'slimer', 'puff'] },
+    room: 'mushroom', exitRight: true, thrown: {},      // exitRight: the way in on the left so the exit is not under the hearts (after 24 tries either way will do)
+    hints: {
+      foes: [['shroomling', 'A shroomling. Land on it, or shoot it', 200, 110, 20], ['puff', 'Spore puffs drift after you. Shoot them, or land on them', 220, 180, 140], ['slimer', 'Slimers hop: run under, or land on them', 200, 120, 20]],
+      pools: { water: 'You float: jump to climb out', oil: 'Oil is slow going, but it does not hurt. Step into a big bubble and it carries you up' },
+      plug: 'No way round, but mould is soft: hold E or the middle button and eat your way up, toward the cursor', stream: 'Falling water pushes you down. Go round, or dash through',
+      shroom: 'Land on a mushroom: it throws you up. Hold jump to go higher', slick: 'Slime is slippery. You can eat it too: it colours your poop', gone: 'When it is down, jump into the light',
+    },
+  },
 };
+/** all the numbers for a stage: the wall's, its own row of the table over them, its record's over that, and the developer's (tune.gen) over all */
+const genOf = (stage, tune) => { const own = GEN[stage.id] || {}, g = { ...GEN.wall, ...own, ...stage.gen, ...tune?.gen }; g.hints = { ...GEN.wall.hints, ...own.hints, ...stage.gen?.hints }; return g; };
+/** where each kind of foe is put: on a ledge it can walk, on one with room to hop, in the air, under a roof. A kind that is not here walks */
+const BERTH = { soap: 'walk', shroomling: 'walk', sponge: 'hop', slimer: 'hop', bubble: 'air', puff: 'air', drip: 'roof' }, berth = k => BERTH[k] || 'walk';
+const colour = c => (typeof c === 'string' ? hex(c) : c).map(lin);
 
 const ROOM = 1200;               // px of the boss's room on top of the climb: this number is only here, everybody else reads level.arena and level.H
 /** the side walls: courses of brick */
 function bricks(G, GH, { rnd, pick, J, n1, M }) { for (const s of [0, 1]) {let y = 0, m = -1; while (y < GH) { const h = 20 + rnd() * 34 | 0; let k = pick(M.side); if (k === m) k = M.side[(M.side.indexOf(k) + 1) % M.side.length]; m = k; const lump = J(3); for (let j = 0; j < h && y < GH; j++, y++) { const e = Math.sin(Math.min(1, Math.min(j + .5, h - j - .5) / 6) * 1.57), w = 8 + 2 * e + lump * e + 2.2 * n1(s * 40, y / 34) * e | 0; for (let x = 0; x < w; x++) G[y * GW + (s ? GW - 1 - x : x)] = k; } } } }
 /** a level's materials: the platforms' looks, then its own choice of clays. M = their ids by what they are for */
 function palette(kit, pick, shuffle) {
-  const materials = [null, POO], give = m => materials.push(m) - 1, looks = kit.looks.map(give), softs = shuffle(kit.pal.soft), M = { soft: give(softs[0]), soft2: give(softs[1 % softs.length]), tough: give(pick(kit.pal.tough)), hang: give(pick(kit.pal.hang)), side: shuffle(kit.pal.side).map(give), floor: give(pick(kit.pal.floor)), food: {} };
-  for (const k of FOODS_USED) M.food[k] = give(kit.pal.food[k]); return { materials, looks, M };
+  const materials = [null, POO], give = m => materials.push(m) - 1, looks = kit.looks.map(give), softs = kit.pal.mould?.length ? [...shuffle(kit.pal.mould).slice(0, 1), ...shuffle([...kit.pal.soft, ...kit.pal.mould.slice(1)])] : shuffle(kit.pal.soft), M = { soft: give(softs[0]), soft2: give(softs[1 % softs.length]), tough: give(pick(kit.pal.tough)), hang: give(pick(kit.pal.hang)), side: shuffle(kit.pal.side).map(give), floor: give(pick(kit.pal.floor)), food: {} };
+  for (const k of FOODS_USED) M.food[k] = give(kit.pal.food[k]); const own = (kit.own || []).map(give); return { materials, looks, M, own };
 }
-/** what the monkey throws, what falls into his room, and what shuts its door; returns the id of the lid */
+/** what the boss throws, what falls into his room, and what shuts its door; returns the id of the lid */
 const TREATS = { banana: ['#f2cf4a', '#fff0b8'], coconut: ['#6b4428', '#f7f1e6'], boot: ['#8a4b2c', '#c98a58'], fish: ['#7fa6b8', '#f0a58c'], pie: ['#d99a4e', '#a3324a'], melon: ['#3f9a4c', '#ff5a6e'], cake: ['#ff9cc4', '#fff0d0'], ham: ['#e8788a', '#ffd9cf'] };
-function extras(materials) {
-  const mat = (name, a, b, over) => materials.push({ name, skin: hex(a), flesh: hex(b), flesh2: mix(hex(b), hex(a), .5), tough: 1, fixed: false, art: false, shine: .3, ...over }) - 1; mat('Monkey dung', '#2c1a10', '#3d2616', { tough: 99, fixed: true, inedible: true, shine: .9 });
+function extras(materials, thrown = GEN.wall.thrown) {
+  const mat = (name, a, b, over) => materials.push({ name, skin: hex(a), flesh: hex(b), flesh2: mix(hex(b), hex(a), .5), tough: 1, fixed: false, art: false, shine: .3, ...over }) - 1; for (const k in thrown) mat(k, ...thrown[k]);
   for (const k of BOSS_FOODS) mat('Food ' + k, ...(TREATS[k] || TREATS.pie), { rich: 3 }); for (const k of FEASTS) mat('Food ' + k, ...(TREATS[k] || TREATS.cake), { rich: 5 }); return mat('Arena lid', '#3a4a58', '#22303c', { tough: 99, fixed: true, inedible: true, shine: .7 });
 }
 /** a piece of the kit put down in a grid, where nothing is yet (so a wall stays whole): its middle at px x, its highest line at px y */
-function place(G, stamps, looks, p, x, y, flip) {
-  const gx = Math.round(x / 4 - p.w / 2 + (p.w - p.x0 - p.x1) / 2 * (flip ? -1 : 1)), gy = Math.round(y / 4) - p.line; let x0 = GW, x1 = 0; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) { const X = gx + i, k = (gy + j) * GW + X; if (X < 0 || X >= GW || k < 0 || k >= G.length || G[k]) continue; G[k] = looks[p.look]; x0 = Math.min(x0, X); x1 = Math.max(x1, X + 1); }
+function place(G, stamps, looks, p, x, y, flip, own, over) {   // own: the ids of the kit's own materials, for mushrooms and slime; over(id): lay it over the cells for which this is true, and only there
+  const gx = Math.round(x / 4 - p.w / 2 + (p.w - p.x0 - p.x1) / 2 * (flip ? -1 : 1)), gy = Math.round(y / 4) - p.line; let x0 = GW, x1 = 0; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) { const X = gx + i, k = (gy + j) * GW + X; if (X < 0 || X >= GW || k < 0 || k >= G.length || (over ? !over(G[k]) : G[k])) continue; G[k] = p.part ? own[p.part[j * p.w + (flip ? p.w - 1 - i : i)] - 1] : looks[p.look]; x0 = Math.min(x0, X); x1 = Math.max(x1, X + 1); }
   stamps.push({ p, gx, gy, flip }); return { kind: p.kind, x0: x0 * 4, x1: x1 * 4, y: Math.round(y / 4) * 4 };
 }
 const REST = 120, SOFA = 640;   // the rest: its height under the arena's floor, its least width
-function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates instead of three or four; 2: no curves either; it nearly always works out
+function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two gates instead of three or four; 2: no curves either; it nearly always works out
   const rnd = mulberry(Math.imul(seed | 0, 2654435761) + no * 7919 | 0); for (let i = 0; i < 5; i++) rnd();
   const R = (a, b) => a + rnd() * (b - a), J = a => (rnd() * 2 - 1) * a, pick = l => l[rnd() * l.length | 0], shuffle = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const weigh = o => { let s = 0; for (const k in o) s += o[k]; s *= rnd(); for (const k in o) if ((s -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
   const n1 = noise2(rnd), n2 = noise2(rnd), n3 = noise2(rnd), n4 = noise2(rnd), G = new Uint8Array(N), C = climber(G), stamps = [], pads = [], gates = [], pools = [], quiet = [], noFill = new Uint8Array(N), route = new Uint8Array(N);
 
   // ---- materials: the platforms' looks, then this level's own choice of clays
-  const { materials, looks, M } = palette(kit, pick, shuffle), isArt = m => m >= 2 && m < 2 + looks.length;
+  const { materials, looks, M, own } = palette(kit, pick, shuffle); C.bounce = springs(materials);
   const favourites = shuffle(looks.map((_, i) => i)).slice(0, Math.max(2, looks.length - 1));
 
   // ---- the shell: brick courses at the sides, the ceiling, the floor with its hills and sometimes a pond
   const spawnLeft = rnd() < .5;
   bricks(G, GH, { rnd, pick, J, n1, M });
   G.fill(M.floor, 0, 2 * GW);   // the underside of the arena's floor
-  const pond = rnd() < .5, pondX = spawnLeft ? R(700, 900) : R(380, 580), pondW = R(190, 240), hill = R(40, 90), ground = new Int16Array(GW), shore = FLOOR - 4;
+  const pond = rnd() < g.pond, pondX = spawnLeft ? R(700, 900) : R(380, 580), pondW = R(190, 240), hill = R(40, 90), ground = new Int16Array(GW), shore = FLOOR - 4;
   for (let x = 0; x < GW; x++) {
     const X = x * 4, away = spawnLeft ? X - 300 : 980 - X, e = clamp(away / 200, 0, 1); let y = FLOOR - e * hill * n1(X / 150, 7) * 1.5;
     if (pond) { const d = Math.abs(X - pondX) / pondW, near = clamp((1.7 - d) / .5, 0, 1); y += (shore - y) * near; if (d < 1) { const t = clamp((1 - d) / .5, 0, 1); y += 84 * t * t * (3 - 2 * t); } }
     // the floor itself is tough, but it wears a coat of soft clay: whoever comes down with an empty gut can always fill it here
     const coat = Math.round(e * (5 + 9 * n2(X / 120, 3)) * (pond ? clamp((Math.abs(X - pondX) - pondW) / 60, 0, 1) : 1)); ground[x] = Math.round(y / 4); for (let g = ground[x]; g < GH; g++) if (!G[g * GW + x]) G[g * GW + x] = g < ground[x] + coat ? M.soft2 : M.floor;
   }
-  if (pond) pools.push(pondOf(pondX, Math.round(shore / 4), 'water'));
+  if (pond) pools.push(pondOf(pondX, Math.round(shore / 4), g.pools ? g.pools[0] : g.pondKind));
   /** the liquid in the hollow round x whose rim is at row `rim` */
   function pondOf(x, rim, kind) { const s = rim + 4; let a = x >> 2, b = a, deep = s; while (!G[s * GW + a - 1]) a--; while (!G[s * GW + b]) b++; for (let q = a; q < b; q++) { let g = s; while (g < GH - 1 && !G[g * GW + q]) g++; deep = Math.max(deep, g); } return { x0: a * 4, x1: b * 4, y0: s * 4, y1: deep * 4, kind }; }
   const spawn = { x: spawnLeft ? 150 : VW - 150, y: 0 }; spawn.y = ground[spawn.x >> 2] * 4;
@@ -418,7 +490,7 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
 
   /** where a platform w wide can go so that it is up and to the side of pad a; returns its left edge, or null */
   function spot(a, w, rise, dir) {
-    const reach = rise > 74 ? 104 : rise > 50 ? 128 : 146;
+    const reach = (rise > 74 ? 104 : rise > 50 ? 128 : 146) * g.gap;
     for (const d of [dir, -dir]) { const gap = R(28, reach), x0 = d > 0 ? a.x1 + gap : a.x0 - gap - w; if (x0 >= LEFT + 6 && x0 + w <= RIGHT - 6) return [x0, d]; }
     for (const d of [dir, -dir]) { const out = R(76, 130), x0 = d > 0 ? a.x1 - out - w : a.x0 + out; if (x0 >= LEFT + 6 && x0 + w <= RIGHT - 6) return [x0, -d]; }   // over it, leaving him room to jump up past its edge
     return null;
@@ -449,6 +521,7 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
     if (kind === 'bowl') return bowl(a, p, undo, extra.kind);
     if (p.x1 - p.x0 > 250 && kind !== 'ramp' && rnd() < .3) hump(p);   // a little hill of soft clay on a long platform
     if (extra.gate ? !starts0(p) : !joins(a, p)) return undo();
+    if (g.lifts && pools.some(q => q.y0 > p.y - 40 && q.y0 - p.low < 170 && airOver(G, q)[0] < (POOLS[q.kind].lifts ? 42 : 20))) return undo();   // not over the middle of a pool that blows bubbles, nor so low over any other that it is a lid
     if (!stillOpen(.72, changed(was, r0))) return undo();
     if (!extra.gate) for (const g of gates) if (g.pad.y - p.y < 300 && g.kind === 'build') { /* the next platforms must not become a way round the gate */ C.look((p.y >> 2) - 40, (g.low.low >> 2) + 14, pools); if (C.go(starts(g.low), n => on(g.pad, n)) >= 0) return undo(); }
     C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = starts(p).length; p.undo = () => { undo(); pads.pop(); }; pads.push(p); return p;
@@ -464,8 +537,8 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
   function hump(p) { const w = R(90, 170), h = R(14, 36), c = R(p.x0 + w * .6, p.x1 - w * .6), m = rnd() < .5 ? M.soft : M.soft2; for (let x = (c - w / 2) >> 2; x < (c + w / 2) >> 2; x++) if (p.top[x] >= 0) { const k = Math.round(h * (.5 + .5 * Math.cos((x * 4 - c) / w * 6.283)) / 4); for (let j = 1; j <= k; j++) { const i = (p.top[x] - j) * GW + x; if (!G[i]) G[i] = m; } p.top[x] -= k; } p.y = Math.min(p.y, ...[...p.top].filter(v => v >= 0).map(v => v * 4)); }
   function bowl(a, p, undo, kind) {
     const rim = p.y >> 2, mid = (p.x0 + p.x1) / 2, W = p.x1 - p.x0, pond = pondOf(mid, rim, kind), first = padOf(p.x0, pond.x0 + 4, x => p.top[x], { kind: 'lip', low: p.y }), second = padOf(pond.x1 - 4, p.x1, x => p.top[x], { kind: 'lip', low: p.y }), [near, far] = a.x0 + a.x1 < p.x0 + p.x1 ? [first, second] : [second, first];
-    if (W < 300 || pond.x1 - pond.x0 < 160 || pond.y1 - pond.y0 < 24) return undo();
-    if (kind === 'bleach') { const L = pond.x1 - pond.x0 + 24, n = Math.max(1, Math.round(L / 128) - 1), step = L / (n + 1); for (let i = 1; i <= n; i++) stamp(piece('stone'), pond.x0 - 12 + step * i, p.y - R(8, 22), rnd() < .5); }
+    if (W < 300 || pond.x1 - pond.x0 < g.pan || pond.y1 - pond.y0 < 24) return undo();
+    if (POOLS[kind]?.hurt) { const L = pond.x1 - pond.x0 + 24, n = Math.max(1, Math.round(L / 128) - 1), step = L / (n + 1); for (let i = 1; i <= n; i++) stamp(piece('stone'), pond.x0 - 12 + step * i, p.y - R(8, 22), rnd() < .5); }
     pools.push(pond); if (!joins(a, near) || !joins(near, far)) return undo();
     if (!stillOpen()) return undo();
     near.dir = far.dir = near === first ? 1 : -1; far.pool = pond; pads.push(near, far); return far;
@@ -487,44 +560,47 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
     ahead(clamp(e + J(260), 300, 980)); return p;
   }
   function build() {   // a wall too high to jump
-    const a = last(); for (let t = 0; t < 24; t++) { const p = lay('ledge', R(160, 300), R(168, 200), rnd() < .5 ? 1 : -1, { gate: true, pad: { gate: 'build' } }); if (!p) continue;
+    const a = last(); for (let t = 0; t < 24; t++) { const p = lay('ledge', R(160, 300), R(...g.build), rnd() < .5 ? 1 : -1, { gate: true, pad: { gate: 'build' } }); if (!p) continue;
       C.look((p.y >> 2) - 40, (a.low >> 2) + 14, pools); if (C.go(starts(a), n => on(p, n)) >= 0) continue; gates.push({ kind: 'build', low: a, pad: p, rise: a.y - p.y }); quiet.push([Math.min(a.x0, p.x0) - 270, Math.max(a.x1, p.x1) + 270, p.y - 70, a.low + 6]); return p; }
     return null;
   }
 
   // ---- the plan: gates and pools in a random order, with sections of plain climbing between them
   const first = padOf(LEFT + 20, RIGHT - 20, x => ground[x], { kind: 'floor' }); first.low = Math.max(...first.top) * 4; { const s = padOf(spawnLeft ? 200 : 860, spawnLeft ? 420 : 1080, x => ground[x], { kind: 'floor', dir: spawnLeft ? 1 : -1 }); s.low = Math.max(...s.top) * 4; pads.push(first, s); let moved = 0; s.again = () => { if (moved++ > 5) return false; const c = R(190, 1090); s.x0 = c - 110; s.x1 = c + 110; for (let x = 0; x < GW; x++) s.top[x] = x * 4 >= s.x0 && x * 4 < s.x1 ? ground[x] : -1; s.y = Math.min(...[...s.top].filter(v => v >= 0)) * 4; s.low = Math.max(...s.top) * 4; s.here = null; return !pond || Math.abs(c - pondX) > pondW + 120; }; }
-  const specials = simple ? shuffle(['plug', 'build']) : shuffle(['plug', 'build', pick(['lid', 'plug', 'door']), ...(rnd() < .4 ? ['door'] : [])]), ponds = pond ? ['bleach', ...(rnd() < .5 ? ['bleach'] : [])] : ['water', 'bleach']; let plan = [];
-  { const l = specials.slice(); for (const k of ponds) l.splice(1 + (rnd() * (l.length - 1) | 0), 0, k); plan = l; const w = plan.indexOf('water'), b = plan.indexOf('bleach'); if (w > b && w >= 0) [plan[w], plan[b]] = [plan[b], plan[w]]; }
-  const cost = { plug: 300, lid: 170, build: 185, door: 20, water: 90, bleach: 90 }, spare = FLOOR - TOP - plan.reduce((s, k) => s + cost[k], 0), share = [1.25, ...plan.map(() => R(.55, 1.45))], total = share.reduce((a, b) => a + b, 0), zones = [], doors = [];
+  const Q = g.gates, specials = simple ? shuffle(Q.always) : shuffle([...Q.always, ...(Q.one ? [pick(Q.one)] : []), ...(rnd() < Q.maybe[1] ? [Q.maybe[0]] : [])]); let plan = [], filled = pond ? 1 : 0;
+  const ponds = g.bowls[pond ? 'pond' : 'none'].flatMap(b => typeof b === 'string' ? [b] : rnd() < b[1] ? [b[0]] : []).map(b => b[0] === '*' ? g.pools[filled++ % g.pools.length] + b.slice(1) : b);
+  { const l = specials.slice(); for (const k of ponds) l.splice(1 + (rnd() * (l.length - 1) | 0), 0, k); plan = l; const w = plan.indexOf('water'), b = plan.indexOf('bleach'); if (w > b && b >= 0) [plan[w], plan[b]] = [plan[b], plan[w]]; }
+  const cost = { plug: 300, lid: 170, build: 185, door: 20, water: 90, bleach: 90 }, costOf = k => cost[k] ?? 90, spare = FLOOR - TOP - plan.reduce((s, k) => s + costOf(k), 0), share = [1.25, ...plan.map(() => R(.55, 1.45))], total = share.reduce((a, b) => a + b, 0), zones = [], doors = [];
   /** can he get up to the first platform again from both ends of the floor and from the pond? */
-  const recovers = () => { C.look((FLOOR >> 2) - 90, GH, pools); const s = starts(first); for (const l of [s.filter(n => (n % GW) * 4 < 260), s.filter(n => (n % GW) * 4 > VW - 260), ...(pond ? [[Math.round((pools[0].y0 + 27) / 4) * GW + (pondX >> 2)]] : [])]) { C.anew(); if (!l.length || C.go(l, n => on(pads[2], n), true) < 0) return false; } return true; };
-  const began = work, sorts = Object.keys(SECTIONS).filter(k => !simple || k !== 'cavern' && (simple < 2 || k !== 'curves')); let firm = false, retreats = 0, prev = '', names = shuffle(sorts), dir = last().dir;
-  const nextName = () => { let k = names.find(n => n !== prev && !(n === 'cavern' && !zones.length)); names = names.filter(n => n !== k); if (names.length < 2) names = names.concat(shuffle(sorts)); return prev = k; };
+  const pondNode = () => { let y = Math.round((pools[0].y0 + 27) / 4); const x = pondX >> 2; if (slows(pools[0])) while (y < GH - 1 && C.free(x, y + 1)) y++; return y * GW + x; };   // in oil he stands on the bottom
+  const recovers = () => { C.look((FLOOR >> 2) - 90, GH, pools); const s = starts(first); for (const l of [s.filter(n => (n % GW) * 4 < 260), s.filter(n => (n % GW) * 4 > VW - 260), ...(pond ? [[pondNode()]] : [])]) { C.anew(); if (!l.length || C.go(l, n => on(pads[2], n), true) < 0) return false; } return true; };
+  const began = work, sorts = Object.keys(g.sections).filter(k => !simple || k !== g.drop[0] && (simple < 2 || k !== g.drop[1])); let firm = false, retreats = 0, prev = '', names = shuffle(sorts), dir = last().dir;
+  const nextName = () => { let k = names.find(n => n !== prev && !(n === g.notFirst && !zones.length)); names = names.filter(n => n !== k); if (names.length < 2) names = names.concat(shuffle(sorts)); return prev = k; };
   /** one platform further up in the manner of section S; rise given = just that high */
   function step(S, rise) {
     let kind = '', turned = rnd() > (S.steady || .88); if (turned) dir = -dir;
     for (let t = 0; t < 40; t++) {
       if (t % 4 === 3) dir = -dir; if (t % 5 === 0) kind = t > 28 ? 'ledge' : kindsHere(weigh(S.mix)); const w = t > 28 ? R(110, 170) : R(...S.w);
-      let r = rise ? rise - (t > 10 && rise < last().y - TOP - 9 ? R(0, 12) : 0) : R(...S.rise) * (t > 28 ? .85 : 1); if (kind === 'ramp') r = rise || R(100, 170); if (rise && (kind === 'ramp' || kind === 'arc')) kind = 'ledge';
+      let r = rise ? rise - (t > 10 && rise < last().y - TOP - 9 ? R(0, 12) : 0) : R(...S.rise) * (t > 28 ? .85 : 1); if (kind === 'ramp') r = rise || R(...g.ramp); if (rise && (kind === 'ramp' || kind === 'arc')) kind = 'ledge';
       const p = lay(kind, w, Math.min(r, last().y - TOP), dir); if (p) { dir = p.dir; return p; }
     }
     // a dead end: take the last few platforms away again and go on from there another way
     let k = 0; while (k < 3 && !last().gate && last().undo) { last().undo(); k++; } if (!k && last().again && last().again()) k = 1; return k && retreats++ < 7 ? last() : null;
   }
   // before every stretch the state is kept: where one comes to a dead end only that stretch is laid again (or the one before it too), not the whole shaft
-  const keep = () => ({ G: G.slice(), noFill: noFill.slice(), pads: pads.map(p => [p, { ...p }]), n: [stamps, gates, pools, quiet, zones, doors].map(l => [l, l.length]), prev, dir, firm });
-  const back = s => { G.set(s.G); noFill.set(s.noFill); pads.length = 0; for (const [p, was] of s.pads) pads.push(Object.assign(p, was)); for (const [l, n] of s.n) l.length = n; prev = s.prev; dir = s.dir; firm = s.firm; retreats = 0; };
+  const keep = () => ({ G: G.slice(), noFill: noFill.slice(), pads: pads.map(p => [p, { ...p }]), n: [stamps, gates, pools, quiet, zones, doors].map(l => [l, l.slice()]), prev, dir, firm });
+  const back = s => { G.set(s.G); noFill.set(s.noFill); pads.length = 0; for (const [p, was] of s.pads) pads.push(Object.assign(p, was)); for (const [l, was] of s.n) { l.length = 0; l.push(...was); } prev = s.prev; dir = s.dir; firm = s.firm; retreats = 0; };
   const stretch = i => {
-    const S0 = plan[i] === 'door' && prev !== 'cavern' ? prev = 'cavern' : nextName(), S = SECTIONS[S0], from = last().y, goal = i === plan.length ? TOP : Math.max(TOP + 200, from - Math.max(110, spare * share[i] / total)); style = shuffle(favourites).slice(0, 1 + (rnd() * 2 | 0)); const door = plan[i] === 'door';
-    while (last().y > goal + 40 && last().y > TOP + 4) { const left = last().y - TOP; if (left < 340) { const n = Math.ceil(left / 82); if (!step(n === 1 ? { ...S, mix: { ledge: 1 }, w: [220, 320] } : S, left / n)) return null; } else if (!step(S)) return null; if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } }
+    const S0 = plan[i] === 'door' && prev !== 'cavern' ? prev = 'cavern' : nextName(), S = g.sections[S0], from = last().y, goal = i === plan.length ? TOP : Math.max(TOP + 200, from - Math.max(110, spare * share[i] / total)); style = shuffle(favourites).slice(0, 1 + (rnd() * 2 | 0)); const door = plan[i] === 'door';
+    while (last().y > goal + 40 && last().y > TOP + 4) { const left = last().y - TOP; if (left < 340) { const n = Math.ceil(left / g.lift); if (!step(n === 1 ? { ...S, mix: { ledge: 1 }, w: [220, 320] } : S, left / n)) return null; } else if (!step(S)) return null; if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } }
     zones.push({ y0: last().y, y1: from, air: S.air * R(.85, 1.15), name: S0 }); if (i === plan.length) return last().y <= TOP + 6 && last().y >= TOP - 34;
     if (door) { doors.push(pads.length - 1); return true; }
     let done = null; for (let t = 0; t < 9 && !done; t++) {
-      if (last().y < TOP + 420 && plan[i] === 'plug') break; const k = plan[i]; if (last().y < TOP + (cost[k] < 100 ? 190 : 260)) break;
-      if (k === 'plug') done = plug(R(170, 280), false); else if (k === 'lid') done = plug(R(56, 84), true); else if (k === 'build') done = build(); else for (let q = 0; q < 14 && !done; q++) done = lay('bowl', pick([460, 640]), R(48, 84), rnd() < .5 ? 1 : -1, { kind: k });
+      if (last().y < TOP + 140 + g.plug[1] && plan[i] === 'plug') break; const k = plan[i]; if (last().y < TOP + (costOf(k) < 100 ? 190 : 260)) break;
+      if (k === 'plug') done = plug(R(...g.plug), false); else if (k === 'lid') done = plug(R(56, 84), true); else if (k === 'build') done = build(); else for (let q = 0; q < 14 && !done; q++) done = lay('bowl', k.endsWith(' small') ? 340 : pick([460, 640]), R(...g.bowlRise), rnd() < .5 ? 1 : -1, { kind: k.split(' ')[0] });
       if (!done && !(k === 'plug' || k === 'lid') | t % 3 === 2 && !step(S)) return null;
     }
+    if (!done && g.insist && !simple && !(plan[i].split(' ')[0] in POOLS)) return null;   // a short shaft can spare none of its gates: lay the stretch again
     if (done) { dir = done.dir || dir; if (rnd() < .5 && done.x1 - done.x0 < 700) dir = -dir; } return true;
   };
   const sound = k => { if (!clear((spawn.x >> 2) - 7, (spawn.y >> 2) - 26, (spawn.x >> 2) + 8, (spawn.y >> 2) - 3)) return false; for (k = Math.max(2, k); k < pads.length; k++) if (!pads[k].gate && !joins(pads[k - 1], pads[k])) return false; return true; };
@@ -532,8 +608,8 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
   const end = last(); if (end.y > TOP + 6 || end.y < TOP - 34 || pools.length < 2) return null;
   // the rest: one more step, then a broad ledge from there to the side wall on the side where the way up into the arena is
   const rest = (() => { for (let t = 0; t < 60; t++) {
-    const up = lay('ledge', R(130, 220), end.y - R(200, 208), rnd() < .5 ? 1 : -1, { top: 190 }); if (!up) continue; const gap = R(34, 84), left = up.x0 - gap - LEFT >= SOFA, right = RIGHT - up.x1 - gap >= SOFA; if (!left && !right) { up.undo(); continue; }
-    const side = left && (!right || rnd() < .5) ? -1 : 1, x0 = side < 0 ? LEFT : Math.ceil((up.x1 + gap) / 4) * 4, x1 = side < 0 ? (up.x0 - gap) & ~3 : RIGHT, was = G.slice(0, 80 * GW), edge = side < 0 ? x1 : x0, f = wavy(n1, 70), cx = edge + side * 110, top = [];
+    const up = lay('ledge', R(130, 220), end.y - R(200, 208), rnd() < .5 ? 1 : -1, { top: 190 }); if (!up) continue; const gap = R(34, 84), left = up.x0 - gap - LEFT >= SOFA, right = RIGHT - up.x1 - gap >= SOFA; if (!left && (!right || g.exitRight && no < 24)) { up.undo(); continue; }
+    const side = left && (g.exitRight || !right || rnd() < .5) ? -1 : 1, x0 = side < 0 ? LEFT : Math.ceil((up.x1 + gap) / 4) * 4, x1 = side < 0 ? (up.x0 - gap) & ~3 : RIGHT, was = G.slice(0, 80 * GW), edge = side < 0 ? x1 : x0, f = wavy(n1, 70), cx = edge + side * 110, top = [];
     if (!clear((x0 >> 2) + 3, 2, (x1 >> 2) - 3, REST + 60 >> 2)) { up.undo(); continue; }
     for (let x = x0 >> 2; x < x1 >> 2; x++) { const X = x * 4, d = Math.abs(X - cx) / 86, e = Math.min(1, Math.abs(X - edge) / 24), h = d < 1 ? Math.round(9 * (.5 + .5 * Math.cos(d * Math.PI))) : 0, r = (REST >> 2) - h + Math.round(2 * (1 - e)), b = (REST >> 2) + 8 + Math.round((3 + 4 * f(X)) * e); for (let y = r; y < b; y++) if (!G[y * GW + x]) G[y * GW + x] = y < (REST >> 2) + 5 ? M.soft : M.hang; top[x] = r; }   // soft on top, with a mound of it to eat; it cannot fall
     const p = padOf(x0, x1, x => top[x] ?? -1, { kind: 'rest', dir: side }); p.low = REST; if (!joins(up, p) || !stillOpen()) { G.set(was); up.undo(); continue; } pads.push(p); return { x0, x1, side, edge }; } return null; })();
@@ -546,6 +622,7 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
     for (const n of b.here || starts(b)) if (b.x1 - b.x0 < 500 || Math.abs((n % GW) * 4 - (b.x0 + b.x1) / 2) < 200) mark(n % GW, n / GW | 0);
     if (b.gate || a === first) continue; const hits = []; C.go((a.here || starts(a)).filter(n => C.stands(n % GW, n / GW | 0)), n => { if (on(b, n)) hits.push(n); return hits.length > 40; }, true); if (!hits.length) return null; legs[k] = []; for (const f of [0, .4, .99]) if (hits.length) C.trace(hits[hits.length * f | 0], (x, y) => { mark(x, y); legs[k].push([x, y]); });
   }
+  if (g.lifts) for (const p of pools) if (POOLS[p.kind]?.lifts) for (let y = Math.max(13, (p.y0 >> 2) - 70), m = airOver(G, p)[1] >> 2; y < p.y0 >> 2; y++) for (let x = m - 16; x < m + 16; x++) noFill[y * GW + x] = 1;   // a bubble needs a way up
   for (const p of pools) for (let y = (p.y0 >> 2) - 16; y < p.y1 >> 2; y++) for (let x = p.x0 >> 2; x < p.x1 >> 2; x++) if (!G[y * GW + x]) route[y * GW + x] = 1;
   for (let x = HW + 8; x < GW - HW - 8; x++) mark(x, ground[x]);
   if (pond) for (let x = Math.max(60, pondX - pondW - 130) >> 2; x < Math.min(VW - 60, pondX + pondW + 130) >> 2; x++) { mark(x, ground[x]); mark(x, ground[x] - 12); }   // the banks stay open: nobody is to be shut in with the pond
@@ -559,7 +636,7 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
   const airAt = new Float32Array(GH); { let k = 0; const raw = new Float32Array(GH); for (let y = GH - 1; y >= 0; y--) { while (k < zones.length - 1 && y * 4 < (zones[k].y0 + zones[k + 1].y1) / 2) k++; raw[y] = zones[k].air; } for (let y = 0; y < GH; y++) { let s = 0, n = 0; for (let j = Math.max(0, y - 14); j < Math.min(GH, y + 15); j++) { s += raw[j]; n++; } airAt[y] = s / n; } }
   let F = new Uint8Array(N); const lumps = R(130, 210), flat = R(.6, 1); for (const [x0, x1, y0, y1] of quiet) for (let y = Math.max(0, y0 >> 2); y < Math.min(GH, y1 >> 2); y++) for (let x = Math.max(0, x0 >> 2); x < Math.min(GW, x1 >> 2); x++) if (Math.min(x * 4 - x0, x1 - x * 4) > 110 * n1(y / 22, x1 / 50)) noFill[y * GW + x] = 1;
   for (let y = 13; y < FLOOR >> 2; y++) for (let x = 8; x < GW - 8; x++) {
-    const i = y * GW + x; const X = x * 4, Y = y * 4; if (noFill[i] || D[i] < 14 + 54 * n2(X / 64 + 5, Y / 52)) continue; const side = Math.min(1, (Math.min(X, VW - X) - 40) / 230), r = airAt[y] * (.35 + 1.15 * n1(X / lumps, Y / (lumps * flat)) + .25 * (n2(X / 46, Y / 40) - .5)) * (.55 + .45 * side); if (D[i] <= r) continue;
+    const i = y * GW + x; const X = x * 4, Y = y * 4; if (noFill[i] || D[i] < 14 + 54 * n2(X / 64 + 5, Y / 52)) continue; const side = Math.min(1, (Math.min(X, VW - X) - 40) / 230), r = airAt[y] * (.35 + 1.15 * n1(X / lumps, Y / (lumps * flat)) + .25 * (n2(X / 46, Y / 40) - .5)) * (.55 + .45 * side) / g.mould; if (D[i] <= r) continue;
     if (D[i] > r + 34 && n2(X / 92 + 31, Y / 70) > .69) continue; F[i] = 1;
   }
   for (let t = 0; t < 2; t++) { const O = F.slice(); for (let y = 13; y < GH - 2; y++) for (let x = 8; x < GW - 8; x++) { const i = y * GW + x; let n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) n += F[i + b * GW + a] || G[i + b * GW + a] ? 1 : 0; O[i] = n > 4 && D[i] >= 14 && !noFill[i] ? 1 : 0; } F = O; }
@@ -570,7 +647,7 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
     for (let i = 0; i < N; i++) if (G[i] && !lab[i] && fixed(i)) { lab[i] = 1; q.push(i); } flood();
     for (let i = 0; i < N; i++) if (G[i] && !lab[i]) { lab[i] = 1; q.push(i); const own = flood(true), m = own.length < 150 ? 0 : M.hang; for (const j of own) G[j] = m; }
   }; hang();
-  for (let y = 13; y < GH; y++) for (let x = 8; x < GW - 8; x++) { const i = y * GW + x; if (G[i] !== M.soft) continue; const X = x * 4, Y = y * 4, v = Math.abs(n3(X / 250 + .8 * n4(X / 120, Y / 120), Y / 95) - .5); G[i] = v < .032 ? M.tough : n4(X / 150 + 9, Y / 105) > .66 ? M.soft2 : M.soft; }
+  for (let y = 13; y < GH; y++) for (let x = 8; x < GW - 8; x++) { const i = y * GW + x; if (G[i] !== M.soft) continue; const X = x * 4, Y = y * 4, v = Math.abs(n3(X / 250 + .8 * n4(X / 120, Y / 120), Y / 95) - .5); G[i] = v < g.veins ? M.tough : n4(X / 150 + 9, Y / 105) > 1 - g.patches ? M.soft2 : M.soft; }
 
   // ---- doors: clay stuffed into the way between two platforms
   const reached = p => { for (let x = HW; x < GW - HW; x++) if (p.top[x] >= 0) for (let y = p.top[x] - 8; y <= p.top[x] + 1; y++) if (y > 0 && C.been(y * GW + x)) return true; return false; };
@@ -589,14 +666,15 @@ function attempt(kit, seed, no, simple) {   // simple: no caverns, two gates ins
 
   // ---- is it a good shaft?
   if (!recovers()) return null;   // whoever falls down to the floor or into the pond must find his way up again on foot, from either side
-  const real = everywhere(); if (!real || real.length < (simple ? 1 : 2) || real.length > 4) return null; for (const g of gates) if (!g.real) g.pad.gate = null;
+  const real = everywhere(); if (!real || real.length < (simple ? 1 : g.gates.least) || real.length > 4) return null; for (const g of gates) if (!g.real) g.pad.gate = null;
   for (const p of pads) if (!reached(p)) return null;
 
   if (!sound(2)) return null; everywhere();   // and with all the clay in place every platform still leads to the next
-  const L = furnish({ simple, G, C, D, M, materials, pads, gates: real, pools, spawn, exit, rest, route, zones, R, J, pick, shuffle, rnd, everywhere, reached, joins, isArt });
+  const L = furnish({ g, no, stage, kit, looks, own, stamps, simple, G, C, D, M, materials, pads, gates: real, pools, spawn, exit, rest, route, zones, R, J, pick, shuffle, rnd, everywhere, reached, joins });
   if (!L) return null;
-  return raise({ ...L, W: VW, H, name: `Shaft ${seed}`, seed, cells: G, materials, pools, spawn, exit, stamps, rnd, info: { tries: no + 1, simple: +simple, pads: pads.map(p => ({ kind: p.kind, x0: p.x0, x1: p.x1, y: p.y, low: p.low, gate: p.gate || null })), gates: real.map(g => ({ kind: g.kind, y0: g.low.y, y1: g.pad.y })), zones: zones.map(z => ({ name: z.name, y0: z.y0, y1: z.y1 })), jumpable: 1 - real.reduce((s, g) => s + Math.max(0, g.rise), 0) / (FLOOR - TOP) } }, { M, R, J, rest, n1, kit, looks, pick, shuffle, rnd });
+  return raise({ ...L, W: VW, H, name: `Shaft ${seed}`, seed, cells: G, materials, pools, spawn, exit, stamps, rnd, info: { tries: no + 1, simple: +simple, pads: pads.map(p => ({ kind: p.kind, x0: p.x0, x1: p.x1, y: p.y, low: p.low, gate: p.gate || null })), gates: real.map(g => ({ kind: g.kind, y0: g.low.y, y1: g.pad.y })), zones: zones.map(z => ({ name: z.name, y0: z.y0, y1: z.y1 })), jumpable: 1 - real.reduce((s, g) => s + Math.max(0, g.rise), 0) / (FLOOR - TOP) } }, { g, stage, M, R, J, rest, n1, kit, looks, own, pick, shuffle, rnd });
 }
+const springs = materials => materials.some(m => m && m.bounce) ? Uint8Array.from(materials, m => m && m.bounce ? 1 : 0) : null;
 
 // ---- scraps of food, cut straight out of cells: s = size; each part is [material, inside(x, y)] with y up from what it lies on
 const disc = (cx, cy, r, ry = r) => (x, y) => ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 <= 1, both = (a, b) => (x, y) => a(x, y) && b(x, y), not = a => (x, y) => !a(x, y);
@@ -614,8 +692,44 @@ const FOOD = {
 
 /** one scrap of food, s = size, its foot in the middle at px x on the floor whose top is at px y */
 function scrap(G, M, name, x, y, s, flip) { const F = FOOD[name], w = F.w * s / 2; for (let gy = Math.floor((y - F.h * s) / 4); gy < y / 4; gy++) for (let gx = x - w >> 2; gx <= x + w >> 2; gx++) { const u = (gx * 4 + 2 - x) / s * flip, v = Math.max(.5, (y - gy * 4 - 2) / s + 1); if (F.bite && F.bite(u, v) || G[gy * GW + gx]) continue; let m = 0; for (const [q, inside] of F.parts) if (inside(u, v)) m = M.food[q]; if (m) G[gy * GW + gx] = m; } }
-/** The arena on top of the climb (R4.1): everything of the climb moves down by ROOM; then the room, the way up into it from the rest, the ledges, where the monkey starts and the exit. Null = the ledges did not work out. */
-function raise(L, { M, R, J, rest, n1, kit, looks, pick, shuffle, rnd }) {
+/** The boss's room, by its kind: what stands in it when he comes in. -> { boss, ledges, exit, friend }, or null when the ledges did not work out. X mirrors x: as if the way in were on the left */
+const ROOMS = {
+  monkey({ g, stage, L, G, M, R, J, X, S, fl, up, kit, looks, own, pick, shuffle, rnd }) {
+    // a little to eat to begin with, all of it low, between the way in and him
+    const boss = { kind: stage.boss.kind, x: X(Math.round(R(870, 890) / 4) * 4), y: S }, low = shuffle(['peas', 'chip', 'corn', 'carrot', 'sausage']); for (const [k, x] of [[0, 330], [1, 492], [2, 616]]) { scrap(G, M, low[k], X(x), S, 1, k & 1 ? 1 : -1); L.food.push({ kind: low[k], x: X(x), y: S }); }
+    for (const c of [410, 570]) { const w = R(52, 66), h = R(6, 10), m = c < 500 ? M.soft : M.soft2; for (let x = X(c) - w >> 2; x < X(c) + w >> 2; x++) { const k = Math.round(h * (.5 + .5 * Math.cos((x * 4 - X(c)) / w * Math.PI))); for (let y = fl - k; y < fl; y++) if (!G[y * GW + x]) G[y * GW + x] = m; } }
+    // ledges that leave him the whole floor (he is 400 px tall): a shelf on each wall, too short to touch his head, that a boosted jump with any poop reaches; three more above his head, from one to the next on foot, from a shelf with a short boost
+    const ledges = []; { const sort = (kind, w) => { const l = kit.pieces.filter(p => p.kind === kind), d = Math.min(...l.map(p => Math.abs((p.x1 - p.x0) * 4 - w))); return pick(l.filter(p => Math.abs((p.x1 - p.x0) * 4 - w) < d + 10)); }, C = climber(G); C.bounce = springs(L.materials);
+      for (let t = 0; t < 12; t++) {
+        const n = L.stamps.length, was = G.slice(0, up * GW), j = t < 8 ? 1 : 0, put = (l, x, h) => place(G, L.stamps, looks, l, x, S - h - 4 * (R(0, 3) * j | 0), rnd() < .5), shelf = s => put(sort('ledge', 120), s < 0 ? 36 : VW - 36, 292), a = shelf(-1), b = shelf(1), c = put(sort('ledge', j ? pick([176, 232]) : 232), 306 + J(8) * j, 476), d = put(sort('ledge', j ? pick([176, 232]) : 232), 974 + J(8) * j, 476), e = put(rnd() < .5 && j ? sort('arc', 232) : sort('ledge', 232), 640 + J(14) * j, 548), row = [c, e, d];
+        const on = q => { const l = []; for (let x = (q.x0 >> 2) + 1; x < q.x1 >> 2; x++) for (let y = (q.y >> 2) - 1; y < (q.y >> 2) + 7; y++) if (x > HW && x < GW - HW && C.stands(x, y)) { l.push(y * GW + x); break; } return l; }, leads = (p, q) => { C.anew(); let k = 0; return C.go(on(p), n => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > q.x0 - 8 && x < q.x1 + 8 && y >= q.y - 4 && y < q.y + 28 && ++k > 4; }) >= 0; };
+        C.look(20, (S - 420) >> 2); if (row.every((q, i) => !i || leads(row[i - 1], q) && leads(q, row[i - 1]))) { ledges.push(a, ...row, b); break; } G.set(was); L.stamps.length = n; } }
+    return ledges.length && { boss, ledges, exit: { x: X(1150), y: S - 130 } };
+  },
+  /** in the middle of the floor, rooted there, and it does not walk (R7.2). A ladder of ledges up each side, both climbed with plain jumps from the floor and both reached from its cap (400 px up);
+   *  on the far side the last two are the way out and, beside it, the ledge with the friend's jar; on the near one there is something to eat on top */
+  mushroom({ g, stage, L, G, M, R, J, X, S, fl, up, kit, looks, own, pick, shuffle, rnd }) {
+    const boss = { kind: stage.boss.kind, x: VW / 2, y: S }, C = climber(G); C.bounce = springs(L.materials);
+    const sort = (kind, w) => { const l = kit.pieces.filter(p => p.kind === kind), d = Math.min(...l.map(p => Math.abs((p.x1 - p.x0) * 4 - w))); return pick(l.filter(p => Math.abs((p.x1 - p.x0) * 4 - w) < d + 10)); };
+    const near = [['block', 84, 298, 76], ['ledge', 164, 124, 156], ['ledge', 112, 304, 238], ['ledge', 164, 124, 320], ['ledge', 112, 308, 402], ['ledge', 164, 124, 484]], far = [['ledge', 164, 1160, 84], ['ledge', 112, 992, 168], ['ledge', 164, 1160, 252], ['ledge', 112, 992, 336], ['ledge', 164, 1160, 420], ['ledge', 164, 966, 502]];
+    for (let t = 0; t < 12; t++) {
+      const n = L.stamps.length, was = G.slice(0, up * GW), j = t < 8 ? 1 : 0, lay = l => l.map(([kind, w, x, h]) => place(G, L.stamps, looks, sort(kind, w), X(x + (kind === 'block' ? 0 : J(5) * j)), S - h, rnd() < .5));
+      const a = lay(near), b = lay(far), on = q => { const l = []; for (let x = (q.x0 >> 2) + 1; x < q.x1 >> 2; x++) for (let y = (q.y >> 2) - 1; y < (q.y >> 2) + 7; y++) if (x > HW && x < GW - HW && C.stands(x, y)) { l.push(y * GW + x); break; } return l; }, leads = (from, q) => { C.anew(); let k = 0; return C.go(from, n => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > q.x0 - 8 && x < q.x1 + 8 && y >= q.y - 4 && y < q.y + 28 && ++k > 4; }) >= 0; };
+      C.look(20, fl + 2); const floor = []; for (let x = 280 >> 2; x < 1000 >> 2; x++) if (C.stands(x, fl)) floor.push(fl * GW + x);
+      if ([a, b].every(l => l.every((q, i) => leads(i ? on(l[i - 1]) : floor, q)))) {
+        // something to eat: on the floor beside it, and more on the ledges
+        const low = shuffle(['peas', 'chip', 'corn', 'carrot', 'sausage']), eat = (k, x, y, s = 1) => { scrap(G, M, low[k], x, y, s, k & 1 ? 1 : -1); L.food.push({ kind: low[k], x, y }); }, mid = q => (q.x0 + q.x1) / 2;
+        eat(0, X(440), S); eat(1, X(850), S); eat(2, mid(a[3]), a[3].y, .9); eat(3, mid(a[5]), a[5].y); eat(4, mid(b[2]), b[2].y, .9);
+        for (const c of [392, 880]) { const w = R(40, 52), h = R(6, 10); for (let x = X(c) - w >> 2; x < X(c) + w >> 2; x++) { const k = Math.round(h * (.5 + .5 * Math.cos((x * 4 - X(c)) / w * Math.PI))); for (let y = fl - k; y < fl; y++) if (!G[y * GW + x]) G[y * GW + x] = M.soft; } }
+        const exit = { x: X(1156), y: b[4].y - 130 }, friend = stage.friend ? { kind: stage.friend, x: Math.round(mid(b[5]) / 4) * 4, y: b[5].y } : null; return { boss, ledges: [...a, ...b], exit, friend };
+      }
+      G.set(was); L.stamps.length = n;
+    }
+    return null;
+  },
+};
+/** The arena on top of the climb (R4.1): everything of the climb moves down by ROOM; then the room, the way up into it from the rest, the ledges, where the boss starts and the exit (ROOMS: a room for each kind of boss). Null = the ledges did not work out. */
+function raise(L, { g, stage, M, R, J, rest, n1, kit, looks, own, pick, shuffle, rnd }) {
   const up = ROOM / CELL, G = new Uint8Array((GH + up) * GW), S = ROOM - 80, fl = S / CELL, side = rest.side, X = v => side < 0 ? v : VW - v, box = (x0, x1, y0, y1, m) => { for (let y = y0 >> 2; y < y1 >> 2; y++) for (let x = Math.min(X(x0), X(x1)) >> 2; x < Math.max(X(x0), X(x1)) >> 2; x++) if (!m || !G[y * GW + x]) G[y * GW + x] = m; };   // X: as if the way in were on the left
   for (const l of [L.checkpoints, L.enemies, L.pickups, L.streams, L.lamps, L.food, [L.spawn]]) for (const o of l) { o.y += ROOM; if (o.anchor) o.anchor.y += ROOM; }
   for (const l of [L.pools, L.hints, L.info.gates, L.info.zones]) for (const o of l) { o.y0 += ROOM; o.y1 += ROOM; } for (const p of L.info.pads) { p.y += ROOM; p.low += ROOM; } for (const s of L.stamps) s.gy += up;
@@ -627,26 +741,17 @@ function raise(L, { M, R, J, rest, n1, kit, looks, pick, shuffle, rnd }) {
   // which power-ups are there is the world's choice, by rank; the first one, near the start, is the last to go (its hint comes with it)
   { const l = L.pickups.filter(p => p.kind === 'powerup'), s = [l[0], ...shuffle(l.slice(1))]; s.forEach((p, i) => { p.rank = (i + .5) / s.length; }); }
   const flag = { x: X(312), y: y0 }; L.checkpoints.push({ ...flag }); L.pickups.push({ kind: 'heart', x: X(362), y: y0 - 30 }); shuffle(['corn', 'peas', 'chip', 'carrot', 'sausage']).slice(0, 2).forEach((k, i) => { const x = X([246, 432][i]); scrap(G, M, k, x, y0, [.9, 1][i], 1); L.food.push({ kind: k, x, y: y0 }); });
-  // a little to eat to begin with, all of it low, between the way in and him
-  const boss = { kind: 'monkey', x: X(Math.round(R(870, 890) / 4) * 4), y: S }, low = shuffle(['peas', 'chip', 'corn', 'carrot', 'sausage']); for (const [k, x] of [[0, 330], [1, 492], [2, 616]]) { scrap(G, M, low[k], X(x), S, 1, k & 1 ? 1 : -1); L.food.push({ kind: low[k], x: X(x), y: S }); }
-  for (const c of [410, 570]) { const w = R(52, 66), h = R(6, 10), m = c < 500 ? M.soft : M.soft2; for (let x = X(c) - w >> 2; x < X(c) + w >> 2; x++) { const k = Math.round(h * (.5 + .5 * Math.cos((x * 4 - X(c)) / w * Math.PI))); for (let y = fl - k; y < fl; y++) if (!G[y * GW + x]) G[y * GW + x] = m; } }
-  // ledges that leave him the whole floor (he is 400 px tall): a shelf on each wall, too short to touch his head, that a boosted jump with any poop reaches; three more above his head, from one to the next on foot, from a shelf with a short boost
-  const ledges = []; { const sort = (kind, w) => { const l = kit.pieces.filter(p => p.kind === kind), d = Math.min(...l.map(p => Math.abs((p.x1 - p.x0) * 4 - w))); return pick(l.filter(p => Math.abs((p.x1 - p.x0) * 4 - w) < d + 10)); }, C = climber(G);
-    for (let t = 0; t < 12; t++) {
-      const n = L.stamps.length, was = G.slice(0, up * GW), j = t < 8 ? 1 : 0, put = (l, x, h) => place(G, L.stamps, looks, l, x, S - h - 4 * (R(0, 3) * j | 0), rnd() < .5), shelf = s => put(sort('ledge', 120), s < 0 ? 36 : VW - 36, 292), a = shelf(-1), b = shelf(1), c = put(sort('ledge', j ? pick([176, 232]) : 232), 306 + J(8) * j, 476), d = put(sort('ledge', j ? pick([176, 232]) : 232), 974 + J(8) * j, 476), e = put(rnd() < .5 && j ? sort('arc', 232) : sort('ledge', 232), 640 + J(14) * j, 548), row = [c, e, d];
-      const on = q => { const l = []; for (let x = (q.x0 >> 2) + 1; x < q.x1 >> 2; x++) for (let y = (q.y >> 2) - 1; y < (q.y >> 2) + 7; y++) if (x > HW && x < GW - HW && C.stands(x, y)) { l.push(y * GW + x); break; } return l; }, leads = (p, q) => { C.anew(); let k = 0; return C.go(on(p), n => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > q.x0 - 8 && x < q.x1 + 8 && y >= q.y - 4 && y < q.y + 28 && ++k > 4; }) >= 0; };
-      C.look(20, (S - 420) >> 2); if (row.every((q, i) => !i || leads(row[i - 1], q) && leads(q, row[i - 1]))) { ledges.push(a, ...row, b); break; } G.set(was); L.stamps.length = n; } }
-  if (!ledges.length) return null;
-  for (const x of [230, 640, 1040]) { const q = Math.round((X(x) + R(-30, 30)) / 4) * 4; const a = 20; for (let y = 14; y < a; y++) for (let x = (q >> 2) - 3; x < (q >> 2) + 3; x++) G[y * GW + x] = M.side[0]; L.lamps.push({ x: q, y: a * 4 + Math.round(R(110, 190)), anchor: { x: q, y: a * 4 }, color: hex('#ffd2a0').map(lin), power: 1.3, radius: 18, sprite: 'lamp' }); }
-  L.exit = { x: X(1150), y: S - 130, r: 60, locked: true }; L.lamps.push({ x: L.exit.x, y: L.exit.y - 36, anchor: null, color: hex('#cfe6ff').map(lin), power: 1.3, radius: 58, sprite: null });
-  const say = (a, b, y0, y1, text) => L.hints.push({ x0: Math.min(X(a), X(b)), x1: Math.max(X(a), X(b)), y0, y1, text }); say(250, 560, ROOM + 10, y0 + 20, 'Fill up. Something big lives upstairs'); say(1080, 1220, S - 200, S + 4, 'When he is gone, jump into the light');
+  const made = ROOMS[g.room]({ g, stage, L, G, M, R, J, X, S, fl, up, side, kit, looks, own, pick, shuffle, rnd }); if (!made) return null; const { boss, ledges, friend } = made;
+  for (const x of [230, 640, 1040]) { const q = Math.round((X(x) + R(-30, 30)) / 4) * 4; const a = 20; for (let y = 14; y < a; y++) for (let x = (q >> 2) - 3; x < (q >> 2) + 3; x++) G[y * GW + x] = M.side[0]; L.lamps.push({ x: q, y: a * 4 + Math.round(R(110, 190)), anchor: { x: q, y: a * 4 }, color: colour(g.roomLamp), power: 1.3, radius: 18, sprite: stage.props?.lamp || 'lamp' }); }
+  L.exit = { ...made.exit, r: 60, locked: true }; L.lamps.push({ x: L.exit.x, y: L.exit.y - 36, anchor: null, color: colour(g.exitLamp), power: 1.3, radius: 58, sprite: null });
+  const say = (a, b, y0, y1, text) => L.hints.push({ x0: Math.min(X(a), X(b)), x1: Math.max(X(a), X(b)), y0, y1, text }); say(250, 560, ROOM + 10, y0 + 20, stage.text?.upstairs || g.hints.upstairs); say(1080, 1220, L.exit.y - 70, L.exit.y + 134, g.hints.gone);
   // what he throws
-  const lid = extras(L.materials);
-  const dx = door.map(X).sort((a, b) => a - b); return { ...L, H: H + ROOM, cells: G, boss, arena: { x0: LEFT, x1: RIGHT, y0: 80, y1: S, floor: S, door: { x0: dx[0], x1: dx[1] }, flag, lid, ledges } };
+  const lid = extras(L.materials, g.thrown);
+  const dx = door.map(X).sort((a, b) => a - b); return { ...L, H: H + ROOM, cells: G, boss, ...(friend && { friend }), arena: { x0: LEFT, x1: RIGHT, y0: 80, y1: S, floor: S, door: { x0: dx[0], x1: dx[1] }, flag, lid, ledges } };
 }
 
 function furnish(o) { const simple = o.simple;
-  const { G, C, D, M, pads, gates, pools, spawn, exit, rest, route, R, J, pick, shuffle, rnd, everywhere, reached, joins, isArt } = o, climb = FLOOR - TOP, at = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH ? 1 : G[y * GW + x];
+  const { g, stage, kit, looks, own, stamps, G, C, D, M, pads, gates, pools, spawn, exit, rest, route, R, J, pick, shuffle, rnd, everywhere, reached, joins } = o, lampSprite = stage.props?.lamp || 'lamp', spout = stage.props?.spout || 'spout', climb = FLOOR - TOP, at = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH ? 1 : G[y * GW + x];
   const taken = [], put = (x, y, r, kind) => { taken.push({ x, y, r, kind }); }, near = (x, y, r) => taken.some(t => Math.hypot(t.x - x, t.y - y) < r + t.r), wet = (x, y, m = 0) => pools.some(p => x > p.x0 - m && x < p.x1 + m && y > p.y0 - 40 - m && y < p.y1 + 60);
   const free = (x0, y0, x1, y1) => { for (let y = Math.floor(y0 / 4); y < Math.ceil(y1 / 4); y++) for (let x = Math.floor(x0 / 4); x < Math.ceil(x1 / 4); x++) if (at(x, y)) return false; return true; };
   const roomy = (f, w, h) => free(f.x - w / 2, f.y - h, f.x + w / 2, f.y - 4);
@@ -658,59 +763,61 @@ function furnish(o) { const simple = o.simple;
   if (!roomy(spawn, 40, 90)) return null; put(spawn.x, spawn.y - 27, 70, 'spawn'); for (let x = rest.x0; x <= rest.x1; x += 50) put(x, REST - 40, 60, 'rest');
 
   // flags: four, on something wide, two of them just before a gate when that fits
-  const checkpoints = []; for (const t of [.2, .41, .62, .82]) { const y = high(t) + J(60), last = checkpoints.length ? checkpoints[checkpoints.length - 1].y : FLOOR, f = best(dry.filter(f => f.here && f.half >= 8 && f.head >= 84 && roomy(f, 48, 80) && f.y < last - 300 && !near(f.x, f.y - 30, 40) && f.x > 80 && f.x < 1200), f => Math.abs(f.y - y) - (gates.some(g => f.y > g.low.y - 30 && f.y < g.low.y + 40 && f.x > g.low.x0 && f.x < g.low.x1) ? 130 : 0) + (f.d > 60 ? 80 : 0)); if (!f) return null; checkpoints.push({ x: f.x, y: f.y }); put(f.x, f.y - 30, 34, 'flag'); }
+  const checkpoints = []; for (const t of g.flags === 4 ? [.2, .41, .62, .82] : Array.from({ length: g.flags }, (_, i) => .2 + .64 * i / Math.max(1, g.flags - 1))) { const y = high(t) + J(60), last = checkpoints.length ? checkpoints[checkpoints.length - 1].y : FLOOR, f = best(dry.filter(f => f.here && f.half >= 8 && f.head >= 84 && roomy(f, 48, 80) && f.y < last - 300 && !near(f.x, f.y - 30, 40) && f.x > 80 && f.x < 1200), f => Math.abs(f.y - y) - (gates.some(g => f.y > g.low.y - 30 && f.y < g.low.y + 40 && f.x > g.low.x0 && f.x < g.low.x1) ? 130 : 0) + (f.d > 60 ? 80 : 0)); if (!f) return null; checkpoints.push({ x: f.x, y: f.y }); put(f.x, f.y - 30, 34, 'flag'); }
 
   // water: from a flat roof, falling across his way
   const streams = [], water = []; C.heavy = (x, y) => { for (const f of water) if (x > f[0] - 3 && x < f[2] + 3 && y > f[1] && y < f[3]) return true; return false; };
-  const wantS = 3 + (rnd() * 3 | 0), flatRoof = (r, k) => { for (let x = -k; x <= k; x++) if (!at(r.gx + x, r.gy - 1) && !at(r.gx + x, r.gy - 2) || at(r.gx + x, r.gy + 1)) return false; return true; };
+  const [leastS, mostS] = g.streams, wantS = leastS + (rnd() * (mostS - leastS + 1) | 0), flatRoof = (r, k) => { for (let x = -k; x <= k; x++) if (!at(r.gx + x, r.gy - 1) && !at(r.gx + x, r.gy - 2) || at(r.gx + x, r.gy + 1)) return false; return true; };
   { const pool = roofs.filter(r => r.drop >= 230 && r.y < FLOOR - 560 && r.y > 240 && r.x > 90 && r.x < 1190 && Math.abs(r.x - exit.x) > 150 && flatRoof(r, 7) && free(r.x - 26, r.y + 4, r.x + 26, r.y + 180)); for (const r of pool) { r.meets = 0; for (let y = r.gy + 14; y < r.gy + r.drop / 4; y++) r.meets += route[y * GW + r.gx]; }
-    for (let k = 0; k < wantS + 4 && (k < wantS || streams.length < 3); k++) { const y = high(k < wantS ? .22 + .72 * (k + .5) / wantS + J(.05) : R(.25, .92));   // a few more goes where some found no place
+    for (let k = 0; k < wantS + 4 && (k < wantS || streams.length < leastS); k++) { const y = high(k < wantS ? .22 + .72 * (k + .5) / wantS + J(.05) : R(.25, .92));   // a few more goes where some found no place
       let l = pool.filter(r => r.meets > 8 && !near(r.x, r.y + 60, 60) && !checkpoints.some(c => Math.abs(c.x - r.x) < 80 && c.y > r.y && c.y < r.y + r.drop + 40) && !streams.some(s => Math.abs(s.y - r.y) < (k < wantS ? 240 : 160))), w = 4 * Math.round(R(6, 10));
       for (let t = 0; t < 12 && l.length; t++) {   // it may hinder him, never stop him: every jump near it must still work with the water pressing him down
         const r = best(l, r => Math.abs(r.y - y) - Math.min(r.meets, 40)), s = { x: r.x, y: r.y + 40, w }, f = course(G, s, pools), n = water.length; water.push(...f); const lo = Math.max(...f.map(q => q[3])) * 4 + 120;
         if (pads.every((p, k) => k < 2 || p.gate || p.low < s.y - 140 || pads[k - 1].y > lo || joins(pads[k - 1], p))) { streams.push(s); put(s.x, s.y, 44, 'spout'); break; } water.length = n; l = l.filter(q => Math.abs(q.x - r.x) > 40 || Math.abs(q.y - r.y) > 60);
       } } }
-  if (streams.length < (simple ? 1 : 3)) return null;
+  if (streams.length < (simple ? 1 : leastS)) return null; if (spout !== 'spout') for (const s of streams) s.sprite = spout;
   const inWater = (x, m) => y => streams.some(s => Math.abs(s.x - x) < s.w / 2 + m && y > s.y - 40 && y < s.y + 700), washed = (x, y, m = 20) => inWater(x, m)(y);
 
   // power-ups: the first two near the start, then one in every eighth or so of the climb, half of them off his way; three hearts
-  const pickups = [], ids = Object.keys(POWERUPS).filter(k => k !== 'nugget' && k !== 'coffee'), eye = shuffle(['chili', 'lemon', 'gum', 'sprinkles', 'marshmallow'].filter(k => ids.includes(k))).slice(0, 2), order = [...eye, ...shuffle(ids.filter(k => !eye.includes(k)))];
+  const pickups = [], ids = Object.keys(POWERUPS).filter(k => k !== 'nugget' && k !== 'coffee'), eye = shuffle(['chili', 'lemon', 'gum', 'sprinkles', 'marshmallow'].filter(k => ids.includes(k))).slice(0, 2), order = [...eye, ...shuffle(ids.filter(k => !eye.includes(k)))]; order.length = Math.max(2, Math.min(order.length, Math.round(order.length * g.powerups)));
   const item = (kind, y, off, more) => { const okay = f => f.head >= 64 && f.x > 70 && f.x < 1210 && !near(f.x, f.y - 30, 34) && !washed(f.x, f.y - 30, 30) && free(f.x - 24, f.y - 56, f.x + 24, f.y - 4); const l = dry.filter(f => okay(f) && (off || f.here)), f = best(l, f => Math.abs(f.y - y) + (off ? (f.d > 40 ? 0 : 150) : 0)); if (!f) return false; pickups.push({ ...more, kind, x: f.x, y: f.y - 30 }); put(f.x, f.y - 30, 26, kind); return true; };
   { const s = spawn.x < 640 ? 1 : -1, l = dry.filter(f => f.here && f.y > FLOOR - 200 && (f.x - spawn.x) * s > 150 && f.head >= 70 && roomy(f, 48, 56)), f = best(l, f => Math.abs((f.x - spawn.x) * s - 260) + (FLOOR - f.y) * .4); if (!f) return null; pickups.push({ kind: 'powerup', id: order[0], x: f.x, y: f.y - 30 }); put(f.x, f.y - 30, 26, 'powerup'); }
-  if (!item('powerup', FLOOR - 330, false, { id: order[1] })) return null; for (let k = 2; k < order.length; k++) if (!item('powerup', high(.17 + .76 * (k - 2) / (order.length - 3)), k % 2 === 0, { id: order[k] })) return null;
-  for (const t of [.33, .6, .86]) if (!item('heart', high(t + .05 * (rnd() - .5)), rnd() < .6, {})) return null;
+  if (!item('powerup', FLOOR - 330, false, { id: order[1] })) return null; for (let k = 2; k < order.length; k++) if (!item('powerup', high(.17 + .76 * (k - 2) / Math.max(1, order.length - 3)), k % 2 === 0, { id: order[k] })) return null;
+  for (const t of [.33, .6, .86].slice(0, Math.round(3 * g.hearts))) if (!item('heart', high(t + .05 * (rnd() - .5)), rnd() < .6, {})) return null;
 
   // lamps: hung from whatever is above, about one every 300 px
-  const lamps = [], glow = ['#ffcf96', '#ffd9a8', '#ffc890', '#fff0c4', '#ffb070', '#ffd2a0', '#ffc6b0']; { const pool = roofs.filter(r => r.drop > 190 && r.y > 100 && r.x > 90 && r.x < 1190 && (at(r.gx, r.gy - 2) || 0)); for (let k = 0; k < 10; k++) { const y = high((k + .45) / 10) - 40;
+  const lamps = [], glow = g.lampColours; { const pool = roofs.filter(r => r.drop > 190 && r.y > 100 && r.x > 90 && r.x < 1190 && (at(r.gx, r.gy - 2) || 0)); for (let k = 0; k < g.lamps; k++) { const y = high((k + .45) / g.lamps) - 40;
     let hit = null; for (let t = 0; t < 40 && !hit; t++) { const l = pool.filter(r => Math.abs(r.y + 120 - y) < 90 + t * 8); if (!l.length) continue; const r = pick(l), drop = Math.round(R(84, Math.min(280, r.drop - 100))), ly = r.y + drop; if (near(r.x, ly, 46) || at(r.gx, r.gy + 1) || washed(r.x, ly, 46) || lamps.some(q => Math.hypot(q.x - r.x, q.y - ly) < 230) || !free(r.x - 40, ly - 62, r.x + 40, ly + 30) || !free(r.x - 4, r.y, r.x + 4, ly - 40)) continue; hit = { x: r.x, y: ly, anchor: { x: r.x, y: r.y } }; }
-    if (hit) { lamps.push({ ...hit, color: hex(pick(glow)).map(lin), power: +R(.86, 1.08).toFixed(3), radius: 18, sprite: 'lamp' }); put(hit.x, hit.y, 30, 'lamp'); } } }
-  if (lamps.length < 7) return null;
+    if (hit) { lamps.push({ ...hit, color: colour(pick(glow)), power: +R(.86, 1.08).toFixed(3), radius: 18, sprite: lampSprite }); put(hit.x, hit.y, 30, 'lamp'); } } }
+  if (lamps.length < g.lamps - 3) return null;
+
+  const grown = !(g.shrooms || g.slick || g.drips) ? { shrooms: [], coats: [] } : grow({ ...o, floors, roofs, dry, near, put, washed, checkpoints, pickups, lamps, streams, high, free, wet });
 
   // foes: three times the base number. Few at the bottom, most in the top third. Each takes the nearest good place for its kind to its height.
   const broad = f => { for (const s of [-1, 1]) for (let k = 1, y = f.gy; k < 22; k++) { const x = f.gx + s * k; let hit = false; for (const e of [0, -1, 1, -2, 2]) if (at(x, y + e) && !at(x, y + e - 1)) { y += e; hit = true; break; } if (!hit) return false; } return true; };   // lower down a soap needs a platform with room to get round it
   // a tap may make him wait, not catch him: none over a pool he hops across, and beside the drip a platform keeps a dry stretch to land on
   const unfair = f => { const to = f.y + f.drop; return pools.some(p => f.x > p.x0 - 70 && f.x < p.x1 + 70 && p.y0 > f.y && p.y0 < to + 40) || pads.some(p => p.x1 - p.x0 < 700 && f.x > p.x0 - 24 && f.x < p.x1 + 24 && to > p.y - 60 && to < p.low + 12 && Math.max(f.x - p.x0, p.x1 - f.x) < 110); };
-  const count = 72, enemies = [], kinds = { soap: .33, sponge: .2, bubble: .31, drip: .16 }, far = (x, y, d) => !enemies.some(e => Math.hypot(e.x - x, (e.y - y) * 1.3) < d);
+  const count = stage.foes.count, enemies = [], kinds = stage.foes.mix, names = Object.keys(kinds), far = (x, y, d) => !enemies.some(e => Math.hypot(e.x - x, (e.y - y) * 1.3) < d);
   { const air = []; for (let y = 24; y < (FLOOR >> 2) - 20; y += 4) for (let x = 24; x < GW - 24; x += 5) if (D[y * GW + x] < 150 && free(x * 4 - 34, y * 4 - 34, x * 4 + 34, y * 4 + 34) && !wet(x * 4, y * 4, 10)) air.push({ x: x * 4, y: y * 4 });
-    const P = { soap: dry.filter(f => f.half >= 13 && f.head >= 60 && roomy(f, 56, 48)), sponge: dry.filter(f => f.half >= 8 && f.head >= 130 && roomy(f, 64, 76)), bubble: air, drip: roofs.filter(r => r.drop >= 150 && r.drop < 620 && flatRoof(r, 5) && r.x > 70 && r.x < 1210 && free(r.x - 20, r.y + 4, r.x + 20, r.y + 110) && !unfair(r)) };
+    const P = { walk: dry.filter(f => f.half >= 13 && f.head >= 60 && roomy(f, 56, 48)), hop: dry.filter(f => f.half >= 8 && f.head >= 130 && roomy(f, 64, 76)), air, roof: roofs.filter(r => r.drop >= 150 && r.drop < 620 && flatRoof(r, 5) && r.x > 70 && r.x < 1210 && free(r.x - 20, r.y + 4, r.x + 20, r.y + 110) && !unfair(r)) };
     const Q = []; let sum = 0; const den = t => t < .1 ? 0 : t < .28 ? .22 : .3 + 1.25 * t; for (let i = 0; i < 400; i++) { sum += den(i / 400); Q.push(sum); } let i = 0;
     for (let k = 0; k < count; k++) {
-      while (Q[i] < (k + .5) / count * sum) i++; const y = high(i / 400), low = y > high(.28); let kind = low ? pick(['soap', 'soap', 'soap', 'drip']) : null; if (!kind) { let s = rnd(); for (const q in kinds) if ((s -= kinds[q]) <= 0) { kind = q; break; } kind ||= 'bubble'; }
+      while (Q[i] < (k + .5) / count * sum) i++; const y = high(i / 400), low = y > high(.28); let kind = low ? pick(g.low) : null; if (!kind) { let s = rnd(); for (const q in kinds) if ((s -= kinds[q]) <= 0) { kind = q; break; } kind ||= names.find(k => berth(k) === 'air') || names[0]; }
       const guard = (x, y) => near(x, y, 24) || Math.hypot(x - spawn.x, y - spawn.y) < 480 || checkpoints.some(c => Math.hypot(c.x - x, (c.y - y) * 1.4) < 150) || y < REST + 230;
-      let f = null; for (const q of [kind, ...shuffle(low ? ['soap', 'drip', 'sponge'] : ['soap', 'sponge', 'bubble', 'drip'])]) { for (const d of [130, 92]) { f = best(P[q].filter(f => Math.abs(f.y - y) < 150 && !(low && q === 'soap' && f.here && !broad(f)) && f.y < FLOOR - 220 && !guard(f.x, q === 'drip' ? f.y + 36 : q === 'bubble' ? f.y : f.y - 24) && far(f.x, q === 'drip' ? f.y + 36 : f.y, d) && !(q === 'drip' && (washed(f.x, f.y + 40, 40) || checkpoints.some(c => Math.abs(c.x - f.x) < 60 && c.y > f.y && c.y < f.y + f.drop + 30)))), f => Math.abs(f.y - y) * .8 + rnd() * 70); if (f) { kind = q; break; } } if (f) break; }
-      if (f) enemies.push({ kind, x: f.x, y: kind === 'drip' ? f.y + 36 : f.y });
+      let f = null; for (const q of [kind, ...shuffle(low ? g.instead.low : g.instead.any)]) { const B = berth(q); for (const d of [130, 92]) { f = best(P[B].filter(f => Math.abs(f.y - y) < 150 && !(low && B === 'walk' && f.here && !broad(f)) && f.y < FLOOR - 220 && !guard(f.x, B === 'roof' ? f.y + 36 : B === 'air' ? f.y : f.y - 24) && far(f.x, B === 'roof' ? f.y + 36 : f.y, d) && !(B === 'roof' && (washed(f.x, f.y + 40, 40) || checkpoints.some(c => Math.abs(c.x - f.x) < 60 && c.y > f.y && c.y < f.y + f.drop + 30)))), f => Math.abs(f.y - y) * .8 + rnd() * 70); if (f) { kind = q; break; } } if (f) break; }
+      if (f) enemies.push({ kind, x: f.x, y: berth(kind) === 'roof' ? f.y + 36 : f.y });
     }
     if (enemies.length < count - (simple ? 8 : 4)) return null; enemies.sort((a, b) => b.y - a.y); const s = enemies.map((_, i) => (i * .6180339887 + .31) % 1), r = s.map((v, i) => i).sort((a, b) => s[a] - s[b]); r.forEach((i, k) => { enemies[i].rank = (k + .5) / enemies.length; }); }
 
   // food: low things where he runs, tall ones in corners and caves; more of it lower down and before a gate
-  const food = [], before = G.slice(), walls = gates.filter(g => g.kind === 'build').map(g => ({ y: g.low.y, x0: g.low.x0 - 260, x1: g.low.x1 + 260, fed: 0 })); for (let k = 0, t = 0; k < 36 && t < 4500; t++) {
-    const g = t < 600 && walls.find(g => g.fed < 2), y = high(clamp(k / 36 * .97 + J(.03 + t * 3e-4), .005, .99)), l = dry.filter(f => (g ? f.here && Math.abs(f.y - g.y) < 110 && f.x > g.x0 && f.x < g.x1 : Math.abs(f.y - y) < 70) && f.half >= 5 && f.x > 80 && f.x < 1200); if (!l.length) continue; const f = pick(l), off = f.d > 26, tall = f.head > 150 && off, name = pick(Object.keys(FOOD).filter(n => tall || FOOD[n].low)), F = FOOD[name], s = name === 'chip' || name === 'corn' ? R(1, 1.15) : R(.82, 1.05), w = F.w * s / 2, flip = rnd() < .5 ? -1 : 1;
-    if (f.half * 4 < Math.min(w * .6, 36) || (!off && f.half < (t < 2500 ? 11 : 6)) || near(f.x, f.y - 14, w * .8) || food.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 92) || [...enemies, ...pickups, ...lamps].some(e => Math.abs(e.x - f.x) < w + 38 && e.y > f.y - F.h * s - (e.kind === 'drip' ? 110 : 44) && e.y < f.y + (e.anchor ? 60 : 20)) || washed(f.x, f.y - 6, w) || !free(f.x - w - 4, f.y - F.h * s - 20, f.x + w + 4, f.y - 10)) continue;
+  const food = [], before = G.slice(), walls = gates.filter(q => q.kind === 'build').map(g => ({ y: g.low.y, x0: g.low.x0 - 260, x1: g.low.x1 + 260, fed: 0 })); for (let k = 0, t = 0; k < g.food && t < 4500; t++) {
+    const W = t < 600 && walls.find(q => q.fed < 2), y = high(clamp(k / g.food * .97 + J(.03 + t * 3e-4), .005, .99)), l = dry.filter(f => (W ? f.here && Math.abs(f.y - W.y) < 110 && f.x > W.x0 && f.x < W.x1 : Math.abs(f.y - y) < 70) && f.half >= 5 && f.x > 80 && f.x < 1200); if (!l.length) continue; const f = pick(l), off = f.d > 26, tall = f.head > 150 && off, name = pick(Object.keys(FOOD).filter(n => tall || FOOD[n].low)), F = FOOD[name], s = name === 'chip' || name === 'corn' ? R(1, 1.15) : R(.82, 1.05), w = F.w * s / 2, flip = rnd() < .5 ? -1 : 1;
+    if (f.half * 4 < Math.min(w * .6, 36) || (!off && f.half < (t < 2500 ? 11 : 6)) || near(f.x, f.y - 14, w * .8) || food.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 92) || [...enemies, ...pickups, ...lamps].some(e => Math.abs(e.x - f.x) < w + 38 && e.y > f.y - F.h * s - (berth(e.kind) === 'roof' ? 110 : 44) && e.y < f.y + (e.anchor ? 60 : 20)) || washed(f.x, f.y - 6, w) || !free(f.x - w - 4, f.y - F.h * s - 20, f.x + w + 4, f.y - 10)) continue;
     // it sits on the lowest ground under it, filled up below so that nothing floats
     const X0 = (f.x - w) >> 2, X1 = (f.x + w) >> 2; let any = false; for (let x = X0; x <= X1; x++) { let g = f.gy - 3; while (g < f.gy + 6 && !at(x, g)) g++; if (g >= f.gy + 6) continue; for (let y = f.gy - Math.ceil(F.h * s / 4) - 1; y < g; y++) { const u = (x * 4 + 2 - f.x) / s * flip, v = Math.max(.5, (f.y - y * 4 - 2) / s + 1); if (F.bite && F.bite(u, v)) continue; let m = 0; for (const [q, inside] of F.parts) if (inside(u, v)) m = M.food[q]; if (m && !at(x, y)) { G[y * GW + x] = m; any = true; } } }
-    if (any) { if (g) g.fed++; food.push({ kind: name, x: f.x, y: f.y }); put(f.x, f.y - 14, w * .8, 'food'); k++; }
+    if (any) { if (W) W.fed++; food.push({ kind: name, x: f.x, y: f.y }); put(f.x, f.y - 14, w * .8, 'food'); k++; }
   }
-  if (food.length < 24) return null;
+  if (food.length < Math.round(g.food * 2 / 3)) return null;
   // no scrap may shut the way; if one does, all of them that stand in it go
   const spots = [...checkpoints.map(c => [c.x, c.y]), ...pickups.slice(0, 2).map(p => [p.x, p.y + 30])], shut = () => { const real = everywhere(); return !real || real.length !== gates.length || pads.some(p => !reached(p)) || spots.some(([x, y]) => ![-1, 0, 1].some(k => C.been(((y >> 2) + k) * GW + (x >> 2)))); };
   if (shut()) { for (let i = 0; i < N; i++) if (route[i] && G[i] !== before[i]) G[i] = before[i]; loose(G, o.materials, before); if (shut()) return null; }
@@ -718,17 +825,62 @@ function furnish(o) { const simple = o.simple;
   // hints: the first time each thing comes along
   const hints = [], say = (x0, x1, y0, y1, text) => hints.push({ x0: Math.round(clamp(x0, 0, VW)), x1: Math.round(clamp(x1, 0, VW)), y0: Math.round(y0), y1: Math.round(y1), text }), by = (l, f = () => true) => l.filter(f).sort((a, b) => b.y - a.y)[0], about = (q, text, rx = 170, up = 130, down = 90) => q && say(q.x - rx, q.x + rx, q.y - up, q.y + down, text), G0 = k => gates.filter(g => g.kind === k).sort((a, b) => b.low.y - a.low.y)[0];
   const gate = (g, text) => g && say(g.low.x0 - 60, g.low.x1 + 60, g.low.y - 120, g.low.low + 20, text);
-  about(pickups[0], 'A power-up! It goes into a cannon: press Tab to look, and to change the order', 90, 80, 60); say(spawn.x - 130, spawn.x + 130, spawn.y - 140, spawn.y + 20, 'A and D to move, Space or W to jump');
-  { const s = spawn.x < 640 ? 1 : -1, a = spawn.x + 130 * s, b = spawn.x + 560 * s; say(Math.min(a, b), Math.max(a, b), FLOOR - 150, FLOOR + 90, 'Aim with the mouse. Left button: first cannon. Right button: second'); }
-  about(by(food, f => f.y < FLOOR - 40), 'Food is fuel: hold E or the middle button to eat toward the cursor. It colours what comes out', 150, 120, 30);
-  { const l = food.filter(f => f.y < FLOOR - 40).sort((a, b) => b.y - a.y), f = l.find(f => f.y < l[0].y - 200); about(f, 'Tap E to keep eating. Hold it to nibble', 150, 120, 30); }
-  const eat = [G0('plug'), G0('lid'), G0('door')].filter(Boolean).sort((a, b) => b.low.y - a.low.y); if (eat[0]) gate(eat[0], eat[0].kind === 'plug' ? 'No way round: hold E or the middle button and eat your way up, toward the cursor' : 'Tough clay in the way: chew through it, or blast it'); if (eat[1]) gate(eat[1], eat[1].kind === 'plug' ? 'Eat through, blast it or dissolve it: your choice' : 'This clay is tough. Eating is slow: blasting or acid is quicker');
-  gate(G0('build'), 'Too high to jump: aim at your feet and poop a pile to climb on');
-  const base = enemies.filter(e => e.rank < 1 / 3); about(by(base, e => e.kind === 'soap'), 'Soap bites! Land on it, or shoot it', 200, 110, 20); about(by(base, e => e.kind === 'bubble'), 'Bubbles come after you. Shoot them, or land on them', 220, 180, 140); about(by(base, e => e.kind === 'sponge'), 'Sponges hop: run under, or land on them', 200, 120, 20); { const d = by(base, e => e.kind === 'drip'); if (d) say(d.x - 100, d.x + 100, d.y, d.y + 260, 'That tap drips bleach. Wait for the drop, then go'); }
-  { const w = pools.filter(p => p.kind === 'water').sort((a, b) => b.y0 - a.y0)[0], b = pools.filter(p => p.kind === 'bleach').sort((a, b) => b.y0 - a.y0)[0]; if (w) say(w.x0, w.x1, w.y0 - 20, w.y1, 'You float: jump to climb out'); if (b) say(b.x0 - 80, b.x1 + 80, b.y0 - 130, b.y1, 'Bleach burns. Hop across the stones'); }
-  { const s = by(streams); if (s) say(s.x - 110, s.x + 110, s.y, s.y + 420, 'Falling water pushes you down. Go round, dash through, or block it with poop'); }
-  return { checkpoints, enemies, pickups, streams, lamps, hints, food };
+  const T = g.hints; about(pickups[0], T.powerup, 90, 80, 60); say(spawn.x - 130, spawn.x + 130, spawn.y - 140, spawn.y + 20, T.move);
+  { const s = spawn.x < 640 ? 1 : -1, a = spawn.x + 130 * s, b = spawn.x + 560 * s; say(Math.min(a, b), Math.max(a, b), FLOOR - 150, FLOOR + 90, T.aim); }
+  about(by(food, f => f.y < FLOOR - 40), T.food, 150, 120, 30);
+  { const l = food.filter(f => f.y < FLOOR - 40).sort((a, b) => b.y - a.y), f = l.find(f => f.y < l[0].y - 200); about(f, T.nibble, 150, 120, 30); }
+  const eat = [G0('plug'), G0('lid'), G0('door')].filter(Boolean).sort((a, b) => b.low.y - a.low.y); if (eat[0]) gate(eat[0], eat[0].kind === 'plug' ? T.plug : T.tough); if (eat[1]) gate(eat[1], eat[1].kind === 'plug' ? T.plug2 : T.tough2);
+  gate(G0('build'), T.build);
+  const base = enemies.filter(e => e.rank < 1 / 3); for (const [kind, text, rx, up, down] of T.foes) about(by(base, e => e.kind === kind), text, rx, up, down);
+  for (const kind in T.pools) { const p = pools.filter(p => p.kind === kind).sort((a, b) => b.y0 - a.y0)[0]; if (p) POOLS[kind]?.hurt || slows(p) ? say(p.x0 - 80, p.x1 + 80, p.y0 - 130, p.y1, T.pools[kind]) : say(p.x0, p.x1, p.y0 - 20, p.y1, T.pools[kind]); }
+  { const s = by(streams); if (s) say(s.x - 110, s.x + 110, s.y, s.y + 420, T.stream); }
+  about(by(grown.shrooms), T.shroom, 150, 150, 30); { const c = by(grown.coats); if (c) say(c.x0 - 30, c.x1 + 30, c.y - 110, c.y + 20, T.slick); }
+  if (g.lifts) {
+    for (const [p, k, x] of pools.filter(p => POOLS[p.kind]?.lifts).map(p => { p.lifts = false; return [p, ...airOver(G, p)]; }).sort((a, b) => b[1] - a[1]).slice(0, g.lifts)) if (k * 4 >= 112) { p.lifts = true; p.liftX = x; } }      // which pools blow bubbles: those with the most air over them, and where in them there is most
+  if (g.lifts && (pools.filter(p => p.lifts).length < (o.no < 24 ? 3 : 1) || pools.some(p => !free(p.x0 + 8, p.y0 - 12, p.x0 + 40, p.y0 - 4) && !free(p.x1 - 40, p.y0 - 12, p.x1 - 8, p.y0 - 4))) || g.shrooms && grown.shrooms.length < 5) return null;   // too little of what the place is about, or a pool with a lid on: once in twenty
+  return { checkpoints, enemies, pickups, streams, lamps, hints, food, grown };
 }
+/** What grows in a wet place: a coat of slime over some ledges, mushrooms on them, strings of slime under them. None of it is needed to get up, and none of it may be in the way:
+ *  round every piece the stretches of the climb are tried again with plain jumps (a mushroom's cap counts as no place to stand), and what spoils one is taken away. */
+function grow({ g, C, kit, looks, own, stamps, materials, G, pads, gates, pools, route, R, J, pick, shuffle, rnd, joins, roofs, dry, near, put, washed, checkpoints, pickups, lamps, high, free, rest }) {
+  const of = k => kit.pieces.filter(p => p.kind === k), wide = p => (p.x1 - p.x0) * 4, tall = p => { let b = p.h - 1; while (b > p.line && !p.mask.subarray(b * p.w, (b + 1) * p.w).some(v => v)) b--; return b + 1 - p.line; }, shrooms = [], coats = [], drips = [];
+  /** falling water pulls a flight down: a way may not count on that either */
+  const dryToo = (a, b) => { const h = C.heavy; if (!h) return true; C.heavy = null; const ok = joins(a, b); C.heavy = h; return ok; };
+  const holds = (y0, y1, all) => pads.every((p, k) => k < 2 || p.gate || !all && (p.low < y0 - 140 || pads[k - 1].y > y1 + 140) || joins(pads[k - 1], p) && dryToo(pads[k - 1], p)), isLook = v => looks.includes(v);
+  /** put a piece down; take it back when a stretch of the climb no longer works */
+  const tryOut = (p, x, y, flip) => { const a = Math.max(0, (y >> 2) - 4), b = Math.min(GH, (y >> 2) + p.h + 4), was = G.slice(a * GW, b * GW), n = stamps.length; place(G, stamps, looks, p, x, y, flip, own); if (holds(y, y + p.h * 4)) return true; G.set(was, a * GW); stamps.length = n; return false; };
+  // slime over a ledge: it takes the place of the ledge's top, so nobody stands any higher or lower for it
+  if (of('coat').length) for (const s of shuffle(stamps.filter(s => s.p.kind === 'ledge' && wide(s.p) > 150))) {
+    if (coats.length >= Math.round(g.slick * stamps.filter(s => s.p.kind === 'ledge').length)) break; const mid = s.gx + (s.flip ? s.p.w - (s.p.x0 + s.p.x1) / 2 : (s.p.x0 + s.p.x1) / 2), x = mid * 4, y = (s.gy + s.p.line) * 4, w = wide(s.p);
+    if (checkpoints.some(c => Math.abs(c.x - x) < w / 2 + 20 && Math.abs(c.y - y) < 60) || gates.some(q => q.kind === 'build' && Math.abs(q.low.y - y) < 40)) continue; const l = of('coat').filter(p => wide(p) <= w + 6), d = Math.min(...l.map(p => w - wide(p))); if (!(d < 70)) continue;
+    place(G, stamps, looks, pick(l.filter(p => w - wide(p) < d + 8)), x, y, rnd() < .5, own, isLook); coats.push({ x, y, x0: x - w / 2, x1: x + w / 2 });
+  }
+  // mushrooms: where there is air to be thrown into, best of all with something up there; not where he would fly past a flag, over a gate or into something that hurts
+  const flags = [...checkpoints, { x: rest.side < 0 ? 312 : VW - 312, y: REST }];   // and the one of the rest, which is put down later (raise)
+  const barred = f => gates.some(q => q.kind === 'build' && f.y < q.low.low + 60 && f.y > q.pad.y - 40) || flags.some(c => c.y < f.y + 10 && c.y > f.y - 300 && Math.abs(c.x - f.x) < 210) || pools.some(p => burns(p) && p.y0 < f.y && p.y0 > f.y - 340);
+  const sizes = of('shroom').sort((a, b) => wide(a) - wide(b)), clear = (f, p) => { const w = wide(p) / 2 + 4, h = tall(p) * 4; return free(f.x - w, f.y - h - 20, f.x + w, f.y - Math.min(h * .6, 40)) && free(f.x - 20, f.y - h - 140, f.x + 20, f.y - h) && free(f.x - w, f.y - 40, f.x + w, f.y - 12) && !pickups.some(q => Math.abs(q.x - f.x) < w + 26 && q.y + 30 > f.y - h && q.y - 30 < f.y) && !lamps.some(q => Math.abs(q.x - f.x) < w + 36 && q.y + 24 > f.y - h && q.y - 54 < f.y) && !pools.some(q => q.x1 > f.x - w && q.x0 < f.x + w && q.y0 > f.y - h - 4 && q.y0 - 16 < f.y); };
+  const sites = sizes.length ? shuffle(dry.filter(f => f.here && f.head >= 190 && f.x > 90 && f.x < VW - 90 && f.half >= 4 && !near(f.x, f.y - 30, 34) && !washed(f.x, f.y - 60, 50) && !barred(f) && clear(f, sizes[0]))) : [];
+  for (const f of sites) f.s = dry.some(q => Math.abs(q.x - f.x) < 200 && Math.abs(q.x - f.x) > 50 && f.y - q.y > 130 && f.y - q.y < 290) ? 0 : 90;
+  for (let k = 0; k < g.shrooms + 6 && sites.length; k++) {      // first one for each stretch of the climb; if that leaves too few, wherever there is room
+    if (k >= g.shrooms && shrooms.length >= 6) break; const y = high(((k + .5) / g.shrooms * .96 + .02) % 1), l = sites.filter(f => (k >= g.shrooms || Math.abs(f.y - y) < 230) && !shrooms.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 150)).sort((a, b) => Math.abs(a.y - y) + a.s - Math.abs(b.y - y) - b.s), n = Math.max(1, l.length / 24);
+    place: for (let i = 0; i < l.length; i += n) {
+      const f = l[i | 0]; for (let z = rnd() * (f.half >= 12 ? sizes.length : f.half >= 8 ? sizes.length * 2 / 3 : sizes.length / 3) | 0; z >= 0; z -= 2) {
+        const p = sizes[z], w = wide(p), h = tall(p) * 4; if (!clear(f, p) || !tryOut(p, f.x, f.y - h + 4, rnd() < .5)) continue;
+        shrooms.push({ x: f.x, y: f.y, w, h }); put(f.x, f.y - h / 2, Math.max(w, h) / 2 + 6, 'grown'); put(f.x, f.y - h - 60, 34, 'grown'); break place;
+      }
+    }
+  }
+  // strings of slime: most of them at the ends of ledges, some from wherever there is a roof; never where he goes
+  const strings = of('drip'), ends = pads.flatMap(p => p.kind === 'mass' || p.x1 - p.x0 > 700 ? [] : [p.x0 + R(16, 44), p.x1 - R(16, 44)].map(x => ({ x, y: p.y }))); if (strings.length) for (let t = 0; t < 500 && drips.length < g.drips; t++) {
+    const e = t < 260 && ends.length ? pick(ends) : null, l = e ? roofs.filter(r => Math.abs(r.x - e.x) < 10 && r.y > e.y && r.y < e.y + 150) : roofs; if (!l.length) continue; const r = pick(l), fit = strings.filter(p => tall(p) * 4 < r.drop - 70); if (!fit.length) continue; const p = pick(fit), w = wide(p) / 2, h = tall(p) * 4;
+    if (r.y < 180 || near(r.x, r.y + h / 2, h / 2) || drips.some(q => Math.hypot(q.x - r.x, q.y - r.y) < 90) || washed(r.x, r.y + 20, 30) || shrooms.some(q => Math.abs(q.x - r.x) < w + 24 && r.y < q.y && r.y + h > q.y - q.h - 150) || pickups.some(q => Math.abs(q.x - r.x) < w + 28 && q.y + 30 > r.y - 8 && q.y - 34 < r.y + h) || lamps.some(q => Math.abs(q.x - r.x) < w + 40 && r.y < q.y + 50 && r.y + h > q.anchor.y) || pools.some(q => r.x > q.x0 - 10 && r.x < q.x1 + 10 && r.y + h > q.y0 - 30 && r.y < q.y1)) continue; let shut = false; for (let y = r.gy; y < r.gy + (h >> 2) && !shut; y++) for (let x = (r.x - w * .6) >> 2; x < (r.x + w * .6) >> 2; x++) if (route[y * GW + x]) { shut = true; break; }
+    if (shut || !tryOut(p, r.x, r.y - 8, rnd() < .5)) continue; drips.push({ x: r.x, y: r.y }); put(r.x, r.y + h / 2, h / 2, 'grown');
+  }
+  if (!holds(0, 0, true)) shrooms.length = 0;   // the whole way once more; furnish throws a level without mushrooms away
+  return { shrooms, coats, drips };
+}
+/** the most air over a pool, up to 280 px, for a bubble: [cells of it, where in px] */
+function airOver(G, p) { let best = [0, 0]; for (let x = (p.x0 >> 2) + 12; x < (p.x1 >> 2) - 12; x += 2) { let y = p.y0 >> 2, k = 0; while (y > 0 && k < 70 && [-9, 0, 9].every(d => !G[(y - 1) * GW + x + d])) { k++; y--; } if (k > best[0] || k === best[0] && Math.abs(x * 8 - p.x0 - p.x1) < Math.abs(best[1] * 2 - p.x0 - p.x1)) best = [k, x * 4]; } return best; }
 /** clear scraps that hang on nothing after a repair */
 function loose(G, mats, before) {
   const lab = new Uint8Array(N), q = []; for (let i = 0; i < N; i++) if (G[i] && mats[G[i]].fixed) { lab[i] = 1; q.push(i); }
@@ -736,8 +888,8 @@ function loose(G, mats, before) {
 }
 
 /** For tests: how far the hero gets in a finished level without eating or building; a gate he cannot jump is passed over. */
-export function survey(level) {
-  const C = climber(level.cells), S = (level.spawn.y >> 2) * GW + (level.spawn.x >> 2); C.look(0, level.H / CELL, level.pools); C.go([S]); const past = [];
+export function survey(level, start = level.spawn) {
+  const C = climber(level.cells), S = (start.y >> 2) * GW + (start.x >> 2); C.bounce = springs(level.materials); C.look(0, level.H / CELL, level.pools); C.go([S]); const past = [];
   const stand = (x0, x1, y0, y1) => { const l = []; for (let x = Math.max(HW, x0 >> 2); x <= Math.min(GW - HW, x1 >> 2); x++) for (let y = Math.max(HT, y0 >> 2); y <= y1 >> 2; y++) if (C.stands(x, y)) { l.push(y * GW + x); break; } /* the top of each column: what stands under the platform is not on it */ return l; };
   for (const g of level.info.pads.filter(p => p.gate)) { const l = stand(g.x0, g.x1, g.y - 40, g.low + 4); if (!l.some(C.been)) { past.push(g.gate); C.more(l); } }
   return { been: (x, y) => { for (let b = -2; b <= 3; b++) for (let a = -3; a <= 3; a++) if (C.been(((y >> 2) + b) * GW + (x >> 2) + a)) return true; return false; }, past };
@@ -757,13 +909,13 @@ function pictures(kit, L) {
   }
   // the distance: panels of each layer, one fading into the next
   const far = kit.far.map(f => {
-    const h = Math.ceil((VH + (H - VH) * f.parallax) / FAR_SCALE), w = VW / FAR_SCALE, im = new ImageData(w, h), o = im.data, lip = LIP / FAR_SCALE; let y = -(rnd() * 200 | 0), last = -1;
+    const S = f.scale || FAR_SCALE, h = Math.ceil((VH + (H - VH) * f.parallax) / S), w = VW / S, im = new ImageData(w, h), o = im.data, lip = LIP / S; let y = -(rnd() * 200 | 0), last = -1;
     while (y < h) {
       let i = rnd() * f.panels.length | 0; if (i === last) i = (i + 1) % f.panels.length; last = i; const p = f.panels[i], s = p.data, flip = rnd() < .5, start = y < 0 || y === 0;
       for (let j = Math.max(0, -y); j < p.height && y + j < h; j++) { const t = start || j >= lip ? 1 : (j + .5) / lip; for (let x = 0; x < w; x++) { const a = (j * w + (flip ? w - 1 - x : x)) * 4, b = ((y + j) * w + x) * 4; if (t === 1) { o[b] = s[a]; o[b + 1] = s[a + 1]; o[b + 2] = s[a + 2]; o[b + 3] = s[a + 3]; } else { const A = s[a + 3] * t, B = o[b + 3] * (1 - t), q = A + B || 1; for (let c = 0; c < 3; c++) o[b + c] = (s[a + c] * A + o[b + c] * B) / q + .5; o[b + 3] = A + B + .5; } } }
       y += p.height - lip;
     }
-    return { image: im, parallax: f.parallax, scale: FAR_SCALE };
+    return { image: im, parallax: f.parallax, scale: S };
   });
   if (!far.length) { const im = new ImageData(VW / 2, VH / 2), c = kit.farColor; for (let i = 0; i < im.data.length; i += 4) im.data.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], i); far.push({ image: im, parallax: 0, scale: 2 }); }
   // in front: something about every 330 px, left and right in turn, half hidden by the edge of the screen; not over the way out of the monkey's room
@@ -772,8 +924,8 @@ function pictures(kit, L) {
 }
 
 /** The playground (R5.1): one room to try the cannons in. The same shape as a level; no way up, no boss, nothing to find. */
-export function playground(kit, { seed = 1, look = true } = {}) {
-  const t0 = performance.now(), rnd = mulberry(Math.imul(seed | 0, 2654435761) + 77 | 0); for (let i = 0; i < 5; i++) rnd();
+export function playground(kit, { seed = 1, stage = null, look = true } = {}) {
+  const t0 = performance.now(), sprite = (stage ||= stageOf('wall')).props?.lamp || 'lamp', rnd = mulberry(Math.imul(seed | 0, 2654435761) + 77 | 0); for (let i = 0; i < 5; i++) rnd();
   const R = (a, b) => a + rnd() * (b - a), J = a => (rnd() * 2 - 1) * a, pick = l => l[rnd() * l.length | 0], shuffle = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const n1 = noise2(rnd), H = 1440, GH = H / CELL, S = 1320, fl = S / CELL, { materials, looks, M } = palette(kit, pick, shuffle), G = new Uint8Array(GW * GH), stamps = []; bricks(G, GH, { rnd, pick, J, n1, M }); extras(materials);
   for (let x = 0; x < GW; x++) { const h = 14 + 3 * n1(x / 24, 90) | 0; for (let y = 0; y < h; y++) G[y * GW + x] = M.side[0]; for (let y = fl; y < GH; y++) G[y * GW + x] = M.floor; }
@@ -791,17 +943,20 @@ export function playground(kit, { seed = 1, look = true } = {}) {
     if (!P.every(p => there(p.x0, p.x1, p.y) && room(top(p))) || !there(1040, 1240, S - 508)) { P = null; G.set(bare); stamps.length = 0; }
   }
   if (!P) throw new Error('no playground came out of seed ' + seed);
-  const lamps = []; for (const [x, y] of [[200, 560], [560, 740], [1000, 660], [700, 360]]) { let a = y >> 2; while (!G[a * GW + (x >> 2)]) a--; a++; const w = x >> 2, ly = y; lamps.push({ x, y: ly, anchor: { x, y: a * 4 }, color: hex(pick(['#ffcf96', '#ffd9a8', '#fff0c4', '#ffc6b0'])).map(lin), power: 1.15, radius: 18, sprite: 'lamp' }); }
+  const lamps = []; for (const [x, y] of [[200, 560], [560, 740], [1000, 660], [700, 360]]) { let a = y >> 2; while (!G[a * GW + (x >> 2)]) a--; a++; const w = x >> 2, ly = y; lamps.push({ x, y: ly, anchor: { x, y: a * 4 }, color: hex(pick(['#ffcf96', '#ffd9a8', '#fff0c4', '#ffc6b0'])).map(lin), power: 1.15, radius: 18, sprite }); }
   const spawns = [{ x: 966, y: S }, { x: 90, y: S - 184 }, { x: 1160, y: S - 508 }, ...[7, 5, 6, 3, 1].map(i => top(P[i]))];   // where their feet are
-  const L = { W: VW, H, name: 'Playground', seed, playground: true, cells: G, materials, pools: [pool], streams: [], lamps, enemies: [], pickups: [], checkpoints: [], food: [], stamps, rnd, spawn, spawns, exit: { x: -4000, y: -4000, r: 60, locked: true }, boss: null, arena: null, hints: [{ x0: 0, x1: VW, y0: 0, y1: H, text: 'Tab: load your cannons. Everything is free here' }], info: { playground: true, tries: 1, simple: 0, pads: P.map(p => ({ ...p, low: p.y, gate: null })), gates: [], zones: [] } };
+  const L = { W: VW, H, name: 'Playground', stage, seed, playground: true, cells: G, materials, pools: [pool], streams: [], lamps, enemies: [], pickups: [], checkpoints: [], food: [], stamps, rnd, spawn, spawns, exit: { x: -4000, y: -4000, r: 60, locked: true }, boss: null, arena: null, hints: [{ x0: 0, x1: VW, y0: 0, y1: H, text: 'Tab: load your cannons. Everything is free here' }], info: { playground: true, tries: 1, simple: 0, pads: P.map(p => ({ ...p, low: p.y, gate: null })), gates: [], zones: [] } };
   return finish(kit, L, look, t0);
 }
 /** the pictures, the light, the times */
 function finish(kit, L, look, t0) { const t1 = performance.now(), p = look ? pictures(kit, L) : {}, { stamps, rnd, ...level } = L; Object.assign(level, p, { ambient: kit.light.ambient, sun: kit.light.sun, sprites: null }); level.info.ms = { layout: Math.round(t1 - t0), pictures: Math.round(performance.now() - t1) }; return level; }
 
 const ENOUGH = 1.7e5;   // after so many flights without a level: the simpler layout (a flight is 1 to 2 microseconds)
-/** A fresh level. The same kit and seed give the same level. `tune` is the world's business (it picks from the foes by rank); nothing here depends on it. */
-export function generate(kit, { seed = 1, tune, look = true } = {}) {   // look: false = without the pictures (tests)
-  const t0 = performance.now(); let L = null; work = 0; for (let i = 0; i < 60 && !L; i++) { L = attempt(kit, seed, i, work > 1.5 * ENOUGH ? 2 : work > ENOUGH ? 1 : 0); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try if (!L) throw new Error('no level came out of seed ' + seed);
-  L.info.work = work; return finish(kit, L, look, t0);
+/** A fresh level of a stage (a record of stages.js; none: the wall). The same kit, stage and seed give the same level. tune.gen: numbers of the table GEN to try out; the rest of `tune` is the world's business (it picks from the foes and the power-ups by rank). look: false = without the pictures (tests). Throws when no level comes out. */
+export function generate(kit, { seed = 1, tune = null, stage = null, look = true } = {}) {
+  const t0 = performance.now(); stage ||= stageOf('wall'); const g = genOf(stage, tune); sizeOf(g.shaft); let L = null; work = 0;
+  for (let i = 0; i < 120 && !L; i++) { L = attempt(kit, seed, i, work > 1.5 * ENOUGH ? 2 : work > ENOUGH ? 1 : 0, g, stage); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try
+  if (!L) throw new Error(`no level came out of seed ${seed} for ${stage.name}`);
+  const { grown, ...rest } = L; if (grown.shrooms.length + grown.coats.length + (grown.drips?.length || 0)) rest.info.grown = { shrooms: grown.shrooms.map(q => ({ ...q, y: q.y + ROOM })), coats: grown.coats.map(q => ({ ...q, y: q.y + ROOM })), drips: grown.drips.map(q => ({ ...q, y: q.y + ROOM })) };
+  rest.info.work = work; rest.stage = stage; return finish(kit, rest, look, t0);
 }

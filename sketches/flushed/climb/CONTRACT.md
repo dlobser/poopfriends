@@ -17,6 +17,255 @@ clayCraft is in `claycraft/` (read `claycraft/CONTRACT.md`): import from it, nev
 edit them. If the contract is wrong or lacks something you need, say so in your report and work to the
 contract as written; do not work around it by changing a shared file or another agent's module.
 
+## ROUND 7 (2026-12-27): a level becomes data, and the Sump. This section overrides everything below.
+
+**The user's words.** "Also plan the future of Flushed - here's what I'm thinking - the story is that you and all your friends get flushed
+down the toilet and you have to make your way back, at each boss, you free one of your friends, 6 levels total. Will need to plan
+variations for each level, they should all feel different and get more difficult as you go." Then, on the first level: "starting with
+sump sounds ok - so you start in the sump - it should be magical though, definitely slime but multicolored slime, mold, mushrooms, the
+big enemy at the end is a big mushroom". On the friend: "the friend you free is just decorative, after you free them they go away and
+you go on alone ... my instinct is to keep it simple and just keep one character." On the colours, from pictures they sent as ideas
+only ("don't copy this at all"): "maybe a pale green BG is better: I do like the blue in the other image to mix in too". On the cast
+(2026-12-27): "characters will be a WIP for a little bit so plan to swap things out and don't go too crazy designing them."
+
+**What this round is.** Two things at once, in every module:
+1. **A stage is data.** `stages.js` (main session) lists the stages; today's level is the stage `wall` ("Behind the Wall", the monkey).
+   Everything that made it that level and was written as literals moves behind the stage record. **The `wall` stage must play exactly as
+   it does now**: same shafts for the same seeds, same monkey fight, same picture.
+2. **The Sump**, stage `sump`: the new first level. Gentle (it teaches eating and pooping), magical rather than grim, short.
+
+Until it is proven the game still starts on `wall`; `?stage=sump` plays the Sump. Main turns that into a story (Sump first, then the
+wall, a picker on the title) when both work.
+
+### R7.0 Rules for every agent
+
+- Your files only (below). Other agents are in the other files right now. `main.js`, `index.html`, `consts.js`, `stages.js`, `touch.*`,
+  `dev/stamp.mjs` and this file are the main session's: read them, ask for changes in your report.
+- **The user may be playing the live game from this folder while you work.** Never leave a module that fails to import or a half-changed
+  one, not for a minute: build in a side copy (`x.next.js`), prove it, then swap in one step; delete side copies and temp files when
+  done. `node --check` does not catch a duplicate declaration: import the module for real.
+- New modules go at the top level of this folder (the cache stamp lists only top-level `*.js`).
+- **Refactor first, prove it, then add.** Before you change anything, record what the `wall` stage does today (the test named in your
+  section) and keep that record passing to the end.
+- No program may use more than 8 samplers (the user's phone refused one with 16). Memory on a phone is the next worry: nothing new that
+  is as wide as the level in float textures.
+- Nobody writes `stage.id === 'sump'`. Read the fields of the record; a field left out means "as in `wall`".
+- Test in your own browser tab (`tabs_create`, 1280 x 720, close it when done) at `http://127.0.0.1:8377/sketches/flushed/climb/`
+  (the server is running: never start or stop it): `?manual&start&seed=N&stage=sump`, then `app.step(n)`, `app.press`, `app.go`,
+  `app.bench`. A hidden tab barely runs the live loop: step by hand, judge by state and screenshots, keep a scripted call under about
+  25 seconds. Sound cannot be heard from the pane: measure it.
+- Characters: keep each one behind its name so it can be swapped; no time on redesign. Never copy a creature, level or look from an
+  existing game.
+- Your report goes to the main session, not to the user: what works with numbers, what you did not verify, what you changed beyond this
+  section, every request you have of another module. If something does not work, say so.
+
+### R7.1 The stage record (`stages.js`, main session)
+
+```js
+STAGES = [{ id, name, n, line, kit, gen: {...}, foes: { count, mix: { kind: share }, armoured, proof, throwers, toss }, falls: { rate, mix },
+            boss: { kind, name, health }, friend: 'junji' | null, music: { climb, boss, victory }, props: { lamp, spout },
+            look: { haze, exposure, motes }, text: { wake, lock, open, down, upstairs, kills } }, ...]
+stageOf(id), nextStage(id), STAGE_IDS
+```
+Read the file: its comments say what each field means. How it travels: main calls `loadKit({ url: stage.kit, stage })`,
+`generate(kit, { seed, tune, stage })`, `bakeSprites({ stage })`; the generator returns `level.stage = stage`; `createWorld(level)`,
+`createRenderer(canvas, level)` / `renderer.setLevel(level)` and the audio (`audio.setStage(stage)`, called by main with each level)
+read it from there. A level with no `stage` (the mock level, old tests) is the `wall` stage.
+
+`consts.js` has: `POOLS.oil` (and `look`, `slow`, `lifts` on pools), `FRAMES_SUMP` (the Sump's pictures; not part of `FRAMES`).
+
+### R7.2 The Sump: what it is
+
+A flooded cellar under everything, overgrown and oddly lovely. **Colours**: a pale, mossy green plaster wall as the quiet base; royal
+blue pipes and valve wheels; oxblood ledges; peach and coral mushrooms that glow; lavender and grey-green mould; slime in yellow, pink
+and mint; pools as dark and glossy as oil with pale swirls; caged green-glass lamps. A quiet wall with a few strong colours on it.
+Clay, photographed, as always.
+
+What is new to play, each one small:
+- **Mould** is the softest thing there is (toughness 0.6): big soft clumps to eat straight through. It is the Sump's filling.
+- **Slime** coats some ledges (`slick`: he slides, turns slowly, cannot stop dead) and hangs off ledge ends in strings he can eat.
+  Eating it colours his poop, as food does. Three colours; they differ only in colour.
+- **Mushrooms** stand on ledges, three sizes. A cap is a trampoline: landing on one throws him up about twice a jump's height, a little
+  more with jump held. They glow and light what is near them. They can be eaten (cap toughness 4, stalk 2); an eaten stalk drops the cap.
+- **Oil pools** do not hurt. He wades at half speed and jumps out weakly. They blow **bubbles** (`lift.*`): a bubble rises about 60 px/s,
+  he steps or drops into it and is carried up to about 260 px, then it pops; jump leaves it early; poop pops it.
+- **Water** still pours, here from round grates (`grate`), into the pools.
+- **Who lives here** (`stage.foes`): shroomlings (walkers, one stomp), slimers (hoppers), spore puffs (drifters). A few throw spores.
+  From above (`stage.falls`): edible slime, and now and then a seed pod.
+- **The route never needs a mushroom, a bubble or slime.** They are shortcuts and the way to treats. The generator's own proof of a
+  climb uses plain jumps only.
+
+**The Big Mushroom** (boss room, as tall and as locked as the monkey's). It is rooted in the middle of the floor and does not walk;
+about 400 px tall awake. Its cap is a bouncy roof (`cx, cy, cw` on its frames): from it he reaches the high ledges, where the food is.
+- `sleep` until he comes near, then `wake`. `idle`: sways. Then one of, with pauses that shorten as its health drops:
+  - `puff`: swells, then blows five to eight spore clouds that drift down toward him (`cloud.*`; half a heart; poop bursts them; they
+    fade after about 6 s);
+  - `spawn`: shakes two or three shroomlings out of its gills;
+  - `slam`: leans over toward him for about 0.8 s (the tell), then brings the rim of its cap down on the floor: a wave runs along the
+    ground both ways (jump it; one heart). Then it is **dazed** for about 2.6 s: stuck there, the stalk bare. "It is dazed: eat its stalk!"
+- Hurting it: poop in the face (under the cap) at any time, a little; anything while dazed counts double; **eating the stalk** while
+  dazed is the big one (each bite as much as a second of poop, and it fills his gut with mushroom). Bouncing on the cap three times
+  in `idle` makes it slam: the player can bait it.
+- Food: as the user asked of the monkey's room ("still not enough food"), plenty falls in while the fight is on, and its spawned young
+  are a meal when squashed.
+- `out`: it topples, the cap lands as a platform under the exit, the door opens.
+- **The friend**: a big corked glass jar (`jar`) stands on the top ledge beside the exit with Junji in it, sad. When the boss is down
+  the jar cracks, he hops out, cheers for two seconds, and climbs into the exit pipe ahead of the hero. Event `friendfree`. Decorative
+  only. A stage with `friend: null` has no jar.
+
+### R7.3 The place (`level.js`, `kitdoc.js`, new `kitdoc-sump.js`, `kit.claycraft`, new `kit-sump.claycraft`, `dev/make-kit.mjs`, `dev/level-*`: agent PLACE)
+
+- **First**: `dev/level-golden.mjs` writes a hash of `generate(kit, { seed })` (grid, pools, streams, lamps, enemies, pickups, arena,
+  everything that is data) for seeds 1 to 40 with the code as it is; the same hashes must come out for the `wall` stage at the end.
+- **Then the seam**: every literal the map below names moves into a per-stage table of yours (`gen` in the stage record overrides it):
+  `SECTIONS` (level.js:344), gates and pool plan (:497-499), floor and pond (:387), fill and veins (:556-573), flags (:661), streams
+  (:665, and the "fewer than 3 rejects" rule :673), power-ups and hearts (:677-681), lamps and their colours (:684, :687), enemies
+  (:693-700: count, mix, the placement pools per kind), food (:603, :706), hints (:719-729), `extras` (:363), and in `raise` the door,
+  the boss-room ledges, `boss.kind` (:631), room lamps, exit, the "upstairs" hint (:642). The shaft's height is `gen.shaft` (the level
+  is `gen.shaft + 1200`; nothing may assume 4800). `loadKit` caches per kit (the cache holds one kit under `'last'` today, :216-219:
+  key it by the kit's address and its hash, keep at most three).
+- Two faults found while mapping, fix them: level.js:805 `if (!L) throw` sits inside a comment (a failed generate becomes a TypeError
+  and main falls back to the mock level); `generate` ignores `tune`.
+- **The Sump kit** (`kitdoc-sump.js` -> `kit-sump.claycraft`, built by `dev/make-kit.mjs sump`): the same layers by role and the same
+  piece kinds as the wall kit so the generator needs no special cases (ledge, ramp, arc, dip, wave, bowl, block, stone; nine wall
+  panels; far panels; front pieces), in R7.2's colours, plus new kinds: `shroom` (three sizes: a stalk and a cap), `drip` (a string of
+  slime, three colours), and for the far and front layers pipes with valve wheels, round grates, hanging roots and moss. Materials by
+  name prefix as now (Soft, Tough, Hanging, Side wall, Floor, `Food x`), plus `Mould` (soft filling, toughness 0.6), `Slime <colour>`
+  (`slick: true`, soft, edible), `Mushroom cap` (`bounce: true`, `glow: [r, g, b]`, toughness 4), `Mushroom stalk` (toughness 2). The
+  level's material records carry those flags (`slick`, `bounce`, `glow`) for the world and the renderer. The user edits kits in
+  clayCraft: keep the file tidy and named by role, and open it there yourself
+  (`/claycraft/index.html?open=../sketches/flushed/climb/kit-sump.claycraft`) to see that it looks like one place and like clay.
+- **The Sump's shaft**: shorter (`gen.shaft` 2880), wider ledges and smaller rises than the wall (it is the first level), bowls and a
+  pond of oil, mould as the fill, `gen.shrooms` mushrooms on ledges (none where a bounce would throw him into a hazard or past a
+  flag), `gen.slick`, `gen.drips`, `gen.lifts` (which pools blow bubbles: `pool.lifts`), lamps as `stage.props.lamp`, spouts as
+  `stage.props.spout`, enemies by `stage.foes`. The boss room: the mushroom stands in the middle of the floor
+  (`level.boss = { kind, x, y }`), ledges up both sides that are reached from its cap (cap top about 400 px over the floor) and by
+  plain jumps from lower ledges too, the jar's ledge beside the exit (`level.friend = { kind, x, y }` when the stage has one).
+- The climb proof stays as it is (plain jumps only); oil counts as passable but slow, not lethal.
+- `dev/level-test.mjs` and `dev/level-play.mjs` run for both stages (200 seeds each); `dev/level-view.html?stage=sump&seed=N`.
+  Report: how many seeds fail to generate, generation time, kit bake time cold and cached for each kit.
+
+### R7.4 The world (`world.js`, new `boss-monkey.js`, `boss-mushroom.js`, `dev/world-*`: agent WORLD)
+
+- **First**: `dev/world-golden.mjs` plays a fixed script on fixed seeds in the `wall` stage (a climb with eating and pooping, and a
+  monkey fight from `debug.toBoss()`) and writes a hash of the state every second; it must give the same hashes at the end.
+- **Then the seam**:
+  - enemies from a table of kinds (how it moves: walker / hopper / drifter / tap; hits to squash; what it throws; its frames), with the
+    stage's kinds in it: `shroomling` walks as soap does, `slimer` hops as the sponge does, `puff` drifts as the bubble does. Today
+    there are about 35 `kind ===` tests (`newFoe` :1111, `stepFoes` :1165, `walk` :1278, `hop` :1403, `GEAR` :2069, and in settling,
+    hits, water and drawing): they become lookups. An unknown kind still behaves as a walker.
+  - what falls (`stepAbove` :1459) from `stage.falls` (`rate`, `mix`); `pod` falls as the brush does; `goo` as now.
+  - pools from `POOLS` by their fields (`hurt`, `slow`, `lifts`), not by the name `'bleach'`.
+  - the boss out of `createWorld`'s closure: `BOSSES[kind](api) -> { step(dt), draw(list), hit(...), harm, gap, mercy, reset, camera, awake, hp, hpMax, state }`
+    with `boss-monkey.js` holding today's monkey unchanged (:1701-1945, and the roughly 20 places outside it that use `B`, `AR`,
+    `gapTo`, `harm`: hits :836 :864 :882 :1161, homing :979-982, shots :1676, falling things :1461, water :1572, camera :2023-2032,
+    respawn :1980, reset :2167, step :2133 :2144). Mind the order of random numbers: the golden test will tell you.
+  - the texts and the count on the win screen come from `stage.text` (main reads them).
+- **Then the Sump** (R7.2): `slick` and `bounce` materials (bounce: landing on such cells with any downward speed throws him up at
+  about 1.45 x `MOVE.jumpV`, 1.6 x with jump held; enemies and loose things bounce too); oil; lift bubbles (`world.lifts`, drawn as
+  `lift.*`); the three enemy kinds and `spore`, `pod`; `boss-mushroom.js`; the friend and the jar (`world.friend`, event `friendfree`).
+  Events as the monkey's (`boss`, `lock`, `bosseat` when it is dazed, `bossdown`) so main and the audio need no new cases, plus
+  `bounce { speed }`, `lift`, `liftpop`, `slam`, `puff`.
+  `world.debug.toBoss()` works in both stages; add `world.debug.boss(state)` to force a state for pictures and tests.
+- Sprites for the Sump arrive from another agent during this round: until `level.sprites.frames` has a name, draw the nearest old
+  one (shroomling as soap, slimer as sponge, puff as bubble, the mushroom as a box of its size) so you can test now.
+- Tests: `dev/world-test.mjs` and friends for both stages; a new `dev/world-sump-test.mjs` (bounce heights, slick sliding, oil, a bubble
+  ride, each boss state, the stalk bite, the friend); a bot run of a whole Sump with `dev/level-play.mjs`. Report the numbers: bounce
+  height, time to beat the mushroom with a plain cannon by script, hearts lost.
+
+### R7.5 The cast (`sprites.js`, `live.js`, `dev/sprites-view.html`, `dev/live-view.html`: agent CAST)
+
+- **The seam**: `bakeSprites({ progress, stage })` bakes the frames every stage needs (the hero, pickups, flags, hearts, power-ups,
+  effects) plus that stage's own (`wall`: everything it has today, so its atlas and its cache stay as they are; `sump`: `FRAMES_SUMP`
+  in consts.js), and caches per stage. A name asked for and not baked must not stop the page or swap the whole cast for boxes any more:
+  bake a plain placeholder for it and warn once. Keep the atlas for `sump` no bigger than the wall's.
+- **The Sump's cast** (`FRAMES_SUMP`, each described there): three small enemies in the same sizes, anchors and frame counts as the
+  ones they move like, so the world needs no new numbers; the thrown spore, the pod, the lift bubble, the caged lamp, the grate; the Big
+  Mushroom (eleven frames with `s, cx, cy, cw, fx, fy, sx, sy, sw, sh`); the spore cloud; the jar, and Junji in three poses.
+  - The Big Mushroom has to be a character, not a prop: a broad coral cap with pale spots and thick gills, a short fat cream stalk,
+    a face under the cap's rim (big black eyes, a mouth, no nose: the house rule), heavy-lidded and pleased with itself. Glossy and
+    wet, like the monkey a big clay puppet. `dazed` must read at a glance: the stalk bare and bent, the cap tipped, eyes in spirals.
+  - Junji: the pig-like green friend from the old Poop Friends material (the menu has a picture of him: `/menu/junji.png`; Poofighter's
+    clay figures are another reference for the house look). Simple: he is on screen for five seconds. Kept behind the name `junji` so
+    he can be swapped.
+  - Everything glows a little that should: mushroom caps, the lamp's glass, the lift bubble's rim (say in the frame data which
+    sprites are emissive and how much: `glow` 0..1; the renderer reads it).
+- `live.js` (the live clay figures) stays for the hero and the monkey; the mushroom may be stills only.
+- `dev/sprites-view.html?stage=sump`: every frame on a grid at game size on the Sump's wall colour. Really look at each, and at the
+  boss frames in order as a flip-book. Report the bake time and the atlas size for each stage, cold and cached.
+
+### R7.6 Picture and sound (`render.js`, `audio.js`, `music.js`, `songs/`, `dev/render-test.js`, `dev/audio-*`: agent LIGHT)
+
+- **Render seam**: liquids by `POOLS[kind].look` and tints instead of the name `'bleach'` (:891, :893; `LIQUID` :103), still at most
+  four pools in view; `stage.look` over `ART` (:54: `haze`, `exposure`); dung colours as now. The `wall` stage's picture must not change:
+  compare screenshots of the same seed and place before and after.
+- **New**: `look: 'oil'` (near black, glossy, a slow marbling of `tint2`, fat slow bubbles, a bright thin rim where it meets the
+  clay); **glow**: materials with `glow` and sprites whose frame has `glow` shine by themselves and bleed a little light onto what is
+  next to them (cheap: an emissive term plus a blurred add, or feed the existing bounce; no new lamps: at most 8 are in view already);
+  `look.motes`: a few dozen slow specks of light adrift in the air, in front of the wall and behind the play, out of focus. The Sump
+  should feel lit by its own mushrooms and lamps. Frame time must stay where it is (about 10.5 ms at medium on the user's laptop):
+  report before and after for both stages, and the sampler count per program (`renderer.programs`).
+- **Sound seam**: `audio.setStage(stage)`; the tunes for `climb`, `boss`, `victory` come from `stage.music` (a name in `THEMES`; null =
+  the first of its kind). The player's own choice in the pickers is kept **per stage** (`flushed.themes3 = { [stage id]: { climb, boss, victory } }`;
+  the `wall` stage starts from what `flushed.themes2` holds). Boss sounds are keyed by what happens (`boss`, `bossdown`, `slam`,
+  `puff`, `bosseat`...) with a set per boss kind; the monkey's stay as they are.
+- **New sounds**: a rubbery boing for `bounce` (pitch by speed), a wet slide on slime, a thick glug in oil, the bubble's rise, wobble
+  and pop, a soft puff for spores, the mushroom's slam and its dazed wobble, a cork and cracking glass for the jar, a little cheer.
+  **Nothing may click or pop**: the user reads any crackle as a fault. Record each (tap before the destination) and count sample steps
+  over 0.15; report the counts.
+- **Two tunes** made with the site's own tool as before (`dev/audio-make-themes.mjs`; never edit `/music/`): `climb-sump` and
+  `boss-spore`. The user's direction for all music here, after rejecting earlier tries: "more nostalgia, a little more uplift, and
+  charm ... music for an adventure"; not pentatonic ("overly asian sounding"), not funk or jazz ("downbeat ... music for the alleyway").
+  For the Sump: wonder, a music-box or celesta lead over something warm and round, a lilt; still an adventure tune you could hum.
+
+### R7.7 The shell (`main.js`, `index.html`, `consts.js`, `stages.js`: main session)
+
+Now: `?stage=`. When the modules are in: the stage's kit and cast baked on demand, a title that says where he is and lets him pick any
+stage he has reached, toasts and the win screen from `stage.text` and `stage.boss.name`, winning a stage leads to the next with his
+hearts, both cannons' slots and his library kept, progress saved (`flushed.progress`), `friendfree` shown.
+
+### R7.8 Settled while building
+
+- **From CAST (done, 2026-12-27).** All of `FRAMES_SUMP` is baked; a name that is asked for and missing becomes a plain clay lump with one
+  warning. Every frame has `x, y, w, h, ax, ay, s`; `glow` (0..1) only where it shines: `lamp.cage` .9, `shroom.*` .1 to .4,
+  `lift.*` and `spore` .3, `shroomling.0/1` .22, `cloud.*` .2, `puff.*` .12. The Sump's first sheet still holds the wall's small
+  enemies and lamp (only `monkey.*` and `dung` are missing there).
+  - **The Big Mushroom's frames** all have `s: 2` and face right (flip it to lean toward the hero; mirror the x values). From the anchor,
+    world px, y down: cap top `cx, cy` and width `cw`; face `fx, fy`; stalk box `sx, sy, sw, sh`. Awake the cap top is about 390 px up
+    and about 340 wide (`idle0`: 5, -394, 336); in `slam` and `dazed` the cap is over at x about +205 (rim on the floor at about +275 and
+    +215) and the two frames can be swapped directly; `sleep` is 166 tall; `out` lies along the floor (cap 147, -142, 321).
+  - **World**: draw `friend.junji.*` before `jar` (the glass is see-through; he stands on the same foot point).
+  - **Render**: `glow` is for the whole sprite; on `lamp.cage` only the bright glass should shine, not the bars; `lift.*` and `jar` stay
+    see-through; a peach tint on the caps' own glow would hold off the red they take under warm lamps.
+  - Sizes that differ from what they stand in for (anchors mean the same points): `puff.pop` 80 x 80; `pod.0` 60 x 100 (30, 50);
+    `pod.stuck` 76 x 100 (34, 93); `grate` 80 x 80 (40, 70); `lamp.cage` 84 x 92 (42, 58).
+
+- **From LIGHT (done, 2026-12-27).** A level that asks for new looks (`stage.look`, an oil pool, a material with `glow`) gets a
+  second compile of the shading programs; the wall keeps its old shader code (0 differing bytes at 5 heights and 3 qualities). Sump
+  views cost up to about 2 ms more per frame than the old renderer would on the same level (13.8 against 12.0 ms at medium on the Intel
+  laptop): known, not yet found. `renderer.prepare(stage)` warms the other stage's programs (3.2 s -> 0.14 s on the switch): main calls it on
+  the win card. Sound: `audio.setStage(stage)` (main calls it with every level, done), picks kept in `flushed.themes3`; boss voices by
+  `world.boss.kind`; the mushroom's `swell, lean, slam, puff, spawn, bosseat` and `friendfree` have sounds; tunes `climb-sump`
+  (111 s) and `boss-spore` (72 s). Nobody has heard any of it. Old sounds that are not clean by the step measure and were left alone:
+  `splash` (501 steps over 0.15 in one recording), `bossdown` 4, `bosshit` 2.
+
+- **From WORLD and PLACE (done, 2026-12-27).** Both goldens pass on the final files (`node dev/level-golden.mjs`, `node dev/world-golden.mjs`).
+  New events: `bounce {x,y,v,speed}`, `lift`, `liftpop`, `lean`, `slam`, `swell`, `puff`, `spawn`, `friendfree`; on the world: `lifts`,
+  `friend` (`state`: jar, crack, cheer, hop, gone), `stage`; `world.debug.boss(state)`, `toBoss()`, `teleport(x, y)` (give it numbers: a
+  NaN breaks the camera), `vents`, `ride`. Pools have `x0, x1, y0, y1, kind, lifts, liftX`. Measured by WORLD: bounce 211 px (257 with
+  jump held; a plain jump is 103), slime slides 78 px from a full run, a bubble lifts him about 280 px, a dazed mushroom loses about a
+  third of its health to eating (three dazes win). The Sump is 2880 + 1200 px. Its kit bakes in about 30 s cold (wall 16 s): being cut.
+  The slam bursts clouds and flattens heaps within 420 px; pods do half a heart; on easy the boss regains 15% when he is flushed.
+- **Main (2026-12-27).** `FIRST_STAGE = 'sump'`; `?stage=` overrides; the title has a button per stage (all open while the game is being
+  built, a tick on the ones beaten); `flushed.progress = { at, done }`; a win leads to the next stage with what he carries
+  (`toStage`), the next stage's kit and cast are baked while the win card is up; toasts, the boss bar's name and the win card read
+  `stage.text` and `stage.boss.name`. Played in the page: Sump seed 9 boss fight by stalk bites, friend, exit, on to the wall (1.7 s).
+
+- **PLACE, later the same day.** A far layer's name in a kit may end in `coarse` (`far 0.4 coarse`): it is baked at a quarter of level
+  size, not half, and `level.far[].scale` is then 4 (render.js already reads `scale`). The Sump uses it on all three far layers: cold
+  bake 16.4 s down to 7.2 s (wall 13.5 s, unchanged; it could take the same word). Baked platforms are about a pixel slimmer than the
+  kit's outlines: the node tests now slim them the same way (the Sump had been getting 1 or 2 bubble pools in the page; now 4).
+
 ## ROUND 6 (2026-12-26, evening): upright phones, light buttons, a duck that poops at you. This section overrides everything below.
 
 The user, after trying it on a phone (a Pixel), in their words:

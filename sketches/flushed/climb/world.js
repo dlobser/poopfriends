@@ -11,6 +11,9 @@
 //
 // Cost: nothing scans the whole level in a step. Chunks are sorted only over the rows they occupy; enemies, taps and
 // lamps far outside the view sleep.
+import { monkey } from './boss-monkey.js';
+import { mushroom } from './boss-mushroom.js';
+import { stageOf } from './stages.js';
 import { VW, VIEW, CELL, GW, HERO, GUT, HEARTS, MAT, POO, POOLS, STREAM, START, TUNE, POWERUPS, MOVE, BOSS_FOODS, FEASTS } from './consts.js';
 
 const W = VW, HW = HERO.w / 2, HH = HERO.h, EPS = 0.02;
@@ -47,28 +50,49 @@ const SAFE = 1.5, STUN = 0.22, DEAD_T = 1.2, SOAP_V = 70, DUCK_V = 60, BUB_V = 7
 const TAP = .22, IDLE = .5;          // the eat button: a tap shorter than TAP latches it; IDLE seconds with nothing to eat let it go
 const LOB_SEE = 440, LOB_TELL = .6; // throwers
 const DUNG = 7;                     // grid.kind of the monkey's dung: cannot be eaten, crumbles
-// the monkey: half widths and heights of his body and head, damage of a plain chunk, of a chili bomb (one counts every SINGE s), of a stomp
-const BODY_W = 150, BODY_H = 215, HEAD_W = 92, TALL = 392, HIT = .1, BOMB = 6, SINGE = 1, STOMP = 8, SHOCK_R = 290, SHOCK_V = 620, SMEAR = .92;
+const HIT = .1;                     // what a default chunk takes off a boss (of 100)
 // the dirty duck: how far it poops, seconds of warning, then of straining (the poop leaves DROP_AT before the end of that), before when in a climb it holds back.
 // What each kind does: sp = speed over the ground px/s (it sets how long it flies), g = gravity, r = size, n = how many, gap = seconds between them (0: a fan),
 // shove = how hard it knocks him (px/s; less than 0: back toward the duck), wide = half the width of the smear, slip = seconds the smear stays slippery
-const DUMP_NEAR = 120, DUMP_SEE = 520, DUMP_TELL = .62, DUMP_PUSH = .44, DROP_AT = .34, DUMP_CALM = 20, SLICK = 8, TACKY = 9, GLUED = 2;
+const DUMP_NEAR = 120, DUMP_SEE = 520, DUMP_TELL = .62, DUMP_PUSH = .44, DROP_AT = .34, DUMP_CALM = 20, SLICK = 8, TACKY = 9, SLIMED = 10, GLUED = 2;
 const DUMP = {
   nugget: { sp: 380, r: 18, shove: 440, wide: 64, slip: 5 }, nut: { sp: 470, r: 15, shove: 540, wide: 44, slip: 4 }, coffee: { sp: 660, g: 420, r: 12, shove: 380, wide: 36, slip: 4 },
   chili: { sp: 400, r: 15 }, lemon: { sp: 420, r: 14 }, gum: { sp: 420, r: 15 }, marshmallow: { sp: 270, g: 300, r: 19 },
   sprinkles: { sp: 430, r: 10, n: 3, gap: 0, shove: 390, wide: 26, slip: 4 }, prune: { sp: 400, r: 11, n: 3, gap: .12, shove: 350, wide: 62, slip: 8 }, magnet: { sp: 340, g: 240, r: 14, shove: -380, wide: 40, slip: 4 },
 };
 const DUMP_INK = { nugget: [1, .75, .12], nut: [.45, .45, .5], coffee: [.4, .22, .1], chili: [.85, .2, .15], lemon: [1, .9, .2], gum: [1, .4, .68], marshmallow: [1, .95, .85], sprinkles: [.42, .8, .3], prune: [.4, .15, .45], magnet: [.8, .2, .25] };      // the food it is nearest to is what its poop is made of
+// round 7: things that throw him up (material `bounce`), things he slides on (`slick`), thick pools, bubbles to ride
+const CAP_V = 1.45 * JUMP_V, CAP_HELD = 1.6 * JUMP_V, SQUASH = .07;        // off a mushroom: 2.2 times a jump's height, 2.7 with jump held; SQUASH: seconds he is pressed into it first
+const SLIME = .2, GLIDE = .12, THICK_SWIM = 72, THICK_JUMP = 520;        // the share of his grip that slime leaves him: SLIME as he turns and gets going, GLIDE when he only wants to stop; in oil: afloat px/s, out of it (level.js plans every pool with 520)
+const LIFT_R = 42, LIFT_V = 60, LIFT_UP = 260, LIFT_STEER = 95;       // a bubble: radius, px/s up, how high it goes, how fast he can steer it
 const HOP_SEE = 300, HOP_G = 1500, SLIP_T = 2, DROP_G = 900, DROP_V = 480;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const toward = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 const rOf = (vol) => Math.sqrt(vol / VOL);
 
+const BOSSES = { monkey, mushroom };
+/** Who can live in a level. move: walk (to and fro on its ledge, `v` px/s), hop, fly (drifts, and comes for him) or drip (a tap in the wall: not a creature).
+ *  throws: may carry something to throw (stage.foes.toss); lively: hops higher, over gaps, and now and then for the fun of it; stays: does not go home when he is flushed;
+ *  art: whose pictures stand in while its own are not baked, and whose helmet and shield places it has. All of them are done for after one stomp. A kind that is not here walks */
+const KINDS = {
+  soap: { move: 'walk', v: SOAP_V, throws: true, stays: true }, duck: { move: 'walk', v: DUCK_V, lively: true }, sponge: { move: 'hop', throws: true }, bubble: { move: 'fly' }, drip: { move: 'drip' },
+  shroomling: { move: 'walk', v: 58, throws: true, stays: true, art: 'soap' }, slimer: { move: 'hop', throws: true, art: 'sponge' }, puff: { move: 'fly', art: 'bubble' },
+};
+for (const k in KINDS) { const K = KINDS[k]; K.fly = K.move === 'fly'; K.hops = K.move === 'hop'; K.art ||= k; }
+const kindOf = (k) => KINDS[k] || KINDS.soap;
+/** pictures that may not be baked yet, and the old one that is drawn until they are */
+const STAND_IN = { spore: 'suds', 'pod.0': 'brush.0', 'pod.stuck': 'brush.stuck', 'lift.0': 'bubble.0', 'lift.1': 'bubble.1', 'lift.pop': 'bubble.pop', 'cloud.0': 'bubble.0', 'cloud.1': 'bubble.1', grate: 'spout', 'lamp.cage': 'lamp', jar: 'shield', 'jar.broken': 'pop.1' };
+for (const k in KINDS) if (KINDS[k].art !== k) for (const f of ['0', '1', 'flat', 'pop']) STAND_IN[k + '.' + f] = KINDS[k].art + '.' + f;
+/** what falls from the top and is not a drop, a duck or food: point first, `hurt` hearts, vmax px/s, then it sticks in the ground for four seconds */
+const SPIKES = { brush: { hurt: 1, vmax: 560, air: 'brush.0', stuck: 'brush.stuck' }, pod: { hurt: .5, vmax: 460, air: 'pod.0', stuck: 'pod.stuck' } };
+
 export function createWorld(level) {
   const H = level.H, GH = Math.round(H / CELL), N = GW * GH, HY = Math.ceil(H / HC);
   let seed = 0;
   const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  const stage = level.stage || stageOf('wall') || {}, TOSS = stage.foes && stage.foes.toss || 'suds';       // the stage is data (stages.js): nobody asks which one it is
 
   // ------------------------------------------------------------------ state
   const pools = (level.pools || []).map(q => ({ ...q }));
@@ -78,7 +102,7 @@ export function createWorld(level) {
   const fix = new Uint8Array(N);                  // hangs where it is, whatever is cut away around it
   const dmg = new Uint8Array(N);                  // tough clay: how far a cell has been chewed, 255 = gives way
   const wetCell = new Uint8Array(N);              // pool index + 1
-  const mats = level.materials, tough = mats.map(m => m && m.tough || 1), fixedM = mats.map(m => !!(m && m.fixed)), inedM = mats.map(m => !!(m && m.inedible)), richM = mats.map(m => m && m.rich || 1), matId = (name) => mats.findIndex(m => m && m.name === name);
+  const mats = level.materials, tough = mats.map(m => m && m.tough || 1), fixedM = mats.map(m => !!(m && m.fixed)), inedM = mats.map(m => !!(m && m.inedible)), richM = mats.map(m => m && m.rich || 1), slickM = mats.map(m => !!(m && m.slick)), bounceM = mats.map(m => !!(m && m.bounce)), slimy = slickM.includes(true), springs = bounceM.includes(true), matId = (name) => mats.findIndex(m => m && m.name === name);
   const softId = 2;
 
   const loose = new Uint8Array(N);                // came from settled chunks: 1 firm, 2 slurry (lies flatter), 3 gum, 4 springy gum (a bouncy pad: this value is what tells it apart), 5 puffed up, 6 lumps (stand steeper), 7 the monkey's dung, 8 slippery and 9 sticky for the moment (a dirty duck's smear; 2 once that is over). 0 = original terrain
@@ -124,6 +148,7 @@ export function createWorld(level) {
   let debtV = 0, debtX = 0, debtY = 0, debtMat = MAT.SET | softId, dripT = 0;       // small left-over volume, given back as a chunk
 
   // ------------------------------------------------------------------ liquids
+  const liquid = (q) => POOLS[q.kind] || POOLS.water;
   /** the pool that holds the point, or null. slack: how far under its floor still counts */
   function poolAt(x, y, slack = 24) { for (const q of pools) if (q.y1 - q.y0 > 2 && x > q.x0 - 4 && x < q.x1 + 4 && y > q.y0 && y < q.y1 + slack) return q; return null; }
   function ripple(x, y, power) {
@@ -131,7 +156,7 @@ export function createWorld(level) {
     const i = ripples.n++; ripples.x[i] = x; ripples.y[i] = y; ripples.age[i] = 0; ripples.power[i] = clamp(power, 0, 1);
   }
   function dropRipple() { for (const a of [ripples.x, ripples.y, ripples.age, ripples.power]) a.copyWithin(0, 1, ripples.n); ripples.n--; }
-  function splash(x, q, v) { ripple(x, q.y0, .25 + v * .75); ev('splash', x, q.y0, v); if (v > .25 && q.kind !== 'bleach') wetBurst(x, q.y0 - 2, 4 + v * 8 | 0, 110, 150 + v * 170); }
+  function splash(x, q, v) { ripple(x, q.y0, .25 + v * .75); ev('splash', x, q.y0, v); if (v > .25 && liquid(q).look === 'water') wetBurst(x, q.y0 - 2, 4 + v * 8 | 0, 110, 150 + v * 170); }
 
   // ------------------------------------------------------------------ grid writes
   const dungId = Math.max(MAT.POO, matId('Monkey dung'));        // never becomes a loose chunk: a crumb of it is gone
@@ -151,7 +176,10 @@ export function createWorld(level) {
   }
   /** cell i becomes material m (128 | id for poop), laid down as kind k */
   let pads = false;                               // is there any springy gum at all?
-  const padAt = (x, y) => { const c = x / CELL | 0, q = y / CELL | 0; return pads && x >= 0 && c < GW && y >= 0 && q < GH && loose[q * GW + c] === 4 && occ[q * GW + c] === 1; };
+  /** is the cell at (x, y) part of something that throws up what lands on it: a mushroom's cap */
+  const capAt = (x, y) => { const c = x / CELL | 0, q = y / CELL | 0; if (!springs || x < 0 || c >= GW || y < 0 || q >= GH) return false; const i = q * GW + c; return occ[i] === 1 && mat[i] < MAT.SET && bounceM[mat[i]]; };
+  const padAt = (x, y) => gumAt(x, y) || capAt(x, y);
+  const gumAt = (x, y) => { const c = x / CELL | 0, q = y / CELL | 0; return pads && x >= 0 && c < GW && y >= 0 && q < GH && loose[q * GW + c] === 4 && occ[q * GW + c] === 1; };
   function lay(i, m, k) { if (k === 4) pads = true; if (loose[i] !== k) touch(i % GW, i / GW | 0); mat[i] = m; cut[i] = 0; dmg[i] = 0; loose[i] = k; fix[i] = k === 3 || k === 4 || (m < MAT.SET && fixedM[m]) ? 1 : 0; }
   function owe(v, x, y, m) { if (m === dungId) burnt += v; else if (v > 0) { debtV += v; debtX = x; debtY = y; debtMat = m || debtMat; } }
 
@@ -228,7 +256,7 @@ export function createWorld(level) {
   const zone = () => { hc0 = Math.floor((hero.x - HW - 1) / CELL); hc1 = Math.ceil((hero.x + HW + 1) / CELL); hr0 = Math.floor((py - HH - 2) / CELL); hr1 = Math.ceil((py - EPS) / CELL); };
   const open = (gx, gy) => { const i = gy * GW + gx; return !(inFall[i] || (gx >= bc0 && gx < bc1 && gy >= br0 && gy < br1) || (gx >= hc0 && gx < hc1 && gy >= hr0 && gy < hr1) || (kept.length && inFoe(gx, gy))); };
   // what falls (and of what he fires only what lands on a floating one in a shield) never fills the cells an enemy stands in: kept = the boxes near the chunk that settles
-  const kept = [], inFoe = (gx, gy) => { for (const e of kept) if (gx * CELL + CELL > e.x - 22 && gx * CELL < e.x + 22 && gy * CELL + CELL > e.y - 40 && gy * CELL < e.y + (e.kind === 'bubble' ? 22 : 0)) return true; return false; };
+  const kept = [], inFoe = (gx, gy) => { for (const e of kept) if (gx * CELL + CELL > e.x - 22 && gx * CELL < e.x + 22 && gy * CELL + CELL > e.y - 40 && gy * CELL < e.y + (e.K.fly ? 22 : 0)) return true; return false; };
   const stale = (k) => k > DUNG ? 2 : k;          // a smear that moves, or goes under him, is plain slurry
   let kind = 1;                                   // what pour() marks new cells as (see loose)
   function pour(i, want, m) {                     // units of 1/255 cell; returns what was taken
@@ -238,7 +266,7 @@ export function createWorld(level) {
   }
   /** press one chunk into the grid as a flattened blob; the volume is conserved */
   function settle(k) {
-    for (const e of foes) if (e.dead < 0 && (!(FL[k] & POOP) || (e.proof && e.kind === 'bubble')) && Math.abs(e.x - X[k]) < 80 && Math.abs(e.y - Y[k]) < 100) kept.push(e);
+    for (const e of foes) if (e.dead < 0 && (!(FL[k] & POOP) || (e.proof && e.K.fly)) && Math.abs(e.x - X[k]) < 80 && Math.abs(e.y - Y[k]) < 100) kept.push(e);
     const r = R[k], fl = FL[k], m = cellVal(k), ball = fl & (STICKY | LUMP), total = Math.round(VOL * r * r * 255); let left = total; kind = fl & ROCK ? 4 : fl & STICKY ? 3 : fl & PUFF ? 5 : fl & LUMP ? 6 : run[k] > .5 ? 2 : 1;
     const q0 = run[k], ry = ball ? r * .95 : r * (.66 - .3 * q0), rx = ball ? r : r * (1.4 + 1.2 * q0), x = X[k], y = Y[k] + (r - ry) * .8;
     const ca = Math.max(0, Math.floor((x - rx - 2) / CELL)), cb = Math.min(GW, Math.ceil((x + rx + 2) / CELL)), ra = Math.max(0, Math.floor((y - ry - 2) / CELL)), rb = Math.min(GH, Math.ceil((y + ry + 2) / CELL));
@@ -457,7 +485,7 @@ export function createWorld(level) {
             const qy = Y[i] < top ? top : Y[i] > bot ? bot : Y[i], dx = X[i] - hero.x, dy = Y[i] - qy, rr = HW + R[i] * .8, d2 = dx * dx + dy * dy;
             if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, c = Math.min(rr - d, 2.5); X[i] += (d2 ? dx / d : 1) * c + hvx * h * .25; Y[i] += dy / d * c; }
           }
-          if (B) offMonkey(i);
+          if (boss) boss.shed(i);
           againstWorld(i);
         }
       }
@@ -465,7 +493,7 @@ export function createWorld(level) {
         let vx = (X[i] - PX[i]) / h, vy = (Y[i] - PY[i]) / h;
         // contacts may turn or stop a chunk but hardly speed it up: no popping when crowded matter comes loose
         const a = Math.sqrt(VX[i] * VX[i] + VY[i] * VY[i]) + 30, b = Math.sqrt(vx * vx + vy * vy); if (b > a) { vx *= a / b; vy *= a / b; }
-        if (pads && sup[i] && !ST[i] && VY[i] > 160 && vy < VY[i] * .9 && !(FL[i] & STICKY) && padAt(X[i], Y[i] + R[i] + 3)) { vy = -VY[i] * .65; vx = VX[i] * .9; still[i] = 0; }
+        if ((pads || springs) && sup[i] && !ST[i] && VY[i] > 160 && vy < VY[i] * .9 && !(FL[i] & STICKY) && padAt(X[i], Y[i] + R[i] + 3)) { vy = -VY[i] * .65; vx = VX[i] * .9; still[i] = 0; }
         VX[i] = vx; VY[i] = vy;
       }
     }
@@ -489,7 +517,7 @@ export function createWorld(level) {
       if (w && dens[i] < 1) dens[i] += .12 * dt;  // light poo floats, for a while
       if (!ST[i] && shot[i] > 0) { shot[i] -= dt; if (Math.abs(VX[i]) + Math.abs(VY[i]) < 60) shot[i] = 0; }
       if (GO[i] || (!ST[i] && shot[i] <= 0 && WET[i] <= .3)) continue;
-      if (shot[i] > 0) for (const e of foes) if (e.proof && e.dead < 0 && e.kind === 'bubble' && Math.abs(X[i] - e.x) < 72 && Math.abs(Y[i] - e.y) < 72 && Math.abs(VX[i]) + Math.abs(VY[i]) > 120) waft(e, 260 * dt);       // passing close by moves it too
+      if (shot[i] > 0) for (const e of foes) if (e.proof && e.dead < 0 && e.K.fly && Math.abs(X[i] - e.x) < 72 && Math.abs(Y[i] - e.y) < 72 && Math.abs(VX[i]) + Math.abs(VY[i]) > 120) waft(e, 260 * dt);       // passing close by moves it too
       const foe = FL[i] & BIT && ST[i] && TS[i] > 0 ? null : touching(i);       // a bit leaves what it burst on before it can hurt it again
       if (ST[i]) {                                // the slots: see "the two cannons"
         TS[i] -= dt; if (Y[i] > H + 40 || Y[i] < -400) ST[i] = 0;
@@ -555,7 +583,7 @@ export function createWorld(level) {
     addCheck(ca * CELL, (ra - 1) * CELL, cb * CELL, rb * CELL); py = y; return true;
   }
   /** put him down at (x, y), or a little above it, or in a hole he makes there */
-  function place(x, y) { hero.x = x; py = y; lift = 0; hero.vx = hero.vy = 0; hero.onGround = swim = jumping = false; for (let d = 0; d < 60 && !heroFree(hero.x, py); d += 4) py -= 4; if (!heroFree(hero.x, py) && !dig(y)) { py = y; for (let d = 0; d < 400 && !heroFree(hero.x, py); d += 4) py -= 4; } hero.y = shownY = py; }
+  function place(x, y) { unride(false); squashT = 0; flung = false; hero.x = x; py = y; lift = 0; hero.vx = hero.vy = 0; hero.onGround = swim = jumping = false; for (let d = 0; d < 60 && !heroFree(hero.x, py); d += 4) py -= 4; if (!heroFree(hero.x, py) && !dig(y)) { py = y; for (let d = 0; d < 400 && !heroFree(hero.x, py); d += 4) py -= 4; } hero.y = shownY = py; }
 
   /** walking into a heap of settled poo: its top runs under his feet, so he climbs any heap he made without jumping */
   function wade(dir) {
@@ -620,14 +648,26 @@ export function createWorld(level) {
   const jetAt = (s) => { for (let k = 2; k < JET.length; k += 2) if (s < JET[k]) return JET[k - 1] + (JET[k + 1] - JET[k - 1]) * (s - JET[k - 2]) / (JET[k] - JET[k - 2]); return 0; };
 
   /** springy gum under his feet, two cells of it at least */
-  const onPad = () => { let n = 0; if (pads) for (let x = hero.x - HW + 2; x < hero.x + HW; x += CELL) if (padAt(x, py + 2)) n++; return n >= 2; };
+  const onPad = () => { let n = 0; if (pads) for (let x = hero.x - HW + 2; x < hero.x + HW; x += CELL) if (gumAt(x, py + 2)) n++; return n >= 2; };
+  /** a mushroom's cap under his feet: a toe on it is enough */
+  const onCap = () => { if (springs) for (let x = hero.x - HW + 2; x < hero.x + HW; x += CELL) if (capAt(x, py + 2)) return true; return false; };
+  // off a cap: he is pressed into it for SQUASH seconds (long enough to see, and to press jump in time), then goes up in one clean arc that nothing cuts short
+  let squashT = 0, flung = false, springy = false; const CATCH = { on: 0 };       // CATCH.on: seconds before the next bubble takes him
+  /** he has come down on something that throws him up, with his feet at y */
+  function sink(y) { squashT = SQUASH; springy = pJump || buffer > 0; py = y; hero.vy = 0; hero.onGround = true; jumping = flung = swim = false; coyote = jetT = 0; airTop = py; lift = 0; }
+  /** and up */
+  function spring() { const v = springy || pJump ? CAP_HELD : CAP_V; squashT = 0; flung = true; jumping = false; hero.vy = -v; hero.onGround = false; coyote = buffer = 0; events.push({ type: 'bounce', x: hero.x, y: py, v: v / CAP_HELD, speed: v }); }
 
   /** what a duck has left under his feet, two cells of it at least: SLICK, TACKY or 0 */
   function tread() {
-    if (!patches.length || !hero.onGround) return 0; const r = (py + 2) / CELL | 0; if (r >= GH) return 0; let a = 0, b = 0;
-    for (let c = Math.max(0, (hero.x - HW + 2) / CELL | 0); c < Math.min(GW, (hero.x + HW) / CELL); c++) { const k = loose[r * GW + c]; if (k === SLICK) a++; else if (k === TACKY) b++; } return b > 1 ? TACKY : a > 1 ? SLICK : 0;
+    if (!(patches.length || slimy) || !hero.onGround) return 0; const r = (py + 2) / CELL | 0; if (r >= GH) return 0; let a = 0, b = 0, s = 0, n = 0;
+    for (let c = Math.max(0, (hero.x - HW + 2) / CELL | 0); c < Math.min(GW, (hero.x + HW) / CELL); c++) { const i = r * GW + c, k = loose[i]; if (k === SLICK) a++; else if (k === TACKY) b++; if (occ[i]) { n++; if (mat[i] < MAT.SET && slickM[mat[i]]) s++; } } return b > 1 ? TACKY : a > 1 ? SLICK : s * 2 > n ? SLIMED : 0;       // slime only counts where most of him stands on it
   }
   function stepHero(dt, inp, ex, ey) {          // ex, ey: which way he eats
+    if (squashT > 0) {
+      if (stunT > 0) squashT = 0; else { if (inp.jump) springy = true; const ix = Math.sign(inp.x || 0); if (ix && !spraying) hero.face = ix; hero.vx = toward(hero.vx, ix * RUN * Math.max(.1, world.tune.heroSpeed), AIR * dt); if ((squashT -= dt) > 1e-6) return; spring(); }       // which way he will go is his to say all along
+    }
+    if (rideOn(dt, inp)) return;
     const stunned = stunT > 0, ix = stunned ? 0 : Math.sign(inp.x || 0), iy = Math.sign(inp.y || 0);
     if (inp.jump && !pJump) buffer = BUFFER; else buffer -= dt;
     if (ix && !spraying) hero.face = ix;          // while he sprays his aim is locked
@@ -640,21 +680,23 @@ export function createWorld(level) {
     const S = Math.max(0, world.tune.streams), HS = Math.max(.1, world.tune.heroSpeed), below = shower, gw = below && !wet ? 1 + .7 * S : 1, rv = hero.onGround && !shower ? flowAt(hero.x, py - 5) : 0, carried = rv > 1 ? (rv === 2 ? 70 : -70) * S : 0;
 
     // a dirty duck's doing: glued up he is slow and jumps low, on a slippery smear he has next to no grip
-    hero.glue = Math.max(0, hero.glue - dt); const foot = tread(), stuck = !wet && (hero.glue > 0 || foot === TACKY), slick = foot === SLICK; if (slick && !hero.slick && Math.abs(hero.vx) > 90) ev('slip', hero.x, py, .6); hero.slick = slick;
+    hero.glue = Math.max(0, hero.glue - dt); const foot = tread(), stuck = !wet && (hero.glue > 0 || foot === TACKY), slime = foot === SLIMED, slick = foot === SLICK || slime; if (slick && !hero.slick && Math.abs(hero.vx) > 90) ev('slip', hero.x, py, .6); hero.slick = slick;
 
     // run
-    let top = wet ? (hero.onGround && depth < 30 ? WADE : SWIM) : RUN * HS; if (inp.eat) top = Math.min(top, (ey < 0 && hero.onGround ? EAT_UP_RUN : EAT_RUN) * Math.min(HS, 1.25)); if (spraying) top = Math.min(top, 150 * HS); if (stuck) top *= .4;
+    const thick = wet && liquid(pool).slow < 1 ? liquid(pool).slow : 0; let top = thick ? (hero.onGround && depth < 40 ? RUN * thick * HS : THICK_SWIM) : wet ? (hero.onGround && depth < 30 ? WADE : SWIM) : RUN * HS; if (inp.eat) top = Math.min(top, (ey < 0 && hero.onGround ? EAT_UP_RUN : EAT_RUN) * Math.min(HS, 1.25)); if (spraying) top = Math.min(top, 150 * HS); if (stuck) top *= .4;
     // recoil: on the ground never off an edge; in the air it gives way to the stick
     let push = 0; if (spraying) { push = -aimX * kick * (hero.onGround ? KICK_GROUND : KICK_AIR); if (ix && ix * push < 0) push *= .4; const e = hero.x + Math.sign(push) * 10; if (hero.onGround && !ix && push && sweepY(e - 3, py - 4, e + 3, py, 12) >= 12) push = 0; }
     const goal = ix * top + push + carried;
     const rate = stunned ? 300 : !hero.onGround && !swim ? (ix ? AIR : AIR * .55) * HS : (!ix ? DEC : hero.vx * ix < 0 ? TURN : ACC) * Math.max(1, HS);
-    hero.vx = toward(hero.vx, goal, (slick ? rate * .11 : rate) * dt);
+    // on slime he slides on; but slow and hands off the keys, he does not slide over an edge
+    const edge = slime && !ix && Math.abs(hero.vx) < 170 && sweepY(hero.x + Math.sign(hero.vx) * 16 - 3, py - 4, hero.x + Math.sign(hero.vx) * 16 + 3, py, 24) >= 24;
+    hero.vx = toward(hero.vx, goal, (edge ? rate : slime ? rate * (ix ? SLIME : GLIDE) : slick ? rate * .11 : thick ? rate * .5 : rate) * dt);
 
     // jump
     if (hero.onGround || swim) coyote = COYOTE; else coyote -= dt;
     let jumped = false;
-    if (buffer > 0 && coyote > 0) { hero.vy = -(wet ? 530 : onPad() ? PAD_HELD : JUMP_V); buffer = coyote = 0; if (shower && !wet) hero.vy *= 1 - .05 * Math.min(2, S); if (stuck) hero.vy *= .66; jumped = jumping = true; hero.onGround = false; swim = false; ev('jump', hero.x, py, 1); if (wet) ripple(hero.x, pool.y0, .5); }
-    if (jumping && (hero.vy >= 0)) jumping = false;
+    if (buffer > 0 && coyote > 0) { if (!wet && onCap() && !(iy > 0)) { springy = true; spring(); } else hero.vy = -(thick ? THICK_JUMP : wet ? 530 : onPad() ? PAD_HELD : JUMP_V); buffer = coyote = 0; if (shower && !wet) hero.vy *= 1 - .05 * Math.min(2, S); if (stuck) hero.vy *= .66; jumped = true; jumping = !flung; hero.onGround = false; swim = false; if (!flung) ev('jump', hero.x, py, 1); if (wet) ripple(hero.x, pool.y0, .5); }
+    if (jumping && (hero.vy >= 0)) jumping = false; if (flung && (hero.vy >= 0 || wet)) flung = false;
 
     // along x, with small bumps climbed on foot
     const before = hero.vx;
@@ -687,7 +729,7 @@ export function createWorld(level) {
         // spraying down lifts him: it eases a rise and then holds a climb, less and less in one long flight
         const jet = spraying && dirY > .3, k = clamp(kick, 0, rocket ? ROCKET : 1.9) * clamp((dirY - .3) / .5, 0, 1), jv = jet ? jetAt(jetT) * k / (below ? 1 + .3 * S : 1) : 0;
         if (jet) jetT += dt;
-        if (jumping && hero.vy < -jv) hero.vy += (inp.jump ? jv ? G_UP * (1 - .25 * Math.min(1.4, k)) : G_UP : G_CUT) * gw * dt;
+        if ((jumping || flung) && hero.vy < -jv) hero.vy += (inp.jump || flung ? jv ? G_UP * (1 - .25 * Math.min(1.4, k)) : G_UP : G_CUT) * gw * dt;
         else if (jv > 0) hero.vy = toward(hero.vy, -jv, 2400 * dt);
         else hero.vy += (G_FALL * gw + (iy > 0 && !spraying ? 1200 : spraying && dirY < -.6 ? 500 * Math.min(2, kick) : 0)) * dt;
         hero.vy = Math.min(hero.vy, iy > 0 ? VMAX_FAST : VMAX);
@@ -697,10 +739,12 @@ export function createWorld(level) {
         // head clips a corner: slide round it instead of stopping
         let slid = false;
         for (let d = 2; d <= 8 && !slid; d += 2) for (let s = -1; s <= 1; s += 2) if (heroFree(hero.x + s * d, py) && heroFree(hero.x + s * d, py + want)) { hero.x += s * d; a = want; slid = true; break; }
-        if (!slid) { if (lid()) hero.vy *= .6; else { hero.vy = 0; jumping = false; } }
+        if (!slid) { if (lid()) hero.vy *= .6; else { hero.vy = 0; jumping = flung = false; } }
       }
       py += a;
       if (want > 0 && a < want - 1e-6) { if (hero.vy > 220) ev('land', hero.x, py, clamp(hero.vy / VMAX, .2, 1)); ground = true; swim = false;
+        // a mushroom's cap: any fall will do, unless he holds down
+        if (world.state === 'play' && hero.vy > 30 && !wet && !(iy > 0) && !(spraying && dirY > .8) && onCap() && heroFree(hero.x, py - 24)) { sink(py); return; }
         // springy gum throws him up again, unless he holds down, is building on it, or there is no room over his head
         if (world.state === 'play' && hero.vy > 90 && !wet && !(iy > 0) && !(spraying && dirY > .8) && onPad() && heroFree(hero.x, py - 24)) { jumping = pJump; hero.vy = -(jumping ? PAD_HELD : PAD_V); ground = false; coyote = buffer = jetT = 0; airTop = py; ev('jump', hero.x, py, 1.6); }
         else hero.vy = 0;
@@ -710,6 +754,42 @@ export function createWorld(level) {
     if (!(py > -100 && py < H + 60 && hero.x > -100 && hero.x < W + 100)) place(flagX(), flagY());
     if (ground && heroFree(hero.x, py)) { goodX = hero.x; goodY = py; }
     lift *= Math.exp(-dt * 22); if (Math.abs(lift) < .05) lift = 0;
+  }
+
+  // ------------------------------------------------------------------ bubbles he can ride
+  // A pool with `lifts` blows one now and then: it wobbles up at LIFT_V, no further than LIFT_UP over the liquid, and pops. He is in it as soon as he touches it: it carries
+  // him, he steers it a little, and jump (or down) lets him out. At the top it throws him the last bit. His poop pops an empty one. They have dice of their own.
+  const lifts = [], vents = []; let liftSeed = 1, ride = null; const lr = () => (liftSeed = liftSeed * 16807 % 2147483647) / 2147483647;
+  function findVents() { vents.length = lifts.length = 0; ride = null; liftSeed = (Math.imul(level.seed | 0, 69621) >>> 1) % 2147483646 + 1; const named = pools.some(q => q.lifts != null); for (const q of pools) if (named ? q.lifts : liquid(q).lifts) vents.push({ q, wait: .5 + lr() * 1.5 }); }
+  function popLift(b) { if (b.pop > 0) return; b.pop = .001; if (ride === b) ride = null; ev('liftpop', b.x, b.y, 1); }
+  /** out of the bubble; vy = what he leaves it with, false = as he is */
+  function unride(vy) { if (!ride) return; const b = ride; ride = null; popLift(b); if (vy !== false) { hero.vy = vy; hero.vx = b.vx; } }
+  function stepLifts(dt) {
+    for (const v of vents) {
+      const q = v.q; if (q.y1 - q.y0 < 8 || !close(q.y0) || lifts.some(b => b.q === q && !b.pop && b.y > q.y0 - LIFT_UP * .6)) continue; if ((v.wait -= dt) > 0) continue; v.wait = 1.4 + lr() * 1.4;
+      for (let k = 0; k < 6; k++) { const r = lr(), x = q.liftX != null && k < 3 ? q.liftX + (r - .5) * 12 : q.x0 + 44 + r * Math.max(0, q.x1 - q.x0 - 88);       // liftX: where level.js has kept the air over it free
+        if (!boxClear(x - 30, q.y0 - 110, x + 30, q.y0 - 6, false)) continue; lifts.push({ q, x, y: q.y0 + 14, x0: x, vx: 0, y0: q.y0, t: 0, ph: lr() * 6, pop: 0, jam: 0, r: 8 }); ripple(x, q.y0, .5); break; }
+    }
+    for (let k = lifts.length - 1; k >= 0; k--) {
+      const b = lifts[k]; if (b.pop > 0) { if ((b.pop += dt) > .3) lifts.splice(k, 1); continue; } if (!close(b.y)) { if (ride !== b) lifts.splice(k, 1); continue; }
+      b.t += dt; b.r = Math.min(LIFT_R, b.r + 55 * dt); if (ride === b) continue;
+      const ny = b.y - LIFT_V * dt, nx = b.x0 + Math.sin(b.t * 1.5 + b.ph) * 9 * Math.min(1, b.t), top = b.y0 - LIFT_UP; if (!boxClear(nx - 20, ny - 34, nx + 20, ny - 6, false)) { if ((b.jam += dt) > .5) popLift(b); } else { b.y = ny; b.x = nx; } if (b.y < top) { popLift(b); continue; }
+      for (let i = 0; i < parts.n; i++) if (shot[i] > 0 && Math.abs(X[i] - b.x) < b.r && Math.hypot(X[i] - b.x, Y[i] - b.y) < b.r - 4) { popLift(b); break; }
+      if (b.pop || world.state !== 'play' || ride || stunT > 0 || squashT > 0 || b.r < 34 || (CATCH.on > 0)) continue;
+      const qx = b.x - clamp(b.x, hero.x - HW, hero.x + HW), qy = b.y - clamp(b.y, py - HH, py); if (qx * qx + qy * qy < (b.r - 8) ** 2 && hero.vy > -260) { ride = b; b.vx = 0; b.vy = clamp(hero.vy * .35, -60, 160); b.sx = hero.x - b.x; b.sy = py - 27 - b.y; jumping = flung = swim = false; ev('lift', b.x, b.y, 1); }
+    }
+    if (CATCH.on > 0) CATCH.on -= dt;
+  }
+  /** he is in a bubble: it does the moving. False = he is not (any more) */
+  function rideOn(dt, inp) {
+    const b = ride; if (!b) return false; const ix = Math.sign(inp.x || 0); if (ix && !spraying) hero.face = ix;
+    if ((inp.jump && !pJump) || inp.y > 0) { const up = !(inp.y > 0); CATCH.on = .5; unride(up ? -JUMP_V : 40); hero.vx = ix * RUN * .8; jumping = up; airTop = py; if (up) ev('jump', hero.x, py, 1); return true; }
+    b.vx = toward(b.vx, ix * LIFT_STEER, 420 * dt); b.vy = toward(b.vy, -LIFT_V * 1.25, 380 * dt); b.sx *= Math.exp(-dt * 9); b.sy *= Math.exp(-dt * 9);        // it gives a little when he drops in; then he sits in the middle of it
+    const x0 = hero.x, y0 = py, wantX = b.x + b.vx * dt, wantY = b.y + b.vy * dt; hero.vx = b.vx; hero.vy = 0; hero.onGround = swim = false;
+    const tx = clamp(wantX + b.sx, HW + 41, W - HW - 41), ty = wantY + 27 + b.sy; hero.x += sweepX(x0 - HW, py - HH, x0 + HW, py, tx - x0); const dy = ty - y0, a = sweepY(hero.x - HW, y0 - HH, hero.x + HW, y0, dy); py += a; b.x = hero.x - b.sx; b.y = py - 27 - b.sy; b.x0 = b.x; airTop = py; goodX = hero.x; goodY = py;
+    b.jam = dy < 0 && a > dy + .01 ? b.jam + dt : Math.max(0, b.jam - dt); lift = 0;
+    if (b.y < b.y0 - LIFT_UP || b.jam > .7) { CATCH.on = .5; unride(b.jam > .7 ? 0 : -400); hero.vx = ix * RUN * .7; flung = b.jam <= .7; }       // the top: a last little toss, so that he gets onto what is beside it
+    return true;
   }
 
   // ------------------------------------------------------------------ eating
@@ -731,7 +811,7 @@ export function createWorld(level) {
     const ca = Math.max(0, x0 / CELL | 0), cb = Math.min(GW, Math.ceil(x1 / CELL)), ra = Math.max(0, y0 / CELL | 0), rb = Math.min(GH, Math.floor((y1 + .5) / CELL));
     for (let gy = ra; gy < rb; gy++) for (let gx = ca; gx < cb; gx++) { const i = gy * GW + gx; if (occ[i] && edible(i)) return true; }
     for (let k = 0; k < parts.n; k++) if (X[k] > x0 && X[k] < x1 && Y[k] > y0 && Y[k] < y1) return true;
-    return false;
+    return !!(boss && boss.tasty && boss.tasty(x0, y0, x1, y1));
   }
   function setAuto(on) { if (hero.auto === on) return; hero.auto = on; idleT = 0; ev(on ? 'eaton' : 'eatoff', hero.x, py - 40, 1); }
   /** the eat button: down = he eats; a tap = he goes on by himself until there is a reason to stop. Returns whether he eats now */
@@ -759,6 +839,7 @@ export function createWorld(level) {
     }
     const x0 = Math.min(b.x0 - BITE_R, b.rx0) - RIM, x1 = Math.max(b.x0 + BITE_R, b.rx1) + RIM, y0 = Math.min(b.y0 - BITE_R, b.ry0) - RIM, y1 = Math.max(b.y1 + BITE_R, b.ry1) + RIM;
     const ca = Math.max(0, x0 / CELL | 0), cb = Math.min(GW, Math.ceil(x1 / CELL)), ra = Math.max(0, y0 / CELL | 0), rb = Math.min(GH, Math.ceil(y1 / CELL));
+    const meat = boss && boss.bitten ? boss.bitten(x0 + RIM, y0 + RIM, x1 - RIM, y1 - RIM) : null; if (meat) { const back = gulp(meat.v, meat.m, true); burnt -= meat.v; crumble(Math.min(back, 10), meat.m, b.x0, (b.y0 + b.y1) / 2, 10, 4); burnt += Math.max(0, back - 10); ev('bite', b.x0, (b.y0 + b.y1) / 2, 1); }
     let sum = 0, quick = 0, chewed = 0; taken.fill(0);
     for (let gy = ra; gy < rb; gy++) for (let gx = ca; gx < cb; gx++) {
       const i = gy * GW + gx; if (!amt[i] || !edible(i)) continue;
@@ -833,7 +914,7 @@ export function createWorld(level) {
     for (let k = 0; k < n; k++) { const c = skin[k], a = Math.min(amt[c], Math.floor(share / toughAt(c) + rnd())); if (!a) continue; if (loose[c] === DUNG) rot(c); out += a / 255; inFall[c] = 0; setAmt(c, amt[c] - a); if (amt[c] && cut[c] < 230) { cut[c] = 230; touch(c % GW, c / GW | 0); } }
     burnt += out + v; if (out) addCheck(x - CLOUD_R, y - CLOUD_R, x + CLOUD_R, y + CLOUD_R);
     for (const e of foes) if (e.dead < 0 && e.inv <= 0 && Math.hypot(e.x - x, midY(e) - y) < CLOUD_R) blow(e);
-    if (B && gapTo(x, y) < CLOUD_R) harm(2 * HIT * v / V1, x, y);
+    if (boss && boss.gap(x, y) < CLOUD_R) boss.harm(2 * HIT * v / V1, x, y);
     if (puffs.n === puffs.max) dropPuff(0); const pf = puffs.n++; puffs.x[pf] = x; puffs.y[pf] = y; puffs.r[pf] = CLOUD_R; puffs.age[pf] = puffs.kind[pf] = puffs.vx[pf] = 0;
     // the mist itself, as far as one can see it: a few specks. What waits in the landing slot goes on in three crumbs, as with chili
     const m = S2[i] ? 3 : v > 3 ? 4 : 1; FL[i] |= ACID; for (let k = 0; k < m; k++) { const a = rnd() * 6.283, f = 120 + rnd() * 120, u = S2[i] ? v / 6 : Math.min(.3, v * .2); piece(i, x, y, VX[i] * .3 + Math.cos(a) * f, VY[i] * .3 + Math.sin(a) * f, u, S2[i]); burnt -= u; }
@@ -861,7 +942,7 @@ export function createWorld(level) {
       for (let k = 0; k < n && parts.n < MAXP - 200; k++) { const a = -rnd() * Math.PI, c = Math.cos(a), s = Math.sin(a), f = 120 + rnd() * 200; if (freeAt(x + c * 8, y + s * 8)) { spawn(x + c * 8, y + s * 8, c * f, s * f, v, m, .2); burnt -= v; } }
     }
     for (const e of foes) if (e.dead < 0 && Math.hypot(e.x - x, midY(e) - y) < r * 1.5 + 14) blow(e);
-    if (B && gapTo(x, y) < r) singe(Math.min(1.5, Math.sqrt(size)));
+    if (boss && boss.gap(x, y) < r) boss.singe(Math.min(1.5, Math.sqrt(size)));
     for (let i = 0; i < parts.n; i++) { const dx = X[i] - x, dy = Y[i] - y, d = Math.hypot(dx, dy) || 1; if (d < r * 2) { const k = 340 * (1 - d / r / 2) / d; VX[i] += dx * k; VY[i] += dy * k; still[i] = 0; } }
     for (let k = 0; k < lamps.length; k++) { const c = pend[k], dx = lamps[k].x - x, dy = lamps[k].y - y, d = Math.hypot(dx, dy) || 1; if (lamps[k].anchor && d < r * 3) { const f = 420 * (1 - d / r / 3) / d; c.vx += dx * f; c.vy += dy * f; ring(k, 1); } }
     if (!own && world.state === 'play' && shoveT <= 0) {         // it throws him about but never hurts him
@@ -879,7 +960,7 @@ export function createWorld(level) {
   function stepFuses(dt) {
     hissT -= dt; shoveT -= dt; boomN = 0;
     for (let k = fuses.length - 1; k >= 0; k--) { const f = fuses[k]; if (f.t === 1) hiss(f.x, f.y); if (f.mild && (f.fog -= dt) <= 0) { f.fog = .25; fog(f.x + (dr() - .5) * 40, f.y - 8, 24); } if ((f.t -= dt) > 0) continue; dissolve(f.x, f.y + 5, f.v * 3.5); hiss(f.x, f.y); if (f.mild) { fuses[k] = fuses[fuses.length - 1]; fuses.pop(); continue; }       // a duck's: it eats the ground and nobody
-      for (const e of foes) if (e.dead < 0 && e.inv <= 0 && Math.hypot(e.x - f.x, midY(e) - f.y) < 28 + 7 * Math.sqrt(f.v)) blow(e); if (B && gapTo(f.x, f.y) < 40) harm(HIT * f.v / V1, f.x, f.y); fuses[k] = fuses[fuses.length - 1]; fuses.pop(); }
+      for (const e of foes) if (e.dead < 0 && e.inv <= 0 && Math.hypot(e.x - f.x, midY(e) - f.y) < 28 + 7 * Math.sqrt(f.v)) blow(e); if (boss && boss.gap(f.x, f.y) < 40) boss.harm(HIT * f.v / V1, f.x, f.y); fuses[k] = fuses[fuses.length - 1]; fuses.pop(); }
     for (let k = blasts.n - 1; k >= 0; k--) if ((blasts.age[k] += dt) > .6) dropBlast(k);
     for (let k = puffs.n - 1; k >= 0; k--) { if ((puffs.age[k] += dt) > (puffs.kind[k] ? 1.2 : .5)) { dropPuff(k); continue; } if (puffs.kind[k]) { puffs.x[k] += puffs.vx[k] * dt; puffs.vx[k] *= Math.exp(-dt * 1.2); puffs.r[k] += 28 * dt; } }
     cam.shake *= Math.exp(-dt * 9); if (cam.shake < .1) cam.shake = 0;
@@ -969,17 +1050,17 @@ export function createWorld(level) {
     const j = spawn(x, y, vx, vy, v, MAT.SET | parts.mat[i], .05, 2.5, dens[i], run[i]); if (j < 0) return -1;
     ST[j] = 1; S2[j] = s2; FL[j] = FL[i]; look(j); return j;
   }
-  const midY = (e) => e.y - (e.kind === 'bubble' ? 0 : 18);
+  const midY = (e) => e.y - (e.K.fly ? 0 : 18);
   /** the floating one in a shield that the reticle is on */
-  function afloat(aim) { let b = null, m = 64; if (aim) for (const e of foes) if (e.proof && e.dead < 0 && e.kind === 'bubble' && Math.abs(e.x - hero.x) + Math.abs(e.y - py) < 640) { const d = Math.hypot(e.x - aim.x, e.y - aim.y); if (d < m) { m = d; b = e; } } return b; }
+  function afloat(aim) { let b = null, m = 64; if (aim) for (const e of foes) if (e.proof && e.dead < 0 && e.K.fly && Math.abs(e.x - hero.x) + Math.abs(e.y - py) < 640) { const d = Math.hypot(e.x - aim.x, e.y - aim.y); if (d < m) { m = d; b = e; } } return b; }
   /** whom a magnet is after: the enemy nearest the target, or nearest him when there is no target */
   function prey() {
     const A = world.aim, x = A.on ? A.x : hero.x, y = A.on ? A.y : py - 26; let b = null, bd = PREY_R;
     for (const e of foes) if (e.dead < 0 && close(e.y)) { const d = Math.hypot(e.x - x, midY(e) - y); if (d < bd) { bd = d; b = e; } }
-    if (B && B.awake && B.state !== 'out' && gapTo(x, y) < bd) b = BE; return b;
+    if (B && B.awake && B.state !== 'out' && boss.gap(x, y) < bd) b = BE; return b;
   }
   /** the enemy whose body is within r px of (x, y) */
-  function nearFoe(x, y, r) { let b = null, bd = r; for (const e of foes) if (e.dead < 0) { const d = Math.hypot(e.x - x, midY(e) - y) - 20; if (d < bd) { bd = d; b = e; } } if (!b && B && B.awake && B.state !== 'out' && gapTo(x, y) < r) b = BE; return b; }
+  function nearFoe(x, y, r) { let b = null, bd = r; for (const e of foes) if (e.dead < 0) { const d = Math.hypot(e.x - x, midY(e) - y) - 20; if (d < bd) { bd = d; b = e; } } if (!b && B && B.awake && B.state !== 'out' && boss.gap(x, y) < r) b = BE; return b; }
   /** the direction to throw in, at speed sp under gravity g, to come down (dx, dy) from here: the flat arc; out of range = as near as it goes. Leaves it in leadX, leadY */
   let leadX = 1, leadY = 0;
   function lead(dx, dy, sp, g, drift = 0) { for (let k = 0, T = 0; k < 3; k++) { const x = dx - drift * T, D = x * x + dy * dy, p = dy * g + sp * sp, q = p * p - g * g * D; T = Math.sqrt(Math.max(1e-6, q < 0 ? 2 * Math.max(p, sp * sp * .3) / (g * g) : 2 * D / (p + Math.sqrt(q)))); leadX = x / T; leadY = dy / T - g * T / 2; const l = Math.hypot(leadX, leadY) || 1; leadX /= l; leadY /= l; } }
@@ -1045,7 +1126,7 @@ export function createWorld(level) {
     else if (id === GUM) { FL[i] |= STICKY | ROCK; if (foe && !foe.proof) { foe.glue = 3; foe.vx = 0; } }
     else if (id === MARSH) { R[i] = Math.min(RMAX * 1.3, R[i] * Math.SQRT2); burnt += v - VOL * R[i] * R[i]; FL[i] |= PUFF; }
     else if (id === NUT) {
-      if (foe) { ev('land', x, y, 1); if (foe === BE) { harm(HIT * 3 * massOf(i) * sp / V0, x, y); burnt += v; GO[i] = 1; return true; } stomp(foe); shot[i] = 0; VX[i] *= -.2; VY[i] = -60; }
+      if (foe) { ev('land', x, y, 1); if (foe === BE) { boss.harm(HIT * 3 * massOf(i) * sp / V0, x, y); burnt += v; GO[i] = 1; return true; } stomp(foe); shot[i] = 0; VX[i] *= -.2; VY[i] = -60; }
       else { dissolve(x - nx * (R[i] * .9 + 4), y - ny * (R[i] * .9 + 4), v * 1.5); ev('land', x, y, .8); cam.shake = Math.max(cam.shake, 2); }
     }
     else if (id === PRUNE) { toSlurry(i, .9, 1); if (!foe) VX[i] = IX[i] * .4 + (rnd() - .5) * 260; }
@@ -1108,29 +1189,35 @@ export function createWorld(level) {
     return true;
   }
   const hash = (q, k) => { let h = Math.imul((q * 1e6 | 0) ^ (level.seed | 0) * 7919 ^ k * 104729, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
-  const newFoe = (kind, x, y, k) => ({ kind, hx: x, hy: y, x, y, vx: 0, vy: 0, dir: 1, turn: 0, back: 0, dead: -1, ph: k * 2.1, hp: 1, slip: 0, grip: 0, glue: 0, inv: 0, air: false, hop: 0, flash: 0, helm: false, proof: false, chase: false, thrower: false, load: 0, lobT: 0, mem: 0, daze: 0, look: k * .037 % .12, round: false, push: 0, px: x, sgn: 0, revs: 0, revT: 0, revX: x, jams: 0, jamX: -999, roamX: x, roamT: 0, held: 0, hopT: 0, stuck: 0, turnX: -999, mx: -999, idle: 0, give: 0, tries: 0, tx: -999, skip: 1 + (k * .618 % 1), hv: 0, dirty: '', bold: false, sent: 0 });       // dirty: the power-up a dirty duck carries; bold: it does not wait for the first twenty seconds; sent: poops of this go
+  const newFoe = (kind, x, y, k) => ({ kind, K: kindOf(kind), hx: x, hy: y, x, y, vx: 0, vy: 0, dir: 1, turn: 0, back: 0, dead: -1, ph: k * 2.1, hp: 1, slip: 0, grip: 0, glue: 0, inv: 0, air: false, hop: 0, flash: 0, helm: false, proof: false, chase: false, thrower: false, load: 0, lobT: 0, mem: 0, daze: 0, look: k * .037 % .12, round: false, push: 0, px: x, sgn: 0, revs: 0, revT: 0, revX: x, jams: 0, jamX: -999, roamX: x, roamT: 0, held: 0, hopT: 0, stuck: 0, turnX: -999, mx: -999, idle: 0, give: 0, tries: 0, tx: -999, skip: 1 + (k * .618 % 1), hv: 0, dirty: '', bold: false, sent: 0 });       // dirty: the power-up a dirty duck carries; bold: it does not wait for the first twenty seconds; sent: poops of this go
+  /** a share of the enemies: the stage's own number, scaled by the developer's, or his alone where the stage has none */
+  const share = (k) => stage.foes && stage.foes[k] != null ? stage.foes[k] * (TUNE[k] ? world.tune[k] / TUNE[k] : 1) : world.tune[k];
   /** who is there today: rank against tune.enemyCount, gear from rank and seed, so that a second try meets the same crowd */
   function muster() {
     foes.length = taps.length = 0; tapCell.fill(0); const cut3 = world.tune.enemyCount / 3;
     (level.enemies || []).forEach((e, k) => {
       const rank = e.rank == null ? 0 : e.rank; if (rank >= cut3) return;
-      if (e.kind === 'drip') { taps.push({ x: e.x, y: e.y, every: 1.6 + (k * .618034 + .35) % 1, wait: 0, shut: false, held: true, gone: false }); return; }
-      const f = newFoe(e.kind, e.x, e.y, k), u = hash(rank, k + 1); f.proof = u < world.tune.proof; f.helm = !f.proof && u < world.tune.proof + world.tune.armoured;
-      f.thrower = (e.kind === 'soap' || e.kind === 'sponge') && hash(rank, k + 77) < world.tune.throwers; f.lobT = .8 + hash(rank, k + 78); foes.push(f);
+      if (kindOf(e.kind).move === 'drip') { taps.push({ x: e.x, y: e.y, every: 1.6 + (k * .618034 + .35) % 1, wait: 0, shut: false, held: true, gone: false }); return; }
+      const f = newFoe(e.kind, e.x, e.y, k), u = hash(rank, k + 1); f.proof = u < share('proof'); f.helm = !f.proof && u < share('proof') + share('armoured');
+      f.thrower = !!f.K.throws && hash(rank, k + 77) < share('throwers'); f.lobT = .8 + hash(rank, k + 78); foes.push(f);
     });
     for (const q of taps) for (let gy = Math.max(0, (q.y - 8) / CELL | 0); gy < Math.min(GH, (q.y + 12) / CELL); gy++) for (let gx = Math.max(0, (q.x - 10) / CELL | 0); gx < Math.min(GW, (q.x + 10) / CELL); gx++) tapCell[gy * GW + gx] = 1;
   }
-  function slay(e) { if (e.dead >= 0) return; e.dead = 0; stats.kills++; ev(e.kind === 'bubble' ? 'pop' : 'squash', e.x, e.y, 1); if (e.dirty) spill(e); }
+  /** a boss lets one of its young out at (x, y): what walks in this stage. Squashed, it is a meal */
+  function brood(x, y, dir) { const l = GUESTS.filter(k => kindOf(k).move === 'walk'), e = newFoe(l[0] || 'soap', x, y, t * 10 | 0); e.guest = e.meal = true; e.dir = dir; e.vy = 60; e.back = 1; foes.push(e); return e; }
+  let mealM = 0; const mealId = () => mealM ||= Math.max(0, matId('Food mushroom')) || Math.max(0, matId('Mushroom stalk')) || goos[0];
+  function serve(x, y, n) { const m = mealId(); for (let j = 0; j < n && parts.n < MAXP - 200; j++) { const a = j * 2.4, d = 4.6 * Math.sqrt(j), px = x + Math.cos(a) * d, q = y - 12 + Math.sin(a) * d * .6; if (!freeAt(px, q)) continue; spawn(px, q, Math.cos(a) * 70, -60 - rnd() * 90, 7, m, .15); burnt -= 7; } }
+  function slay(e) { if (e.dead >= 0) return; e.dead = 0; if (e.meal) serve(e.x, e.y, 18); stats.kills++; ev(e.K.fly ? 'pop' : 'squash', e.x, e.y, 1); if (e.dirty) spill(e); }
   /** the first knock takes the helmet of an armoured one */
   function strip(e) { e.helm = false; e.hp = 1; e.inv = .25; e.flash = .2; e.back = .8; junk.push({ f: 'helmet', x: e.x, y: e.y - 34, vx: (rnd() - .5) * 260, vy: -330, rot: 0, vr: (rnd() - .5) * 20, t: 0, life: 1.5 }); ev('helmet', e.x, e.y - 34, 1); }
   function stomp(e) { if (e.inv > 0 || e.dead >= 0) return; quell(e); if (e.helm) strip(e); else slay(e); }
   function blow(e) { if (e.proof) { e.flash = .2; shove(e, e.x < hero.x ? -1 : 1, -.4, 260); } else stomp(e); }
   /** poop does not hurt one in a shield, but it knocks it about: px/s in the direction (ux, uy) */
-  function shove(e, ux, uy, v) { if (e.kind === 'bubble') { e.daze = 1.3; e.mem = 0; e.look = 1.3; e.vx = clamp(e.vx + ux * v, -460, 460); e.vy = clamp(e.vy + uy * v, -460, 460); } else { e.daze = .7; e.push = clamp(e.push + ux * v * 1.8, -520, 520); } e.load = 0; }
+  function shove(e, ux, uy, v) { if (e.K.fly) { e.daze = 1.3; e.mem = 0; e.look = 1.3; e.vx = clamp(e.vx + ux * v, -460, 460); e.vy = clamp(e.vy + uy * v, -460, 460); } else { e.daze = .7; e.push = clamp(e.push + ux * v * 1.8, -520, 520); } e.load = 0; }
   /** a pushed walker slides, over steps of 16 px; at a higher one it is tossed up and over */
   function slide(e, dt) {
     let d = e.push * dt; e.push *= Math.exp(-6 * dt); const s = Math.sign(d);
-    for (; Math.abs(d) > .01; d -= s * Math.min(4, Math.abs(d))) { const q = s * Math.min(4, Math.abs(d)); if (boxClear(e.x + q - 20, e.y - 32, e.x + q + 20, e.y - 17, false)) { e.x += q; continue; } if (Math.abs(e.push) > 140 && boxClear(e.x - 9, e.y - 60, e.x + 9, e.y - 17, false) && !e.air && e.hopT <= 0) { e.y -= 2; e.vy = -330; if (e.kind === 'sponge') { e.air = true; e.vx = s * 120; } else { e.dir = s; e.hopT = .6; e.hv = 120; } } else e.push *= .5; break; }
+    for (; Math.abs(d) > .01; d -= s * Math.min(4, Math.abs(d))) { const q = s * Math.min(4, Math.abs(d)); if (boxClear(e.x + q - 20, e.y - 32, e.x + q + 20, e.y - 17, false)) { e.x += q; continue; } if (Math.abs(e.push) > 140 && boxClear(e.x - 9, e.y - 60, e.x + 9, e.y - 17, false) && !e.air && e.hopT <= 0) { e.y -= 2; e.vy = -330; if (e.K.hops) { e.air = true; e.vx = s * 120; } else { e.dir = s; e.hopT = .6; e.hv = 120; } } else e.push *= .5; break; }
   }
   /** slurry underfoot: it goes over and lies there, harmless */
   function trip(e) { if (e.slip > 0 || e.grip > 0 || e.proof) return; e.slip = SLIP_T; e.vx = 0; ev('slip', e.x, e.y, 1); }
@@ -1141,24 +1228,24 @@ export function createWorld(level) {
   function bare(y, e) { const n = Math.ceil(Math.hypot(e.x - hero.x, e.y - y) / 8); for (let k = 1; k < n; k++) { const i = ((y + (e.y - y) * k / n) / CELL | 0) * GW + ((hero.x + (e.x - hero.x) * k / n) / CELL | 0); if (occ[i] && mat[i] < MAT.SET) return false; } return true; }
   function waft(e, v) { const x = e.x - hero.x, y = e.y - py + 28, d = Math.hypot(x, y) || 1; shove(e, x / d, y / d, v); }
   function struck(e, i) {
-    if (e === BE) { hitMonkey(i); return; }
+    if (e === BE) { boss.hit(i); return; }
     shot[i] = 0; e.flash = .2; quell(e);
-    if (e.proof) { const v = Math.hypot(VX[i], VY[i]) || 1, w = 30 + 110 * clamp(.5 * massOf(i) * v / V0, .15, 1.5), bub = e.kind === 'bubble'; if (bub) waft(e, w * 1.5); else shove(e, Math.abs(VX[i]) > 50 ? VX[i] / v : e.x < hero.x ? -1 : 1, VY[i] / v, w); }
+    if (e.proof) { const v = Math.hypot(VX[i], VY[i]) || 1, w = 30 + 110 * clamp(.5 * massOf(i) * v / V0, .15, 1.5), bub = e.K.fly; if (bub) waft(e, w * 1.5); else shove(e, Math.abs(VX[i]) > 50 ? VX[i] / v : e.x < hero.x ? -1 : 1, VY[i] / v, w); }
     if (e.proof || e.inv > 0) { VX[i] *= -.4; VY[i] = -Math.abs(VY[i]) * .4; return; }
-    if (WET[i] > .3 && !e.air && e.kind !== 'bubble') trip(e);
-    const hurt = FL[i] & ACID || (e.kind === 'bubble') ? 1 : WET[i] > .7 ? 0 : clamp(.5 * massOf(i) * Math.hypot(VX[i], VY[i]) / V0, .34, 2);
-    const d = clamp(Math.sign(VX[i]) * (2 + hurt * 8), -12, 12); if (e.kind !== 'bubble' && boxClear(e.x + d - 20, e.y - 32, e.x + d + 20, e.y - 13, false)) e.x += d;
+    if (WET[i] > .3 && !e.air && !e.K.fly) trip(e);
+    const hurt = FL[i] & ACID || (e.K.fly) ? 1 : WET[i] > .7 ? 0 : clamp(.5 * massOf(i) * Math.hypot(VX[i], VY[i]) / V0, .34, 2);
+    const d = clamp(Math.sign(VX[i]) * (2 + hurt * 8), -12, 12); if (!e.K.fly && boxClear(e.x + d - 20, e.y - 32, e.x + d + 20, e.y - 13, false)) e.x += d;
     VX[i] *= -.2; VY[i] *= .3; if ((e.hp -= hurt) <= .001) stomp(e);
   }
   /** the enemy chunk i is touching */
   function touching(i) {
     for (const e of foes) {
-      if (e.dead >= 0) continue; const bub = e.kind === 'bubble', dx = Math.abs(X[i] - e.x), dy = Y[i] - e.y; if (dx > 44 || dy > 44 || dy < -64) continue;
+      if (e.dead >= 0) continue; const bub = e.K.fly, dx = Math.abs(X[i] - e.x), dy = Y[i] - e.y; if (dx > 44 || dy > 44 || dy < -64) continue;
       if (!bub && WET[i] > .3 && !e.air && dx < 24 + R[i] && dy > -12 && dy < 8) trip(e);
       const g = e.proof ? 14 : 0;                 // the shield is wider than what is in it
       if (shot[i] > 0 && dx < (bub ? 22 : 26) + g + R[i] && Math.abs(bub ? dy : dy + 18) < (bub ? 22 : 19) + g + R[i]) return e;
     }
-    return B && shot[i] > 0 && gapTo(X[i], Y[i]) < R[i] + 2 ? BE : null;
+    return boss && shot[i] > 0 && boss.gap(X[i], Y[i]) < R[i] + 2 ? BE : null;
   }
   /** he comes down on it: it is squashed (or loses its helmet) and he bounces off, higher with jump held */
   function bounce(e) { stomp(e); jumping = pJump; hero.vy = pJump ? -JUMP_V : -340; coyote = 0; lift = 0; jetT = 0; }
@@ -1166,15 +1253,15 @@ export function createWorld(level) {
     const play = world.state === 'play', ES = Math.max(0, world.tune.enemySpeed); wayT -= dt; dumpT -= dt;
     for (let k = foes.length - 1; k >= 0; k--) {
       const e = foes[k];
-      if (e.dead >= 0) { e.dead += dt; if (e.kind !== 'bubble' && e.dead < 1.2) { const g = floorAt(e.x, e.y); if (g < 0) e.y += 240 * dt; } if (e.guest && e.dead > 1.2) foes.splice(k, 1); continue; }
+      if (e.dead >= 0) { e.dead += dt; if (!e.K.fly && e.dead < 1.2) { const g = floorAt(e.x, e.y); if (g < 0) e.y += 240 * dt; } if (e.guest && e.dead > 1.2) foes.splice(k, 1); continue; }
       if (!close(e.y)) { if (e.guest && !PG) foes.splice(k, 1); continue; }
       const dx = hero.x - e.x; e.flash = Math.max(0, e.flash - dt); e.grip -= dt; e.inv -= dt; if (e.back > 0) e.back -= dt;
-      if (e.kind !== 'bubble') {
-        jam(e, dt, dx); if (e.daze > 0) e.daze -= dt; if (Math.abs(e.push) > 8) slide(e, dt); const seen = aware(e, e.y - 24, e.kind === 'sponge' ? HOP_SEE : 290, dt);
+      if (!e.K.fly) {
+        jam(e, dt, dx); if (e.daze > 0) e.daze -= dt; if (Math.abs(e.push) > 8) slide(e, dt); const seen = aware(e, e.y - 24, e.K.hops ? HOP_SEE : 290, dt);
         if (e.slip > 0) { e.slip -= dt; if (e.slip <= 0) e.grip = 1; }        // a second of sure feet after getting up
         if (e.glue > 0) e.glue -= dt;
         if (e.dirty ? dump(e, dt, dx, play, ES) : e.thrower && lob(e, dt, dx, play, ES)) { /* it stands and aims */ }
-        else if (e.kind !== 'sponge') {
+        else if (!e.K.hops) {
           const g = under3(e.x, e.y);
           if (g >= 0 && e.vy >= 0 && e.slip <= 0 && e.glue <= 0 && padAt(e.x, g + 2)) { e.y = g - 12; e.vy = -520; e.bounced = true; ev('land', e.x, g, .4); }
           else if (g < 0 || e.vy < 0) { e.vy = Math.min(e.vy + 1400 * dt, 560); { const q = e.give > 0 ? 7 : e.hopT > 0 ? 9 : 16; if (e.vy < 0 && !boxClear(e.x - q, e.y - 38, e.x + q, e.y - 12, false)) e.vy = 0; }        // bounced under a ledge
@@ -1242,7 +1329,7 @@ export function createWorld(level) {
     if (Math.abs(e.x - e.roamX) > 30 || e.slip > 0 || e.glue > 0 || e.load > 0 || (Math.abs(dx) < 44 && Math.abs(py - e.y) < 70)) { e.roamX = e.x; e.roamT = 0; if (Math.abs(e.x - e.jamX) > 60) e.jams = 0; if (e.revs < 4) return; } else e.roamT += dt;
     if (e.revs < 4 && e.roamT < 3) return; e.revs = 0; e.roamT = 2; e.sgn = 0; if (!e.jams) e.jamX = e.x; e.give = 2; const n = e.jams++;
     const ate = (n % 3 || !boxClear(e.x - 12, e.y - 32, e.x + 12, e.y - 8, false)) && eatOut(e), firm = (d) => topAt(e.x + d * 40, e.y, 56, 44) >= 0; if (n > 2 && !ate) e.roamT = -6;       // nothing to be done about it: it lives in a small place
-    if (!boxClear(e.x - 9, e.y - 24, e.x + 9, e.y - 8, false)) popUp(e); else if (e.kind === 'sponge') e.hop = Math.min(e.hop, .1); else if (e.vy >= 0 && under3(e.x, e.y) >= 0 && (firm(e.dir) || (firm(-e.dir) && (e.dir = -e.dir)))) { e.vy = -420; e.y -= 2; e.hopT = .8; e.turn = 0; }
+    if (!boxClear(e.x - 9, e.y - 24, e.x + 9, e.y - 8, false)) popUp(e); else if (e.K.hops) e.hop = Math.min(e.hop, .1); else if (e.vy >= 0 && under3(e.x, e.y) >= 0 && (firm(e.dir) || (firm(-e.dir) && (e.dir = -e.dir)))) { e.vy = -420; e.y -= 2; e.hopT = .8; e.turn = 0; }
   }
   /** it eats the loose stuff out of its way: where it stands and to both sides, further each time */
   function eatOut(e) {
@@ -1277,7 +1364,7 @@ export function createWorld(level) {
       wall or a drop they turn (or wait, if they are after him) */
   function walk(e, dt, dx, ES) {
     if (e.chase && dx * e.dir < 0 && Math.abs(dx) > 18) { e.dir = -e.dir; e.turn = .12; }
-    const duck = e.kind === 'duck', slim = e.give > 0, v = (duck ? DUCK_V : SOAP_V) * (e.chase ? 1.4 : 1) * ES * dt, nx = e.x + e.dir * v; if (!v) return;
+    const duck = !!e.K.lively, slim = e.give > 0, v = e.K.v * (e.chase ? 1.4 : 1) * ES * dt, nx = e.x + e.dir * v; if (!v) return;
     let top = e.y, wall = false, drop = 0; const up = duck ? 56 : 40, w = slim ? 12 : 24;
     for (let d = 8; d <= w; d += 4) { const g = topAt(e.x + e.dir * d, e.y, up, 44); if (g === -2) wall = true; else if (g < 0) drop++; else if (g < top) top = g; }
     const rise = e.y - top, q = slim ? 8 : 20, a = Math.min(e.x, nx + e.dir * q), b = Math.max(e.x, nx + e.dir * q), head = boxClear(a, top - (slim ? 19 : 32), b, top - (slim ? 12 : 17), false);
@@ -1299,9 +1386,9 @@ export function createWorld(level) {
     if (e.load > 0) {
       e.dir = dx >= 0 ? 1 : -1; if ((e.load -= dt) > 0) return true;
       const y = e.y - 58, T = clamp(Math.hypot(dx, py - 26 - y) / 430, .6, 1.1), g = 800; e.lobT = 3 + rnd();
-      hurl('suds', 'suds', e.x, y, (dx + clamp(hero.vx * T * .4, -60, 60)) / T, (py - 26 - y) / T - g * T / 2, { g }); ev('throw', e.x, y, .6); return false;
+      hurl('suds', TOSS, e.x, y, (dx + clamp(hero.vx * T * .4, -60, 60)) / T, (py - 26 - y) / T - g * T / 2, { g }); ev('throw', e.x, y, .6); return false;
     }
-    e.lobT -= dt * Math.min(1.5, ES); if (e.lobT > 0 || safeT > 0 || Math.hypot(dx, py - e.y) > LOB_SEE || (e.kind !== 'sponge' && under3(e.x, e.y) < 0) || !sees(e.x, e.y - 50, hero.x, py - 30)) return false;
+    e.lobT -= dt * Math.min(1.5, ES); if (e.lobT > 0 || safeT > 0 || Math.hypot(dx, py - e.y) > LOB_SEE || (!e.K.hops && under3(e.x, e.y) < 0) || !sees(e.x, e.y - 50, hero.x, py - 30)) return false;
     e.load = LOB_TELL; return true;
   }
   // ---- the dirty duck (contract R6.5): a rubber duck that carries a power-up and poops it at him. It has dice of its own, so that a climb without one goes as it always did
@@ -1347,7 +1434,7 @@ export function createWorld(level) {
   /** it has hit him: a hard knock and no heart lost */
   function knock(v, dir) {
     if (safeT > 0 || debug.god || world.state !== 'play') return; setAuto(false);
-    safeT = SAFE; stunT = .3; hurtT = .35; hero.vx = dir * v; hero.vy = -300; hero.onGround = jumping = swim = false; coyote = 0; ev('thwack', hero.x, py - 30, clamp(Math.abs(v) / 540, .3, 1));
+    unride(false); flung = false; safeT = SAFE; stunT = .3; hurtT = .35; hero.vx = dir * v; hero.vy = -300; hero.onGround = jumping = swim = false; coyote = 0; ev('thwack', hero.x, py - 30, clamp(Math.abs(v) / 540, .3, 1));
   }
   /** a chili one goes off: half a heart within reach of it, and a bite out of the ground. False = too many blasts in this step already */
   function goOff(s) {
@@ -1444,7 +1531,9 @@ export function createWorld(level) {
   // ------------------------------------------------------------------ things that fall from the top
   const falls = [], junk = []; let dropT = 0, gooT = 4;
   const foods = []; for (let m = 2; m < mats.length; m++) if (mats[m] && !mats[m].fixed && !mats[m].art && !inedM[m] && richM[m] === 1 && tough[m] <= 1.5) foods.push(m);
-  const goos = foods.filter(m => /^Food/.test(mats[m].name || '')); if (!goos.length) goos.push(...foods.length ? foods : [softId]);       // what falls as goo: food colours, if the level has them
+  const goos = foods.filter(m => /^Food/.test(mats[m].name || '')); if (!goos.length) goos.push(...foods.length ? foods : [softId]);
+  if (stage.falls && stage.falls.mix && stage.falls.mix.goo) { const l = []; for (let m = 1; m < mats.length; m++) if (mats[m] && !mats[m].fixed && !inedM[m] && /^Slime/i.test(mats[m].name || '')) l.push(m); if (l.length) goos.splice(0, goos.length, ...l); }       // what falls as goo: food colours, if the level has them
+  const FALL_RATE = stage.falls && stage.falls.rate != null ? stage.falls.rate : 1, FALL_MIX = []; { let u = 0; for (const [k, v] of Object.entries(stage.falls && stage.falls.mix || { bleach: .42, duck: .28, brush: .3 })) FALL_MIX.push([k === 'goo' ? 'food' : k, u += v]); }       // [what, share of it and of all before it]
   /** a guess at where: near him half of the time, and only where something could come in at the top of the picture */
   function dropX() {
     const r = Math.max(1, Math.ceil(cam.y / CELL)), xa = Math.max(60, cam.x - 40), xb = Math.min(W - 60, cam.x + VIEW.w + 40);
@@ -1457,10 +1546,10 @@ export function createWorld(level) {
       let top = py - 70; while (top > cam.y + 2 && !blkAt(x, top) && !blkAt(x - 16, top) && !blkAt(x + 16, top)) top -= CELL; if (py - top < 110 && top > cam.y + 2) continue; const q = [x, top]; if (bed(x, y - CELL, 12) > 0) return q; hard = hard || q; } return hard;
   }
   function stepAbove(dt) {
-    const rate = Math.max(0, world.tune.drops);
+    const rate = Math.max(0, world.tune.drops) * FALL_RATE;
     if (world.state === 'play' && rate > 0 && !(B && py < AR.flag.y + 60)) {
       const add = (kind, x) => { falls.push({ kind, x, y: 0, vy: 0, warn: .6, stuck: 0, m: goos[rnd() * goos.length | 0] }); ev('warn', x, cam.y + 20, 1); };
-      if (!PG && (dropT -= dt * rate) <= 0) { const x = dropX(); dropT = x < 0 ? .5 : 3.5 + rnd() * 3; if (x >= 0) { const u = rnd(); add(u < .42 ? 'bleach' : u < .7 ? 'duck' : 'brush', x); } }
+      if (!PG && (dropT -= dt * rate) <= 0) { const x = dropX(); dropT = x < 0 ? .5 : 3.5 + rnd() * 3; if (x >= 0) { let u = rnd(), k = 0; while (k < FALL_MIX.length - 1 && u >= FALL_MIX[k][1]) k++; add(FALL_MIX[k][0], x); } }
       if ((gooT -= dt * rate * Math.max(0, world.tune.goo) * (gutN ? 1 : 2)) <= 0) { const near = gutN < 3 && nearDrop(); if (near) { gooT = 4.5 + rnd() * 3; add('food', near[0]); falls[falls.length - 1].from = near[1]; } else { let x = dropX(); for (let k = 0; k < 14 && x >= 0 && bed(x, cam.y + 8, VIEW.h) <= 0; k++) x = dropX();       // over soft ground, if there is any about
         gooT = x < 0 ? .5 : 4.5 + rnd() * 3; if (x >= 0) add('food', x); } }       // edible, and it becomes part of the soft ground it lands on
     }
@@ -1475,8 +1564,8 @@ export function createWorld(level) {
         else f.vy = 160;
       } else if (f.stuck > 0) { if ((f.stuck -= dt) <= 0 || !blkAt(f.x, f.y + 3)) gone = true; }
       else {                                      // the brush, bristles first
-        f.vy = Math.min(560, f.vy + 1000 * dt); f.y += f.vy * dt; const tip = f.y + 44;
-        if (Math.abs(f.x - hero.x) < HW + 14 && tip > py - HH && f.y - 40 < py) strike(1, hero.x >= f.x ? 1 : -1, null);
+        const S = SPIKES[f.kind] || SPIKES.brush; f.vy = Math.min(S.vmax, f.vy + 1000 * dt); f.y += f.vy * dt; const tip = f.y + 44;
+        if (Math.abs(f.x - hero.x) < HW + 14 && tip > py - HH && f.y - 40 < py) strike(S.hurt, hero.x >= f.x ? 1 : -1, null);
         if (blkAt(f.x, tip) || tip >= H) { f.stuck = 4; f.y = Math.floor(tip / CELL) * CELL; f.vy = 0; ev('land', f.x, f.y, 1); } else if (!close(f.y)) gone = true;
       }
       if (gone) falls.splice(k, 1);
@@ -1568,8 +1657,8 @@ export function createWorld(level) {
     const a = water.x0[i], b = water.x1[i], y0 = water.y0[i], y1 = water.y1[i], need = water.cut[i] ? 3 : Math.min(12, (b - a) * .4); brk[0] = y1;
     const see = (x, h, top, foot, he) => { if (Math.min(b, x + h) - Math.max(a, x - h) >= need && foot > y0 && top < y1 - 6 && top < brk[0]) { brk[0] = Math.max(top, y0 + 2); brk[1] = he; brk[2] = x; brk[3] = h; } };
     if (world.state === 'play') see(hero.x, HW, py + crown, py, true);
-    for (const e of foes) if (e.dead < 0 && e.kind !== 'bubble') see(e.x, 16, e.y - 36, e.y, false);
-    if (B) { see(B.x, BODY_W, B.y - BODY_H, B.y, false); see(B.x, HEAD_W, B.y - TALL, B.y, false); }
+    for (const e of foes) if (e.dead < 0 && !e.K.fly) see(e.x, 16, e.y - 36, e.y, false);
+    if (boss) boss.bodies(see);
     return brk[0] < y1;
   }
   function stepWater(dt) {
@@ -1644,7 +1733,7 @@ export function createWorld(level) {
       }
       if (!deep) continue; const l = Math.hypot(nx, ny); if (l < 1e-3) return 2; nx /= l; ny /= l; hit = 1;
       const q = Math.min(deep, 5); s.x += nx * q; s.y += ny * q; const vn = s.vx * nx + s.vy * ny;
-      if (vn < 0) { const e = vn < -70 ? BOUNCY[s.kind] : 0; if (vn < -240) ev('land', s.x, s.y + r * .8, clamp(-vn / 1400, .1, .5)); s.vx -= (1 + e) * vn * nx; s.vy -= (1 + e) * vn * ny; if (vn < -70 && (s.hits = (s.hits || 0) + 1) > 1 && s.kind === 'toss') s.spent = true; }       // food is harmless after its second bounce
+      if (vn < 0) { const e = vn < -70 ? springs && ny < -.5 && capAt(s.x, s.y + r + 3) ? .92 : BOUNCY[s.kind] : 0; if (vn < -240) ev('land', s.x, s.y + r * .8, clamp(-vn / 1400, .1, .5)); s.vx -= (1 + e) * vn * nx; s.vy -= (1 + e) * vn * ny; if (vn < -70 && (s.hits = (s.hits || 0) + 1) > 1 && s.kind === 'toss') s.spent = true; }       // food is harmless after its second bounce
       if (ny < -.3) { const a = drop(s.x - r, s.y, r), b = drop(s.x + r, s.y, r); if (Math.abs(b - a) > 3) s.vx += clamp((b - a) / 16, -1, 1) * 420 * h; }       // downhill
       const f = Math.exp(-h * (s.kind === 'suds' ? .35 : s.kind === 'dung' ? 3.2 : 1.2)); s.vx *= f; s.vy *= f; s.vr = s.vx / r;
     }
@@ -1673,7 +1762,7 @@ export function createWorld(level) {
       if (live && !gone) for (let i = 0; i < parts.n && !gone; i++) if (shot[i] > 0 && Math.abs(X[i] - s.x) < r + 10 + R[i] && Math.hypot(X[i] - s.x, Y[i] - s.y) < r + 8 + R[i]) { s.hp = (s.hp == null ? 1 : s.hp) - Math.max(1, massOf(i)); s.vx += VX[i] * .04; VX[i] *= .3; shot[i] = 0; if (s.hp <= 0) { burst(s); gone = true; } }       // his poop bursts it
       if (!gone && s.kind !== 'suds' && s.kind !== 'dpoop' && (h === 2 || (s.half && s.hits) || s.calm > .25 || (h && s.t > (s.life || 4.5)))) { if (s.kind === 'dung') splat(s.x, s.y + r - 2, s.half ? 26 : 40, s.half ? 14 : 20); else lump(s.x, s.y + r, s.m, s.big); gone = true; }
       if (!gone && s.kind === 'suds' && (h === 2 || s.t > (s.life || 4.5) || wetAt(s.x, s.y))) { burst(s, .5); gone = true; }
-      if (!gone && B && s.t > .6 && gapTo(s.x, s.y) < r) { const d = s.x < B.x ? -1 : 1, q = B.state === 'roll' && M.on ? 420 : 130; s.vx = d * Math.max(q, Math.abs(s.vx)); if (q > 200) s.vy = -260; s.x += d * 3; }       // it rolls off him, or he kicks it away
+      if (!gone && boss && s.t > .6 && boss.gap(s.x, s.y) < r) { const d = s.x < B.x ? -1 : 1, q = boss.kick; s.vx = d * Math.max(q, Math.abs(s.vx)); if (q > 200) s.vy = -260; s.x += d * 3; }       // it rolls off him, or he kicks it away
       if (gone || s.y > H || s.t > 9 || Math.abs(s.y - cam.y - VIEW.h / 2) > VIEW.h / 2 + 1140) shots.splice(k, 1);
     }
     for (let k = bursts.length - 1; k >= 0; k--) if ((bursts[k].t += dt) > .26) bursts.splice(k, 1);
@@ -1698,14 +1787,33 @@ export function createWorld(level) {
   /** a thrown food lands as 160 cells of it, a feast as 350 (of five times the worth: most of a gut) */
   function lump(x, y, m, big) { const n = plop(x, y - (big ? 27 : 22), big ? 62 : 38, big ? 30 : 25, m, 1).length, want = big ? 350 : 160; if (n < want) { owe(want - n, x, y - 48, m); burnt -= want - n; } ev('land', x, y, big ? 1 : .7); }
 
-  // ------------------------------------------------------------------ the monkey (contract R4.2, R5.2)
-  // state: sleep, sit (between moves), squat > pick > wind > throw (dung), reach > wind > throw (food, or the barrage), walk, eat, roar > jump >
-  // rest (leap and slam), roar > roll > rest, pound > rest, moon, out. Whatever can hurt has at least half a second of warning before it.
-  const AR = level.arena, B = level.boss && AR ? { kind: 'monkey', name: 'The Monkey', hp: 100, max: 100, x: level.boss.x, y: level.boss.y, state: 'sleep', phase: 0, awake: false } : null;
-  const BE = { kind: 'boss', x: 0, y: 0, dead: -1, proof: true, inv: 0, slip: 0, grip: 0, glue: 0, air: true };       // how the chunks see him
-  const M = { t: 0, T: 1, dir: 1, kind: '', left: 0, flash: 0, hurt: 0, sum: 0, hitT: 0, hitV: 0, hx: 0, hy: 0, singeT: 0, stompT: 0, out: 0, time: 0, foodT: 0, x0: 0, x1: 0, ring: -1, reach: 0, rx: 0, on: false, next: '', last: '', twice: 0, dull: 0, power: 0, eatT: 0, bite: 0, ate: 0, want: 0, spin: 0, side: 0, bounced: false, gust: 0, gdir: 1, tick: 0, shutIn: false };
-  const PACE = [1, 1.12, 1.28], LOW = AR ? Math.round(AR.floor / CELL) : 0, XL = AR ? AR.x0 + 168 : 0, XR = AR ? AR.x1 - 168 : 0, PILE = 24, CAP = 2000;       // LOW: the first row of the floor; XL, XR: how far he can stand; PILE: px of squashed food he stands on at most; CAP: cells of rich food in the room when no more falls
+  // ------------------------------------------------------------------ the boss room (contract R4.1, R5.1): its door, its floor and its food. Who lives in it is a module of its own
+  /** a sprite that is not baked yet is another one for a while */
+  const baked = (n) => !(level.sprites && level.sprites.frames) || !!level.sprites.frames[n];
+  /** the picture n, or the one that stands in for it */
+  const art = (n) => baked(n) || !STAND_IN[n] ? n : STAND_IN[n], SPOUT = art(stage.props && stage.props.spout || 'spout');
+  const AR = level.arena, LOW = AR ? Math.round(AR.floor / CELL) : 0, CAP = 2000;       // LOW: the first row of the floor; CAP: cells of rich food in the room when no more falls
+  const cols = new Float32Array(GW);              // rich food near the floor, cells per column
+  /** what a boss may use of the world. What changes goes both ways */
+  const lend = {
+    level, AR, LOW, CAP, cols, hero, parts, X, Y, VX, VY, IX, IY, R, ST, S2, GO, FL, shot, still, mat, amt, occ, fix, loose, inFall, richM, softId, cam, stats, falls, shots, splats, puffs, picks, foes,
+    rnd, ev, setAmt, lay, addCheck, spawn, freeAt, blkAt, heroFree, sweepX, massOf, frameOf, baked, put, strike, hurl, toss, dropPuff, bar, restFlag, flatten, larder, fromSky, cater, prize, lockUp, brood, art, sink, setAuto, clearOf: boxClear,
+    N: { DUNG, HIT, V0, VOL, JUMP_V, MAXP, ACID },
+    get world() { return world; }, get t() { return t; }, get pJump() { return pJump; }, get shut() { return shut; }, get squash() { return squashT; }, get dirY() { return spraying ? dirY : 0; }, get down() { return INP.y > 0; }, get safe() { return safeT; },
+    get py() { return py; }, set py(v) { py = v; }, get burnt() { return burnt; }, set burnt(v) { burnt = v; }, get jumping() { return jumping; }, set jumping(v) { jumping = v; },
+    get coyote() { return coyote; }, set coyote(v) { coyote = v; }, get lift() { return lift; }, set lift(v) { lift = v; }, get jetT() { return jetT; }, set jetT(v) { jetT = v; },
+    /** the cells his body is in: no chunk may set there */
+    keepOut(c0, c1, r0, r1) { bc0 = c0; bc1 = c1; br0 = r0; br1 = r1; },
+  };
+  const boss = level.boss && AR ? (BOSSES[level.boss.kind] || BOSSES.monkey)(lend) : null, B = boss && (boss.mark.K = {}, boss.rec), M = boss ? boss.M : {}, BE = boss ? boss.mark : null;       // B: world.boss; BE: how the chunks see it
   const lidCells = [], slabN = (() => { let n = 0; if (B) while (n < 24 && level.cells[(LOW + n) * GW + (B.x / CELL | 0)]) n++; return n; })(), lidM = !B ? 0 : AR.lid > 0 ? AR.lid : level.cells[LOW * GW + (B.x / CELL | 0)];       // a level without a lid of its own gets one of floor
+  function lockUp() { shut = true; if (level.exit.locked === false) level.exit.locked = true; lidCells.length = 0; }
+  /** it is beaten: two hearts and something new fly up from (x, y), and the way out is open */
+  function prize(x, y, push) {
+    const left = Object.keys(POWERUPS).filter(id => !world.library.includes(id)), loot = [{ kind: 'heart' }, { kind: 'heart' }]; if (left.length) loot.push({ kind: 'powerup', id: left[rnd() * left.length | 0] });
+    loot.forEach((p, k) => picks.push({ ...p, x: x + (k - 1) * 30, y, vx: (k - 1) * 130 + push, vy: -420 - 60 * (k & 1), gone: false }));
+    shut = false; if (level.exit.locked != null) level.exit.locked = false; ev('unlock', level.exit.x, level.exit.y, 1);
+  }
   /** the floor of his room, and its door: nothing digs through while he is up */
   function sealed(i) { return B !== null && i >= LOW * GW && i < (LOW + slabN) * GW && fix[i] === 1 && mat[i] < MAT.SET && B.state !== 'out'; }
   /** the door shuts or opens */
@@ -1715,239 +1823,52 @@ export function createWorld(level) {
     else { for (let r = LOW; r < LOW + Math.min(10, slabN || 10); r++) for (let c = D.x0 / CELL | 0; c < D.x1 / CELL; c++) { const i = r * GW + c; if (occ[i] && fix[i] && mat[i] < MAT.SET) continue; burnt += amt[i] / 255 - 1; inFall[i] = 0; lay(i, lidM, 0); fix[i] = 1; setAmt(i, 255); lidCells.push(i); } ev('lock', (D.x0 + D.x1) / 2, AR.floor, 1); }
     addCheck(D.x0, AR.floor - 8, D.x1, AR.floor + 48);
   }
-  const HANDS = { pick: [110, -40], wind: [-243, -314], throw: [280, -193], reach: [-120, -160], squat: [120, -200], moon: [62, -223] };       // for sprites that do not say
-  const handAt = (st) => { const f = frameOf('monkey.' + st), q = HANDS[st] || HANDS.wind; return [B.x + M.dir * (f && f.hx != null ? f.hx : q[0]), B.y + (f && f.hy != null ? f.hy : q[1])]; };
-  /** px from (x, y) to him, 0 inside; far away when he is beaten */
-  function gapTo(x, y) {
-    if (B.state === 'out') return 1e9; const a = Math.abs(x - B.x), d = B.y - y;
-    const q0 = Math.hypot(Math.max(0, a - BODY_W), Math.max(0, -d, d - BODY_H)), q1 = Math.hypot(Math.max(0, a - HEAD_W), Math.max(0, BODY_H - d, d - TALL)); return Math.min(q0, q1);
-  }
-  /** loose matter slides off him */
-  function offMonkey(i) {
-    if (ST[i] || shot[i] > 0 || B.state === 'out') return; const a = X[i] - B.x, d = B.y - Y[i], w = d < BODY_H ? BODY_W : HEAD_W; if (d < 0 || d > TALL || a > w || a < -w) return;
-    X[i] += (a < 0 ? -1 : 1) * Math.min(3, w - Math.abs(a) + .5);
-  }
-  /** he loses v; twice that while he eats, and enough of it makes him put his food down */
-  function harm(v, x, y) {
-    if (!B || B.state === 'out' || !(v > 0)) return; const eats = B.state === 'eat'; if (eats) v *= 2;
-    B.hp = Math.max(0, B.hp - v); if (M.flash < -.14) M.flash = .1; M.hitV += v; M.hx = x; M.hy = y; M.sum += v; if (M.sum > 5) { M.sum = 0; if (!eats) M.hurt = .3; }
-    if (eats && (M.ate += v) > .08 * B.max) { act('sit', .8); M.hurt = .5; M.eatT = 6; }
-  }
-  /** a chunk hits him: weight x speed, acid double. Most of them smear on him and are gone (and do not get in the way of the next), the rest drop */
-  function hitMonkey(i) {
-    const v = HIT * massOf(i) * Math.max(Math.hypot(VX[i], VY[i]), Math.hypot(IX[i], IY[i])) / V0 * (FL[i] & ACID ? 2 : 1); harm(v, X[i], Y[i]);
-    shot[i] = 0; VX[i] *= -.35; VY[i] *= .3; if ((!ST[i] || !S2[i]) && rnd() < SMEAR) { burnt += VOL * R[i] * R[i]; GO[i] = 1; }
-  }
-  function singe(k) { if (M.singeT > 0) return; M.singeT = SINGE; harm(BOMB * k, B.x, B.y - 200); }
-  function act(state, secs) { B.state = state; M.t = M.T = secs; M.on = false; }
-  const grade = () => B.hp < B.max * .33 ? 2 : B.hp < B.max * .66 ? 1 : 0;
   function restFlag() { let k = flags.findIndex(f => Math.hypot(f.x - AR.flag.x, f.y - AR.flag.y) < 40); if (k < 0) return; if (k > world.checkpoint) world.checkpoint = k; flags[k].on = true; }
-  /** as he is at the start of the level */
-  function wakeUp() {
-    shut = true; if (level.exit.locked === false) level.exit.locked = true; lidCells.length = 0; B.max = B.hp = 100 * Math.max(.05, world.tune.bossHealth); B.phase = 0; for (const k in M) M[k] = typeof M[k] === 'string' ? '' : typeof M[k] === 'boolean' ? false : 0; M.ring = -1; M.T = 1; calm();
-    M.dir = (AR.door ? (AR.door.x0 + AR.door.x1) / 2 : W / 2) < B.x ? -1 : 1; block();
-  }
-  /** asleep again where he started, the door open */
-  function calm() { B.awake = false; act('sleep', 1); B.x = level.boss.x; B.y = AR.floor; M.out = M.gust = 0; M.ring = -1; bar(false); block(); if (shut && occ[(LOW - 1) * GW + (B.x / CELL | 0)]) trample(0, 0); }
-  /** the hero has died, on easy: some health back, the dung is gone, the food stays */
-  function mercy() { if (B.state === 'out') return; B.hp = Math.min(B.max, B.hp + .3 * B.max); B.phase = grade(); M.time = 0; for (const q of splats) q.t = 0; calm(); }
-  function block() {                              // where no chunk may set, and where the chunks' stand-in is
-    BE.x = B.x; BE.y = B.y - 182; if (B.state === 'out') { bc1 = br1 = 0; return; }
-    bc0 = Math.floor((B.x - BODY_W) / CELL); bc1 = Math.ceil((B.x + BODY_W) / CELL); br0 = Math.floor((B.y - BODY_H) / CELL); br1 = Math.floor(B.y / CELL);
-  }
-  /** the top of what lies squashed under him at x: the floor, or up to PILE higher */
-  function seat(x) { let h = 0; for (; h < PILE / CELL; h++) { let n = 0; for (let c = Math.max(0, x - 100) / CELL | 0; c < Math.min(W, x + 100) / CELL; c++) if (occ[(LOW - 1 - h) * GW + c]) n++; if (n < 30) break; } return AR.floor - h * CELL; }
-  /** whatever is in the way of his body goes: `layer` rows of it are pressed flat under him, `share` of the rest flies off to both sides (or ahead: dir), what is left is squashed for good */
-  function trample(share, dir, layer = 0, up = BODY_H, w = BODY_W) {
-    const ca = Math.max(1, Math.floor((B.x - w) / CELL)), cb = Math.min(GW - 1, Math.ceil((B.x + w) / CELL)), base = layer ? LOW : Math.min(LOW, Math.floor(B.y / CELL)), ra = Math.max(0, Math.floor((B.y - up) / CELL)); let v = 0, food = 0, fm = 0, pm = 0;
-    for (let gy = ra; gy < base; gy++) for (let gx = ca; gx < cb; gx++) { const i = gy * GW + gx, m = mat[i]; if (!amt[i] || (fix[i] && m < MAT.SET && loose[i] !== DUNG)) continue; const a = amt[i] / 255; v += a; if (loose[i] !== DUNG) { if (m < MAT.SET) { food += a; fm = m; } else pm = m; } inFall[i] = 0; setAmt(i, 0); }
-    if (!v) return 0; burnt += v; let left = v; const m = food > v * .3 ? fm : pm || fm, h = Math.min(layer, left * .7 / (cb - ca) | 0);
-    if (m) for (let r = LOW - h; r < LOW; r++) for (let c = ca; c < cb; c++) { const i = r * GW + c; if (amt[i]) continue; lay(i, m, 1); setAmt(i, 255); burnt--; left--; }
-    if (fm || pm) for (let n = Math.min(44, left * share / 6 | 0); n > 0 && parts.n < MAXP - 300; n--) { const s = dir || (n & 1 ? 1 : -1), x = B.x + s * (w + 8 + rnd() * 14), y = B.y - 14 - rnd() * 40; if (!freeAt(x, y)) continue; spawn(x, y, s * (90 + rnd() * 330), -160 - rnd() * 300, 6, rnd() < food / v || !pm ? fm || pm : pm, .15); burnt -= 6; }
-    addCheck(B.x - w - 8, B.y - up - 8, B.x + w + 8, AR.floor); return v;
-  }
   /** heaps of poop (and of food, if they are 48 px higher) between two x come down to `keep` px: no wall of it stays up between the two of them */
   function flatten(a, b, keep = 28) {
     const ca = Math.max(1, Math.min(a, b) / CELL | 0), cb = Math.min(GW - 1, Math.ceil(Math.max(a, b) / CELL)), rb = (AR.floor - keep) / CELL | 0, ra = AR.floor - 300 > 0 ? (AR.floor - 300) / CELL | 0 : 0; let v = 0;
     for (let gy = ra; gy < rb; gy++) for (let gx = ca; gx < cb; gx++) { const i = gy * GW + gx; if (mat[i] && !fix[i] && (mat[i] >= MAT.SET || gy < rb - 12)) { v += amt[i] / 255; inFall[i] = 0; setAmt(i, 0); if (rnd() < .04 && parts.n < MAXP - 400) { spawn(gx * CELL + 2, gy * CELL + 2, (rnd() - .5) * 200, -120 * rnd(), 2, softId | MAT.SET, .2); v -= 2; } } }
     if (v) { burnt += v; addCheck(ca * CELL, ra * CELL, cb * CELL, AR.floor); }
   }
-  /** the hero against his body: solid, but touching it only pushes. On his head it is a stomp */
-  function againstMonkey(dt) {
-    if (B.state === 'out') return; const a = hero.x - B.x, s = a < 0 ? -1 : 1;
-    if (B.state === 'roll' && M.on) {             // rolled over, unless his feet are 60 px up: then he bounces across the top
-      if (Math.abs(a) > 105 + HW || py < B.y - 290 || py - HH > B.y) return; if (py > B.y - 60) strike(1, M.side, null); else if (hero.vy > -200) { jumping = false; hero.vy = -430; hero.vx = -M.side * 160; hero.onGround = false; coyote = lift = jetT = 0; } return;
-    }
-    const top = B.y - TALL, sh = B.y - BODY_H, body = py > sh && py - HH < B.y && Math.abs(a) < BODY_W + HW, head = py > top && py - HH < sh && Math.abs(a) < HEAD_W + HW; if (!body && !head) return;
-    if (B.state === 'jump' && M.t < M.T * .5 && py > B.y - 60) strike(1, s, null);       // under him as he comes down
-    const cap = head ? top : sh, came = py - hero.vy * dt;
-    if (!hero.onGround && hero.vy > 40 && came <= cap + 6) {      // from above
-      if (head && M.stompT <= 0) { M.stompT = 1.2; harm(STOMP, hero.x, top); ev('squash', hero.x, top, .7); }
-      py = cap - 1; jumping = pJump; hero.vy = pJump ? -JUMP_V : -400; hero.vx = s * 320; coyote = lift = jetT = 0; return;
-    }
-    const w = (body ? BODY_W : HEAD_W) + HW - Math.abs(a); hero.x += sweepX(hero.x - HW, py - HH, hero.x + HW, py, s * Math.min(w, 8)); if (hero.vx * s < 0) hero.vx = 0;
-  }
-  // ---- the food in his room
-  const cols = new Float32Array(GW);              // rich food near the floor, cells per column
   /** how much rich food lies in the arena, in cells. Fills cols */
   function larder() { let n = 0; cols.fill(0); for (let gy = AR.y0 / CELL | 0; gy < LOW; gy++) for (let gx = AR.x0 / CELL | 0; gx < AR.x1 / CELL; gx++) { const m = mat[gy * GW + gx]; if (m && m < MAT.SET && richM[m] > 1) { n += amt[gy * GW + gx] / 255; if (gy > LOW - 48) cols[gx]++; } } return n; }
-  /** where he would sit down to eat (larder() first): the most food within his reach for the shortest walk; -1 = nothing worth it */
-  function table() { let b = -1, bv = 0; for (let x = XL; x <= XR; x += 16) { let n = 0; for (let c = (x - ARM) / CELL | 0; c < (x + ARM) / CELL; c++) n += cols[c] || 0; if (n < 150) continue; const v = Math.min(n, 700) - Math.abs(x - B.x) * .35; if (v > bv) { bv = v; b = x; } } return b; }
-  const ARM = BODY_W + 110;
-  /** a mouthful: the tallest heaps within his reach lose `n` cells from the top */
-  function nibble(n) {
-    larder(); const ca = Math.max(0, (B.x - ARM) / CELL | 0), cb = Math.min(GW, (B.x + ARM) / CELL); let v = 0, m0 = 0;
-    for (let k = 0; k < n; k++) { let b = -1; for (let c = ca; c < cb; c++) if (cols[c] > 0 && (b < 0 || cols[c] > cols[b])) b = c; if (b < 0) break; for (let r = LOW - 48; r < LOW; r++) { const i = r * GW + b, m = mat[i]; if (m && m < MAT.SET && richM[m] > 1) { v += amt[i] / 255; m0 = m; inFall[i] = 0; setAmt(i, 0); break; } } cols[b]--; }
-    if (v) { burnt += v; addCheck(B.x - ARM, AR.floor - 200, B.x + ARM, AR.floor); for (let k = 0; k < 2; k++) { spawn(B.x + M.dir * 40, B.y - 230, M.dir * 120 * rnd(), -160 * rnd(), 1, m0, .2); burnt--; } } return v;
-  }
   /** something falls from the ceiling, never on him and never on the hero. kind: rich (food; half of it on the hero's side), rain (part of a pound) */
   function fromSky(kind, big, warn = .6, at) {
-    let x = at; if (x == null) for (let k = 0; k < 20; k++) { x = AR.x0 + 60 + rnd() * (AR.x1 - AR.x0 - 120); if (Math.abs(x - B.x) > BODY_W + (big ? 100 : 60) && Math.abs(x - hero.x) > (big ? 110 : 70) && (k > 9 || k & 1 || (x - B.x) * (hero.x - B.x) > 0)) break; }
+    let x = at; if (x == null) for (let k = 0; k < 20; k++) { x = AR.x0 + 60 + rnd() * (AR.x1 - AR.x0 - 120); if (Math.abs(x - B.x) > boss.half + (big ? 100 : 60) && Math.abs(x - hero.x) > (big ? 110 : 70) && (k > 9 || k & 1 || (x - B.x) * (hero.x - B.x) > 0)) break; }
     falls.push({ kind, big, x: clamp(x, AR.x0 + 50, AR.x1 - 50), y: 0, vy: 0, warn, stuck: 0, m: 0 }); ev('warn', x, cam.y + 20, 1);
   }
   /** what it is comes into the room just over the picture */
   function release(f) {
     let y = Math.max(AR.y0 + 50, cam.y - 50); while (y > AR.y0 + 50 && blkAt(f.x, y)) y -= 16;
-    if (f.kind === 'rich') { const vx = (rnd() - .5) * 60; if (f.big) feast(f.x, y, vx, 120); else toss(f.x, y, vx, 120, true); } else if (rnd() < .6) hurl('dung', 'dung', f.x, y, 0, 160, { half: true, hp: 2, life: 2.5 }); else toss(f.x, y, 0, 160, false);
-  }
-  // ---- what he does next
-  const POWER = ['roll', 'pound', 'moon', 'barrage'], ODDS = { dung: [3, 2.3, 1.7], toss: [1.1, .8, .6], leap: [1.1, 1.3, 1.2], walk: [1.4, .9, .7], roll: [.6, 1.4, 1.4], pound: [.5, 1.3, 1.3], moon: [.7, .8, .7], barrage: [0, 0, 1.8], eat: [3.2, 3, 2.8] };
-  /** is there still room for the hero between him and the wall if he stands at x? */
-  const roomAt = (x) => (hero.x < x ? x - BODY_W - AR.x0 : AR.x1 - x - BODY_W) > 215;
-  function choose(force) {
-    const p = B.phase, d = Math.abs(hero.x - B.x), high = py < AR.floor - 190, food = larder(), at = table(); M.dir = hero.x < B.x ? -1 : 1; let sum = 0; const w = {};
-    for (const k in ODDS) {
-      let v = ODDS[k][p]; if (d < 320) v *= k === 'moon' ? 2 : k === 'leap' || k === 'roll' ? .7 : 1; else if (d > 620) v *= k === 'roll' || k === 'leap' ? 1.6 : k === 'moon' ? .4 : 1;
-      if (high) v *= k === 'roll' ? .15 : k === 'pound' || k === 'leap' ? .5 : k === 'dung' || k === 'barrage' ? 1.4 : 1;
-      if (k === M.last) v *= M.twice ? 0 : k === 'dung' ? .5 : .08; if (k === 'eat') v *= at < 0 || M.eatT > 0 ? 0 : M.eatT < -8 ? 5 : 1; if (k === 'toss' && food > CAP) v = 0; if (M.dull > 2 && POWER.includes(k)) v *= 3; if (force) v = k === 'leap' || k === 'roll' || k === 'pound' ? 1 : 0;
-      sum += w[k] = v;
-    }
-    let u = rnd() * sum, k = 'dung'; for (const q in w) { if (w[q] > 0) k = q; if ((u -= w[q]) < 0) break; }
-    M.twice = k === M.last ? 1 : 0; M.last = k; M.dull = POWER.includes(k) ? 0 : M.dull + 1; begin(k, at);
-  }
-  /** move k starts. Also debug.boss(k): the tests and the developer can ask for one */
-  function begin(k, at = -1) {
-    M.dir = hero.x < B.x ? -1 : 1; M.kind = '';
-    if (k === 'dung') { M.kind = 'dung'; M.left = B.phase > 1 || (B.phase && rnd() < .5) ? 2 : 1; act('squat', .9); }
-    else if (k === 'toss') { M.kind = 'toss'; M.left = B.phase ? 2 : 1; act('reach', .7); }
-    else if (k === 'barrage') { M.kind = 'barrage'; M.left = 5; act('reach', .7); }
-    else if (k === 'leap' || k === 'roll') { M.next = k === 'leap' ? 'jump' : 'roll'; act('roar', .85); ev('bossroar', B.x, B.y - 300, .6); }
-    else if (k === 'pound') act('pound', 1.6);
-    else if (k === 'moon') act('moon', 1.5);
-    else if (k === 'eat' && Math.abs(at - B.x) < 60) dine();
-    else {                                        // on foot: to the food, or to the other side of the room (past the hero he leaps instead)
-      M.want = k === 'eat' ? 1 : 0; M.x1 = k === 'eat' ? at : B.x < (XL + XR) / 2 ? XR - rnd() * 220 : XL + rnd() * 220; if (!M.want && !roomAt(M.x1)) M.x1 = hero.x < B.x ? XL + 230 : XR - 230;
-      if ((M.x1 - hero.x) * (B.x - hero.x) < 0 && py > AR.floor - 120) { M.next = 'jump'; M.kind = 'over'; act('roar', .85); ev('bossroar', B.x, B.y - 300, .5); } else act('walk', 4);
-    }
-  }
-  function dine() { M.dir = B.x < (XL + XR) / 2 ? 1 : -1; M.ate = 0; M.bite = .4; M.eatT = 6; act('eat', 3.6); ev('bosseat', B.x, B.y - 150, 1); }
-  /** where a leap ends: beside the hero, or right across the room; never where the hero would have no room left */
-  function landing() {
-    if (M.kind === 'over' && roomAt(M.x1) && Math.abs(M.x1 - hero.x) > BODY_W + 45) return M.x1; const near = rnd() < .5; let b = B.x, bv = -1e9;
-    for (let k = 0; k < 24; k++) { const x = XL + (XR - XL) * (k + rnd()) / 24, d = Math.abs(x - hero.x); if (d < BODY_W + 45 || !roomAt(x) || Math.abs(x - B.x) > 820) continue; const v = near ? -Math.abs(d - 215) : Math.abs(x - B.x) + rnd() * 200; if (v > bv) { bv = v; b = x; } } return clamp(b, XL, XR);
-  }
-  function fling() {
-    const [x, y] = handAt('throw');
-    if (M.kind === 'barrage') { const j = 5 - M.left, tx = clamp(hero.x + [0, -1, 1, -2, 2][j] * 135, AR.x0 + 20, AR.x1 - 20), T = clamp(Math.hypot(tx - x, py - 24 - y) / 400, 1, 1.5), g = 820; hurl('dung', 'dung', x, y, (tx - x) / T, (py - 24 - y) / T - g * T / 2, { g, half: true, hp: 2, life: 2.5 }); ev('bossthrow', x, y, .6); return; }
-    const T = clamp(Math.hypot(hero.x - x, py - 24 - y) / 365, 1.1, 1.7), g = 820, tx = clamp(hero.x + (M.left > 1 || !B.phase ? clamp(hero.vx * T * .75, -170, 170) : 0), AR.x0 + 20, AR.x1 - 20), vx = (tx - x) / T, vy = (py - 24 - y) / T - g * T / 2;
-    if (M.kind === 'toss') toss(x, y, vx, vy, false, g); else hurl('dung', 'dung', x, y, vx, vy, { g }); ev('bossthrow', x, y, 1);
-  }
-  /** the shock runs out along the floor from where he is */
-  function shock(reach) { M.ring = BODY_W - 20; M.reach = reach; M.rx = B.x; }
-  /** his gas: a row of green clouds that drifts across the room, blows the hero along and lifts the top of what lies loose */
-  function gas() {
-    const [x, y] = handButt(); M.gust = .75; M.gdir = M.dir; ev('bossgas', x, y, 1);
-    for (let k = 0; k < 7; k++) { if (puffs.n === puffs.max) dropPuff(0); const i = puffs.n++; puffs.x[i] = x + M.dir * k * 26; puffs.y[i] = Math.min(AR.floor - 60, y + 24 * k - 20 * (k & 1)); puffs.r[i] = 62 + k * 7; puffs.age[i] = -k * .03; puffs.kind[i] = 1; puffs.vx[i] = M.dir * (170 + k * 85); }
-    let n = 0; for (let c = 3; c < 160 && n < 46; c += 3) {        // every third column: its top two by two cells
-      const gx = Math.round((B.x + M.dir * (BODY_W + 6)) / CELL) + M.dir * c; if (gx < 11 || gx > GW - 12) break; let r = LOW - 60; while (r < LOW && !occ[r * GW + gx]) r++; if (r >= LOW) continue;
-      let v = 0, m = 0; for (const i of [r * GW + gx, r * GW + gx + 1, (r + 1) * GW + gx, (r + 1) * GW + gx + 1]) if (amt[i] && !fix[i] && !inFall[i] && loose[i] !== DUNG && i < LOW * GW) { v += amt[i] / 255; m = mat[i]; setAmt(i, 0); }
-      if (v) { spawn(gx * CELL, r * CELL - 6, M.dir * (180 + rnd() * 320), -180 - rnd() * 260, v, m, .1); addCheck(gx * CELL - 8, r * CELL - 8, gx * CELL + 12, r * CELL + 12); n++; }
-    }
-  }
-  const handButt = () => { const f = frameOf('monkey.moon'); return [B.x + M.dir * (f && f.bx != null ? f.bx : 62), B.y + (f && f.by != null ? f.by : -223)]; };
-  function beaten() {
-    B.hp = 0; B.awake = false; act('out', 1); B.y = AR.floor; M.ring = -1; M.gust = 0; block(); stats.boss = M.time; ev('bossdown', B.x, B.y - 150, 1); for (const q of splats) q.t = Math.min(q.t, .8); for (const s of shots) s.spent = true;
-    const left = Object.keys(POWERUPS).filter(id => !world.library.includes(id)), loot = [{ kind: 'heart' }, { kind: 'heart' }]; if (left.length) loot.push({ kind: 'powerup', id: left[rnd() * left.length | 0] });
-    loot.forEach((p, k) => picks.push({ ...p, x: B.x + (k - 1) * 30, y: B.y - 120, vx: (k - 1) * 130 - M.dir * 20, vy: -420 - 60 * (k & 1), gone: false }));
-    shut = false; if (level.exit.locked != null) level.exit.locked = false; ev('unlock', level.exit.x, level.exit.y, 1);
+    if (f.kind === 'rich' && !baked('toss.' + BOSS_FOODS[0])) { const l = BOSS_FOODS.map(n => matId('Food ' + n)).filter(m => m > 0), m = l.length ? l[rnd() * l.length | 0] : goos[rnd() * goos.length | 0], n = f.big ? 40 : 20; for (let j = 0; j < n && parts.n < MAXP - 100; j++) { const a = j * 2.4, d = 5.6 * Math.sqrt(j); spawn(f.x + Math.cos(a) * d, y + 28 + Math.sin(a) * d, (rnd() - .5) * 20, 150, 8, m, 0); burnt -= 8; } }
+    else if (f.kind === 'rich') { const vx = (rnd() - .5) * 60; if (f.big) feast(f.x, y, vx, 120); else toss(f.x, y, vx, 120, true); } else if (rnd() < .6) hurl('dung', 'dung', f.x, y, 0, 160, { half: true, hp: 2, life: 2.5 }); else toss(f.x, y, 0, 160, false);
   }
   /** food for the room: something at once, then about every two seconds, a feast every third time, the first three near the hero, until CAP cells of it lie about */
   function cater(dt) {
     const rate = Math.max(0, world.tune.bossFood); if ((M.foodT -= dt * rate) > 0 || !rate) return; M.foodT = 1.75 + rnd() * .5; const n = larder() + falls.reduce((s, f) => s + (f.kind === 'rich' ? f.big ? 350 : 160 : 0), 0) + shots.reduce((s, q) => s + (q.kind === 'toss' ? q.big ? 350 : 160 : 0), 0); if (n > (B.state === 'out' ? 300 : CAP)) return;
-    const big = M.tick++ % 3 === 0; let at; if (M.tick <= 3) for (let k = 0; k < 12 && at == null; k++) { const x = hero.x + (k & 1 ? -1 : 1) * (big ? 120 : 85) * (1 + k * .08); if (x > AR.x0 + 60 && x < AR.x1 - 60 && Math.abs(x - B.x) > BODY_W + (big ? 60 : 30)) at = x; }
+    const big = M.tick++ % 3 === 0; let at; if (M.tick <= 3) for (let k = 0; k < 12 && at == null; k++) { const x = hero.x + (k & 1 ? -1 : 1) * (big ? 120 : 85) * (1 + k * .08); if (x > AR.x0 + 60 && x < AR.x1 - 60 && Math.abs(x - B.x) > boss.half + (big ? 60 : 30)) at = x; }
     fromSky('rich', big, M.tick === 1 ? .4 : .6, at);
   }
-  function stepMonkey(dt) {
-    M.flash -= dt; M.hurt -= dt; M.singeT -= dt; M.stompT -= dt; if ((M.hitT -= dt) <= 0 && M.hitV > 0) { ev('bosshit', M.hx, M.hy, M.hitV); M.hitV = 0; M.hitT = .1; }       // the hits of a tenth of a second in one event
-    const play = world.state === 'play', inside = py <= AR.floor + .5; if (B.state === 'out') { if (play && inside) cater(dt * .5); return; } if (B.hp <= 0) { beaten(); return; }
-    if (!B.awake) {
-      const D = AR.door; B.hp = Math.min(B.max, B.hp + .02 * B.max * dt); B.phase = grade(); if (!play || !inside || (D && hero.x + HW > D.x0 - 1 && hero.x - HW < D.x1 + 1)) return;        // he has to be clear of the door: it shuts behind him
-      B.awake = true; M.foodT = .05; M.tick = 0; M.last = 'toss'; M.eatT = 5; act('sit', 1.3); restFlag(); ev('boss', B.x, B.y - 200, 1); bar(true); return;
-    }
-    M.time += dt; M.out = !inside && play && py > AR.floor + 40 ? M.out + dt : 0; if (M.out > 1.5) { calm(); return; }       // only somebody put outside by hand gets here
-    const p = grade(); if (p > B.phase) { B.phase = p; M.power = 1; ev('bossroar', B.x, B.y - 300, p); }
-    if (play) cater(dt); M.eatT -= dt;
-    if (M.ring >= 0) {                            // he has to be off the floor as it passes
-      const r0 = M.ring; M.ring += SHOCK_V * dt; const d = Math.abs(hero.x - M.rx) - HW; if (play && hero.onGround && py > AR.floor - 30 && py <= AR.floor + 1 && d < M.ring && d > r0 - 24) strike(1, hero.x < M.rx ? -1 : 1, null);
-      for (const q of [-1, 1]) flatten(M.rx + q * r0, M.rx + q * M.ring, 40);
-      if (M.ring > M.reach) M.ring = -1;
-    }
-    if (M.gust > 0) {
-      M.gust -= dt; const a = (hero.x - B.x) * M.gdir; if (play && a > 0 && a < 640 && py > AR.floor - 420) { if (hero.onGround && M.gust > .55 && heroFree(hero.x, py - 4)) { hero.vy = -430; hero.onGround = jumping = false; coyote = 0; } hero.vx = toward(hero.vx, M.gdir * 540, 5200 * dt); }
-      for (let i = 0; i < parts.n; i++) { const b = (X[i] - B.x) * M.gdir; if (b > 0 && b < 640 && Y[i] > AR.floor - 380) { VX[i] += M.gdir * 700 * dt; still[i] = 0; } } for (const s of shots) if ((s.x - B.x) * M.gdir > 0) s.vx += M.gdir * 500 * dt;
-    }
-    const speed = Math.max(.1, world.tune.bossSpeed) * PACE[B.phase], q = dt * speed, busy = B.state === 'jump' || (B.state === 'roll' && M.on); M.t -= q; const over = M.t <= 0;
-    if (!busy) B.y += clamp(seat(B.x) - B.y, -3, 3);
-    switch (B.state) {
-      case 'sit': case 'rest': if (over) { if (!play || !inside) M.t = .3; else { choose(M.power > 0); M.power = 0; } } break;
-      case 'squat': if (over) act('pick', .35); break;
-      case 'pick': case 'reach': if (over) act('wind', .7); break;
-      case 'wind': M.dir = hero.x < B.x ? -1 : 1; if (over) { act('throw', M.kind === 'barrage' ? .13 : .35); fling(); } break;
-      case 'throw': if (over) { if (--M.left > 0) { if (M.kind === 'barrage') { M.t = M.T = .13; fling(); } else act(M.kind === 'toss' ? 'reach' : 'pick', .35); } else act('sit', [1.7, 1.55, 1.4][B.phase]); } break;
-      case 'walk': {
-        const s = M.x1 < B.x ? -1 : 1, d = Math.abs(M.x1 - B.x), gap = (hero.x - B.x) * s - BODY_W - HW; M.dir = s; if (d < 6 || over || (gap > -40 && gap < 46 && py > B.y - BODY_H)) { if (M.want && d < 90) dine(); else act('sit', .45); break; }
-        B.x += s * Math.min(d, 190 * q); trample(.6, s); break;
-      }
-      case 'eat': if ((M.bite -= q) <= 0) { M.bite = .3; if (!nibble(26)) M.t = Math.min(M.t, .3); } if (over) act('sit', .8); break;
-      case 'roar': if (over) { if (M.next === 'roll') { M.side = M.dir = hero.x < B.x ? -1 : 1; if ((M.side < 0 ? B.x - XL : XR - B.x) < 160) M.side = M.dir = -M.side; M.bounced = false; act('roll', .55); } else { M.x0 = B.x; M.x1 = landing(); act('jump', .8 + Math.abs(M.x1 - M.x0) / 1500); M.dir = M.x1 < M.x0 ? -1 : 1; } } break;
-      case 'jump': {
-        const u = clamp(1 - M.t / M.T, 0, 1); B.x = M.x0 + (M.x1 - M.x0) * u; B.y = AR.floor - 4 * Math.min(110 + Math.abs(M.x1 - M.x0) * .2, AR.floor - AR.y0 - TALL - 12) * u * (1 - u);
-        if (over) { B.x = M.x1; B.y = AR.floor; trample(.5, 0, PILE / CELL); B.y = seat(B.x); flatten(AR.x0, AR.x1, 100); shock(SHOCK_R); act('rest', 2); cam.shake = Math.max(cam.shake, 14); ev('bossslam', B.x, AR.floor, 1); if (larder() < CAP) for (let k = 0, n = 1 + (rnd() < .5 ? 1 : 0); k < n; k++) fromSky('rich', false); }
-        break;
-      }
-      case 'roll': {                              // it trembles for half a second, then goes; off the far wall, and half way back
-        if (!M.on) { M.spin += M.side * q * 9; if (over) { M.on = true; M.t = M.T = 5; ev('bossroll', B.x, B.y - 100, 1); } break; }
-        const v = 600 * Math.sqrt(speed) * (M.bounced ? clamp(((M.side < 0 ? B.x - M.x1 : M.x1 - B.x) + 40) / 260, .25, 1) : 1); B.x = clamp(B.x + M.side * v * dt, XL, XR); M.spin += M.side * v / 150 * dt; B.y += clamp(seat(B.x) - B.y, -3, 3); trample(.5, M.side, 0, 200, 118);
-        const end = M.side < 0 ? B.x <= (M.bounced ? M.x1 : XL) : B.x >= (M.bounced ? M.x1 : XR);
-        if (end) { if (M.bounced) { act('rest', 1.8); M.dir = hero.x < B.x ? -1 : 1; } else { M.bounced = true; M.side = -M.side; M.x1 = B.x + M.side * 480; cam.shake = Math.max(cam.shake, 12); ev('land', B.x - M.side * 150, B.y - 100, 1); if (larder() < CAP) fromSky('rich', false); } } break;
-      }
-      case 'pound': if (!M.on && M.t < .6) {      // a second with his fists up; then the floor, and the ceiling
-        M.on = true; shock(720); cam.shake = Math.max(cam.shake, 16); ev('bosspound', B.x, AR.floor, 1);
-        const n = 6 + B.phase; for (let k = 0; k < n; k++) fromSky('rain', false, .75 + k * .16, k === 1 ? hero.x : undefined);
-      } if (over) act('rest', 1.5); break;
-      case 'moon': if (!M.on && M.t < .75) { M.on = true; gas(); } if (over) act('sit', .5); break;
-    }
-    block();
+
+  // ------------------------------------------------------------------ the friend it was holding
+  // In a jar on the top ledge. When the boss is down and he is there to see it (or half a minute later) the jar cracks, the friend hops out, cheers, and is gone up the pipe before him. Only for show
+  const pal = level.friend && level.friend.kind ? { kind: level.friend.kind, x: level.friend.x, y: level.friend.y, jx: level.friend.x, jy: level.friend.y, state: 'jar', t: 0, dir: 1, rot: 0, alpha: 1 } : null; const CHEER = 2, CLIMB = .75;
+  function stepPal(dt) {
+    const p = pal, X0 = level.exit; p.t += dt; if (p.state === 'jar') { p.dir = hero.x < p.x ? -1 : 1; if (B && B.state !== 'out' || !B) { p.t = 0; return; } const sight = Math.abs(p.jy - 60 - cam.y - VIEW.h / 2) < VIEW.h / 2 - 70 && Math.abs(p.jx - cam.x - VIEW.w / 2) < VIEW.w / 2 - 40; if ((sight && p.t > 1) || p.t > 30) { p.state = 'crack'; p.t = 0; ev('friendfree', p.jx, p.jy - 60, 1); } return; }
+    const side = X0.x < p.jx ? -1 : 1, x1 = p.jx - side * 48;       // he cheers on the near side of the jar, where the hearts and the gut at the top of the picture do not hide him
+    if (p.state === 'crack') { const u = clamp((p.t - .25) / .45, 0, 1); p.dir = side; p.x = p.jx + (x1 - p.jx) * u; p.y = p.jy - 190 * u * (1 - u); if (u >= 1) { p.state = 'cheer'; p.t = 0; p.x = x1; p.y = p.jy; } }
+    else if (p.state === 'cheer') { p.dir = hero.x < p.x ? -1 : 1; p.y = p.jy - Math.abs(Math.sin(p.t * 7.5)) * 26; if (p.t > CHEER) { p.state = 'hop'; p.t = 0; p.y = p.jy; } }
+    else if (p.state === 'hop') { const u = clamp(p.t / CLIMB, 0, 1); p.dir = side; p.x = x1 + (X0.x - x1) * u; p.y = p.jy + (X0.y + 20 - p.jy) * u - 200 * u * (1 - u); p.alpha = clamp((1 - u) * 5, 0, 1); if (u >= 1) { p.state = 'gone'; p.alpha = 0; } }
   }
-  /** a sprite that is not baked yet is another pose for a while */
-  const baked = (n) => !(level.sprites && level.sprites.frames) || !!level.sprites.frames[n];
-  const OLD = { walk0: 'sit0', walk1: 'sit1', eat0: 'reach', eat1: 'sit1', roll: 'jump', pound0: 'wind', pound1: 'pick', moon: 'squat' };
-  function drawMonkey() {
-    const s = B.state, two = (k) => 'sit' + (t * k & 1); let f = s === 'sleep' ? two(.8) : s === 'sit' ? two(.7) : s === 'rest' ? 'sit1' : s === 'walk' ? 'walk' + (t * 4.5 & 1) : s === 'eat' ? 'eat' + (t * 5 & 1) : s === 'pound' ? M.on ? 'pound1' : 'pound0' : s; if (M.hurt > 0 && (s === 'sit' || s === 'rest' || s === 'sleep')) f = 'hurt';
-    const ball = f === 'roll' && baked('monkey.roll'), jig = s === 'squat' || s === 'roar' || (s === 'pound' && !M.on) || (s === 'moon' && !M.on) || (s === 'roll' && !M.on) ? Math.sin(t * 60) * 1.5 : 0; if (!baked('monkey.' + f)) f = OLD[f] || f;
-    put('monkey.' + f, B.x + jig, B.y - (ball ? 150 : 0), ball ? M.spin : 0, M.dir, 1, clamp(M.flash * 4, 0, .3));
-    if ((M.kind === 'dung' && (s === 'squat' || s === 'pick' || s === 'wind')) || (M.kind === 'barrage' && s === 'wind')) {
-      // it leaves him, drops to the floor behind him, is picked up and held
-      const b = frameOf('monkey.squat'), bx = B.x + M.dir * (b && b.bx != null ? b.bx : -97), by = B.y + (b && b.by != null ? b.by : -180), u = clamp(1 - M.t / M.T, 0, 1), h = handAt(s === 'wind' ? 'wind' : 'pick'), fl = B.y - 26;
-      if (s === 'squat') { if (u > .3) put('dung', bx, by + (fl - by) * clamp((u - .6) / .3, 0, 1) ** 2, 0, 1, clamp((u - .3) * 5, 0, 1), 0); } else if (s === 'pick') { const k = clamp(u * 2 - 1, 0, 1); put('dung', bx + (h[0] - bx) * k, fl + (h[1] - fl) * k, 0, 1, 1, 0); } else put('dung', h[0], h[1], 0, 1, 1, 0);
-    }
-    if (M.ring >= 0) for (const q of [-1, 1]) for (let k = 0; k < 7; k++) put('drip.splat', M.rx + q * (M.ring - (k % 4) * 16), AR.floor - 5 - (k >> 2 ? 16 : 0) - (k === 5 ? 14 : 0), (k - 3) * .2, q, 1 - (k % 4) * .2, .4);       // a crest of dust where the shock is
+  function drawPal() {
+    const p = pal, n = 'friend.' + p.kind + '.', free = p.state !== 'jar'; if (free) put(art('jar.broken'), p.jx, p.jy, 0, 1, clamp(p.state === 'gone' ? 1 - (p.t - CLIMB) : 1, .0, 1), p.state === 'crack' ? clamp(.5 - p.t * 2, 0, 1) : 0);
+    if (p.state !== 'gone') put(n + (p.state === 'jar' ? 'sad' : p.state === 'cheer' ? 'cheer' : 'hop'), p.x, p.y - (free ? 0 : 10), !free ? Math.sin(t * 1.3) * .03 : 0, p.dir, p.alpha, 0); if (!free) put(art('jar'), p.jx + (B && B.state === 'out' ? Math.sin(t * 50) * 1.5 : 0), p.jy, 0, 1, 1, 0);
   }
 
   // ------------------------------------------------------------------ hearts, flags, the end
   function strike(v, dir, e) {
     if (safeT > 0 || debug.god || world.state !== 'play') return;
-    if (e) { e.back = 1.2; if (e.kind === 'bubble') { e.back = 1.8; e.mem = 0; e.look = 2.5; } } safeT = SAFE; stunT = STUN; hero.vx = dir * 210; hero.vy = -250; hero.onGround = jumping = swim = false; coyote = 0;
+    if (e) { e.back = 1.2; if (e.K.fly) { e.back = 1.8; e.mem = 0; e.look = 2.5; } } unride(false); flung = false; safeT = SAFE; stunT = STUN; hero.vx = dir * 210; hero.vy = -250; hero.onGround = jumping = swim = false; coyote = 0;
     lose(v);
   }
   function lose(v) {
@@ -1956,6 +1877,7 @@ export function createWorld(level) {
     if (hero.hearts <= 0) { world.state = 'dead'; deadT = 0; stats.deaths++; ev('die', hero.x, py - 30, 1); }
   }
   // ---- the playground: a gut that fills by itself, enemies that keep coming, nothing that can end it
+  const GUESTS = (() => { const l = Object.keys(stage.foes && stage.foes.mix || {}).filter(k => kindOf(k).move !== 'drip'); return !l.length || l.includes('soap') ? ['soap', 'duck', 'bubble', 'sponge'] : l; })();
   const PG = !!level.playground, PLAY_FOOD = mats.map((m, k) => m && /^Food/.test(m.name || '') ? k : 0).filter(Boolean); let healT = 0, fillT = 0, guestT = 0, guestN = 0, tidyT = 0;
   function stepPlay(dt) {
     if (world.state !== 'play') return; if ((healT -= dt) <= 0 && hero.hearts < HEARTS) { hero.hearts = Math.min(HEARTS, hero.hearts + .5); healT = .35; }
@@ -1963,7 +1885,7 @@ export function createWorld(level) {
     const T = world.tune, cap = Math.round(8 * Math.max(0, T.enemyCount)); let n = 0; for (const e of foes) if (e.dead < 0) n++;
     if ((guestT -= dt) <= 0 && n < cap) {
       guestT = 2; const S = (level.spawns || []).filter(s => Math.hypot(s.x - hero.x, s.y - py) > 170 && !blkAt(s.x, s.y - 20)), s = S[rnd() * S.length | 0]; if (!s) { guestT = .3; return; }
-      const kind = ['soap', 'duck', 'bubble', 'sponge'][guestN++ % 4], e = newFoe(kind, s.x, s.y - (kind === 'bubble' ? 60 : 2), guestN), u = rnd(); e.guest = true; e.dir = s.x < hero.x ? 1 : -1; e.proof = u < T.proof; e.helm = !e.proof && u < T.proof + T.armoured; e.thrower = (kind === 'soap' || kind === 'sponge') && rnd() < T.throwers; e.lobT = 1.5; if (kind === 'duck') soil(e, T.poopers * 1.5); foes.push(e);
+      const kind = GUESTS[guestN++ % GUESTS.length], e = newFoe(kind, s.x, s.y - (kindOf(kind).fly ? 60 : 2), guestN), u = rnd(); e.guest = true; e.dir = s.x < hero.x ? 1 : -1; e.proof = u < T.proof; e.helm = !e.proof && u < T.proof + T.armoured; e.thrower = !!e.K.throws && rnd() < T.throwers; e.lobT = 1.5; if (kind === 'duck') soil(e, T.poopers * 1.5); foes.push(e);
     }
     if ((tidyT -= dt) <= 0) {                     // what he has fired would fill the room in ten minutes: over a tenth of it, the tops of the heaps away from him crumble
       tidyT = .5; let m = 0; for (let i = 0; i < N; i++) if (mat[i] >= MAT.SET || (loose[i] && amt[i])) m++;
@@ -1976,11 +1898,11 @@ export function createWorld(level) {
     if (world.state === 'dead') {
       if ((deadT += dt) < DEAD_T) return;
       if (world.hard) { const d = stats.deaths; reset(); stats.deaths = d; ev('respawn', hero.x, hero.y, 1); return; }     // the count of deaths survives, nothing else does
-      for (const e of foes) if (e.dead < 0 && e.kind !== 'soap' && Math.hypot(e.x - flagX(), e.y - flagY()) < BUB_SEE) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; e.air = false; e.hop = 1; }      // nobody waits for him at the flag
-      place(flagX(), flagY()); hero.hearts = HEARTS; safeT = SAFE; burn = stunT = hurtT = hero.glue = 0; under = 0; goodX = hero.x; goodY = py; world.state = 'play'; falls.length = shots.length = bursts.length = 0; dropT = 3; if (B) mercy(); snapCam(); ev('respawn', hero.x, py, 1); return;
+      for (const e of foes) if (e.dead < 0 && !e.K.stays && Math.hypot(e.x - flagX(), e.y - flagY()) < BUB_SEE) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; e.air = false; e.hop = 1; }      // nobody waits for him at the flag
+      place(flagX(), flagY()); hero.hearts = HEARTS; safeT = SAFE; burn = stunT = hurtT = hero.glue = 0; under = 0; goodX = hero.x; goodY = py; world.state = 'play'; falls.length = shots.length = bursts.length = 0; dropT = 3; if (boss) boss.mercy(); snapCam(); ev('respawn', hero.x, py, 1); return;
     }
     if (world.state !== 'play') return;
-    const q = poolAt(hero.x, py), hurt = q && py - q.y0 > 6 ? POOLS[q.kind].hurt : 0;
+    const q = poolAt(hero.x, py), hurt = q && py - q.y0 > 6 ? liquid(q).hurt : 0;
     if (hurt && safeT <= 0) { burn += hurt * dt; if (burn >= .5 - 1e-9) { burn -= .5; lose(.5); } } else burn = Math.max(0, burn - dt * .5);
     if (world.state !== 'play') return;
     for (let k = 0; k < flags.length; k++) {
@@ -2073,35 +1995,38 @@ export function createWorld(level) {
     put(shut ? 'exit.shut' : 'exit', level.exit.x, level.exit.y, 0, 1, 1, 0);
     for (const f of flags) put(f.on ? 'flag.on' : 'flag.off', f.x, f.y, 0, 1, 1, 0);
     for (const q of taps) if (!q.gone) put('tap', q.x, q.y, 0, 1, 1, 0);
-    for (const q of level.streams || []) put('spout', q.x, q.y, 0, 1, 1, 0);
-    if (B) drawMonkey();
+    for (const q of level.streams || []) put(SPOUT, q.x, q.y, 0, 1, 1, 0);
+    if (pal) drawPal();
+    if (boss) boss.draw();
+    for (const b of lifts) { const own = baked('lift.0'), pp = b.pop > 0, u = Math.sin(b.t * 5 + b.ph) * .04; put(art(pp ? 'lift.pop' : 'lift.' + (b.t * 3 & 1)), b.x, b.y, u, 1, pp ? clamp((.3 - b.pop) * 5, 0, 1) : own ? 1 : .6, 0, b.r / LIFT_R * (own ? 1 : 1.9) * (ride === b ? 1.04 : 1)); }
     for (const p of picks) if (!p.gone) put(p.kind === 'powerup' ? 'pu.' + p.id : p.kind, p.x, p.y + Math.sin(t * 3 + p.x) * 3, 0, 1, 1, 0);
     const dp = frameOf('dpoop.0') ? 1 : 0;
     for (const e of foes) {
-      if (e.load > 0 && !e.dirty) put('suds', e.x, e.y - 60 - Math.sin(Math.min(1, (LOB_TELL - e.load) * 6) * 1.57) * 6, Math.sin(t * 30) * .08, e.dir, clamp((LOB_TELL - e.load) * 8, .2, 1), 0);
-      let f = 'bubble.0', gx = 0, gy = 0, gr = 0;
-      if (e.kind !== 'bubble') {
-        f = e.kind !== 'sponge' ? e.kind + '.' + (e.turn > 0 || e.glue > 0 ? 0 : t * 7 & 1) : e.air ? 'sponge.1' : 'sponge.0';
+      if (e.load > 0 && !e.dirty) put(art(TOSS), e.x, e.y - 60 - Math.sin(Math.min(1, (LOB_TELL - e.load) * 6) * 1.57) * 6, Math.sin(t * 30) * .08, e.dir, clamp((LOB_TELL - e.load) * 8, .2, 1), 0);
+      let f = e.K.art + '.0', gx = 0, gy = 0, gr = 0, g0 = f;
+      if (!e.K.fly) {
+        const leg = !e.K.hops ? e.turn > 0 || e.glue > 0 ? 0 : t * 7 & 1 : e.air ? 1 : 0; f = e.kind + '.' + leg; g0 = e.K.art + '.' + leg;
         const own = e.dirty && frameOf('dduck.0'); if (own) { f = 'd' + f; if (e.load > 0) f = e.load > DUMP_PUSH ? 'dduck.aim' : 'dduck.push'; if (!frameOf(f)) f = 'dduck.0'; }
         const u = e.dirty && e.load > 0 ? Math.sin(t * 75) * (e.load > DUMP_PUSH ? .5 : 1.6) : 0;      // it strains
-        if (e.dead >= 0) { if (e.dead < 1.1) put((own && frameOf('dduck.flat') ? 'dduck' : e.kind) + '.flat', e.x, e.y, 0, e.dir, clamp((1.1 - e.dead) * 3, 0, 1), clamp(1 - e.dead * 6, 0, 1)); }
-        else if (e.slip > 0) { const a = Math.min(1, (SLIP_T - e.slip) * 6, e.slip * 6); gx = -e.dir * 14 * a; gy = -16 * a; gr = e.dir * -1.5 * a + Math.sin(t * 9) * .06 * a; put(f, e.x + gx, e.y + gy, gr, e.dir, 1, clamp(e.flash * 4, 0, 1)); }       // over on its back
-        else put(f, e.x + u, e.y, !own && e.dirty && e.load > 0 ? e.dir * .3 : 0, e.dir, 1, clamp(e.flash * 4, 0, 1));
+        if (e.dead >= 0) { if (e.dead < 1.1) put(art((own && frameOf('dduck.flat') ? 'dduck' : e.kind) + '.flat'), e.x, e.y, 0, e.dir, clamp((1.1 - e.dead) * 3, 0, 1), clamp(1 - e.dead * 6, 0, 1)); }
+        else if (e.slip > 0) { const a = Math.min(1, (SLIP_T - e.slip) * 6, e.slip * 6); gx = -e.dir * 14 * a; gy = -16 * a; gr = e.dir * -1.5 * a + Math.sin(t * 9) * .06 * a; put(art(f), e.x + gx, e.y + gy, gr, e.dir, 1, clamp(e.flash * 4, 0, 1)); }       // over on its back
+        else put(art(f), e.x + u, e.y, !own && e.dirty && e.load > 0 ? e.dir * .3 : 0, e.dir, 1, clamp(e.flash * 4, 0, 1));
         if (e.dirty && e.dead < 0) put('pu.' + e.dirty, e.x + gx, e.y - 74 + Math.sin(t * 4 + e.ph) * 3, e.load > 0 ? Math.sin(t * 30) * .25 : 0, 1, 1, 0, e.load > 0 ? .72 : .5);       // what it carries; it grows when it is coming
       }
-      else if (e.dead < 0) put('bubble.' + (two + (e.ph | 0) >> 1 & 1), e.x, e.y, Math.sin(t * 1.4 + e.ph) * .08, hero.x < e.x ? -1 : 1, 1, 0); else if (e.dead < .28) put('bubble.pop', e.x, e.y, 0, 1, clamp((.28 - e.dead) * 6, 0, 1), .5);
-      if (e.dead < 0 && (e.helm || e.proof)) { const g = GEAR[f] || GEAR['duck.' + (f.endsWith('1') ? 1 : 0)], c = Math.cos(gr), q = Math.sin(gr), d = e.kind === 'bubble' ? hero.x < e.x ? -1 : 1 : e.dir, x = e.helm ? g[0] * d : 0, y = e.helm ? g[1] : g[2]; put(e.helm ? 'helmet' : 'shield', e.x + gx + x * c - y * q, e.y + gy + x * q + y * c, gr, d, 1, clamp(e.flash * 4, 0, 1)); }
+      else if (e.dead < 0) put(art(e.kind + '.' + (two + (e.ph | 0) >> 1 & 1)), e.x, e.y, Math.sin(t * 1.4 + e.ph) * .08, hero.x < e.x ? -1 : 1, 1, 0); else if (e.dead < .28) put(art(e.kind + '.pop'), e.x, e.y, 0, 1, clamp((.28 - e.dead) * 6, 0, 1), .5);
+      if (e.dead < 0 && (e.helm || e.proof)) { const g = GEAR[g0] || GEAR['duck.' + (f.endsWith('1') ? 1 : 0)], c = Math.cos(gr), q = Math.sin(gr), d = e.K.fly ? hero.x < e.x ? -1 : 1 : e.dir, x = e.helm ? g[0] * d : 0, y = e.helm ? g[1] : g[2]; put(e.helm ? 'helmet' : 'shield', e.x + gx + x * c - y * q, e.y + gy + x * q + y * c, gr, d, 1, clamp(e.flash * 4, 0, 1)); }
     }
     for (const q of taps) if (!q.shut && !q.gone && q.wait < .4) put('drip.0', q.x, q.y + 6 - q.wait * 20, 0, 1, 1 - q.wait * 2.5, 0);       // it swells before it falls
     for (let i = 0; i < drops.n; i++) if (drops.splat[i] < 0) put('drip.0', drops.x[i], drops.y[i], 0, 1, 1, 0); else put('drip.splat', drops.x[i], drops.y[i], 0, 1, clamp((.35 - drops.splat[i]) * 6, 0, 1), 0);
     for (const l of lamps) {
-      if (l.dead) continue; const a = l.anchor; if (l.sprite) put(l.sprite, l.x, l.y, a ? Math.atan2(a.x - l.x, l.y - a.y) : 0, 1, 1, 0);
+      if (l.dead) continue; const a = l.anchor; if (l.sprite) put(art(l.sprite), l.x, l.y, a ? Math.atan2(a.x - l.x, l.y - a.y) : 0, 1, 1, 0);
       if (a && cords.n < cords.max && l.y > cam.y - 260 && a.y < cam.y + VIEW.h + 260) { const i = cords.n++; cords.x0[i] = a.x; cords.y0[i] = a.y; cords.x1[i] = l.x; cords.y1[i] = l.y; }
     }
-    for (const f of falls) if (f.warn > 0) put('warn', f.x, cam.y + 22 + Math.sin(t * 22) * 2, 0, 1, 1, .6); else if (f.kind === 'brush') put(f.stuck > 0 ? 'brush.stuck' : 'brush.0', f.x, f.y, 0, 1, f.stuck > 0 ? clamp(f.stuck * 3, 0, 1) : 1, 0);
-    for (const q of shots) { if (q.kind === 'dpoop') { const v = Math.hypot(q.vx, q.vy) || 1; put('pu.' + q.pu, q.x - q.vx / v * (q.r + 4), q.y - q.vy / v * (q.r + 4), 0, 1, 1, 0, .4); put(dp ? 'dpoop.' + (q.t * 9 & 1) : 'dung', q.x, q.y, q.rot, 1, 1, 0, q.r / (dp ? 14 : 22)); /* what is in it flies along behind it */ continue; } const left = (q.life || 4.5) - q.t, u = q.kind === 'suds' && left < .5 ? Math.sin(t * 60) * 1.5 : 0; put(q.f, q.x + u, q.y, q.rot, 1, 1, u ? .3 : 0); }       // suds tremble before they burst
+    for (const f of falls) if (f.warn > 0) put('warn', f.x, cam.y + 22 + Math.sin(t * 22) * 2, 0, 1, 1, .6); else if (SPIKES[f.kind]) put(art(f.stuck > 0 ? SPIKES[f.kind].stuck : SPIKES[f.kind].air), f.x, f.y, 0, 1, f.stuck > 0 ? clamp(f.stuck * 3, 0, 1) : 1, 0);
+    for (const q of shots) { if (q.kind === 'dpoop') { const v = Math.hypot(q.vx, q.vy) || 1; put('pu.' + q.pu, q.x - q.vx / v * (q.r + 4), q.y - q.vy / v * (q.r + 4), 0, 1, 1, 0, .4); put(dp ? 'dpoop.' + (q.t * 9 & 1) : 'dung', q.x, q.y, q.rot, 1, 1, 0, q.r / (dp ? 14 : 22)); /* what is in it flies along behind it */ continue; } const left = (q.life || 4.5) - q.t, u = q.kind === 'suds' && left < .5 ? Math.sin(t * 60) * 1.5 : 0; put(art(q.f), q.x + u, q.y, q.rot, 1, 1, u ? .3 : 0); }       // suds tremble before they burst
     for (const q of bursts) { const f = q.t < .09 ? 'pop.0' : 'pop.1'; put(baked(f) ? f : 'bubble.pop', q.x, q.y, 0, 1, clamp((.26 - q.t) * 12, 0, 1), 0); }
     for (const j of junk) put(j.f, j.x, j.y, j.rot, 1, clamp((j.life - j.t) * 3, 0, 1), 0);
+    if (boss && boss.over) boss.over();           // what it has in the air is in front of everybody
     const p = hero.pose, step2 = t * 10 & 1, f = p === 'run' || (p === 'eat' && biteT < .07 && Math.abs(hero.vx) > 20) ? 'kengo.run' + step2 : p === 'eat' && biteT < .07 ? 'kengo.stand' : 'kengo.' + p;
     const alpha = world.state === 'dead' ? clamp(1.6 - deadT * 2, 0, 1) : world.state === 'won' ? clamp((py - level.exit.y + 70) / 90, 0, 1) : safeT > 0 && (safeT * 9 & 1) ? .35 : 1;
     const s = spraying ? Math.sin(t * 95) : 0;    // he strains
@@ -2130,7 +2055,7 @@ export function createWorld(level) {
     if (world.state === 'won') {                  // up the pipe
       wonT += dt; hero.x += (level.exit.x - hero.x) * Math.min(1, dt * 6); py -= Math.min(170, wonT * 260) * dt; lift = 0; hero.onGround = swim = spraying = false; if (py < level.exit.y - 120) py = level.exit.y - 120;
     } else stepHero(dt, inp, ex, ey);
-    if (B && world.state === 'play') againstMonkey(dt);
+    if (boss && world.state === 'play') boss.touch(dt);
     zone();
     biteT -= dt; biteShow -= dt;
     if (inp.eat && biteT <= (pEat ? 0 : .08)) takeBite(ex, ey, slope);
@@ -2141,9 +2066,9 @@ export function createWorld(level) {
     stepParts(dt); raise();
     const col = hero.x / CELL | 0; if (col !== slumpCol && hero.onGround) { slumpCol = col; const g = (py / CELL | 0) - 3; slump(hc0 - 5, hc0 + 1, g, 24); slump(hc1 - 1, hc1 + 5, g, 24); }     // walls of loose matter he leaves behind fall in
     boxLamps(hero.x - HW, py - HH, hero.x + HW, py, hero.vx, hero.vy, .8);
-    stepLamps(dt); stepFoes(dt); if (B) stepMonkey(dt); stepShots(dt); stepPatches(dt); stepTaps(dt); stepAbove(dt); stepSet(dt); stepWater(dt); if (PG) stepPlay(dt); stepGame(dt);
+    stepLamps(dt); stepFoes(dt); if (boss) boss.step(dt); if (vents.length || lifts.length) stepLifts(dt); if (pal) stepPal(dt); stepShots(dt); stepPatches(dt); stepTaps(dt); stepAbove(dt); stepSet(dt); stepWater(dt); if (PG) stepPlay(dt); stepGame(dt);
     hero.y = shownY = py + lift; hero.swim = swim;
-    hero.pose = spraying ? poopPose : hurtT > 0 || world.state === 'dead' ? 'hurt' : inp.eat ? 'eat' : swim ? 'swim' : !hero.onGround ? wasIn ? 'swim' : 'jump' : Math.abs(hero.vx) > 20 ? 'run' : 'stand';
+    hero.pose = spraying ? poopPose : squashT > 0 ? 'squat' : ride && hurtT <= 0 && !inp.eat ? 'swim' : hurtT > 0 || world.state === 'dead' ? 'hurt' : inp.eat ? 'eat' : swim ? 'swim' : !hero.onGround ? wasIn ? 'swim' : 'jump' : Math.abs(hero.vx) > 20 ? 'run' : 'stand';
     stepCam(dt, ix, iy, inp.eat || inp.fire1 || inp.fire2, aim, inp.look || null);
     buildSprites();
     if (changed) { grid.version++; changed = false; }
@@ -2161,10 +2086,10 @@ export function createWorld(level) {
     coyote = buffer = under = biteT = biteShow = sprayLeft = ploughT = kick = aimX = airTop = t = wakeT = jetT = safeT = stunT = hurtT = flashT = burn = deadT = wonT = 0;
     side = 1; flow = SLOT; spraying = pJump = pEat = wasIn = false;
     lamps.forEach((l, k) => { const c = pend[k]; l.x = c.x; l.y = c.y; l.dead = c.fall = false; l.anchor = level.lamps[k].anchor && { ...level.lamps[k].anchor }; c.hung = !!l.anchor && hangs(l.anchor); c.vx = c.vy = c.ring = 0; });
-    outfit(loadout); fillPools(); muster();
+    outfit(loadout); fillPools(); muster(); findVents(); squashT = 0; flung = springy = false; CATCH.on = 0; if (pal) Object.assign(pal, { x: pal.jx, y: pal.jy, state: 'jar', t: 0, alpha: 1 });
     for (const q of taps) { q.wait = q.every * .7; q.held = held(q); }
     for (const f of flags) f.on = false; for (const p of picks) p.gone = p.kind === 'powerup' && p.rank != null && p.rank >= world.tune.powerups;
-    Object.assign(stats, { live: 0, awake: 0, eaten: 0, sprayed: 0, kills: 0, deaths: 0, booms: 0, boss: 0 }); if (B) wakeUp(); else shut = PG;
+    Object.assign(stats, { live: 0, awake: 0, eaten: 0, sprayed: 0, kills: 0, deaths: 0, booms: 0, boss: 0 }); if (boss) boss.reset(); else shut = PG;
     if (PG) { hero.gut.fill(PLAY_FOOD[0] || softId); gutN = GUT; }
     world.state = 'play'; world.time = 0; world.checkpoint = -1;
     place(level.spawn.x, level.spawn.y); goodX = hero.x; goodY = py; snapCam(); buildSprites();
@@ -2187,7 +2112,7 @@ export function createWorld(level) {
     for (let i = 0; i < parts.n; i++) { ctx.fillStyle = parts.fx[i] & 1 ? '#b0e020' : parts.fx[i] & 2 ? '#ff5010' : parts.fx[i] & 4 ? '#ff70b0' : inks[cellVal(i)][1]; ctx.beginPath(); ctx.arc(X[i], Y[i], R[i], 0, 6.283); ctx.fill(); }
     ctx.fillStyle = '#40a0e0'; for (let i = 0; i < water.n; i++) { ctx.globalAlpha = water.dir[i] ? .7 : .45; ctx.fillRect(water.x0[i], water.y0[i], water.x1[i] - water.x0[i], (water.cut[i] || water.y1[i]) - water.y0[i]); }
     ctx.strokeStyle = '#f06010'; for (let i = 0; i < blasts.n; i++) { ctx.globalAlpha = 1 - blasts.age[i] / .6; ctx.beginPath(); ctx.arc(blasts.x[i], blasts.y[i], blasts.r[i], 0, 6.283); ctx.stroke(); }
-    for (const q of pools) { ctx.globalAlpha = .5; ctx.fillStyle = css(POOLS[q.kind].tint); ctx.fillRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); ctx.globalAlpha = 1; ctx.fillStyle = '#124'; ctx.fillText(q.kind, q.x0 + 6, q.y0 + 14); }
+    for (const q of pools) { ctx.globalAlpha = .5; ctx.fillStyle = css(liquid(q).tint); ctx.fillRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); ctx.globalAlpha = 1; ctx.fillStyle = '#124'; ctx.fillText(q.kind, q.x0 + 6, q.y0 + 14); }
     for (let i = 0; i < ripples.n; i++) { const a = ripples.age[i]; ctx.globalAlpha = Math.max(0, 1 - a / 2.5) * ripples.power[i]; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ripples.x[i], ripples.y[i], 6 + a * 60, 3 + a * 6, 0, 0, 6.283); ctx.stroke(); }
     ctx.globalAlpha = 1; ctx.strokeStyle = '#333';
     for (let i = 0; i < cords.n; i++) { ctx.beginPath(); ctx.moveTo(cords.x0[i], cords.y0[i]); ctx.lineTo(cords.x1[i], cords.y1[i]); ctx.stroke(); }
@@ -2215,7 +2140,7 @@ export function createWorld(level) {
   const debug = {
     matter() { let g = 0; for (let i = 0; i < N; i++) g += amt[i]; let p = 0; for (let i = 0; i < parts.n; i++) p += VOL * R[i] * R[i]; return g / 255 + p + gutN * SLOT + acc + sprayLeft + debtV + under + burnt; },
     get feet() { return py; }, free: () => heroFree(hero.x, py), get falling() { return fallN; }, get under() { return under; }, loose, get pairs() { return pairN; }, spawn, occ,
-    foes, shots, splats, bursts, M, begin, larder, hurl, prey, watch, sealed, bed, taps, drops, sup, falls, junk, basins, course, get pads() { return pads; }, ST, FL, dens, fix, flowCell, get burnt() { return burnt; }, blast, dissolve, stomp, dir: () => [dirX, dirY], get rot() { return poseRot; },
+    foes, shots, splats, bursts, M, begin: (...a) => boss.begin(...a), larder, hurl, prey, watch, sealed, bed, taps, drops, sup, falls, junk, basins, course, get pads() { return pads; }, ST, FL, dens, fix, flowCell, get burnt() { return burnt; }, blast, dissolve, stomp, dir: () => [dirX, dirY], get rot() { return poseRot; },
     /** one chunk of stream q straight into enemy e */
     hit(e, q) { const z = { ...STREAM, ...q }, r = 2.5 + 6.5 * z.size; spawn(e.x, e.y - 60, 220 + 680 * z.power, 0, VOL * r * r, MAT.SET | softId, 1, 2, .4 + 1.2 * z.weight, z.runny); struck(e, parts.n - 1); }, flags, picks, pend, shot, get jet() { return jetT; }, get safe() { return safeT; }, set safe(v) { safeT = v; },
     god: false, patches, DUMP,
@@ -2224,6 +2149,8 @@ export function createWorld(level) {
       let at = o.x != null ? [o.x, o.y != null ? o.y : py] : null; for (const d of [280, -280, 230, -230, 330, -330, 180, -180, 400, -400, 140, -140]) { if (at) break; for (let y = -40; y <= 60 && !at; y += 20) { const x = hero.x + d, g = topAt(x, py + y, 40, 60); if (g >= 0 && inView(x, g - 30, 30) && boxClear(x - 18, g - 40, x + 18, g - 5, true) && sees(x, g - 30, hero.x, py - 30)) at = [x, g]; } }
       const all = Object.keys(DUMP), e = newFoe('duck', ...(at || [clamp(hero.x + 160, 60, W - 60), py - 90]), 7 + foes.length); e.guest = true; e.dirty = DUMP[id] ? id : all[dr() * all.length | 0]; e.bold = o.bold !== false; e.lobT = 1; e.dir = e.x < hero.x ? 1 : -1; foes.push(e); return e;
     },
+    /** the boss does this now, awake if it was not: a move or a state by name (for pictures and tests). False = no boss here */
+    boss(state) { if (!boss) return false; boss.force(state); return B.state; }, get ride() { return ride; }, get squash() { return squashT; }, lifts, vents, KINDS, boss0: boss,
     /** at the rest's flag under the boss, gut full. No boss in this level: false */
     /** world.debug.pushCheck(): from where he stands, his left cannon at a floating one in a shield 150 and 300 px away, held for two seconds: how far it has got after one and two. Runs the game on by four seconds */
     pushCheck(cannon = 0, from = [300, 150]) {
@@ -2241,7 +2168,7 @@ export function createWorld(level) {
     giveAll() { for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id); },
     load(c, ...ids) { debug.giveAll(); for (let k = 0; k < 3; k++) equip(c, k, null); ids.forEach((id, k) => equip(c, k, id)); },
   };
-  const world = { flex: true, resize, get under() { return below0(); }, step, cam, grid, parts, hero, lamps, sprites, cords, ripples, events, stats, hard: false, stream: { ...STREAM }, tune: { ...TUNE }, water, spray, blasts, puffs, boss: B, pools, library: [], cannons: [[null, null, null], [null, null, null]], aim: { x: 0, y: 0, on: false }, equip, carry, state: 'play', time: 0, checkpoint: -1, level, restart() { const wet = shower; reset(); events.length = 0; if (wet) dryOff(); }, debugDraw, debug };
+  const world = { flex: true, resize, get under() { return below0(); }, step, cam, grid, parts, hero, lamps, sprites, cords, ripples, events, stats, hard: false, stream: { ...STREAM }, tune: { ...TUNE }, water, spray, blasts, puffs, boss: B, lifts, friend: pal, stage, pools, library: [], cannons: [[null, null, null], [null, null, null]], aim: { x: 0, y: 0, on: false }, equip, carry, state: 'play', time: 0, checkpoint: -1, level, restart() { const wet = shower; reset(); events.length = 0; if (wet) dryOff(); }, debugDraw, debug };
   reset(); events.length = 0;
   return world;
 }

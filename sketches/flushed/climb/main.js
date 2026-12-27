@@ -9,6 +9,7 @@
 // A real module that fails to load falls back to its stand-in, with a console warning.
 import { VW, VH, VIEW, STREAM, POWERUPS, TUNE } from './consts.js';
 import { createAudio } from './audio.js';
+import { STAGES, stageOf, nextStage } from './stages.js';
 import { createTouch } from './touch.js';
 
 const q = new URLSearchParams(location.search), bust = window.__stamp ? '' : '?t=' + Date.now();   // stamped (the live site): index.html's import map gives every file a versioned address instead
@@ -105,13 +106,24 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   // ---- bake once: the kit and the sprites ----
   const t0 = performance.now();
   let kit = null, sprites, makeLevel;
+  // ROUND 7: a stage is data (stages.js). Which one: ?stage=, else where he got to, else the first of the story.
+  const FIRST_STAGE = 'sump';                                   // the story starts in the Sump (played through 2026-12-27)
+  const progress = (() => { try { const p = JSON.parse(localStorage.getItem('flushed.progress') || 'null'); if (p && typeof p === 'object') return { at: p.at || null, done: p.done || {} }; } catch (e) { /* private mode */ } return { at: null, done: {} }; })();
+  const saveProgress = () => { try { localStorage.setItem('flushed.progress', JSON.stringify(progress)); } catch (e) { /* private mode */ } };
+  let stage = stageOf(q.get('stage') || progress.at || FIRST_STAGE);
+  const loaded = new Map();                                     // stage id -> a promise of { kit, sprites }: each stage's clay and cast are baked once a visit
   try {
-    if (levelMod.loadKit) { kit = await levelMod.loadKit({ progress: (f, s) => note(f * .8, s || 'Shaping the clay') }); makeLevel = seed => levelMod.generate(kit, { seed, tune }); }
+    if (levelMod.loadKit) { kit = await levelMod.loadKit({ url: stage.kit, stage, progress: (f, s) => note(f * .8, s || 'Shaping the clay') }); { const st = stage; makeLevel = seed => levelMod.generate(kit, { seed, tune, stage: st }); } }
     else makeLevel = () => levelMod.loadLevel({});
   } catch (e) { console.warn('level: the kit did not bake, using the stand-in', e); const m = await mockMod(); makeLevel = () => m.loadLevel({}); }
-  try { sprites = await spriteMod.bakeSprites({ progress: (f, s) => note(.8 + f * .2, s || 'Waking the cast') }); }
+  try { sprites = await spriteMod.bakeSprites({ stage, progress: (f, s) => note(.8 + f * .2, s || 'Waking the cast') }); }
   catch (e) { console.warn('sprites: the bake failed, using the stand-in', e); sprites = await (await mockMod()).bakeSprites({}); }
   const loadMs = performance.now() - t0;
+  if (kit) loaded.set(stage.id, Promise.resolve({ kit, sprites }));
+  /** bake another stage's kit and cast (in the background if nobody waits for it); rejects if it cannot be made */
+  const fetchStage = st => { if (!loaded.has(st.id)) { const p = (async () => ({ kit: await levelMod.loadKit({ url: st.kit, stage: st }), sprites: await spriteMod.bakeSprites({ stage: st }) }))(); p.catch(() => loaded.delete(st.id)); loaded.set(st.id, p); } return loaded.get(st.id); };
+  /** make another stage the one that is played; the next newLevel() builds a shaft of it */
+  async function useStage(st) { const got = await fetchStage(st); stage = st; kit = got.kit; sprites = got.sprites; makeLevel = seed => levelMod.generate(kit, { seed, tune, stage: st }); }
 
   const canvas = $('c'); canvas.width = VIEW.w; canvas.height = VIEW.h;     // from here on the renderer owns its pixels; this file only its size on the page
   canvas.addEventListener('webglcontextlost', () => { document.title = 'ERROR'; sorry('The picture went away', 'The graphics chip took it back, which phones do when they run short of memory or the game was left for a while.', ''); });
@@ -141,8 +153,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   for (const k in vol) if (audio.setVolume) audio.setVolume(k, vol[k]);
   // ---- which tunes play (kept between visits); only when the sound module offers a choice ----
   const themeSel = [], themes = () => audio.themes || null, nice = n => String(n).replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
-  const setTheme = (kind, name) => { try { audio.setTheme(kind, name); const t = JSON.parse(localStorage.getItem('flushed.themes2') || '{}'); t[kind] = name; localStorage.setItem('flushed.themes2', JSON.stringify(t)); } catch (e) { /* private mode, or no such tune */ } for (const [k, sel] of themeSel) if (k === kind && sel.value !== name) sel.value = name; };
-  try { const t = JSON.parse(localStorage.getItem('flushed.themes2') || 'null'); if (t && themes()) for (const kind in themes()) if (themes()[kind].includes(t[kind])) audio.setTheme(kind, t[kind]); } catch (e) { /* private mode */ }
+  const setTheme = (kind, name) => { try { audio.setTheme(kind, name); if (!audio.setStage) { const t = JSON.parse(localStorage.getItem('flushed.themes2') || '{}'); t[kind] = name; localStorage.setItem('flushed.themes2', JSON.stringify(t)); } } catch (e) { /* private mode, or no such tune */ } for (const [k, sel] of themeSel) if (k === kind && sel.value !== name) sel.value = name; };
+  const showThemes = () => { if (audio.getTheme) for (const [k, sel] of themeSel) { const v = audio.getTheme(k); if (v && sel.value !== v) sel.value = v; } };
+  if (!audio.setStage) try { const t = JSON.parse(localStorage.getItem('flushed.themes2') || 'null'); if (t && themes()) for (const kind in themes()) if (themes()[kind].includes(t[kind])) audio.setTheme(kind, t[kind]); } catch (e) { /* private mode */ }
   function themeRows(host) {
     if (!themes() || !audio.setTheme) return;
     for (const [kind, label] of [['climb', 'Climb tune'], ['boss', 'Boss tune']]) {
@@ -154,6 +167,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   }
   let tune_ = null; const music = name => { if (tune_ === name) return; tune_ = name; try { if (audio.music) audio.music(name); } catch (e) { console.warn('music:', e); } };
   let state = 'boot', level, world, renderer, seed = +q.get('seed') || newSeed(), genMs = 0;
+  const WALL = stageOf('wall'), say = k => { const s = (level && level.stage) || WALL; return (s.text && s.text[k]) || WALL.text[k]; }, bossName = () => ((level && level.stage) || WALL).boss.name;
   /** a fresh level and a fresh world for it; `carry` keeps the power-ups he has collected */
   async function newLevel(s = newSeed(), carry = false, kind = '') {
     const a = performance.now(), old = world;
@@ -161,12 +175,13 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     level.sprites = sprites;
     world = worldMod.createWorld(level);
     if (!world.level) world.level = level;                      // the sound module reads the materials around the hero from here
+    try { if (audio.setStage) { audio.setStage(level.stage || undefined); showThemes(); } } catch (e) { console.warn('audio.setStage:', e); }   // R7.6: each stage has its own tunes and boss voice
     if (!world.tune) world.tune = {}; Object.assign(world.tune, tune); if (!world.stream) world.stream = {}; Object.assign(world.stream, stream);
     if (carry && old && world.carry) world.carry(old);
     if (level.playground && world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id);   // everything is free in the playground
     if (!renderer) renderer = renderMod ? renderMod.createRenderer(canvas, level) : debugRenderer(canvas);
     else if (renderer.setLevel) renderer.setLevel(level); else renderer = renderMod.createRenderer(canvas, level);
-    fitView();
+    fitView(); if ($('bossname')) $('bossname').textContent = bossName();
     genMs = performance.now() - a; markMeter(); toastT = 0; $('toast').style.opacity = 0;   // nothing said about the old level lingers if ($('seed')) $('seed').value = seed;
     return level;
   }
@@ -200,7 +215,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (s === 'cannons') drawPanel();
     touch.update(world, s === 'play' && !busy);
   }
-  function go(mode) { started = true; audio.resume(); world.hard = mode === 'hard'; world.restart(); Object.assign(world.tune, tune); wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); }
+  function go(mode) { started = true; audio.resume(); if (!level.playground && progress.at !== stage.id) { progress.at = stage.id; saveProgress(); } world.hard = mode === 'hard'; world.restart(); Object.assign(world.tune, tune); wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); }
   // ---- the veil: anything that makes the player wait says so ----
   let started = false;
   /** resolves once the browser has had the chance to paint (at once when the game is driven by hand) */
@@ -216,6 +231,17 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const kindNow = () => level && level.playground ? 'playground' : '';
   /** a different level: after a win (keeping what he found), after a flush on hard, or when asked */
   const another = (carry, s) => veiled(kindNow() ? 'Rearranging the playground' : 'Digging a new shaft', async () => { const mode = world.hard ? 'hard' : 'easy'; await newLevel(s, carry, kindNow()); world.hard = mode === 'hard'; wonT = 0; fresh = 0; setState('play'); drawHud(); music('climb'); });
+  /** another stage: from the title's picker (a fresh start), or after a win (he keeps what he found) */
+  const toStage = (st, carry, then = 'play') => veiled(carry ? `Up the pipe to ${st.name}` : `Opening ${st.name}`, async () => {
+    const mode = world.hard ? 'hard' : 'easy'; await useStage(st); await newLevel(newSeed(), carry); world.hard = mode === 'hard'; wonT = 0; fresh = 0;
+    if (then === 'play') { progress.at = st.id; saveProgress(); setState('play'); canvas.focus(); drawHud(); music('climb'); } else { music('none'); setState('title'); drawHud(); }
+    drawStages();
+  });
+  /** the title's row of stages: all of them can be picked while the game is being built; a tick on the ones he has beaten */
+  function drawStages() {
+    const host = $('stages'); if (!host) return; host.textContent = '';
+    for (const st of STAGES) { const b = el('button', 'ghost stagebtn' + (st.id === stage.id ? ' on' : ''), `${st.n}. ${st.name}${progress.done[st.id] ? ' ✓' : ''}`); b.title = st.line || ''; b.onclick = () => { if (st.id !== stage.id) toStage(st, false, 'title'); }; host.append(b); }
+  }
   /** the playground: a simple room, endless food, every power-up, enemies that keep coming */
   function playground() {
     if (!levelMod.playground || !kit) { toast('The playground is not built yet', 2.2); return; }
@@ -229,14 +255,19 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     else if (e.type === 'heart') toast('Heart');
     else if (e.type === 'powerup') { const p = POWERUPS[e.id]; const inRight = (world.cannons || [])[1] && world.cannons[1].includes(e.id); toast(p ? `${p.name}: ${p.does}. ${inRight ? touch.on ? 'Loaded in cannon 2. The button with three slots changes it' : `Loaded in your right-button cannon. ${keyName(KEYMAP.cannons[0])} to change` : touch.on ? 'The button with three slots loads it' : `${keyName(KEYMAP.cannons[0])} to load it`}` : 'Power-up', 3.4); drawHud(); }
     else if (e.type === 'full') toast('Full! Poop to make room', 1.2);
-    else if (e.type === 'boss') { toast('The Monkey wakes!', 2.4); music('boss'); }
-    else if (e.type === 'bossdown') { toast('The Monkey is down! The way out is open', 3.5); music('victory'); }
-    else if (e.type === 'lock') toast('Locked in with the Monkey!', 2);
-    else if (e.type === 'bosseat') toast('He is eating: hit him now!', 1.8);
+    else if (e.type === 'boss') { toast(say('wake'), 2.4); music('boss'); }
+    else if (e.type === 'bossdown') { toast(say('down'), 3.5); music('victory'); }
+    else if (e.type === 'lock') toast(say('lock'), 2);
+    else if (e.type === 'bosseat') toast(say('open'), 1.8);
+    else if (e.type === 'friendfree') toast(`${e.name || (level.stage && level.stage.friend ? nice(level.stage.friend) : 'Your friend')} is free!`, 3);
     else if (e.type === 'respawn') music(world.boss && world.boss.awake ? 'boss' : 'climb');
     else if (e.type === 'win') {
       const s = world.stats || {}; wonT = 1.6; state = 'won'; music(s.boss ? 'victory' : 'none');
-      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; Cleaners squashed <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>The Monkey fell in <b>${clock(s.boss)}</b>` : '');
+      const st = level.stage, nx = st && !level.playground ? nextStage(st.id) : null;
+      if (st && !level.playground) { progress.done[st.id] = true; if (nx) progress.at = nx.id; saveProgress(); }
+      $('next').textContent = nx ? `On to ${nx.name}` : 'Next shaft';
+      if (nx) { fetchStage(nx).catch(e => console.warn('next stage:', e)); try { if (renderer.prepare) renderer.prepare(nx); } catch (e) { console.warn('renderer.prepare:', e); } }
+      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; ${say('kills')} <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>${bossName()} fell in <b>${clock(s.boss)}</b>` : '') + (s.boss && level.stage && level.stage.friend ? `<br><b>${nice(level.stage.friend)}</b> is free!` : '');
     }
   }
 
@@ -438,7 +469,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   addEventListener('blur', () => { keys.clear(); mouse.b1 = mouse.b2 = mouse.b3 = false; if (state === 'play' && !q.has('manual')) setState('pause'); });
   $('easy').onclick = () => start('easy'); $('hard').onclick = () => start('hard'); $('playbtn').onclick = playground; $('totitle').onclick = toTitle;
   $('resume').onclick = () => setState('play'); $('again').onclick = () => start(world.hard ? 'hard' : 'easy'); $('fresh').onclick = () => another(true);
-  $('next').onclick = () => another(true); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
+  $('next').onclick = () => { const nx = level.stage && !level.playground ? nextStage(level.stage.id) : null; if (nx && progress.done[level.stage.id]) toStage(nx, true); else another(true); };
+  drawStages(); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
   const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VIEW.w, (e.clientX - r.left) / r.width * VIEW.w)); mouse.y = Math.max(0, Math.min(VIEW.h, (e.clientY - r.top) / r.height * VIEW.h)); mouse.t = performance.now(); };
   // which buttons are down comes from `buttons` (1 left, 2 right, 4 middle) on every pointer event, because pressing a second
   // button while one is held arrives as a pointermove, not a pointerdown

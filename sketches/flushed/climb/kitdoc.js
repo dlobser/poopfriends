@@ -2,18 +2,20 @@
 // writes the result to kit.claycraft, which is what the game bakes and what a person edits). How layers and items must be named:
 // CONTRACT.md, R3.8. The sheet: at the top nine screens of wall with the far layers showing through their windows, below them the
 // platform pieces in their boxes, at the bottom the cut-outs for the front.
+// studio(), platforms(), boxed() and fire() are the parts every stage's kit is made with (kitdoc-sump.js is the other one); buildKit() is the wall's.
 import { newDoc, newItem, newLayer, newMaterial, newLight, newNode, normalizeDoc } from '../../../claycraft/js/core/doc.js';
 import { createStore } from '../../../claycraft/js/core/store.js';
 import { rectPath, ellipsePath, autoHandles, transformPath } from '../../../claycraft/js/geom/path.js';
 import { rng } from '../../../claycraft/js/paint/sim.js';
 import { init as initPaint } from '../../../claycraft/js/paint/index.js';
 
-const W = 4096, PW = 1280, PH = 660, CX = i => 8 + (i % 3) * 1360, CY = i => 20 + (i / 3 | 0) * 720, YARD = 2208;   // panels: size, place of number i; where the pieces start
+export const W = 4096, PW = 1280, PH = 660, CX = i => 8 + (i % 3) * 1360, CY = i => 20 + (i / 3 | 0) * 720, YARD = 2208;   // panels: size, place of number i; where the pieces start
 
 // ---- shapes -----------------------------------------------------------------------------------------------------
 const K = .5523;
-export function buildKit() {
-  const rnd = rng(4071), J = a => (rnd() * 2 - 1) * a, pick = l => l[rnd() * l.length | 0];
+/** a new document with the tools to fill it: hand-made shapes, materials, layers, boxes, things for the distance */
+export function studio(seed, name, bg) {
+  const rnd = rng(seed), J = a => (rnd() * 2 - 1) * a, pick = l => l[rnd() * l.length | 0];
   let ids = 0; const id = p => p + 'c' + (++ids).toString(36);
   const N = (x, y, ix = 0, iy = 0, ox = 0, oy = 0, c = 0, w = 1) => newNode(x, y, { ix, iy, ox, oy, c, w });
 
@@ -76,10 +78,93 @@ export function buildKit() {
   }
 
   // ---- the document ----
-  const doc = newDoc(); doc.name = 'Flushed: the kit'; doc.materials = []; doc.layers = [];
-  doc.canvas = { w: W, h: 4096, bg: { mode: 'color', color: '#33213f', image: null, lit: true } };   // also the colour the far layers fade to
+  const doc = newDoc(); doc.name = name; doc.materials = []; doc.layers = [];
+  doc.canvas = { w: W, h: 4096, bg: { mode: 'color', color: bg, image: null, lit: true } };   // also the colour the far layers fade to
   Object.assign(doc.render, { exposure: 1, ambient: { color: '#d9cfe6', power: .2 }, ao: .7, shadow: .85, bounce: .35, groundShadow: .6, depth: 1, grain: 0 });
   const M = {}, mat = (key, name, color, kind, over = {}) => { const m = { ...newMaterial(name, color, kind), ...over, id: 'm_' + key }; doc.materials.push(m); M[key] = m.id; };
+  const layer = (name, over = {}) => { const l = { ...newLayer(name, over), id: id('y') }; doc.layers.push(l); return l; };
+  const add = (l, type, name, m, x, y, paths, height, o = {}) => {
+    const { bevel = null, round = 1, fuse = 0, soft = 0, ...rest } = o;
+    if (l.name.startsWith('far')) height *= .42;   // low, or they would show as bumps through the wall when the whole level is seen in clayCraft; the bake deepens them again
+    const it = newItem(type, { id: id('s'), name, material: M[m], x, y, paths: Array.isArray(paths) ? paths : [paths], surface: { height, bevel, round, fuse, soft }, ...rest }); l.items.push(it); return it;
+  };
+  const out = (l, name, m, x, y, p, h, o) => add(l, 'outline', name, m, x, y, p, h, o), tube = (l, name, m, p, w, h, o = {}) => add(l, 'tube', name, m, 0, 0, p, h, { width: w, ...o });
+
+  // ---- the boxes: every thin frame in the hidden top layer is one picture the game cuts out of the sheet
+  const boxes = [], box = (name, x0, y0, x1, y1) => boxes.push([name, Math.floor(x0 / 4) * 4, Math.floor(y0 / 4) * 4, Math.ceil(x1 / 4) * 4, Math.ceil(y1 / 4) * 4]);
+
+  // ---- far panels: at the top and bottom edge only upright pipes at the same places in all panels of a layer
+  function hangLamp(l, x, y0, y, s, shade) {   // a distant lamp: cord, shade, glowing glass. Items called "glow" really shine in the bake
+    tube(l, 'Cord', 'fdeep', curve([[x, y0], [x + 2 * s, (y0 + y) / 2], [x, y - 30 * s]]), 5 * s, 5 * s);
+    out(l, 'glow glass', 'glow', x, y, ellipsePath(17 * s, 16 * s), 12 * s);
+    out(l, 'Shade', shade, x, y - 17 * s, curve([[-34 * s, 9 * s], [-24 * s, -10 * s], [0, -20 * s], [24 * s, -10 * s], [34 * s, 9 * s], [0, 13 * s]], true), 16 * s);
+  }
+  function farPipe(l, m, pts, w, h, r, collar) {
+    tube(l, 'Pipe', m, run(pts, r), w, h, { caps: 'flat' });
+    for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), up = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]); for (let d = r + 50; d < L - r - 20; d += 300 + J(40)) { const t = d / L; out(l, 'Collar', collar || m, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, up ? rectPath(w * 1.28, w * .34, w * .13) : rectPath(w * .34, w * 1.28, w * .13), h * .3); } }
+  }
+  function tank(l, m, band, x, y, rx, ry, h) {   // a fat hanging tank with two bands and a porthole
+    out(l, 'Tank', m, x, y, blob(rx, ry, 8, .05), h); for (const k of [-.42, .42]) out(l, 'Band', band, x, y + ry * k, slab(rx * 1.86, ry * .13, { r: ry * .06, wob: 2 }), h * .25);
+    out(l, 'glow port', 'glow', x, y, ellipsePath(rx * .2, rx * .2), 4); out(l, 'Rim', band, x, y, [ellipsePath(rx * .3, rx * .3), ellipsePath(rx * .19, rx * .19)], h * .28);
+  }
+  return { rnd, J, pick, N, slab, icing, port, blob, curve, run, region, strip, icingOn, doc, M, mat, layer, add, out, tube, boxes, box, hangLamp, farPipe, tank, strokes: new Map() };
+}
+
+/** Platform pieces, every kind in every style. LOOK: style -> [body, cap]; bowls, stones: the styles they come in; basins: [width, depth]; drips(style): the colour of the paint that runs
+ *  down a long one (null: none); caps: how a cap is drawn ({ flat(w, lo, hi), on(w, f, lo, hi) }); trim(kind, style, x, y, w, h): something of one's own on a piece; more(place): further pieces, after these.
+ *  Returns where the last row ends. */
+export function platforms(T, { LOOK, bowls, stones, basins = [[460, 84], [640, 96]], drips = () => null, caps = {}, trim = () => {}, more = () => {} }) {
+  const { rnd, J, slab, strip, curve, layer, add, out, box, strokes } = T, icing = caps.flat || T.icing, icingOn = caps.on || T.icingOn, STYLES = Object.keys(LOOK);
+  // ---- platform pieces. Each is drawn round (0, 0) = the middle of its top line and gets a box; the game takes whatever lies in the box.
+  let bottom = 0;
+  {
+    const l = layer('pieces'); let px = 16, py = YARD, row = 0;
+    const paint = (x0, x1, y, color) => { if (!color) return; const it = add(l, 'paint', 'Drips', 'chocw', 0, 0, [], 7, { drip: { on: true, time: 2.6, length: .1, speed: 1, angle: 90, runny: .62, trail: .7, fingers: .75 }, fuse: 3 }); strokes.set(it.id, [x0, x1, y, 28, color]); };
+    /** room for one piece: w wide, `up` above its line and `down` below; draw(x, y) */
+    const place = (name, w, up, down, draw) => { w += 24; if (px + w > W - 8) { px = 16; py += row + 16; row = 0; } const x = Math.round((px + w / 2) / 4) * 4, y = Math.ceil((py + up) / 4) * 4; box(name, x - w / 2, y - up, x + w / 2, y + down); draw(x, y); px += w + 20; row = Math.max(row, up + down + 4); bottom = Math.max(bottom, y + down); };
+    const body = (m, x, y, p) => out(l, 'Body', m, x, y, p, 22, { bevel: 12 }), ice = (m, x, y, p) => out(l, 'Icing', m, x, y, p, 6, { bevel: 6 }), button = (m, x, y) => out(l, 'Button', m, x, y, ellipsePath(7), 4);
+    for (const s of STYLES) { const [a, b] = LOOK[s];
+      for (const w of [112, 164, 224, 304, 400]) place('ledge', w, 12, 68, (x, y) => { body(a, x, y, slab(w + 8, 34, { r: 13, wob: 3 })); ice(b, x, y, icing(w - 4, 8, 17)); if (w > 250) { button(b, x - w / 2 + 20, y + 26); button(b, x + w / 2 - 20, y + 26); } if (w > 200) paint(x - w * .1, x + w * .3, y + 17, drips(s)); trim('ledge', s, x, y, w, 34); }); }
+    for (const s of STYLES) { const [a, b] = LOOK[s];
+      for (const [w, r] of [[220, 64], [300, 116]]) { const q = w / 2, f = x => { const t = Math.max(0, Math.min(1, (x + q - 46) / (w - 92))); return r * (1 - t * t * (3 - 2 * t)); }; place('ramp', w, 12, r + 52, (x, y) => { body(a, x, y, strip(w, f, 36)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
+      for (const [w, r] of [[230, 40], [340, 70]]) { const f = x => r * (2 * x / w) ** 2; place('arc', w, 12, r + 52, (x, y) => { body(a, x, y, strip(w, f, u => 30 + 16 * (1 - Math.abs(2 * u / w)))); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
+      { const w = 300, f = x => 44 * Math.max(0, 1 - (2.3 * x / w) ** 2); place('dip', w, 12, 96, (x, y) => { body(a, x, y, strip(w, f, 36)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
+      { const w = 420, f = x => 18 - 18 * Math.cos(x / w * 12.6); place('wave', w, 12, 92, (x, y) => { body(a, x, y, strip(w, f, 40)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); paint(x + 20, x + 120, y + 40, drips(s)); }); } }
+    for (const s of bowls) { const [a, b] = LOOK[s];   // bowls: flat lips to stand on, sides he can walk out of
+      for (const [w, d] of basins) place('bowl', w, 12, d + 60, (x, y) => {
+        const q = w / 2, L = 68, S = d * 1.15, f = u => { const e = q - Math.abs(u), t = Math.max(0, Math.min(1, (e - L) / S)); return d * t * t * (3 - 2 * t); }, a1 = [], n = Math.round(w / 26);
+        for (let i = 0; i <= n; i++) { const u = -q + 9 + (w - 18) * i / n; a1.push([u, f(u)]); } a1.push([q, 16], [q - 16, 42], [q - L - 26, d + 26], [q - L - S * .8, d + 44]); for (let k = 1; k < 5; k++) a1.push([(q - L - S * .8) * (1 - k / 2.5), d + 44 + J(4)]); a1.push([-q + L + 26, d + 26], [-q + 16, 42], [-q, 16]);
+        body(a, x, y, curve(a1, true)); for (const e of [-1, 1]) ice(b, x + e * (q - 36), y, icing(66, 10, 20)); for (let k = -2; k <= 2; k++) button(b, x + k * w * .11, y + d + 24); }); }
+    for (const s of STYLES) { const [a, b] = LOOK[s];
+      for (const [w, h] of [[84, 72], [132, 76], [88, 140]]) place('block', w, 12, h + 12, (x, y) => { body(a, x, y, slab(w + 6, h + 4, { r: 15, wob: 2 })); ice(b, x, y, icing(w - 4, 11, 24)); trim('block', s, x, y, w, h); if (h > 100) for (const k of [50, 80, 110]) button(b, x, y + k); }); }
+    for (const s of stones) { const [a, b] = LOOK[s]; place('stone', 76, 12, 116, (x, y) => { out(l, 'Body', a, x, y, slab(82, 108, { r: 16, rb: 8, wob: 2 }), 28, { bevel: 18 }); ice(b, x, y, icing(70, 8, 18)); }); }
+    more(place, l);
+  }
+  return bottom;
+}
+
+/** the hidden top layer with a frame round every picture */
+export function boxed(T) {
+  const { layer, out, boxes } = T; { const l = layer('boxes', { visible: false }), col = { far: '#7ff0f0', wall: '#ffffff', bowl: '#33bbcc' }; for (const [name, x0, y0, x1, y1] of boxes) out(l, name, 'mark', (x0 + x1) / 2, (y0 + y1) / 2, [rectPath(x1 - x0, y1 - y0), rectPath(x1 - x0 - 4, y1 - y0 - 4)], 4, { bevel: 1, color: col[name.split(' ')[0]] || '#ffe14d' }); }
+}
+
+/** the paint runs and dries; the document is done */
+export function fire(T) {
+  const { rnd, J, doc, strokes } = T;
+  const store = createStore(); store.load(normalizeDoc(doc), new Map());
+  const P = initPaint({ store, status() {}, requestRender() {} });
+  for (const [k, [x0, x1, y, size, color]] of strokes) {
+    P.begin(k, { mode: 'paint', size, flow: .5, scatter: .12, grain: .5, color }, x0, y, 1);
+    for (let i = 1; i <= 12; i++) P.move(x0 + (x1 - x0) * i / 12, y + J(3), .7 + .25 * rnd(), 1 / 60); P.end();
+  }
+  P.advance(4); P.dry(null);
+  return { doc: store.doc, paint: store.paint };
+}
+
+const FARS = 4;
+
+export function buildKit() {
+  const T = studio(4071, 'Flushed: the kit', '#33213f'), { rnd, J, pick, slab, icing, port, blob, curve, run, region, doc, mat, layer, out, tube, box, hangLamp, farPipe, tank } = T;
   mat('wall', 'Wall clay', '#b2936c', 'clay', { color2: '#8f6d49', prints: .95, lumps: .55, mottle: .4 });
   mat('wall2', 'Wall clay, pale', '#c4ad8a', 'clay', { color2: '#a3855d', prints: .9, lumps: .5, mottle: .35 });
   mat('putty', 'Putty', '#c7bea9', 'clay', { prints: .6, lumps: .4, rough: .85 });
@@ -112,32 +197,6 @@ export function buildKit() {
   mat('h1', 'Hanging clay plum', '#5a2a6c', 'clay', { color2: '#a8407f' }); mat('h2', 'Hanging clay moss', '#5f7038', 'clay', { color2: '#b7a94a' }); mat('h3', 'Hanging clay cocoa', '#7a4a2c', 'clay', { color2: '#c98a55' });
   mat('w1', 'Side wall chocolate', '#5e361d', 'clay', { color2: '#8a5a34' }); mat('w2', 'Side wall kraft', '#8a6440', 'clay', { color2: '#b58a5c' }); mat('w3', 'Side wall dark plum', '#4a2256', 'clay', { color2: '#7a4488' }); mat('w4', 'Side wall putty', '#b3a88f', 'clay', { color2: '#8a7a5e' });
   mat('fl', 'Floor putty', '#c7bea9', 'clay', { color2: '#9a8a6c' });
-  const layer = (name, over = {}) => { const l = { ...newLayer(name, over), id: id('y') }; doc.layers.push(l); return l; };
-  const add = (l, type, name, m, x, y, paths, height, o = {}) => {
-    const { bevel = null, round = 1, fuse = 0, soft = 0, ...rest } = o;
-    if (l.name.startsWith('far')) height *= .42;   // low, or they would show as bumps through the wall when the whole level is seen in clayCraft; the bake deepens them again
-    const it = newItem(type, { id: id('s'), name, material: M[m], x, y, paths: Array.isArray(paths) ? paths : [paths], surface: { height, bevel, round, fuse, soft }, ...rest }); l.items.push(it); return it;
-  };
-  const out = (l, name, m, x, y, p, h, o) => add(l, 'outline', name, m, x, y, p, h, o), tube = (l, name, m, p, w, h, o = {}) => add(l, 'tube', name, m, 0, 0, p, h, { width: w, ...o });
-
-  // ---- the boxes: every thin frame in the hidden top layer is one picture the game cuts out of the sheet
-  const boxes = [], box = (name, x0, y0, x1, y1) => boxes.push([name, Math.floor(x0 / 4) * 4, Math.floor(y0 / 4) * 4, Math.ceil(x1 / 4) * 4, Math.ceil(y1 / 4) * 4]);
-
-  // ---- far panels: at the top and bottom edge only upright pipes at the same places in all panels of a layer
-  function hangLamp(l, x, y0, y, s, shade) {   // a distant lamp: cord, shade, glowing glass. Items called "glow" really shine in the bake
-    tube(l, 'Cord', 'fdeep', curve([[x, y0], [x + 2 * s, (y0 + y) / 2], [x, y - 30 * s]]), 5 * s, 5 * s);
-    out(l, 'glow glass', 'glow', x, y, ellipsePath(17 * s, 16 * s), 12 * s);
-    out(l, 'Shade', shade, x, y - 17 * s, curve([[-34 * s, 9 * s], [-24 * s, -10 * s], [0, -20 * s], [24 * s, -10 * s], [34 * s, 9 * s], [0, 13 * s]], true), 16 * s);
-  }
-  function farPipe(l, m, pts, w, h, r, collar) {
-    tube(l, 'Pipe', m, run(pts, r), w, h, { caps: 'flat' });
-    for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), up = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]); for (let d = r + 50; d < L - r - 20; d += 300 + J(40)) { const t = d / L; out(l, 'Collar', collar || m, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, up ? rectPath(w * 1.28, w * .34, w * .13) : rectPath(w * .34, w * 1.28, w * .13), h * .3); } }
-  }
-  function tank(l, m, band, x, y, rx, ry, h) {   // a fat hanging tank with two bands and a porthole
-    out(l, 'Tank', m, x, y, blob(rx, ry, 8, .05), h); for (const k of [-.42, .42]) out(l, 'Band', band, x, y + ry * k, slab(rx * 1.86, ry * .13, { r: ry * .06, wob: 2 }), h * .25);
-    out(l, 'glow port', 'glow', x, y, ellipsePath(rx * .2, rx * .2), 4); out(l, 'Rim', band, x, y, [ellipsePath(rx * .3, rx * .3), ellipsePath(rx * .19, rx * .19)], h * .28);
-  }
-  const FARS = 4;
   {
     const l = layer('far 0.2');
     for (let c = 0; c < FARS; c++) {
@@ -215,31 +274,7 @@ export function buildKit() {
     });
   }
 
-  // ---- platform pieces. Each is drawn round (0, 0) = the middle of its top line and gets a box; the game takes whatever lies in the box.
-  const LOOK = { glaze: ['glaze', 'teal'], choc: ['choc', 'pink'], pink: ['pink', 'glaze'], mint: ['mint', 'choc'] }, STYLES = Object.keys(LOOK), strokes = new Map();
-  let bottom = 0;
-  {
-    const l = layer('pieces'); let px = 16, py = YARD, row = 0;
-    const paint = (x0, x1, y, color) => { const it = add(l, 'paint', 'Drips', 'chocw', 0, 0, [], 7, { drip: { on: true, time: 2.6, length: .1, speed: 1, angle: 90, runny: .62, trail: .7, fingers: .75 }, fuse: 3 }); strokes.set(it.id, [x0, x1, y, 28, color]); };
-    /** room for one piece: w wide, `up` above its line and `down` below; draw(x, y) */
-    const place = (name, w, up, down, draw) => { w += 24; if (px + w > W - 8) { px = 16; py += row + 16; row = 0; } const x = Math.round((px + w / 2) / 4) * 4, y = Math.ceil((py + up) / 4) * 4; box(name, x - w / 2, y - up, x + w / 2, y + down); draw(x, y); px += w + 20; row = Math.max(row, up + down + 4); bottom = Math.max(bottom, y + down); };
-    const body = (m, x, y, p) => out(l, 'Body', m, x, y, p, 22, { bevel: 12 }), ice = (m, x, y, p) => out(l, 'Icing', m, x, y, p, 6, { bevel: 6 }), button = (m, x, y) => out(l, 'Button', m, x, y, ellipsePath(7), 4);
-    for (const s of STYLES) { const [a, b] = LOOK[s];
-      for (const w of [112, 164, 224, 304, 400]) place('ledge', w, 12, 68, (x, y) => { body(a, x, y, slab(w + 8, 34, { r: 13, wob: 3 })); ice(b, x, y, icing(w - 4, 8, 17)); if (w > 250) { button(b, x - w / 2 + 20, y + 26); button(b, x + w / 2 - 20, y + 26); } if (w > 200) paint(x - w * .1, x + w * .3, y + 17, s === 'choc' ? '#ee4290' : '#4e2a15'); }); }
-    for (const s of STYLES) { const [a, b] = LOOK[s];
-      for (const [w, r] of [[220, 64], [300, 116]]) { const q = w / 2, f = x => { const t = Math.max(0, Math.min(1, (x + q - 46) / (w - 92))); return r * (1 - t * t * (3 - 2 * t)); }; place('ramp', w, 12, r + 52, (x, y) => { body(a, x, y, strip(w, f, 36)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
-      for (const [w, r] of [[230, 40], [340, 70]]) { const f = x => r * (2 * x / w) ** 2; place('arc', w, 12, r + 52, (x, y) => { body(a, x, y, strip(w, f, u => 30 + 16 * (1 - Math.abs(2 * u / w)))); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
-      { const w = 300, f = x => 44 * Math.max(0, 1 - (2.3 * x / w) ** 2); place('dip', w, 12, 96, (x, y) => { body(a, x, y, strip(w, f, 36)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); }); }
-      { const w = 420, f = x => 18 - 18 * Math.cos(x / w * 12.6); place('wave', w, 12, 92, (x, y) => { body(a, x, y, strip(w, f, 40)); ice(b, x, y, icingOn(w - 14, f, 8, 16)); paint(x + 20, x + 120, y + 40, s === 'choc' ? '#ee4290' : '#4e2a15'); }); } }
-    for (const s of ['glaze', 'choc', 'mint']) { const [a, b] = LOOK[s];   // bowls: flat lips to stand on, sides he can walk out of
-      for (const [w, d] of [[460, 84], [640, 96]]) place('bowl', w, 12, d + 60, (x, y) => {
-        const q = w / 2, L = 68, S = d * 1.15, f = u => { const e = q - Math.abs(u), t = Math.max(0, Math.min(1, (e - L) / S)); return d * t * t * (3 - 2 * t); }, a1 = [], n = Math.round(w / 26);
-        for (let i = 0; i <= n; i++) { const u = -q + 9 + (w - 18) * i / n; a1.push([u, f(u)]); } a1.push([q, 16], [q - 16, 42], [q - L - 26, d + 26], [q - L - S * .8, d + 44]); for (let k = 1; k < 5; k++) a1.push([(q - L - S * .8) * (1 - k / 2.5), d + 44 + J(4)]); a1.push([-q + L + 26, d + 26], [-q + 16, 42], [-q, 16]);
-        body(a, x, y, curve(a1, true)); for (const e of [-1, 1]) ice(b, x + e * (q - 36), y, icing(66, 10, 20)); for (let k = -2; k <= 2; k++) button(b, x + k * w * .11, y + d + 24); }); }
-    for (const s of STYLES) { const [a, b] = LOOK[s];
-      for (const [w, h] of [[84, 72], [132, 76], [88, 140]]) place('block', w, 12, h + 12, (x, y) => { body(a, x, y, slab(w + 6, h + 4, { r: 15, wob: 2 })); ice(b, x, y, icing(w - 4, 11, 24)); if (h > 100) for (const k of [50, 80, 110]) button(b, x, y + k); }); }
-    for (const s of ['pink', 'glaze', 'mint']) { const [a, b] = LOOK[s]; place('stone', 76, 12, 116, (x, y) => { out(l, 'Body', a, x, y, slab(82, 108, { r: 16, rb: 8, wob: 2 }), 28, { bevel: 18 }); ice(b, x, y, icing(70, 8, 18)); }); }
-  }
+  const bottom = platforms(T, { LOOK: { glaze: ['glaze', 'teal'], choc: ['choc', 'pink'], pink: ['pink', 'glaze'], mint: ['mint', 'choc'] }, bowls: ['glaze', 'choc', 'mint'], stones: ['pink', 'glaze', 'mint'], drips: s => s === 'choc' ? '#ee4290' : '#4e2a15' });
 
   // ---- in front of everything, out of focus: each item is one cut-out and is pushed part of the way off the side its name says
   {
@@ -253,21 +288,12 @@ export function buildKit() {
     doc.canvas.h = Math.ceil((Y + 420) / 4) * 4; if (doc.canvas.h > 4096) throw new Error('the kit does not fit on one sheet: ' + doc.canvas.h);
   }
 
-  // ---- the boxes (hidden)
-  { const l = layer('boxes', { visible: false }), col = { far: '#7ff0f0', wall: '#ffffff', bowl: '#33bbcc' }; for (const [name, x0, y0, x1, y1] of boxes) out(l, name, 'mark', (x0 + x1) / 2, (y0 + y1) / 2, [rectPath(x1 - x0, y1 - y0), rectPath(x1 - x0 - 4, y1 - y0 - 4)], 4, { bevel: 1, color: col[name.split(' ')[0]] || '#ffe14d' }); }
+  boxed(T);
 
   // ---- light: a weak sun for fill, and lamps inside the far panels (clayCraft draws the first twelve)
   doc.lights = [newLight('Fill sun', { id: 'L_sun', type: 'sun', x: W / 2 - 350, y: doc.canvas.h / 2 - 460, z: 820, color: '#ffeeda', power: .3, size: 60, shadows: true })];
   for (let c = 0; c < FARS; c++) for (const [i, [x, y, color, power]] of [[330, 250, '#ffcf96', .62], [930, 400, c % 2 ? '#ffd0dc' : '#fff0c4', .55]].entries()) doc.lights.push(newLight('Lamp', { id: 'L_' + c + i, x: CX(c) + x, y: CY(c) + y, z: 150, color, power, size: 40 }));
   doc.lights.push(newLight('Lamp', { id: 'L_p1', x: 900, y: YARD + 400, z: 300, color: '#ffe0b8', power: .8, size: 60 }), newLight('Lamp', { id: 'L_p2', x: 3000, y: YARD + 500, z: 300, color: '#fff0d8', power: .8, size: 60 }));
 
-  // ---- let the paint run
-  const store = createStore(); store.load(normalizeDoc(doc), new Map());
-  const P = initPaint({ store, status() {}, requestRender() {} });
-  for (const [k, [x0, x1, y, size, color]] of strokes) {
-    P.begin(k, { mode: 'paint', size, flow: .5, scatter: .12, grain: .5, color }, x0, y, 1);
-    for (let i = 1; i <= 12; i++) P.move(x0 + (x1 - x0) * i / 12, y + J(3), .7 + .25 * rnd(), 1 / 60); P.end();
-  }
-  P.advance(4); P.dry(null);
-  return { doc: store.doc, paint: store.paint };
+  return fire(T);
 }

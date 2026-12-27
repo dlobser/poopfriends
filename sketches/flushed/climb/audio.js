@@ -1,10 +1,11 @@
 // Sound for the climb. Effects are synthesised here; the music is Scraggle Band's (music.js). Where a thing happens on the
 // screen is where it is heard, and the room around the hero (how open, how hard, under water or not) shapes the echo.
-//   createAudio() -> { resume(), event(e, cam), tick(dt, world), music(kind), themes, setTheme(kind, name), getTheme(kind), setVolume(bus, v), getVolume(bus), setMuted(m), muted, ready, room, stats }
+//   createAudio() -> { resume(), event(e, cam), tick(dt, world), setStage(stage), music(kind), themes, setTheme(kind, name), getTheme(kind), setVolume(bus, v), getVolume(bus), setMuted(m), muted, ready, room, stats }
+//   setStage(stage): the record from stages.js, with every new level. It brings the stage's tunes (or the ones the player picked for that stage) and its boss's voice.
 //   sources -> pan -> dry -------------------> effects -> under water? -> volume -> + -> mute -> limiter -> ceiling -> out
 //                 `-> send -> three rooms -> return ^        music -> under water? -> volume ^
-import { VW, VH, CELL } from './consts.js';
-import { createMusic } from './music.js';
+import { VW, VH, CELL, POOLS, MOVE } from './consts.js';
+import { createMusic, themeFor } from './music.js';
 
 const num = (v, d) => Number.isFinite(v) ? v : d, clamp = (v, a, b) => v < a ? a : v > b ? b : v, clamp01 = v => clamp(num(v, 0), 0, 1);
 const R = (a, b) => a + Math.random() * (b - a), taper = v => Math.pow(v, 1.4);       // slider -> gain: even steps to the ear
@@ -27,18 +28,31 @@ export function readRoom(grid, materials, x, y, out = {}) {
 }
 
 // how loud each effect comes out before `v` and distance; found by measuring (dev/audio-test.html, "Measure")
-export const LEVEL = { jump: 1.23, land: 1.04, bite: 1.25, gulp: .95, poop: 1.24, spray: 1.48, splash: 1.34, hurt: 1.5, pop: .83, slip: 1.45, boom: 1.5, powerup: 1.17, full: 1.6, smash: 1, drain: 1.34, helmet: .7, warn: .82, sizzle: .6, squash: 2.2, lamp: .6, flag: 1.4, heart: 1.1, respawn: 1.13, die: .9, win: 1.24, unlock: 1, throw: 2.1, eaton: 1.17, eatoff: 1.1, boss: 1.5, bosshit: 3.4, bossroar: 1.6, bossslam: 1.8, bossthrow: 2.6, bossdown: 1.4, shower: .8, lock: 1.4, bosseat: 1.4, bossroll: 1.6, bosspound: 1.7, bossgas: 1.5, munch: 1.35, yum: 1, step: .9, rumble: .95, windup: 1.2, strain: 1.3, chuckle: 1.36, snore: .63, thwack: 1.34, drip: .39 };
-const GAP = { shower: .4, spray: .05, bite: .06, splash: .09, lamp: .12, land: .08, boom: .05, sizzle: .15, bosshit: .09, throw: .06, slip: .1, warn: .1, helmet: .06, smash: .08, gulp: .1 };
+export const LEVEL = { jump: 1.23, land: 1.04, bite: 1.25, gulp: .95, poop: 1.24, spray: 1.48, splash: 1.34, hurt: 1.5, pop: .83, slip: 1.45, boom: 1.5, powerup: 1.17, full: 1.6, smash: 1, drain: 1.34, helmet: .7, warn: .82, sizzle: .6, squash: 2.2, lamp: .6, flag: 1.4, heart: 1.1, respawn: 1.13, die: .9, win: 1.24, unlock: 1, throw: 2.1, eaton: 1.17, eatoff: 1.1, boss: 1.5, bosshit: 3.4, bossroar: 1.6, bossslam: 1.8, bossthrow: 2.6, bossdown: 1.4, shower: .8, lock: 1.4, bosseat: 1.4, bossroll: 1.6, bosspound: 1.7, bossgas: 1.5, munch: 1.35, yum: 1, step: .9, rumble: .95, windup: 1.2, strain: 1.3, chuckle: 1.36, snore: .63, thwack: 1.34, drip: .39,
+  bounce: .85, glug: 1.3, wade: .7, lift: .5, liftpop: .85, puff: 1, slam: 1.55, spawn: 1, jar: .95, friendfree: .3, shroomwake: 1.3, shroomroar: 1.2, shroomhit: 1.5, shroomdown: .95, dazed: 1, wobble: .5, lean: .85, inhale: .8, doze: .7 };
+const GAP = { shower: .4, spray: .05, bite: .06, splash: .09, lamp: .12, land: .08, boom: .05, sizzle: .15, bosshit: .09, throw: .06, slip: .1, warn: .1, helmet: .06, smash: .08, gulp: .1, bounce: .07, puff: .12, lift: .12, liftpop: .06, slam: .2 };
+// The same happening sounds different with another boss: event -> which noise. The monkey's are the plain ones.
+const VOICES = { mushroom: { boss: 'shroomwake', bossroar: 'shroomroar', bosshit: 'shroomhit', bossdown: 'shroomdown', bosseat: 'dazed', bossslam: 'slam', bosspound: 'slam', bossgas: 'puff', bossthrow: 'puff', swell: 'inhale' } };
+const lookOf = kind => { const p = POOLS[kind]; return p && p.look || kind; };
 const RAIN = .45;             // the shower's bed at its loudest
-const ANYWHERE = new Set(['win', 'boss', 'bossdown', 'unlock', 'bossroar', 'lock', 'respawn', 'die']);        // heard however far away
+const ANYWHERE = new Set(['win', 'boss', 'bossdown', 'unlock', 'bossroar', 'lock', 'respawn', 'die', 'friendfree', 'jar', 'slam']);        // heard however far away
 
 export function createAudio(opts = {}) {
-  let ctx = null, muted = false, noiseBuf = null, crackleBuf = null, N = null, dripT = 2, roomT = 0, bedT = 0, snoreT = 1, bossState = null, workT = 0, stepX = 0, bites = 0, dung = false, fight = false, gain = 1, idle = false, woken = false, rain = 0, dryT = 0; const asleep = [];
+  let ctx = null, muted = false, noiseBuf = null, crackleBuf = null, N = null, dripT = 2, roomT = 0, bedT = 0, snoreT = 1, bossState = null, bossKind = '', workT = 0, stepX = 0, bites = 0, dung = false, fight = false, gain = 1, idle = false, woken = false, rain = 0, dryT = 0, stage = null, told = false, ripe = false, level = null, pools = null, wadeT = 0, wasIn = false; const asleep = [];
   const vol = { music: .6, sfx: .8 }, last = {}, room = { open: .4, hard: .4, lean: 0, under: 0 }, target = { open: .4, hard: .4, lean: 0 }, stats = { events: 0, eventMs: 0, ticks: 0, tickMs: 0, tickMax: 0 }, set = new Map();
   const live = () => ctx && (ctx.state === 'running' || opts.context);
 
   // The band rehearses while the title is up, so that it is there at the first note of the game.
-  const band = opts.context || typeof AudioBuffer === 'undefined' ? null : createMusic(); if (band) setTimeout(() => band.loadAll(), 700);
+  const band = opts.context || typeof AudioBuffer === 'undefined' ? null : createMusic(); 
+  // (It waits to hear which stage it is; if nobody says, it plays the usual ones.)
+  if (band) { setTimeout(() => { ripe = true; if (stage) band.loadAll(); }, 700); setTimeout(() => { if (!stage) band.loadAll(); }, 4000); }
+  const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }, write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
+  function setStage(next) {
+    next = next || { id: 'wall' }; if (stage && stage.id === next.id) { stage = next; return; } stage = next; if (!band) return;
+    let picks = read('flushed.themes3'); if (!picks || typeof picks !== 'object') write('flushed.themes3', picks = { wall: read('flushed.themes2') || {} });      // what was picked before there were stages belongs to the wall
+    const mine = picks[stage.id] || {}, own = stage.music || {}; for (const kind in band.themes) band.setTheme(kind, band.themes[kind].includes(mine[kind]) ? mine[kind] : themeFor(kind, own[kind]), ripe);
+    if (ripe) band.loadAll();
+  }
   // The desk is built then too, asleep (a browser allows that much): the first click only has to wake it.
   if (!opts.context && typeof window !== 'undefined') setTimeout(boot, 60);
 
@@ -88,6 +102,8 @@ export function createAudio(opts = {}) {
       // under a fall: water drumming on his head. Low and round, two slow waves in it, nothing sharp
       const drum = (s, g) => { const a = F('lowpass', 900, .6), b = F('bandpass', 1700, .6), bg = G(.5), body = G(1); for (const [f, k] of [[7.3, .16], [11.9, .12]]) { const o = ctx.createOscillator(), og = G(k); o.frequency.value = f; o.connect(og); og.connect(body.gain); asleep.push(() => o.start()); } link(s, a, body, g); link(s, b, bg, body); };
       N.rain = bed(noiseBuf, drum, .4, .9);
+      // sliding on slime: a wet, round hiss that rises with his speed, slowly wobbling
+      N.slide = bed(noiseBuf, (s, g) => { const a = N.slideTone = F('bandpass', 700, 1.6), b = F('lowpass', 2200), wob = ctx.createOscillator(), wg = G(130); wob.frequency.value = 6.1; wob.connect(wg); wg.connect(a.frequency); asleep.push(() => wob.start()); link(s, a, b, g); }, 1.3, .8);
       steer(true); if (opts.context) wake();
       if (!opts.context) {
         band.attach(ctx, N.mus);
@@ -122,9 +138,17 @@ export function createAudio(opts = {}) {
       const x = (w.x0[i] + w.x1[i]) / 2, size = w.dir[i] ? .25 * Math.min(1, (w.x1[i] - w.x0[i]) / 140) : .35 + .65 * Math.min(1, (w.y1[i] - w.y0[i]) / 400), k = size * (1 - far / 260) * (1 - far / 260), a = acc[x < VW / 2 ? 0 : 1]; a[0] += k; a[1] += k * x;
     }
     for (let i = 0; i < 2; i++) { const a = acc[i]; glide(N.water[i].g, a[0] ? .12 * (1 - Math.exp(-a[0] * .9)) : 0, .2); if (a[0] && N.water[i].pan) glide(N.water[i].pan, place(a[1] / a[0]), .12); }
-    let fz = 0, fx = 0; for (const q of world.pools || []) if (q.kind === 'bleach' && q.y1 - q.y0 > 6) { const far = away(q.y0, q.y1, top), dx = world.hero ? Math.max(0, q.x0 - world.hero.x, world.hero.x - q.x1) : 0, k = Math.max(0, 1 - far / 200) * Math.max(0, 1 - dx / 380) * Math.min(1, (q.x1 - q.x0) / 200 + .4); if (k > fz) { fz = k; fx = (q.x0 + q.x1) / 2; } }
+    let fz = 0, fx = 0; for (const q of world.pools || []) if (lookOf(q.kind) === 'bleach' && q.y1 - q.y0 > 6) { const far = away(q.y0, q.y1, top), dx = world.hero ? Math.max(0, q.x0 - world.hero.x, world.hero.x - q.x1) : 0, k = Math.max(0, 1 - far / 200) * Math.max(0, 1 - dx / 380) * Math.min(1, (q.x1 - q.x0) / 200 + .4); if (k > fz) { fz = k; fx = (q.x0 + q.x1) / 2; } }
     glide(N.fizz.g, .2 * fz, .2); if (fz && N.fizz.pan) glide(N.fizz.pan, place(fx), .12);
   }
+
+  /** what is under his feet: slime hisses while he slides on it, oil glugs while he wades in it */
+  function wet(world, dt) {
+    const h = world.hero; pools = world.pools; if (!h) return; const v = Math.abs(num(h.vx, 0)), on = h.slick && h.onGround ? clamp01((v - 40) / 380) : 0;
+    glide(N.slide.g, .5 * on, on ? .07 : .09); if (on) { glide(N.slideTone.frequency, 480 + 620 * on, .1); if (N.slide.pan) glide(N.slide.pan, place(h.x), .1); }
+    const oil = inOil(h.x, h.y - 6); wadeT -= dt; if (oil && wasIn && wadeT <= 0 && Math.hypot(num(h.vx, 0), num(h.vy, 0)) > 45) { wadeT = R(.32, .5); const top = num(world.cam && world.cam.y, 0); sound('wade', h.x, 1, {}, Math.max(0, top - h.y, h.y - top - VH)); } if (oil && !wasIn) wadeT = .45; wasIn = oil;
+  }
+  const inOil = (x, y) => { for (const q of pools || []) if (lookOf(q.kind) === 'oil' && x > q.x0 - 6 && x < q.x1 + 6 && y > q.y0 - 16 && y < q.y1 + 16 && q.y1 - q.y0 > 4) return true; return false; };
 
   /** The shower lasts from `shower` to `unshower`, and only while he really stands in falling water. Each call also books its own fade, so it dies away by itself if the game stops asking. */
   function shower(world) {
@@ -240,16 +264,58 @@ export function createAudio(opts = {}) {
     chuckle: o => { for (let i = 0; i < 4; i++) throat(o, [[0, 210 - i * 12], [1, 150 - i * 10]], .09, { a: [480, 420], b: [1050, 900], vol: .5, at: i * .115, breath: .4, attack: .01 }); },
     snore: o => { throat(o, [[0, 75], [.5, 92], [1, 78]], 1, { a: [380, 460], b: [850, 950], vol: .6, rough: .85, rate: 21, breath: .7, attack: .3, hold: .3 }); tone(o, 620, 460, .5, { vol: .12, at: 1.3, attack: .12 }); },
     thwack: (o, v) => { noise(o, 1300, 260, .07, { vol: 1, q: 1 }); squelch(o, .75, .03); tone(o, 260, 110, .08, { vol: .5, type: 'triangle' }); },
+    // ---- the Sump. Everything here starts softly (6 ms at least): it is a place of rubber, felt and slime
+    bounce: (o, v, e) => {  // a rubber cap gives, throws, and goes on quivering; the harder, the higher and longer
+      const s = num(e.speed, num(e.v, 1)), k = clamp((s > 12 ? s / (MOVE.jumpV * 1.6) : s) || 0, .35, 1.15), f = 105 + 95 * k, d = .34 + .24 * k, bend = [[0, 1], [.13, 2.5], [.27, 1.62], [.41, 2.15], [.55, 1.75], [.7, 2.02], [.85, 1.86], [1, 1.95]];
+      tone(o, bend.map(([t, m]) => [t, f * m]), 0, d, { vol: .62, attack: .007 }); tone(o, bend.map(([t, m]) => [t, f * 2 * m]), 0, d * .8, { vol: .2, type: 'triangle', attack: .008 }); tone(o, 130, 62, .13, { vol: .5, attack: .006 }); noise(o, 620, 240, .09, { type: 'lowpass', vol: .4, attack: .006 });
+    },
+    glug: (o, v) => {       // into the oil: a heavy fold, then two slow bubbles come up
+      noise(o, 480, 130, .34, { type: 'lowpass', vol: .9, q: .8, attack: .02 }); tone(o, [[0, 190], [.45, 82], [1, 128]], 0, .3, { vol: .8, attack: .014 }); for (const [at, f, k] of [[.24, 135, .55], [.42, 172, .42]]) { tone(o, [[0, f], [.6, f * 1.35], [1, f * 2]], 0, .15, { vol: k * (.5 + .5 * v), at, attack: .02 }); tone(o, f * 2.6, f * 4, .07, { vol: k * .22, at: at + .09, attack: .012 }); }
+    },
+    wade: o => { const f = R(105, 150); tone(o, [[0, f * 1.25], [.5, f * .8], [1, f * 1.5]], 0, .22, { vol: .7, attack: .025 }); noise(o, 420, 190, .2, { type: 'lowpass', vol: .5, attack: .03 }); tone(o, f * 2.9, f * 4.2, .07, { vol: .16, at: .15, attack: .014 }); },
+    lift: o => { const p = R(.92, 1.08); tone(o, [[0, 210 * p], [.35, 330 * p], [.6, 300 * p], [1, 520 * p]], 0, .62, { vol: .5, vib: .05, rate: 8, attack: .05, hold: .2 }); tone(o, [[0, 425 * p], [.35, 668 * p], [.6, 607 * p], [1, 1050 * p]], 0, .6, { vol: .14, vib: .05, rate: 8, attack: .07, hold: .16 }); noise(o, 380, 900, .35, { vol: .22, q: 2, attack: .06 }); },
+    liftpop: o => { const p = R(.9, 1.12); tone(o, [[0, 420 * p], [.3, 760 * p], [1, 230 * p]], 0, .13, { vol: .7, attack: .006 }); noise(o, 1300, 420, .1, { vol: .4, q: 1, at: .012, attack: .006 }); for (let i = 0; i < 3; i++) { const f = R(520, 1050) * p; tone(o, f, f * 1.6, .06, { vol: .2, at: .09 + i * .055 + R(0, .02), attack: .008 }); } },
+    puff: o => { noise(o, 340, 760, .16, { vol: .5, q: .9, attack: .05 }); noise(o, 1150, 300, .5, { type: 'lowpass', vol: .75, q: .4, attack: .05, at: .06, hold: .06 }); tone(o, 165, 88, .2, { vol: .4, at: .05, attack: .02 }); },
+    slam: o => {            // the rim comes down: a big soft weight, the floor answers, and the wave runs off both ways
+      noise(o, 900, 90, .55, { type: 'lowpass', vol: 1, q: .5, attack: .008 }); tone(o, 150, 40, .5, { vol: .95, attack: .007 }); tone(o, 300, 92, .2, { vol: .4, type: 'triangle', attack: .007 }); tone(o, [[0, 118], [.2, 176], [.4, 126], [.6, 158], [.8, 134], [1, 146]], 0, .75, { vol: .4, at: .1, attack: .03 }); noise(o, 300, 620, .8, { vol: .5, q: 1, at: .12, attack: .12, hold: .15 }); for (let i = 0; i < 6; i++) tone(o, R(160, 330), 105, .08, { vol: .22, at: .25 + i * .09 + R(0, .05), attack: .008 });
+    },
+    lean: o => { throat(o, [[0, 82], [.7, 128], [1, 150]], .75, { a: [330, 520], b: [760, 980], vol: .5, rough: .4, rate: 17, breath: .15, attack: .12, hold: .35 }); tone(o, [[0, 240], [.3, 262], [.5, 300], [.75, 330], [1, 420]], 0, .72, { vol: .2, vib: .04, rate: 13, attack: .1, hold: .3 }); },
+    inhale: o => { noise(o, 320, 1250, .6, { vol: .55, q: 1, attack: .3, hold: .12 }); tone(o, 120, 235, .6, { vol: .3, attack: .2, hold: .2 }); },
+    spawn: o => { const p = R(.95, 1.45); tone(o, [[0, 210 * p], [.35, 560 * p], [1, 390 * p]], 0, .14, { vol: .6, attack: .007 }); noise(o, 700 * p, 330, .06, { vol: .35, q: 1.2, attack: .006 }); tone(o, 900 * p, 1180 * p, .09, { vol: .13, at: .09, attack: .012 }); noise(o, 260, 520, .3, { vol: .3, q: 1, attack: .06, hold: .06 }); },      // one for each of its young
+    shroomwake: o => {      // it unfolds: a long yawn out of a very large hollow thing, and a satisfied "hm-hmm"
+      noise(o, 200, 600, 1, { vol: .4, q: .9, attack: .35, hold: .2 }); throat(o, [[0, 58], [.35, 96], [.6, 112], [1, 66]], 1.15, { a: [320, 640], b: [720, 1080], vol: .8, rough: .35, rate: 15, breath: .25, attack: .16, hold: .5 }); tone(o, [[0, 116], [.4, 200], [.65, 226], [1, 132]], 0, 1.1, { vol: .3, vib: .03, rate: 5, attack: .2, hold: .4 });
+      hoot(o, 131, .22, 1.3, .7); hoot(o, 175, .5, 1.54, .75); tone(o, 131, 131, .22, { vol: .35, at: 1.3, attack: .03 }); tone(o, 175, 174, .5, { vol: .35, at: 1.54, attack: .03, hold: .15 });
+    },
+    shroomroar: o => { throat(o, [[0, 78], [.3, 132], [.7, 118], [1, 64]], .9, { a: [360, 700], b: [800, 1150], vol: .8, rough: .5, rate: 19, breath: .3, attack: .07, hold: .4 }); tone(o, [[0, 156], [.3, 262], [.7, 236], [1, 130]], 0, .85, { vol: .3, vib: .05, rate: 7, attack: .08, hold: .3 }); noise(o, 300, 700, .8, { vol: .35, q: 1, attack: .15, hold: .2 }); },
+    shroomhit: (o, v) => { const p = R(.9, 1.1); tone(o, [[0, 230 * p], [.3, 128 * p], [.6, 165 * p], [1, 140 * p]], 0, .17, { vol: .8, attack: .006 }); noise(o, 640, 240, .1, { type: 'lowpass', vol: .6, attack: .006 }); throat(o, [[0, 118], [.3, 150 + 70 * v], [1, 96]], .2, { a: [430, 360], b: [900, 760], vol: .4, at: .03, breath: .1, attack: .02 }); },
+    dazed: o => { [[0, 392], [.14, 494], [.28, 440], [.42, 523], [.56, 466], [.7, 554]].forEach(([at, f], i) => { tone(o, f * 2, f * 1.97, .3, { vol: .3 - i * .02, at, attack: .008, vib: .012, rate: 6 }); tone(o, f, f * .985, .24, { vol: .2, at, attack: .01, type: 'triangle' }); }); throat(o, [[0, 140], [.3, 104], [.55, 130], [.8, 88], [1, 100]], .9, { a: [520, 380], b: [980, 740], vol: .45, vib: .07, breath: .15, attack: .06, hold: .35, at: .05 }); },
+    wobble: o => { const p = R(.94, 1.06); tone(o, [[0, 150 * p], [.25, 205 * p], [.5, 142 * p], [.75, 190 * p], [1, 138 * p]], 0, .6, { vol: .6, attack: .05, hold: .2 }); tone(o, 1046 * p, 1030 * p, .3, { vol: .09, at: R(0, .2), attack: .012, vib: .012 }); },
+    doze: o => { noise(o, 260, 460, .95, { vol: .5, q: 1.1, attack: .4, hold: .15 }); throat(o, [[0, 62], [.5, 74], [1, 60]], .9, { a: [300, 360], b: [680, 760], vol: .5, rough: .4, rate: 14, breath: .3, attack: .3, hold: .2 }); tone(o, [[0, 330], [.5, 392], [1, 262]], 0, .6, { vol: .12, at: 1.25, attack: .15, hold: .1 }); },
+    shroomdown: o => {      // the air goes out of it, it lies down very slowly, and the band is delighted
+      tone(o, [[0, 520], [.15, 640], [.5, 330], [.75, 230], [1, 96]], 0, 1.25, { vol: .42, vib: .07, rate: 9, attack: .03, hold: .7 }); throat(o, [[0, 150], [.2, 176], [1, 58]], 1.3, { a: [700, 320], b: [1150, 640], vol: .65, vib: .05, breath: .35, attack: .04, hold: .6 }); noise(o, 900, 220, 1.2, { vol: .3, q: .8, attack: .1, hold: .5 });
+      noise(o, 800, 80, .6, { type: 'lowpass', vol: 1, at: 1.3, attack: .01 }); tone(o, 135, 40, .5, { vol: .9, at: 1.3, attack: .008 }); tone(o, [[0, 110], [.25, 160], [.5, 118], [.75, 142], [1, 126]], 0, .5, { vol: .3, at: 1.42, attack: .03 });
+      const ring = (f, at, d, k = .34) => { tone(o, f, f, d, { vol: k, at: 1.95 + at, attack: .008 }); tone(o, f * 2, f * 1.999, d * .7, { vol: k * .4, at: 1.95 + at, attack: .008 }); tone(o, f * 4, f * 3.99, d * .3, { vol: k * .14, at: 1.95 + at, attack: .008 }); }; [[523, 0], [659, .13], [784, .26], [698, .42], [880, .55], [1047, .68], [988, .84], [1175, .97], [1047, 1.12]].forEach(([f, at], i) => ring(f, at, i === 8 ? .75 : .26)); [[262, 0], [349, .42], [392, .84], [262, 1.12], [330, 1.12]].forEach(([f, at], i) => ring(f, at, i > 2 ? .75 : .4, .26));
+    },
+    jar: o => {             // the glass gives, the cork goes, the bits come down
+      tone(o, 1520, 1490, .1, { vol: .24, attack: .006 }); noise(o, 2600, 1700, .07, { vol: .32, q: 1.4, attack: .006 }); for (const [at, f] of [[.09, 1760], [.17, 2090]]) { tone(o, f, f * .99, .12, { vol: .2, at, attack: .006 }); noise(o, 2400, 1700, .04, { vol: .22, q: 2, at, attack: .006 }); }
+      tone(o, [[0, 300], [.4, 880], [1, 560]], 0, .1, { vol: .8, at: .3, attack: .006 }); noise(o, 700, 380, .07, { vol: .4, q: 1, at: .3, attack: .006 }); [1319, 1760, 1568, 2093, 1976, 1397, 1661].forEach((f, i) => tone(o, f, f * .996, .3 - i * .02, { vol: .15, at: .36 + i * .045 + R(0, .03), attack: .006 }));
+    },
+    friendfree: (o, v, e) => {      // the jar (unless it has just been heard) and a very small cheer: "wa-hee!", and a skip of notes
+      const at = o.t - (last.jar ?? -9) < 2 ? .05 : .72; if (at > .5) SOUNDS.jar(o);
+      const pip = (f, t, d, k) => throat(o, f, d, { a: [620, 900], b: [1500, 2100], vol: k, at: at + t, breath: .05, attack: .025, hold: d * .4, vib: .02, type: 'triangle' }); pip([[0, 390], [1, 520]], 0, .15, .8); pip([[0, 540], [.35, 880], [1, 720]], .17, .36, .9);
+      [523, 659, 784, 1047].forEach((f, i) => tone(o, f, f * 1.003, .24, { type: 'triangle', vol: .3, at: at + .5 + i * .085, attack: .008 })); pip([[0, 700], [.5, 990], [1, 900]], .92, .26, .7);
+    },
     drip: o => { const f = R(900, 1700); tone(o, f, f * 1.7, .07, { vol: .5 }); tone(o, f * .5, f * .8, .05, { vol: .2, at: .012 }); },
   };
-  const SEND = { lamp: .7, drip: .9, win: .6, boom: .5, bossslam: .6, bossroar: .7, boss: .7, bossdown: .5, lock: .7, bosspound: .6, bossroll: .45, bossgas: .45, step: .3, rumble: .35, munch: .3, helmet: .5, flag: .5, smash: .5, die: .5, spray: .25, bite: .3 };
+  const SEND = { lamp: .7, drip: .9, win: .6, boom: .5, bossslam: .6, bossroar: .7, boss: .7, bossdown: .5, lock: .7, bosspound: .6, bossroll: .45, bossgas: .45, step: .3, rumble: .35, munch: .3, helmet: .5, flag: .5, smash: .5, die: .5, spray: .25, bite: .3, bounce: .3, glug: .35, wade: .25, lift: .5, liftpop: .5, slam: .6, shroomwake: .7, shroomroar: .65, shroomdown: .5, dazed: .55, doze: .6, jar: .6, friendfree: .5 };
   // a thing that hits as hard as `v` says is heard so; these have a `v` that means something else (a radius, the gut, a boing)
-  const OWN = new Set(['boom', 'jump', 'gulp', 'bosshit']);
+  const OWN = new Set(['boom', 'jump', 'gulp', 'bosshit', 'shroomhit', 'bounce']), HIT = new Set(['bosshit', 'shroomhit']);
   function sound(type, x, v, e, dy = 0, later = 0) {
-    const far = clamp01(dy / 500), hard = OWN.has(type) ? type === 'boom' ? .55 + .45 * clamp(v / 64, 0, 1) : type === 'bosshit' ? .6 + .4 * clamp01(v / 8) : 1 : .35 + .65 * clamp(v, .1, 1);
-    const o = voice(place(x), num(LEVEL[type], 1) * hard * gain * (1 - far) * (1 - .4 * far), far, num(SEND[type], .38)); o.t += later; SOUNDS[type](o, type === 'bosshit' ? clamp01(v / 8) : clamp(v, .1, 1), e);
+    const far = clamp01(dy / 500), hard = OWN.has(type) ? type === 'boom' ? .55 + .45 * clamp(v / 64, 0, 1) : HIT.has(type) ? .6 + .4 * clamp01(v / 8) : 1 : .35 + .65 * clamp(v, .1, 1);
+    const o = voice(place(x), num(LEVEL[type], 1) * hard * gain * (1 - far) * (1 - .4 * far), far, num(SEND[type], .38)); o.t += later; SOUNDS[type](o, HIT.has(type) ? clamp01(v / 8) : clamp(v, .1, 1), e);
   }
 
+  const voiceOf = type => { const k = bossKind || (stage && stage.boss && stage.boss.kind), v = Object.hasOwn(VOICES, k || '') && VOICES[k]; return v && v[type] || type; };
   const api = {
     /** Browsers only allow sound after a key or a click: call this from one. */
     resume() { if (!boot() || opts.context) return; if (!woken) wake(); if (!idle && ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } },
@@ -261,16 +327,21 @@ export function createAudio(opts = {}) {
     music(kind) { if (!band) return; const since = ctx ? ctx.currentTime - (last.bossdown ?? -9) : 9; band.play(kind, kind === 'victory' && since < 3 ? 3.72 - since : 0); },
     /** { climb: [names], boss: [names] }: what there is to choose from; the first is the default */
     themes: band ? { climb: band.themes.climb, boss: band.themes.boss } : { climb: [], boss: [] },
-    /** Choose a theme. If that kind is playing it takes over as soon as it is ready (a few seconds, unless it is there already). false: no such theme. */
-    setTheme: (kind, name) => band ? band.setTheme(kind, name) : false, getTheme: kind => band ? band.getTheme(kind) : null,
+    /** The stage (a record of stages.js; none: the wall). Say so with every level, before asking for its music. */
+    setStage(next) { told = true; setStage(next); },
+    /** Choose a theme for the stage that is on (it is remembered: flushed.themes3). If that kind is playing it takes over as soon as it is ready (a few seconds, unless it is there already). false: no such theme. */
+    setTheme(kind, name) {
+      if (!band) return false; const ok = band.setTheme(kind, name, ripe); if (ok && stage) { const p = read('flushed.themes3') || {}; (p[stage.id] ||= {})[kind] = name; write('flushed.themes3', p); } return ok;
+    },
+    getTheme: kind => band ? band.getTheme(kind) : null,
     /** true once sound is on and the track asked for can be heard */
     get ready() { return !!ctx && (!band || band.ready()); },
     get room() { return room; }, get stats() { return stats; }, get tracks() { return band ? { ...band.state, ...band.info } : null; }, get context() { return ctx; }, get output() { return N && N.sum; },
     names: Object.keys(SOUNDS), loadTrack: name => band ? band.load(name) : Promise.resolve(null),
     event(e, cam) {
       if (e) { if (e.type === 'shower') { rain = .45 + .55 * clamp01(e.v ?? 1); dryT = 0; } else if (e.type === 'unshower' || e.type === 'die' || e.type === 'respawn' || e.type === 'win') rain = 0; }
-      if (!e || muted || !live() || !Object.hasOwn(SOUNDS, e.type)) return;
-      const now = ctx.currentTime, type = e.type === 'splash' && fight && e.v > .7 ? 'thwack' : e.type; if (now - (last[e.type] ?? -9) < (GAP[e.type] || .03)) return;        // (in the arena a big splash is dung hitting a wall)
+      if (!e || muted || !live() || !Object.hasOwn(SOUNDS, voiceOf(e.type))) return;
+      const now = ctx.currentTime, type = e.type === 'splash' ? fight && e.v > .7 ? 'thwack' : inOil(e.x, e.y) ? 'glug' : 'splash' : voiceOf(e.type); if (now - (last[e.type] ?? -9) < (GAP[e.type] || .03)) return;        // (in the arena a big splash is dung hitting a wall)
       const t0 = performance.now(), top = num(cam && cam.y, NaN), dy = ANYWHERE.has(e.type) || !Number.isFinite(top + e.y) ? 0 : Math.max(0, top - e.y, e.y - top - VH); if (dy > 480) return;      // things far outside the view are quiet, dull or silent
       // (after a win over the monkey the lid waits for the fanfare)
       last[e.type] = now; if (e.type === 'win' && N) duck(2.2); try { sound(type, e.x, num(e.v, 1), e, dy, e.type === 'unlock' && now - (last.bossdown ?? -9) < 1 ? 3.7 : 0); } catch (err) { if (!last.oops) { last.oops = 1; console.warn('sound:', e.type, err); } }
@@ -278,12 +349,13 @@ export function createAudio(opts = {}) {
     },
     /** once a frame: the room round the hero, the water, the monkey's private noises, the odd drip */
     tick(dt, world) {
+      if (!told && world) { const l = world.level || (globalThis.app && globalThis.app.level); if (l && l !== level) { level = l; setStage(l.stage); } }      // nobody has said which stage it is: look
       if (muted || !live()) return; dt = clamp(num(dt, 1 / 60), 0, .25);
       const t0 = performance.now();
       try {
         if (world) {
-          if ((roomT -= dt) <= 0) { roomT = .2; feel(world); } if ((bedT -= dt) <= 0) { bedT = .1; beds(world); shower(world); }
-          const b = world.boss; if (b) monkey(b, dt, world); else { bossState = null; fight = false; }
+          if ((roomT -= dt) <= 0) { roomT = .2; feel(world); } if ((bedT -= dt) <= 0) { bedT = .1; beds(world); shower(world); wet(world, .1); }
+          const b = world.boss; if (b) { if ((bossKind = b.kind || (stage && stage.boss && stage.boss.kind) || 'monkey') === 'mushroom') mushroom(b, dt, world); else monkey(b, dt, world); } else { bossState = null; fight = false; }
         }
         if (!opts.quiet && (dripT -= dt) <= 0) { dripT = R(2.5, 8); sound('drip', R(0, VW), 1, {}, R(0, 300)); }
       } catch (err) { if (!last.oops) { last.oops = 1; console.warn('sound: tick', err); } }
@@ -302,6 +374,13 @@ export function createAudio(opts = {}) {
       else if (/roll/.test(s)) { workT = .13; if (Math.abs(b.x - stepX) > 12) sound('rumble', b.x, 1, {}, dy); stepX = b.x; } else workT = .05;
     }
     if (!b.awake && b.hp > 0 && dy < 480 && !/out|down|dead/.test(s) && (snoreT -= dt) <= 0) { snoreT = 3.6; sound('snore', b.x, 1, {}, dy); }
+  }
+  /** the Big Mushroom: wobbling while it is dazed, snoring while it sleeps. (Everything else it does comes as events.) */
+  function mushroom(b, dt, world) {
+    fight = false; const s = String(b.state || ''), top = num(world.cam && world.cam.y, 0), dy = Math.max(0, top - num(b.y, 0)), near = dy < 480;
+    if (s !== bossState) { bossState = s; workT = .9; }
+    if (near && /daze/.test(s) && (workT -= dt) <= 0) { workT = .66; sound('wobble', b.x, 1, {}, dy); }
+    if (near && !b.awake && !/out|down|dead|wake/.test(s) && (snoreT -= dt) <= 0) { snoreT = 3.8; sound('doze', b.x, 1, {}, dy); }
   }
   return api;
 }

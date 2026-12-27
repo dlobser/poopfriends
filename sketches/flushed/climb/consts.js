@@ -16,9 +16,12 @@ export const POO = { name: 'poo', skin: [0.37, 0.21, 0.12], flesh: [0.47, 0.29, 
 // What the hero can do (measured in world.js). Keep ledge-to-ledge rises at 88 px or less, gaps at 120 px or less.
 export const MOVE = { run: 240, jumpV: 568, gUp: 1560, gFall: 2150, apex: 98, step: 8 };
 // Liquids. tint = sRGB colour of the body of the liquid, hurt = hearts lost per second inside it.
+// ROUND 7: look = how the renderer draws it ('water' clear and rippled, 'bleach' pale and fizzing, 'oil' dark and glossy with slow pale
+// swirls and fat bubbles); slow = how much of his speed he keeps in it (1 when left out); lifts = it blows bubbles he can ride.
 export const POOLS = {
-  water:  { tint: [0.10, 0.52, 0.55], hurt: 0 },
-  bleach: { tint: [0.80, 0.93, 0.55], hurt: 1 },
+  water:  { tint: [0.10, 0.52, 0.55], hurt: 0, look: 'water' },
+  bleach: { tint: [0.80, 0.93, 0.55], hurt: 1, look: 'bleach' },
+  oil:    { tint: [0.09, 0.06, 0.12], tint2: [0.80, 0.74, 0.92], hurt: 0, look: 'oil', slow: 0.5, lifts: true },      // tint2: the pale swirls
 };
 // ROUND 4 frames (baked since 2026-12-25; also part of FRAMES below).
 export const FRAMES_R4 = [
@@ -49,6 +52,32 @@ export const FRAMES_R6 = [
   'dduck.aim',                              // turned away, tail up, looking back over its shoulder: about to poop (held about 0.6 s)
   'dduck.push',                             // the same, straining, eyes screwed shut: the frame the poop leaves on
   'dpoop.0', 'dpoop.1',                     // its poop in the air: a glossy lump about 30 px, two tumble frames. Anchor = centre. Plain clay brown; the world tints nothing, so see R6.5 for the badge
+];
+// ROUND 7 frames for the Sump. NOT part of FRAMES: a stage's cast is baked for that stage only (R7.5). Same rules as the others: sprites
+// face RIGHT, atlas px = world px unless the frame carries s.
+export const FRAMES_SUMP = [
+  'shroomling.0', 'shroomling.1', 'shroomling.flat',      // enemy: a small mushroom on two stubby feet that patrols a ledge (same size and anchor as soap.*)
+  'slimer.0', 'slimer.1', 'slimer.flat',                  // enemy: a hopping blob of slime with a face (as sponge.*: crouched, in the air, squashed)
+  'puff.0', 'puff.1', 'puff.pop',                         // enemy: a drifting spore puff, a round fuzzy ball with a face (as bubble.*)
+  'spore',                                                // what Sump enemies throw: a small fuzzy ball, about 40 px, anchor = centre
+  'pod.0', 'pod.stuck',                                   // a seed pod that falls from above, point down (as brush.0, brush.stuck)
+  'lift.0', 'lift.1', 'lift.pop',                         // a bubble he can ride: about 84 px across, thin, oily, rainbow-edged; two wobble frames, popped. Anchor = centre
+  'lamp.cage',                                            // a caged green-glass lamp (same anchor as 'lamp': centre of the glass)
+  'grate',                                                // a round grate in the wall that water pours from (same anchor as 'spout': the middle of the bottom of its mouth)
+  // The boss: a mushroom about 400 px tall when awake. Anchor = the middle of the foot of the stalk. Each frame carries s (world px per
+  // atlas px), cx, cy, cw (the middle of the top of the cap and its width: what he bounces on), fx, fy (the face, under the cap) and
+  // sx, sy, sw, sh (the stalk he eats: its middle, width and height), all relative to the anchor in world px.
+  'shroom.sleep',                                         // shut tight, a fat button about 170 px tall
+  'shroom.idle0', 'shroom.idle1',                         // swaying, breathing
+  'shroom.puff0', 'shroom.puff1',                         // cap swollen, cheeks full; then blown out, spores leaving the gills
+  'shroom.spawn',                                         // shaking, gills open: its young drop out
+  'shroom.lean', 'shroom.slam',                           // leaning over toward him; the cap's rim on the floor
+  'shroom.dazed',                                         // stuck after a slam: eyes in spirals, the stalk bare and bent. His guard is down
+  'shroom.hurt', 'shroom.out',                            // flinching; toppled, cap on the floor
+  'cloud.0', 'cloud.1',                                   // a drifting spore cloud, about 90 px, soft, anchor = centre
+  // The friend it was holding. About the hero's size. Anchor = the middle of the feet (jar: the middle of its foot).
+  'jar', 'jar.broken',                                    // a big glass jar with a cork, about 110 x 150; the same, cracked open
+  'friend.junji.sad', 'friend.junji.cheer', 'friend.junji.hop',
 ];
 // Sprite frames sprites.js must provide (atlas pixels = world pixels; sprites face RIGHT).
 export const FRAMES = [

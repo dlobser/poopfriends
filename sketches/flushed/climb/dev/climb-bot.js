@@ -21,7 +21,7 @@ export async function run(app, { seed = null, mode = 'easy', maxSeconds = 420, f
   /** the nearest living enemy within r, or null */
   function foe(r) {
     const S = w.sprites; let best = null, bd = r;
-    for (let j = 0; j < S.n; j++) { const f = S.frame[j]; if (!/^(soap|bubble|sponge|duck)\.[01]$/.test(f)) continue; const d = Math.hypot(S.x[j] - h.x, S.y[j] - 20 - (h.y - 30)); if (d < bd) { bd = d; best = { x: S.x[j], y: S.y[j] - 20 }; } }
+    for (let j = 0; j < S.n; j++) { const f = S.frame[j]; if (!/^(soap|bubble|sponge|duck|dduck|shroomling|slimer|puff)\.[01]$/.test(f)) continue; const d = Math.hypot(S.x[j] - h.x, S.y[j] - 20 - (h.y - 30)); if (d < bd) { bd = d; best = { x: S.x[j], y: S.y[j] - 20 }; } }
     return best;
   }
   function step(inp) {

@@ -18,7 +18,8 @@ const C = {
   flush: [240, 96, 132], sweat: [184, 232, 244], sponge: [248, 204, 74], spongeD: [206, 146, 40], scour: [44, 128, 96], chrome: [150, 163, 172], bleach: [204, 232, 84],
   duck: [252, 208, 48], beak: [240, 124, 40], red: [222, 42, 40], bean: [112, 62, 38], gold: [250, 188, 52], lemon: [250, 220, 60], pulp: [252, 236, 130], gum: [252, 122, 178], mallow: [252, 240, 236], iron: [104, 112, 122], prune: [116, 58, 126], leaf: [70, 140, 74], shell: [196, 236, 246]
 };
-/* mat: 0 clay with thumb marks. 1 Kengo's glossy eyes, exactly as in the engine test. 3 smooth glaze, no marks. 4 lit glass. 5 soap film, see-through. 6 the shield: clear, with a bright rim. */
+/* mat: 0 clay with thumb marks. 1 Kengo's glossy eyes, exactly as in the engine test. 3 smooth glaze, no marks. 4 lit glass. 5 soap film, see-through. 6 the shield: clear, with a bright rim.
+   7 lit glass of its own colour. 8 an oily bubble: nearly clear, its edge every colour. */
 
 /* ------------------------------------------------------------------ shaders */
 const VS = `#version 300 es
@@ -126,6 +127,8 @@ vec4 one(ivec2 ip, out vec4 rel){
     if(mat>4.5){ float rim=pow(1.-nv,1.6); vec3 sheen=mix(vec3(.90,.30,.56),vec3(.20,.72,.80),.5+.5*sin(p.y*24.+p.x*13.+5.*rim));   // soap film: thin in the middle, thick and rainbowed at the rim
       if(mat>5.5){ float e=smoothstep(.10,.58,1.-nv); c=vec4(mix(al,vec3(.93,.99,1.),e*.7)+.10*(sheen-.5)*e,mix(.09,.95,e*e)); } else
       c=vec4(mix(al,sheen,.55*smoothstep(.15,.7,rim)),mix(.56,1.,smoothstep(.05,.75,rim))); }
+    if(mat>6.5&&mat<7.5) c=vec4(mix(al,vec3(.72,1.,.66),.55*smoothstep(.45,.98,nv)),1.);
+    if(mat>7.5){ float e=1.-nv, w=e*9.+p.y*5.+p.x*3.; vec3 bow=.5+.5*cos(w+vec3(0.,2.1,4.2)); bow=mix(bow*bow,al*.7,smoothstep(.72,1.,e)); c=vec4(mix(vec3(.86,.94,1.),bow,smoothstep(.12,.4,e)),mix(.10,.97,smoothstep(.12,.62,e))); }
     rel=vec4(n*vec3(1,-1,1)*.5+.5,high(z))*c.a; return vec4(c.rgb*c.a,c.a); }
   ${SURF}
   float ph=h13(vec3(ip,3.))*6.28, ao=close(ip,a,p,n0,uAoR,ph,sz)+.55*close(ip,a,p,n0,uAoR*3.2,ph+1.,sz); ao=clamp(1.-ao,.22,1.);
@@ -688,14 +691,263 @@ const exitShut = k => {
   k.on([0, -30, 66], [0, 0, 5]); k.ring([0, 21, 0], 13, 4.4, C.chrome, EN).box([0, 0, 2], [23, 19, 9], 7, C.pink, EN).ball([0, 3, 12], [5.6, 5.6, 5], C.ink, EN).rod([0, 2, 13], [0, -7, 13], 3, 3.8, C.ink, EN); k.on();
 };
 
+/* ------------------------------------------------------------------ the Sump's cast (round 7) */
+/* Everything here stands on a pale, mossy green wall, so it is coral, hot pink, violet and blue, with a dark line where a shape would melt into it.
+   Faces: big black eyes and a mouth, no nose. U: the Sump's own colours. */
+const U = {
+  coral: [255, 132, 112], coralD: [226, 92, 92], peach: [254, 170, 124], gill: [255, 204, 164], gillD: [186, 84, 78], cream: [246, 226, 194], creamD: [222, 190, 158], spot: [255, 232, 200],
+  lav: [176, 142, 218], lavL: [222, 200, 240], lavD: [118, 84, 172], mould: [150, 166, 146], pink: [246, 84, 158], pinkL: [255, 164, 206], pinkD: [184, 36, 112], mint: [124, 226, 184], yellow: [252, 222, 78],
+  blue: [40, 78, 200], blueD: [24, 44, 128], glass: [58, 214, 116], ox: [116, 34, 44], jun: [112, 142, 50], junD: [70, 96, 30], junP: [240, 154, 136], horn: [156, 182, 86], jar: [204, 246, 228], hair: [92, 58, 44]
+};
+// a big black eye with a glint, looking a little to (dx, dy)
+const orb = (k, x, y, z, r, dx, dy) => k.ball([x, y, z], [r, r * 1.12, r * .74], C.ink, { mat: 1 }).ball([x - r * .28 + (dx || 0), y + r * .42 + (dy || 0), z + r * .56], r * .3, C.white, EN);
+const crossed = (k, x, y, z, q, r) => k.rod([x - q, y + q, z], [x + q, y - q, z], r, r, C.ink).rod([x + q, y + q, z], [x - q, y - q, z], r, r, C.ink);
+/* a cap, about the middle of its rim, in whatever frame is on: a dome, hollow below, with gills and spots. R: half its width, H: how high.
+   spots: [round it, up it (degrees), size]. n: how many gills */
+const capOf = (k, R, H, spots, n, col) => {
+  const d = Math.PI / 180, q = R / 186;
+  k.ball([0, 0, 0], [R, H, R], col || U.coral, EN).box([0, -R, 0], [R * 1.3, R, R * 1.3], .5, U.gillD, { cut: 1, k: 3 * q, mat: 3 }).ball([0, 0, 0], [R - 15 * q, 30 * q, R - 15 * q], U.gillD, { cut: 1, k: 3 * q, mat: 3 });
+  for (let i = 0; i < n; i++) { const a = (i + .5) / n * 6.2832, c = Math.cos(a), s = Math.sin(a), r0 = R * .3, r1 = R - 13 * q; k.coil([c * r0, 25 * q, s * r0], [c * (r0 + r1) / 2, 17 * q, s * (r0 + r1) / 2], [c * r1, -1 * q, s * r1], 6.4 * q * 34 / n, 7.4 * q * 34 / n, U.gill, en({ k: 1.5 * q })); }
+  k.ring([0, 1 * q, 0], R - 7 * q, 13 * q, col || U.coral, en({ rot: [90, 0, 0], k: 7 * q }));
+  for (const [az, el, r] of spots) { const e = el * d, a = az * d, v = [R * Math.cos(e) * Math.sin(a), H * Math.sin(e), R * Math.cos(e) * Math.cos(a)], m = 1 - (r - 6 * q) / Math.hypot(...v); k.ball(v.map(t => t * m), r, U.spot, en({ k: 1.6 * q })); }
+};
+
+// a small mushroom out for a walk, in a cap that will not stand up. p as for the soap
+const shroomling = p => k => {
+  k.on([.5, 25 + p.bob, 0], [-13, 0, p.lean * 1.6 - 5]);
+  capOf(k, 25, 15, [[-38, 36, 7], [22, 26, 6.4], [66, 38, 5.4], [-78, 18, 5.4]], 16);
+  k.coil([-1, 8, 0], [-4, 20, 0], [-15, 16.5, 1], 10.4, 3.2, U.coral, en({ k: 6 })).ball([-17, 15, 1], [3.8, 3.8, 3.8], U.spot, EN);          // the tip has flopped over
+  k.on();
+  p.feet.forEach(([x, y, a], i) => k.ball([x + 1.5, y + 3.6, i ? 4 : -4], [7, 3.9, 6], U.lavD, en({ rot: [0, 0, a] })));
+  k.on([0, 5 + p.bob, 0], [0, 16, p.lean]);
+  k.coil([0, 8, 0], [0, 13, 0], [1, 21, 0], 14.6, 12.4, U.cream, { k: 2 });
+  orb(k, -1.8, 13.4, 12.6, 4.4, .6); orb(k, 9.6, 13.4, 10.4, 4.2, .6);
+  k.coil([.6, 5.4, 14.2], [4.4, 3.6, 15.2], [8.4, 6.2, 13.4], 1.3, 1.3, C.ink).ball([-7, 8, 11.6], [2.8, 2, 1.2], C.cheek, EN).ball([12.8, 8, 7.8], [2, 2, 1.2], C.cheek, EN);
+};
+const shroomlingFlat = k => {
+  k.ball([-21, 3, 6], [6.6, 3, 5], U.lavD, EN).ball([21, 3, 6], [6.6, 3, 5], U.lavD, EN);
+  k.ball([2, 6.4, 4], [22, 5.6, 12], U.cream, { k: 1 });
+  k.on([0, 12, 0], [-10, 0, 3]); k.ball([0, 0, 0], [32, 7.4, 15], U.coral, EN).coil([-20, 4, 0], [-28, 10, 0], [-34, 5, 0], 5, 2.6, U.coral, en({ k: 4 })); for (const [x, y, r] of [[-15, 4, 4.4], [2, 5.4, 4.6], [18, 3.6, 4]]) k.ball([x, y, 9], [r, r * .6, 4], U.spot, EN); k.on();
+  for (const x of [-4, 10]) crossed(k, x, 5.6, 15.4, 2.6, 1.3); k.ball([3, 2.4, 16], [2.6, 1.5, 1.6], C.cheek, EN);
+};
+
+// slime with ideas. w, h: half its width and height, y: where its middle is, tip: where the top of it is going, hang: it is in the air and trails drips
+const slimer = p => k => {
+  const { w, h, y } = p; k.on([0, 0, 0], [0, 14, p.lean]);
+  k.ball([0, y, 0], [w, h, 15], U.pink, EN);
+  if (p.hang) for (const [x, l, r] of [[-12, 13, 4], [-3, 19, 4.6], [6, 11, 3.6], [14, 8, 3]]) k.coil([x, y - h * .5, 0], [x - 1, y - h - l * .3, 0], [x - 5, y - h - l * .62, 0], r + 3, r * .72, U.pink, en({ k: 5 }));
+  else for (const [x, r] of [[-w + 1, 7], [-w * .45, 8.4], [w * .2, 7.6], [w * .8, 8]]) k.ball([x, 4.4, 5], [r * 1.25, 4.6, r], U.pink, en({ k: 5 }));
+  k.coil([-2, y + h * .5, 0], [p.tip[0] * .3, y + h + 7, 0], [p.tip[0], p.tip[1], 0], 10, 2.4, U.pink, en({ k: 8 }));
+  k.coil([-w * .74, y + 1, 9], [-w * .66, y + h * .55, 11.4], [-w * .3, y + h * .78, 10.6], 1.6, 2.5, U.pinkL, EN).ball([-w * .72, y - 5, 10], [1.8, 2.2, 1.4], U.pinkL, EN);
+  k.ball([w * .7, y - h * .42, 10], [2.6, 2.4, 2], U.mint, EN).ball([-w * .5, y - h * .5, 12.4], [3.2, 3, 2.2], U.yellow, EN).ball([w * .3, y + h * .8, 7], [2.3, 2.2, 2], U.mint, EN);          // things it has slid over
+  orb(k, 0, y + h * .16, 13.4, 5.1, .8, p.look); orb(k, 12.2, y + h * .16, 11, 4.9, .8, p.look);
+  k.ball([6.4, y - h * .42, 13.4], [6.4, p.gape, 3], C.void, EN).ball([7, y - h * .42 - p.gape * .5, 15], [4, p.gape * .4, 1.8], U.peach, EN).box([3.6, y - h * .42 + p.gape * .62, 15.8], [1.5, 1.7, .9], .6, C.white, EN);
+  k.on();
+};
+const slimerFlat = k => {
+  k.ball([0, 5, 0], [33, 5.6, 15], U.pink, EN); for (const [x, y, r] of [[-30, 3, 6], [30, 3, 6.4], [-14, 8, 8], [12, 8.4, 9]]) k.ball([x, y, 2], [r * 1.4, r * .72, 10], U.pink, en({ k: 4 }));
+  k.ball([-36, 11, 2], 2.2, U.pink, EN).ball([35, 13, 2], 2.4, U.pink, EN).ball([-20, 9, 11], [6, 1.4, 1.4], U.pinkL, EN).ball([-29, 5, 11], [2.4, 2, 1.8], U.mint, EN).ball([26, 6, 12], [2.6, 2.2, 1.8], U.yellow, EN);
+  for (const x of [-3, 11]) crossed(k, x, 8.4, 14.4, 2.8, 1.4); k.coil([.6, 2.6, 15], [4, 4.4, 15.6], [7.6, 2.6, 15], 1.2, 1.2, C.ink);
+};
+
+// fuzz: small lumps all round a ball, left out over the face. r: the ball; n lumps of size s; face: how far forward (0..1) they stop
+const fuzz = (k, r, n, s, face, cols, a, b) => { for (let i = 0; i < n; i++) { const t = i * 2.39996, u = 1 - (i + .5) / n * 1.5, q = Math.sqrt(1 - u * u); if (u > face) continue; const c = Math.cos(t) * q, d = Math.sin(t) * q, l = 1 + .1 * Math.sin(i * 5.3); k.coil([c * r * a * .8, d * r * b * .8, u * r * .8], [c * r * a, d * r * b, u * r], [c * r * a * 1.17 * l, d * r * b * 1.17 * l, u * r * 1.05], s, s * .62, cols[i % cols.length], { k: .9 }); } };
+// a spore puff: a fuzzy ball with a smooth face let into it, so the face reads
+const puff = (a, b, t) => k => {
+  k.on([0, 0, 0], [0, 12, t]);
+  k.ball([0, 0, -2], [18.4 * a, 18.4 * b, 17], U.lav, { k: 1 }); fuzz(k, 19.4, 84, 2.9, .66, [U.lav, U.lav, U.lavD, U.lav, U.lavL], a, b);
+  k.ball([1.6, -.6, 7.4], [14 * a, 12.4 * b, 13], U.lavL, EN);
+  orb(k, -3.6, 1.6, 19, 4.3, .5); orb(k, 7.4, 1.6, 18.4, 4.1, .5);
+  k.ball([2, -6.2, 19.4], [2.6, 2.4, 1.6], C.void, EN).ball([-7.4, -4.6, 17.2], [2.6, 1.8, 1.2], C.cheek, EN).ball([10.6, -4.6, 16.2], [2.4, 1.8, 1.2], C.cheek, EN);
+  k.on();
+};
+const puffPop = k => {
+  for (let i = 0; i < 13; i++) { const a = i * .4833 + .2, r = 23 + 5 * Math.sin(i * 5.1), c = Math.cos(a), s = Math.sin(a); k.ball([c * r, s * r, 3 * Math.sin(i * 2)], 4.4 + 1.3 * Math.sin(i * 3), i % 3 ? U.lav : U.lavL, { k: .6 }).coil([c * (r + 3), s * (r + 3), 0], [c * (r + 5), s * (r + 5), 0], [c * (r + 8), s * (r + 8), 0], 2.4, 1.4, i % 2 ? U.lavD : U.lav, { k: 1 }); if (i % 2) k.ball([c * 12, s * 12, 2], 1.8, U.peach, EN); }
+  orb(k, -5, 1.4, 4, 4.3, 0, .6); orb(k, 5.4, 2.8, 4, 4.3, 0, .6);
+};
+// what they throw: a pompom in the caps' colour, without a face, so it is not one of them
+const sporeBall = k => { k.ball([0, 0, 0], [12.6, 12.6, 12], U.coralD, { k: 1 }); fuzz(k, 14.6, 72, 2.7, 1, [U.coral, U.peach, U.coral, U.coralD, U.peach], 1, 1); };
+// a seed pod, point down. y0: where the point is, open: it has split on landing
+const pod = (y0, open) => k => {
+  k.on([0, y0, 0], [0, 0, 0]);
+  k.ball([0, 47, 0], [17.4, 21, 15.4], C.plum, EN).coil([0, 40, 0], [0, 22, 0], [0, 1.4, 0], 15, 1.4, C.plum, en({ k: 7 })).coil([0, 16, .6], [0, 9, .6], [0, 1, .6], 6.6, 1.9, U.coral, en({ k: .8 }));
+  for (const x of [-10, 0, 10]) k.coil([x * .5, 65, 9], [x * 1.5, 44, 17], [x * .36, 18, 7], 1, 1, C.aub, { cut: 1, k: 2.6, mat: 3 });
+  for (const [x, y, z] of [[-9.4, 50, 12], [5, 57, 13], [5.4, 40, 14.4], [-5, 35, 12.4]]) k.ball([x, y, z], [2.7, 2.7, 1.8], U.peach, EN);
+  for (const [x, z, l] of [[-1, 6, 1], [1, 6, 1], [-.42, 12, .6], [.42, 12, .6]]) k.coil([x * 5, 65, z * .4], [x * 16, 72, z], [x * 23, 62 + (open ? 16 : 0), z], 5, 1.6, U.mint, en({ k: 2 }));
+  k.coil([0, 66, 0], [0, 76, 0], [6, 84, 0], 4.2, 2.6, U.mint, en({ k: 3 }));
+  if (open) for (const [x, a] of [[-15, 34], [14, -30], [-8, 12], [9, -10]]) { const s = Math.sin(-a * .01745), c = Math.cos(a * .01745); k.coil([x * .6, 6, 8], [x + s * 5, 6 + c * 6, 10], [x + s * 10, 6 + c * 9, 10], 3.4, 1.4, U.mould, { k: .8 }); }
+  k.on();
+};
+
+// a bubble to ride: thin, oily, its edge every colour. (a, b) stretch it
+const liftBubble = (a, b, t) => k => { k.on([0, 0, 0], [0, 0, t]); k.ball([0, 0, 0], [42 * a, 42 * b, 30], U.lavD, { mat: 8 });
+  k.coil([-31 * a, 8, 17], [-29 * a, 23 * b, 18], [-15, 31 * b, 18], 1.7, 3.2, C.white, EN).ball([-32.4 * a, -2, 16], [1.9, 2.8, 1.5], C.white, EN).coil([20, -28 * b, 16], [28 * a, -22 * b, 16], [32 * a, -11, 15], 1, 1.8, C.white, EN); k.on(); };
+const liftPop = k => { for (let i = 0; i < 16; i++) { const a = i * .3927 + .1, r0 = 32 + 2 * Math.sin(i * 3), r1 = 43 + 4 * Math.sin(i * 5 + 1), c = Math.cos(a), s = Math.sin(a), col = [U.pink, C.film, U.lavD, U.yellow, U.mint][i % 5]; k.coil([c * r0, s * r0, 0], [c * (r0 + r1) / 2, s * (r0 + r1) / 2, 0], [c * r1, s * r1, 0], 1, 3.3 + Math.sin(i * 7), col, EN); if (i % 3 === 0) k.ball([c * 20, s * 20, 0], 2.2, col, EN); } };
+
+// a lamp of green glass in a cage of blue iron. The origin is the middle of the glass, and it hangs from the same place as the other lamp
+const cageGlass = k => k.ball([0, 0, 0], [17.4, 18.4, 17], U.glass, { mat: 7 });
+const cage = k => {
+  for (let i = 0; i < 8; i++) { const a = i * .7854 + .3927, c = Math.cos(a), s = Math.sin(a); k.coil([c * 11, 20, s * 11], [c * 34, 3, s * 34], [c * 8, -23, s * 8], 2, 2, U.blue, EN); }
+  k.ring([0, 1, 0], 22, 2.2, U.blue, en({ rot: [90, 0, 0], k: 1 })).ball([0, -24, 0], [9.6, 4.4, 9.6], U.blue, en({ k: 2 })).ball([0, -29, 0], [3, 3.6, 3], U.blue, en({ k: 1.6 }));
+  k.disc([0, 22, 0], 17.6, 4.6, 3, U.blue, en({ rot: [90, 0, 0], k: 1 })).ring([0, 19, 0], 17.4, 2.4, U.blueD, en({ rot: [90, 0, 0] })).coil([0, 25, 0], [0, 33, 0], [0, 40, 0], 12, 6, U.blue, en({ k: 4 })).ring([0, 40, 0], 6, 2, C.caramel, en({ rot: [90, 0, 0] })).ring([0, 47, 0], 4.4, 1.9, U.blueD, EN);
+};
+// a round grate in the wall. The origin is the middle of the bottom of its mouth
+const grate = k => {
+  k.disc([0, 31, -14], 34, 6, 3, U.blueD, EN).disc([0, 31, -4], 25, 12, 1, C.void, { cut: 1, k: 1, mat: 3 }).disc([0, 31, -17], 26, 3, 1, C.void, EN).ring([0, 31, -6], 28.4, 5.6, U.blue, en({ k: 1 }));
+  for (const x of [-14, 0, 14]) { const y = Math.sqrt(27 * 27 - x * x); k.rod([x, 31 - (x ? y : 12), -4], [x, 31 + y, -4], 3, 3, U.blue, en({ k: 1 })); } k.rod([-27, 33, -5], [27, 33, -5], 2.7, 2.7, U.blue, en({ k: 1 })); k.coil([0, 20, -4], [2, 15, 1], [6, 13, 6], 3, 2.6, U.blue, en({ k: 1 }));      // the middle bar is broken off: that is where it runs out
+  for (let i = 0; i < 6; i++) { const a = i * 1.0472 + .52; k.ball([Math.cos(a) * 29, 31 + Math.sin(a) * 29, .4], [3, 3, 2], C.caramel, EN); }
+  k.coil([-22, 12, 0], [-23, 3, 2], [-22, -3, 2], 5, 2.6, U.mint, en({ k: 2 })).ball([-18, 11, 0], [6, 4.6, 4], U.mint, en({ k: 3 })).ball([23, 50, 0], [6, 5, 4], U.mould, { k: 1 }).ball([27, 44, 0], [4, 4.6, 3.6], U.lav, { k: 1 });
+};
+
+/* ---- the Big Mushroom: in world px, put at scale PX / 2 like the monkey; the origin is the middle of its foot on the floor, y up.
+   top: where the cap sits, ctl: what the stalk bends round on its way there, r: how thick it is at the foot and at the top, cap: [half width, height, tipped back, rolled],
+   face: where the head is and how it is turned, stalk: the part to eat (middle, width, height). arms: [shoulder, elbow, hand]. */
+const SHROOM = {
+  sleep: { top: [0, 66, 0], ctl: [0, 34, 0], r: [82, 78], cap: [112, 100, -9, 3], face: [2, 40, 60], turn: [0, 0, 3], size: .74, eyes: 'shut', mouth: 'snore', arms: [], stalk: [0, 34, 150, 60], calm: 1 },
+  idle0: { top: [8, 256, 0], ctl: [-4, 130, 0], r: [86, 76], cap: [186, 134, -15, -3], face: [8, 206, 30], turn: [0, 8, -2], eyes: 'smug', mouth: 'smirk', arms: [[[-70, 150, 20], [-124, 126, 30], [-88, 84, 66]], [[72, 150, 20], [130, 126, 30], [92, 84, 66]]], stalk: [0, 74, 164, 148] },
+  idle1: { top: [-8, 248, 0], ctl: [6, 130, 0], r: [90, 80], cap: [191, 128, -17, 4], face: [-6, 200, 32], turn: [2, 8, 3], eyes: 'smug', mouth: 'smirk', arms: [[[-74, 146, 20], [-132, 118, 30], [-92, 78, 66]], [[72, 146, 20], [126, 116, 30], [90, 78, 66]]], stalk: [0, 70, 168, 140] },
+  puff0: { top: [0, 262, 0], ctl: [0, 130, 0], r: [92, 88], cap: [200, 164, -11, 0], face: [0, 208, 34], turn: [-4, 6, 0], eyes: 'strain', mouth: 'full', arms: [[[-80, 150, 20], [-146, 170, 30], [-116, 214, 78]], [[80, 150, 20], [146, 170, 30], [116, 214, 78]]], stalk: [0, 74, 176, 148] },
+  puff1: { top: [0, 246, 0], ctl: [0, 130, 0], r: [80, 70], cap: [206, 92, -20, 0], face: [0, 196, 32], turn: [-2, 6, 0], eyes: 'wide', mouth: 'blow', arms: [[[-68, 140, 20], [-126, 110, 30], [-150, 62, 50]], [[68, 140, 20], [126, 110, 30], [150, 62, 50]]], stalk: [0, 70, 156, 140], spores: 1 },
+  spawn: { top: [4, 258, 0], ctl: [-22, 130, 0], r: [86, 76], cap: [188, 128, -30, 9], face: [0, 196, 34], turn: [4, 6, -6], eyes: 'strain', mouth: 'grit', arms: [[[-70, 150, 20], [-140, 160, 40], [-176, 206, 60]], [[72, 150, 20], [142, 146, 40], [180, 186, 60]]], stalk: [-4, 70, 164, 140], young: 1 },
+  lean: { top: [92, 266, 0], ctl: [-26, 160, 0], r: [90, 76], cap: [186, 136, -16, -21], face: [70, 212, 36], turn: [6, 22, -14], eyes: 'mad', mouth: 'grin', arms: [[[-36, 160, 20], [-110, 200, 20], [-134, 262, 30]], [[104, 146, 30], [170, 120, 60], [206, 160, 80]]], stalk: [-2, 72, 168, 144] },
+  slam: { top: [196, 176, 0], ctl: [22, 176, 0], r: [90, 74], cap: [186, 136, -18, -60], face: [112, 158, 40], turn: [4, 10, -34], eyes: 'strain', mouth: 'yell', arms: [[[-10, 150, 10], [-84, 194, 10], [-128, 160, 20]], [[70, 110, 50], [110, 70, 80], [96, 30, 90]]], stalk: [0, 64, 164, 128], bang: 1 },
+  dazed: { top: [182, 200, 0], ctl: [-66, 288, 0], r: [82, 66], cap: [186, 136, -24, -79], face: [96, 206, 48], turn: [6, 8, -24], eyes: 'spiral', mouth: 'loll', arms: [[[60, 150, 30], [104, 116, 60], [84, 62, 70]]], stalk: [-6, 84, 156, 168], stars: 1 },
+  hurt: { top: [-42, 246, 0], ctl: [22, 146, 0], r: [88, 74], cap: [186, 130, -22, 17], face: [-32, 194, 36], turn: [-8, 0, 13], eyes: 'cross', mouth: 'ouch', arms: [[[-90, 146, 30], [-164, 150, 50], [-190, 214, 60]], [[52, 146, 30], [124, 172, 50], [136, 238, 60]]], stalk: [0, 70, 166, 140] },
+  out: { fell: 1, foot: [-272, 66, 0], top: [-30, 60, 0], ctl: [-150, 74, 0], r: [72, 66], cap: [178, 126, -9, -5], put: [152, 14, 0], face: [-66, 78, 40], turn: [4, 10, 40], eyes: 'gone', mouth: 'loll', arms: [[[-120, 60, 60], [-130, 30, 90], [-172, 20, 100]]], stalk: [-190, 66, 170, 130] }
+};
+const SPOTS = [[-6, 24, 40], [-52, 30, 34], [44, 32, 38], [84, 18, 32], [-90, 14, 34], [18, 58, 36], [-34, 62, 28], [128, 40, 30], [-134, 44, 32], [68, 60, 24], [-20, 6, 18], [28, 8, 20], [180, 60, 30]];
+const shroom = p => k => {
+  const [tx, ty, tz] = p.top, foot = p.foot || [0, 34, 0], G = en({ k: 5 }), B = t => [0, 1, 2].map(i => (1 - t) ** 2 * foot[i] + 2 * t * (1 - t) * p.ctl[i] + t * t * p.top[i]);
+  // the cap: first, because hollowing it takes away whatever is already below it
+  const [R, H, back, roll] = p.cap; k.on(p.put || p.top, [back, 0, roll]); capOf(k, R, H, SPOTS.map(([a, e, r]) => [a, e, r * R / 186]), 27);
+  for (const [a, l, c] of p.calm ? [] : [[-74, 40, U.mint], [-62, 22, U.mint], [70, 30, U.yellow]]) { const x = Math.sin(a * .01745) * (R - 4), z = Math.cos(a * .01745) * (R - 4), g = roll * .01745, dn = [-Math.sin(g), -Math.cos(g)]; k.coil([x * .94, 22, z * .94], [x * 1.02, 6, z * 1.02], [x + dn[0] * l, dn[1] * l, z], 11, 6.5, c, en({ k: 5 })); }      // slime runs off its rim
+  if (p.young) for (const [x, z, a] of [[-104, 96, 14], [96, 112, -16]]) { k.ball([x, -20, z], [21, 24, 20], U.cream, { k: 2 }).ball([x, -36, z], [32, 22, 28], U.coral, EN); for (const [u, v] of [[-13, -42], [8, -50], [16, -34]]) k.ball([x + u, v, z + 22], [6.4, 5.6, 5], U.spot, EN); }          // upside down, on their way out
+  k.on();
+  // it is rooted: roots over the floor, mould and a little slime where it stands
+  if (!p.fell) {
+    k.ball([0, 26, 0], [p.r[0] + 14, 34, p.r[0]], U.cream, { k: 9 });
+    for (const [a, b, z, y] of [[-60, -104, 30, 20], [60, 106, 26, 20], [-34, -58, 84, 12], [30, 62, 88, 12]]) k.coil([a, 26, z * .6], [(a + b) / 2, 26, z], [b, y * .4, z + 6], 22, 9, U.cream, { k: 9 });
+    for (const [x, r, c] of [[-116, 15, U.lav], [-98, 19, U.mould], [-76, 13, U.lavL], [110, 17, U.mould], [92, 14, U.lav], [126, 11, U.lavL]]) k.ball([x, r * .5, 60], [r, r * .72, r], c, { k: 3 });
+    k.ball([-46, 6, 104], [34, 7, 14], U.mint, EN).ball([-22, 7, 106], [16, 9, 13], U.mint, en({ k: 6 })).ball([-70, 8, 100], [13, 10, 12], U.mint, en({ k: 6 })).ball([48, 6, 106], [22, 7, 12], U.pink, EN).ball([62, 8, 104], [11, 9, 11], U.pink, en({ k: 5 }));
+  } else for (const [y, z] of [[34, 40], [64, 60], [98, 40], [80, 10]]) k.coil([-262, 66 + (y - 66) * .5, z * .5], [-296, y, z], [-316, y + (y - 66) * .5, z], 20, 6, U.creamD, { k: 8 });      // torn out by the roots
+  k.coil(foot, p.ctl, p.top, p.r[0], p.r[1], U.cream, { k: 9 });
+  for (const t of p.calm ? [] : p.fell ? [.24, .5] : p.stars ? [.16, .3] : [.14, .3]) { const c = B(t), e = B(t + .02), a = Math.atan2(e[1] - c[1], e[0] - c[0]), r = p.r[0] + (p.r[1] - p.r[0]) * t, n = [-Math.sin(a), Math.cos(a)]; k.coil([c[0] + n[0] * r * .8, c[1] + n[1] * r * .8, r * .62], [c[0] - Math.cos(a) * 12, c[1] - Math.sin(a) * 12, r * 1.36], [c[0] - n[0] * r * .8, c[1] - n[1] * r * .8, r * .62], 2.4, 2.4, U.creamD, { cut: 1, k: 8 }); }      // the stalk creases
+  k.box([0, -110, 0], [420, 108, 260], .5, U.creamD, { cut: 1, k: 1 });          // the floor: nothing hangs below it
+  // arms, and the head
+  for (const [s, e, h] of p.arms) { k.coil(s, e, h, 21, 15, U.cream, { k: 9 }).ball(h, [22, 21, 19], U.cream, { k: 6 }); const d = [h[0] - e[0], h[1] - e[1]], n = Math.hypot(...d) || 1, u = Math.atan2(d[1], d[0]); for (const q of [-.7, 0, .7]) k.ball([h[0] + Math.cos(u + q) * 19, h[1] + Math.sin(u + q) * 19, h[2] + 6], [10, 10, 9.4], U.cream, { k: 3 }); }
+  k.on(p.face, p.turn, p.size);
+  const F = p.mouth === 'full' ? 1.12 : 1; k.ball([0, 0, 0], [92 * F, 66, 62], U.cream, { k: 9 });
+  if (!p.calm && !p.fell) k.coil([-86, -34, 20], [0, -92, 96], [86, -34, 20], 9, 9, U.creamD, { k: 4 });          // a collar, where the stalk stops being a face
+  for (const s of [-1, 1]) k.ball([s * 62 * F, -14, 34], p.mouth === 'full' ? [38, 34, 36] : [22, 17, 20], p.mouth === 'full' ? U.peach : U.gill, { k: 8 }).ball([s * 64 * F, -14, p.mouth === 'full' ? 66 : 48], [15, 11, 7], C.flush, { k: 5 });
+  const X = 34, line = (a, b, c, r) => k.coil(a, b, c, r || 5.4, r || 5.4, C.ink), brow = (o, m) => { for (const s of [-1, 1]) k.coil([s * 58, o, 50], [s * 36, (o + m) / 2 + 6, 68], [s * 12, m, 68], 7, 8.6, U.lavD, { k: 1 }); };
+  if (p.eyes === 'shut') for (const s of [-1, 1]) line([s * 52, 12, 50], [s * 34, -6, 66], [s * 14, 10, 62]);
+  else if (p.eyes === 'strain') { for (const s of [-1, 1]) { line([s * 54, 26, 50], [s * 32, 18, 62], [s * 15, 8, 63]); line([s * 54, -6, 52], [s * 32, 0, 62], [s * 15, 8, 63]); } brow(40, 26); }
+  else if (p.eyes === 'cross') { for (const s of [-1, 1]) { line([s * 52, 26, 50], [s * 32, 18, 62], [s * 16, 10, 63]); line([s * 52, -4, 52], [s * 32, 2, 62], [s * 16, 10, 63]); } brow(34, 48); }
+  else if (p.eyes === 'gone') for (const s of [-1, 1]) crossed(k, s * X, 12, 62, 14, 5);
+  else if (p.eyes === 'spiral') for (const s of [-1, 1]) { k.ball([s * 41, 14, 44], [36, 36, 26], C.white, EN).swirl([s * 41, 14, 70], 10.4, 3, 3.6, C.ink, en({ rot: [0, 0, s * 70] })); }
+  else { const wide = p.eyes === 'wide', r = wide ? 25 : 22; for (const s of [-1, 1]) { orb(k, s * X, 10, 51, r, p.eyes === 'mad' ? 6 : 3, p.eyes === 'mad' ? -4 : p.eyes === 'smug' ? -10 : 0);
+      if (p.eyes === 'smug') k.ball([s * X, 27, 50], [r + 4.4, r * .92, r * .74 + 5], U.gill, { k: .5, rot: [0, 0, s * -7] }).coil([s * (X + 24), 12, 58], [s * X, 9, 78], [s * (X - 23), 14, 62], 2.6, 2.6, U.gillD, EN);
+    } if (p.eyes === 'mad') brow(46, 20); else if (wide) brow(44, 52); }
+  if (p.mouth === 'smirk') line([-26, -26, 60], [6, -46, 72], [36, -20, 58], 4.6).coil([32, -26, 60], [38, -19, 60], [42, -12, 54], 4, 3.4, C.ink, { k: 2 });
+  else if (p.mouth === 'snore') k.ball([4, -24, 58], [9, 8, 8], C.void, EN).ball([22, -26, 72], [17, 17, 12], C.sweat, EN).ball([16, -20, 82], [3.4, 4.4, 2], C.white, EN);
+  else if (p.mouth === 'full') { for (const [a, b] of [[-9, -20], [9, -20]]) line([a, b - 4, 66], [0, -28, 70], [-a, b - 14, 66], 4); }
+  else if (p.mouth === 'blow') k.ring([0, -30, 66], 14, 7, U.peach, EN).ball([0, -30, 62], [12, 12, 8], C.void, EN);
+  else if (p.mouth === 'grit') { k.box([0, -30, 56], [30, 13, 12], 9, C.ink, EN); for (const x of [-18, -6, 6, 18]) k.box([x, -30, 68 - Math.abs(x) * .1], [5.2, 9.4, 4], 2.2, C.white, EN); }
+  else if (p.mouth === 'grin') { k.coil([-34, -16, 58], [4, -56, 74], [42, -12, 52], 11, 11, C.ink, { k: 1 }); for (let i = 0; i < 5; i++) { const t = (i + 1) / 6, x = -34 * (1 - t) ** 2 + 8 * t * (1 - t) + 42 * t * t, y = -16 * (1 - t) ** 2 - 112 * t * (1 - t) - 12 * t * t, z = 58 * (1 - t) ** 2 + 148 * t * (1 - t) + 52 * t * t; k.box([x, y, z + 8], [5.4, 7, 5], 2.2, C.white, en({ rot: [0, x * .7, (t - .5) * 60] })); } }
+  else if (p.mouth === 'yell' || p.mouth === 'ouch') { const w = p.mouth === 'yell' ? 32 : 24; k.ball([2, -34, 58], [w, w * .8, 14], C.void, EN).ball([2, -44, 68], [w * .6, w * .36, 7], C.rose, EN); for (const x of [-9, 9]) k.box([2 + x, -34 + w * .56, 70], [7, 6, 4], 2.4, C.white, EN); }
+  else if (p.mouth === 'loll') k.coil([-32, -34, 58], [-14, -20, 72], [2, -36, 70], 5, 5, C.ink).coil([2, -36, 70], [18, -50, 72], [32, -32, 58], 5, 5, C.ink).coil([8, -40, 68], [12, -52, 86], [14, -80, 76], 13, 16, C.gum, en({ k: 1 })).coil([9, -46, 82], [12, -58, 98], [14, -78, 92], 1.4, 1.4, C.pink, { cut: 1, k: 4, mat: 3 });
+  k.on();
+  if (p.stars) for (const [x, y, r, a] of [[-14, 330, 15, 10], [44, 352, 18, -14], [104, 334, 14, 24]]) { for (let i = 0; i < 5; i++) { const t = (a + 90 + i * 72) * .01745; k.coil([x, y, 120], [x + Math.cos(t) * r * .7, y + Math.sin(t) * r * .7, 120], [x + Math.cos(t) * r * 1.4, y + Math.sin(t) * r * 1.4, 120], r * .55, r * .2, U.yellow, en({ k: 3 })); } }
+  if (p.bang) for (const [x, y, r] of [[214, 9, 12], [238, 7, 9], [300, 10, 14], [322, 20, 11], [334, 8, 15], [358, 13, 9], [366, 32, 5], [344, 42, 6]]) k.ball([x, y, 150], [r, r * .84, r], x % 4 ? U.lavL : U.mould, { k: 2 });          // what was on the floor gets up
+  if (p.spores) for (const [x, y, r] of [[-150, 176, 14], [-196, 150, 11], [-212, 196, 9], [-172, 118, 8], [152, 172, 14], [200, 146, 12], [214, 194, 9], [176, 112, 8], [-120, 142, 9], [122, 138, 10]]) { k.ball([x, y, 80], r, U.lav, { k: 1 }); for (let i = 0; i < 6; i++) k.ball([x + Math.cos(i * 1.05) * r * .9, y + Math.sin(i * 1.05) * r * .9, 80 + (i % 2) * 5], r * .5, i % 2 ? U.lavL : U.lav, { k: 1 }); }
+};
+/* what the world wants to know, from the anchor, in world px, y down: the top of the cap (cx, cy) and how wide the part he can stand on is (cw), the face, the stalk he eats.
+   The cap is measured, not told: the upper six tenths of the dome as it lies. */
+const shroomAt = p => {
+  const [R, H, back, roll] = p.cap, o = p.put || p.top, P = []; for (let e = 0; e <= 90; e += 3) for (let a = 0; a < 360; a += 6) { const E = e * .01745, A = a * .01745; P.push(along([back, 0, roll], [R * Math.cos(E) * Math.cos(A), H * Math.sin(E), R * Math.cos(E) * Math.sin(A)], o)); }
+  const hi = Math.max(...P.map(v => v[1])), lo = Math.min(...P.map(v => v[1])), up = P.filter(v => v[1] > hi - (hi - Math.max(lo, o[1])) * .6).map(v => v[0]), l = Math.min(...up), r = Math.max(...up), n = Math.round;
+  return { cx: n((l + r) / 2), cy: n(-hi), cw: n(r - l), fx: p.face[0], fy: -p.face[1], sx: p.stalk[0], sy: -p.stalk[1], sw: p.stalk[2], sh: p.stalk[3] };
+};
+// a cloud of its spores: wool, with loose ones round it
+const cloud = t => k => {
+  const N = 9; k.ball([0, 0, 0], [28, 21, 15], U.lav, { k: 4 }); for (let i = 0; i < N; i++) { const a = i / N * 6.283 + t, c = Math.cos(a), s = Math.sin(a), r = 12.4 + 2.6 * Math.sin(i * 4 + t * 3); k.ball([c * 24, s * 17, 4 * Math.sin(i * 3)], [r, r * .94, r * .8], [U.lav, U.lavL, U.lav][i % 3], { k: 3 }); }
+  for (const [x, y, r] of [[-12, 7, 13], [9, 9, 14], [-2, -6, 13], [19, -3, 10], [-20, -5, 10]]) k.ball([x + 2 * Math.sin(t * 6 + x), y, 8], [r, r * .9, 9], U.lavL, { k: 7 });
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + t * 1.7, r = 1 + .16 * Math.sin(i * 5.7 + t); k.ball([Math.cos(a) * 41 * r, Math.sin(a) * 33 * r, 3], 1.9 + .8 * Math.sin(i * 3.1), i % 3 ? U.lav : U.peach, EN); }
+  for (const [x, y] of [[-16, 8], [4, -10], [17, 6], [-3, 12], [-24, -6]]) k.ball([x, y, 18], 2.1, U.peach, EN);
+};
+
+/* ---- the friend. A WIP: swap the body of junji() and nothing else has to know */
+// y: feet off the ground, bend: how low he sinks, hands: near and far, mood: sad, cheer, hop
+const junji = p => k => {
+  const J = U.jun, b = p.bend || 0;
+  p.feet.forEach(([x, y, a], i) => { k.coil([x * .8, 17 + p.y - b * .5, 0], [x, 11 + y, 1], [x, 7 + y, 1], 9.6, 8, J, { k: 3 }).ball([x + (i ? 1 : -1), 5 + y, 6], [10.4, 5.8, 11.6], J, { k: 3, rot: [0, 0, a] }); for (const q of [-6, 0, 6]) k.ball([x + (i ? 1 : -1) + q, 3.4 + y + q * Math.sin(a * .01745), 16.4 - Math.abs(q) * .3], [2.4, 2.6, 3], U.spot, EN); });
+  k.on([0, p.y - b, 0], [0, p.yaw, p.lean]);
+  k.ball([0, 25, 0], [23, 20, 18], J, { k: 3 }).ball([0, 41, 0], [16.4, 14, 14], J, { k: 9 }).ball([0, 25, 8.6], [17, 16, 12], U.junP, { k: 1 });
+  for (const [x, y] of [[-7, 33], [-2.4, 35], [2.4, 35], [7, 33], [-4.6, 30.4], [0, 31.4], [4.6, 30.4], [-2, 27.4], [2, 27.4], [0, 24]]) k.coil([x, y, 19.6], [x + x * .06, y - 1.2, 20.9], [x + x * .16, y - 2.4, 20.4], .85, .6, U.hair, EN);          // the famous belly
+  p.hands.forEach((h, i) => { const s = i ? 1 : -1; k.coil([s * 14, 44, 2], [(s * 17 + h[0]) / 2 + s * 5, (44 + h[1]) / 2 - 2, h[2] * .6], h, 6.4, 5.6, J, { k: 3 }).ball(h, [6.6, 6.4, 6], J, { k: 2 }); for (const q of [-3.6, 0, 3.6]) k.ball([h[0] + q, h[1] + (h[1] > 44 ? 5 : -5), h[2] + 2], [2.1, 2.8, 2.2], U.spot, EN); });
+  k.on([p.head[0], 58 + p.y - b + p.head[1], 3], [p.nod, p.yaw, p.lean + p.tip]);
+  k.ball([0, 0, 0], [21, 16.4, 16], J, { k: 2 }).ball([0, -1.6, 7.6], [15.6, 11, 11], U.junP, { k: 1 });
+  for (const s of [-1, 1]) { k.coil([s * 11, 11, -2], [s * 20, 27, -3], [s * 30, 15, -1], 6.2, 5.4, U.horn, { k: 2 }).coil([s * 30, 15, -1], [s * 35, 3, 2], [s * 25, 3, 4], 5.4, 2.6, U.horn, { k: 1.6 }); for (const [x, y] of [[17.4, 21.6], [24, 21.8], [30, 17]]) k.ring([s * x, y - 1.6, -1.6], 6, .9, U.jun, { cut: 1, k: 1.2, rot: [0, 74, s * (x - 23) * -7] }); }
+  const o = p.mood === 'sad' ? 1 : 0;
+  if (p.mood === 'cheer') for (const s of [-1, 1]) k.coil([s * 11.4, .4, 15], [s * 7.4, 6, 19], [s * 3.4, .4, 18.6], 1.6, 1.6, C.ink); else for (const s of [-1, 1]) orb(k, s * 7.2, .8, 16.4, 4.2, p.mood === 'hop' ? .8 : 0, o * 1.4);
+  if (o) { for (const s of [-1, 1]) k.coil([s * 12, 5.6, 14.4], [s * 7.4, 8, 18], [s * 3, 9.4, 17], 1.4, 1.3, U.junD, EN); k.coil([-4, -8.4, 17.4], [0, -4.6, 19.4], [4, -8.4, 17.4], 1.4, 1.4, C.ink).ball([10.6, -5.4, 17], [2, 2.6, 1.6], C.sweat, EN).coil([10.6, -4.4, 17], [10.4, -2, 17.6], [10, -.4, 17.4], 1.6, .5, C.sweat, en({ k: 1 })); }
+  else k.ball([0, -6.4, 17], [5.6, p.mood === 'cheer' ? 4.6 : 3.4, 2.6], C.void, EN).ball([0, -8.2, 18.6], [3.4, 1.6, 1.4], C.rose, EN);
+  for (const s of [-1, 1]) k.ball([s * 11.4, -4.6, 14.6], [2.6, 1.9, 1.4], C.flush, EN);
+  k.on();
+};
+const JUNJI = {
+  sad: { y: 0, bend: 3, yaw: 0, lean: 0, feet: [[-12, 0, 0], [12, 0, 0]], hands: [[-12, 24, 20], [12, 24, 20]], head: [0, -2], nod: 12, tip: 5, mood: 'sad' },
+  cheer: { y: 3, yaw: 0, lean: -2, feet: [[-14, 1, 8], [14, 1, -8]], hands: [[-33, 68, 8], [33, 70, 8]], head: [0, 0], nod: -8, tip: 3, mood: 'cheer' },
+  hop: { y: 9, yaw: 26, lean: -9, feet: [[-14, 5, 28], [13, 12, -8]], hands: [[-30, 50, -4], [28, 54, 12]], head: [3, 0], nod: -4, tip: 2, mood: 'hop' }
+};
+// what he is kept in: see-through, so he can be drawn behind it. The origin is the middle of its foot
+const jarGlass = k => { k.disc([0, 58, 0], 52, 57, 24, U.jar, { mat: 6, rot: [90, 0, 0] }).disc([0, 116, 0], 33, 10, 4, U.jar, { mat: 6, k: 10, rot: [90, 0, 0] });
+  k.coil([-40, 40, 34], [-42, 74, 34], [-33, 92, 34], 2, 3.4, C.white, EN).ball([-40, 28, 34], [2, 3.6, 1.6], C.white, EN).coil([38, 24, 34], [41, 40, 34], [40, 58, 34], 1.2, 2, C.white, EN); };
+const jarTrim = k => { k.ring([0, 121, 0], 33, 3.8, U.mint, en({ rot: [90, 0, 0] })).disc([0, 134, 0], 28.4, 13, 5, C.card, { rot: [90, 0, 0] }); for (const [x, y, z] of [[-14, 136, 25], [4, 130, 28], [15, 139, 24], [-3, 141, 27]]) k.ball([x, y, z], [2.4, 1.8, 2], C.wal, { cut: 1, k: .8 }); k.ring([0, 3.6, 0], 40, 3.6, U.mint, en({ rot: [90, 0, 0] })); };
+const jarBroken = k => {
+  k.disc([0, 34, 0], 52, 33, 22, U.jar, { mat: 6, rot: [90, 0, 0] }).box([0, 70, 0], [80, 34, 80], .5, U.jar, { cut: 1, k: .6, mat: 6 });
+  for (const [x, l, h, z] of [[-45, -4, 34, 10], [-28, 5, 20, 34], [-9, -3, 28, 42], [10, 4, 14, 42], [27, -2, 26, 34], [45, 5, 40, 10]]) k.coil([x, 32, z], [x, 36 + h * .4, z], [x + l, 37 + h, z], 9.6, .7, U.jar, { mat: 6, k: 1.4 }).coil([x - 3, 37, z + 9], [x - 1.4, 38 + h * .4, z + 7], [x + l - .4, 34 + h, z + 3], .9, .6, C.white, EN);
+  k.coil([-42, 12, 34], [-44, 20, 34], [-42, 30, 34], 2, 3, C.white, EN);
+};
+const jarBits = k => { k.ring([0, 3.6, 0], 40, 3.6, U.mint, en({ rot: [90, 0, 0] }));
+  k.on([44, 13, 34], [0, 20, 64]); k.disc([0, 0, 0], 12.6, 19, 4, C.card, { rot: [90, 0, 0] }); k.on();
+  for (const [x, y, a, r] of [[-52, 6, 24, 9], [-34, 4, -50, 7], [22, 4, 12, 7]]) { k.on([x, y, 48], [0, 0, a]); k.coil([0, -r * .7, 0], [0, 0, 0], [0, r, 0], r * .62, .8, U.jar, EN).coil([-1, -r * .4, 4], [-1, 0, 4], [-.6, r * .5, 3], .9, .5, C.white, EN); k.on(); } };
+
+/* Its sheets are laid out by shelf, tallest first: [name, w, h, ax, ay, more fields of the frame, ...parts]. l, r, u, d: how far a figure reaches from its anchor, in world px.
+   glow: how much of a sprite shines by itself, 0..1 (the renderer reads it). */
+function sumpCast(px) {
+  const o = (seed, lump, m) => px({ seed, lump, ...m }), L = [], add = (...a) => L.push(a);
+  const w0 = { bob: 0, lean: 3, feet: [[-11, 0, 0], [11, 0, 0]] }, w1 = { bob: 2.4, lean: -4, feet: [[-6, 0, 0], [8, 4, 18]] };
+  add('shroomling.0', 72, 56, 36, 52, { glow: .22 }, [shroomling(w0), o(6.1, .7)]); add('shroomling.1', 72, 56, 36, 52, { glow: .22 }, [shroomling(w1), o(6.1, .7)]); add('shroomling.flat', 80, 40, 40, 36, { glow: .1 }, [shroomlingFlat, o(6.1, .8)]);
+  add('slimer.0', 76, 56, 38, 52, {}, [slimer({ w: 25, h: 14, y: 15, lean: 0, tip: [-13, 40], look: .6, gape: 3 }), o(8.4, .8)]); add('slimer.1', 76, 72, 38, 66, {}, [slimer({ w: 19, h: 18, y: 35, lean: -5, tip: [-12, 60], look: -.6, gape: 5.4, hang: 1 }), o(8.4, .8)]); add('slimer.flat', 80, 36, 40, 32, {}, [slimerFlat, o(8.4, .8)]);
+  add('puff.0', 56, 56, 28, 28, { glow: .12 }, [puff(1, 1, 0), o(3.1, .6)]); add('puff.1', 56, 56, 28, 28, { glow: .12 }, [puff(1.05, .93, -8), o(3.1, .6)]); add('puff.pop', 80, 80, 40, 40, { glow: .12 }, [puffPop, o(3.1, .6)]);
+  add('spore', 48, 48, 24, 24, { glow: .3 }, [sporeBall, o(4.4, .3)]);
+  add('pod.0', 60, 100, 30, 50, {}, [pod(-44, 0), o(7.7, .8)]); add('pod.stuck', 76, 100, 34, 93, {}, [pod(-3, 1), o(7.7, .8, { rot: [0, 0, -7] })]);
+  add('lift.0', 100, 100, 50, 50, { glow: .3 }, [liftBubble(1, 1, 0), o(2.2, .6)]); add('lift.1', 100, 100, 50, 50, { glow: .3 }, [liftBubble(1.06, .94, -12), o(2.2, .6)]); add('lift.pop', 116, 116, 58, 58, { glow: .3 }, [liftPop, o(2.2, .4)]);
+  add('lamp.cage', 84, 92, 42, 58, { glow: .9 }, [cageGlass, o(1.9, 0)], [cage, o(3.4, .6, { rot: [-10, 0, 0] })]); add('grate', 80, 80, 40, 70, {}, [grate, o(5.2, .8)]);
+  const boss = (n, l, r, u, d, glow) => add('shroom.' + n, (l + r) / 2, (u + d) / 2, l / 2, u / 2, { s: 2, glow, ...shroomAt(SHROOM[n]) }, [shroom(SHROOM[n]), { s: PX / 2, cell: 26, dent: .8, lump: 3, seed: 12.6 }]);
+  boss('sleep', 144, 148, 188, 12, .14); boss('idle0', 200, 216, 412, 12, .28); boss('idle1', 220, 204, 404, 12, .28); boss('puff0', 224, 224, 448, 12, .4); boss('puff1', 236, 236, 392, 12, .34); boss('spawn', 216, 220, 424, 12, .28);
+  boss('lean', 176, 300, 432, 12, .28); boss('slam', 172, 392, 376, 16, .28); boss('dazed', 160, 344, 412, 12, .2); boss('hurt', 244, 196, 416, 12, .28); boss('out', 360, 348, 176, 12, .1);
+  add('cloud.0', 104, 88, 52, 44, { glow: .2 }, [cloud(0), o(4.9, .8)]); add('cloud.1', 104, 88, 52, 44, { glow: .2 }, [cloud(.35), o(4.9, .8)]);
+  add('jar', 124, 164, 62, 156, {}, [jarGlass, o(2.6, .4)], [jarTrim, o(3.6, .6, { rot: [6, 0, 0] })]); add('jar.broken', 148, 88, 70, 80, {}, [jarBroken, o(2.6, .3)], [jarBits, o(3.6, .5)]);
+  for (const n in JUNJI) add('friend.junji.' + n, 104, 112, 52, 104, {}, [junji(JUNJI[n]), o(9.3, .7)]);
+  return L;
+}
+
 /* ------------------------------------------------------------------ call sheet */
 /* Kengo's row sits along the bottom of the sheet, where the engine test had it: the thumb marks depend on the place, so he comes out the same.
    New rows go on top. The boss and what he throws have a sheet of their own, and so has round 5: they are developed one after the other,
-   to spare graphics memory, and pasted together, each below the last. */
+   to spare graphics memory, and pasted together, each below the last.
+   Round 7: which sheets there are depends on the stage. The first (the hero, pickups, gear, and the small fry anybody may put in a playground) is in every
+   stage, and kept once for all of them; the second and third belong to the boss (by boss.kind: wallSheets, sheets). A stage without a record is the wall. */
 const SHEET = [1152, 492], SHEET2 = [1152, 660], SHEET3 = [1152, 472];
-function callSheet() {
-  const frames = {}, GAP = 8, pages = [{ size: SHEET, O: [], y: 0 }, { size: SHEET2, O: [], y: SHEET[1] }, { size: SHEET3, O: [], y: SHEET[1] + SHEET2[1] }]; let { O, size: [SW, SH] } = pages[0], ox = GAP, oy = 0;
-  const put = (build, at, o) => { const c = Clay(); build(c); O.push({ id: O.length, L: c.L, n: c.L.length / 24, at: at.map(v => v / 100), R: turn(o.rot), s: o.s || 1, seed: o.seed || 1.3 + O.length * 1.77, cell: (o.cell || 34) / 100, dent: o.dent == null ? 1 : o.dent, roof: (o.roof || SH) / Q, lump: (o.lump == null ? 5 : o.lump) / 100 }); };
+const words = l => l.flatMap(n => consts[n] || []), wallNames = () => [...new Set(words(['FRAMES', 'FRAMES_R4', 'FRAMES_R5', 'FRAMES_R6']))];
+const warned = new Set(), warn1 = (n, why) => { if (!warned.has(n)) { warned.add(n); console.warn('sprites: ' + n + ' ' + why + '; a plain lump stands in for it'); } };
+function callSheet(stage) {
+  const kind = stage && stage.boss && stage.boss.kind || 'monkey', wall = kind === 'monkey';
+  const frames = {}, GAP = 8, pages = [{ name: 'all', size: SHEET, O: [], y: 0 }]; let { O, size: [SW, SH] } = pages[0], ox = GAP, oy = 0;
+  const lump = k => k.ball([0, 14, 0], [15, 14, 12], C.oat);
+  const put = (build, at, o) => { let c = Clay(); try { build(c); } catch (e) { warn1('a figure', 'could not be modelled (' + e.message + ')'); c = Clay(); lump(c); } O.push({ id: O.length, L: c.L, n: c.L.length / 24, at: at.map(v => v / 100), R: turn(o.rot), s: o.s || 1, seed: o.seed || 1.3 + O.length * 1.77, cell: (o.cell || 34) / 100, dent: o.dent == null ? 1 : o.dent, roof: (o.roof || SH) / Q, lump: (o.lump == null ? 5 : o.lump) / 100 }); };
   const spr = (name, w, h, ax, ay, ...parts) => { const f = frames[name] = { x: ox, y: oy, w, h, ax, ay, s: 1 }; ox += w + GAP; if (ox > SW + GAP || oy + h > SH) throw new Error('sprite sheet is too small for ' + name); for (const [b, o] of parts) put(b, [(f.x + ax) / Q, (SH - f.y - ay) / Q, 0], o); return f; };
   const px = o => Object.assign({ s: PX, cell: 22, dent: .9, lump: 1.6 }, o);
 
@@ -737,6 +989,27 @@ function callSheet() {
   at(1044, 8, 'dduck.aim', 88, 68, 42, 63, [dirtyRear(false), dp()]);
   Object.assign(at(1032, 172, 'dduck.push', 88, 68, 42, 63, [dirtyRear(true), dp()]), { bx: -16, by: -25, ba: 180 });
   at(580, 68, 'dpoop.0', 40, 40, 20, 20, [dollop(14), dp({ lump: .6 })]); at(632, 68, 'dpoop.1', 40, 40, 20, 20, [dollop(-128), dp({ lump: .6 })]);
+  if (wall) wallSheets(); else sheets();
+  // whatever is asked for and is not here: a plain lump on the first sheet, where there is room. It stops nothing
+  const asked = wall ? wallNames() : [...wallNames().filter(n => !/^(monkey\.|dung$)/.test(n)), ...(kind === 'mushroom' ? words(['FRAMES_SUMP']) : []), ...[stage.props && stage.props.lamp, stage.props && stage.props.spout, stage.foes && stage.foes.toss, ...Object.keys(stage.foes && stage.foes.mix || {}).map(n => n + '.0')].filter(n => n && !frames[n])];
+  let blank = null; for (const n of new Set(asked)) if (!frames[n]) { warn1(n, 'is not in the call sheet'); if (!blank) { ({ O, size: [SW, SH] } = pages[0]); [ox, oy] = room(40, 40); blank = spr(n, 40, 40, 20, 36, [lump, px({ lump: .8, seed: 2.2 })]); } frames[n] = { ...blank }; }
+  return { pages, frames };
+
+  function room(w, h) { const on = Object.values(frames).filter(f => f.y < SHEET[1]); for (let y = 4; y + h <= SHEET[1] - 4; y += 4) for (let x = 4; x + w <= SHEET[0] - 4; x += 4) if (!on.some(f => x < f.x + f.w + 6 && f.x < x + w + 6 && y < f.y + f.h + 6 && f.y < y + h + 6)) return [x, y]; throw new Error('sprite sheet is too small'); }
+  // any other stage: the things every boss room has, and the cast of its own, by shelf, tallest first, a new sheet when one is full
+  function sheets() {
+    const list = [['exit.shut', 208, 180, 104, 116, {}, [exitShut, k => px({ cell: 40, lump: 3, dent: 1.2, roof: k })]], ...Object.keys(TOSS).filter(n => n !== 'dung').map(n => [n, 64, 64, 32, 32, {}, [TOSS[n], px({ lump: n === 'suds' ? .3 : .8, seed: 4.4 })]]), ...Object.keys(FEAST).map(n => ['feast.' + n, 124, 124, 62, 62, {}, [FEAST[n], px({ lump: 1, seed: 4.4 })]]),
+      ['pop.0', 80, 80, 40, 40, {}, [burst(false), px({ lump: .5 })]], ['pop.1', 80, 80, 40, 40, {}, [burst(true), px({ lump: .5 })]], ['kengo.tuft', 28, 40, 14, 34, {}, [curl, px({ s: PX * .9, lump: .3 })]], ...(kind === 'mushroom' ? sumpCast(px) : [])].sort((a, b) => b[2] - a[2]);
+    const shelves = []; for (const e of list) { let q = shelves.find(q => q.x + e[1] + GAP <= SHEET[0]); if (!q) shelves.push(q = { x: GAP, h: e[2], in: [] }); q.in.push([q.x, e]); q.x += e[1] + GAP; }
+    let y0 = SHEET[1]; while (shelves.length) {
+      const mine = []; let h = GAP; while (shelves.length && (!mine.length || h + shelves[0].h + GAP <= 480)) { const q = shelves.shift(); q.y = h; h += q.h + GAP; mine.push(q); } h = h + 3 & ~3;
+      const pg = { name: kind + pages.length, size: [SHEET[0], h], O: [], y: y0 }; pages.push(pg); ({ O, size: [SW, SH] } = pg);
+      for (const q of mine) for (const [x, [n, w, hh, ax, ay, more, ...parts]] of q.in) { ox = x; oy = q.y; Object.assign(spr(n, w, hh, ax, ay, ...parts.map(([b, o]) => [b, typeof o === 'function' ? o(SH - q.y) : o])), more).y += y0; }
+      y0 += h;
+    }
+  }
+  function wallSheets() {
+  pages.push({ name: 'monkey1', size: SHEET2, O: [], y: SHEET[1] }, { name: 'monkey2', size: SHEET3, O: [], y: SHEET[1] + SHEET2[1] });
   // the second sheet. A monkey frame is given by how far he reaches from the anchor: left, right, up, down, in world px
   ({ O, size: [SW, SH] } = pages[1]); let first = Object.keys(frames).length;
   const boss = (n, l, r, u, d) => { const p = MONKEY[n], f = spr('monkey.' + n, (l + r) / 2, (u + d) / 2, l / 2, u / 2, [monkey(p), { s: PX / 2, cell: 26, dent: .8, lump: 3.4, seed: 12.6 }]); f.s = 2; [f.hx, f.hy] = grip(p); [f.bx, f.by] = rear(p); };
@@ -753,8 +1026,7 @@ function callSheet() {
   { const x = ox; for (const n in FEAST) spr('feast.' + n, 124, 124, 62, 62, [FEAST[n], px({ lump: 1, seed: 4.4 })]); ox = x; oy += 132; }
   spr('pop.0', 80, 80, 40, 40, [burst(false), px({ lump: .5 })]); spr('pop.1', 80, 80, 40, 40, [burst(true), px({ lump: .5 })]); spr('kengo.tuft', 28, 40, 14, 34, [curl, px({ s: PX * .9, lump: .3 })]);
   drop(pages[2]);
-  for (const f of [...consts.FRAMES, ...(consts.FRAMES_R4 || []), ...(consts.FRAMES_R5 || []), ...(consts.FRAMES_R6 || [])]) if (!frames[f]) throw new Error('sprites: missing ' + f);
-  return { pages, frames };
+  }
 }
 
 /* ------------------------------------------------------------------ the darkroom */
@@ -764,47 +1036,54 @@ const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port
    made from: every lump, the shaders and the darkroom itself. No storage (private windows, a full disk, a slow disk): it simply bakes. */
 const soon = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('storage is slow')), ms))]);
 const cupboard = () => new Promise((ok, no) => { const q = indexedDB.open('flushed-sprites', 1); q.onupgradeneeded = () => q.result.createObjectStore('atlas'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error || new Error('blocked')); });
-function version(pages) {
+function version(p) {
   let a = 0x811c9dc5, b = 0x1b873593; const eat = v => { a = Math.imul(a ^ v, 0x01000193); b = Math.imul(b ^ v, 0x85ebca6b); b ^= b >>> 13; };
   const num = l => new Uint32Array(Float32Array.from(l, Number).buffer).forEach(eat), text = s => { for (let i = 0; i < s.length; i++) eat(s.charCodeAt(i)); };
-  for (const p of pages) { num([...p.size, p.y, p.O.length]); for (const o of p.O) { num(o.L); num([...o.at, ...o.R, o.s, o.seed, o.cell, o.dent, o.roof, o.lump]); } }
+  num([...p.size, p.y ? 1 : 0, p.O.length]); for (const o of p.O) { num(o.L); num([...o.at, ...o.R, o.s, o.seed, o.cell, o.dent, o.roof, o.lump]); }
   for (const s of [VS, TRACE, HEIGHT, BAKE, PRINT, ICON, String(bakeSprites), Q, SS, MAXN].map(String)) text(s);
   return (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
 }
 let stuck = false;                       // it did not open the first time: do not wait for it again
-async function fetchKept(key) {
+/** fills shot (and icons, on the first sheet) of every sheet that is kept as it would come out now */
+async function fetchKept(pages) {
   try {
     stuck = true; const db = await soon(cupboard(), 800); stuck = false;
     try {
-      const r = await soon(new Promise((ok, no) => { const q = db.transaction('atlas').objectStore('atlas').get('last'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }), 3000);
-      if (!r || r.key !== key) return null;
-      const pic = (d, w, h) => new ImageData(new Uint8ClampedArray(d), w, h), icons = {}; for (const n in r.icons) icons[n] = pic(r.icons[n], 64, 64);
-      return { atlas: { albedo: pic(r.albedo, r.w, r.h), relief: pic(r.relief, r.w, r.h) }, icons };
+      const st = db.transaction('atlas').objectStore('atlas'), pic = (d, w, h) => new ImageData(new Uint8ClampedArray(d), w, h);
+      await soon(Promise.all(pages.map(p => new Promise((ok, no) => { const q = st.get(p.name); q.onerror = () => no(q.error); q.onsuccess = () => { const r = q.result; if (r && r.key === p.key) { p.shot = [pic(r.albedo, ...p.size), pic(r.relief, ...p.size)]; p.icons = {}; for (const n in r.icons) p.icons[n] = pic(r.icons[n], 64, 64); } ok(); }; }))), 3000);
     } finally { db.close(); }
-  } catch { return null; }
+  } catch {}
 }
-// put() takes its own copy at once, so this waits for the cupboard to open but not for the disk
-async function keep(key, { atlas: { albedo, relief }, icons }) {
-  if (!stuck) try { const db = await soon(cupboard(), 800), t = db.transaction('atlas', 'readwrite'), I = {}; t.oncomplete = t.onerror = t.onabort = () => db.close(); for (const n in icons) I[n] = icons[n].data.buffer;
-    t.objectStore('atlas').put({ key, w: albedo.width, h: albedo.height, albedo: albedo.data.buffer, relief: relief.data.buffer, icons: I }, 'last'); } catch {}
+// put() takes its own copy at once, so this waits for the cupboard to open but not for the disk. 'last' is where everything was before round 7
+async function keep(pages) {
+  if (!stuck) try { const db = await soon(cupboard(), 800), t = db.transaction('atlas', 'readwrite'), st = t.objectStore('atlas'); t.oncomplete = t.onerror = t.onabort = () => db.close(); st.delete('last');
+    for (const p of pages) { const I = {}; for (const n in p.icons) I[n] = p.icons[n].data.buffer; st.put({ key: p.key, albedo: p.shot[0].data.buffer, relief: p.shot[1].data.buffer, icons: I }, p.name); } } catch {}
 }
 
 /** -> { atlas: { albedo, relief }, frames, icons }. The five firing frames of Kengo also carry bx, by (where it comes out, relative to the anchor) and
     ba (which way, degrees, 0 = right, 90 = down). s: world px to one px of the atlas, 2 for the monkey and 1 for all else (x, y, w, h, ax, ay are px of the atlas).
     The monkey's frames carry hx, hy (the middle of what his throwing hand holds) and bx, by (his behind), from the anchor, in world px, y down. Every kengo.* frame carries tx, ty: where the root of kengo.tuft goes, from the anchor.
+    opts.stage: a record of stages.js (none: the wall). Only that stage's cast is baked; its frames may carry glow (0..1: how much of it shines by itself), and shroom.* carry cx, cy, cw (the top
+    of the cap, and how wide it is), fx, fy (the face) and sx, sy, sw, sh (the stalk: middle, width, height), from the anchor, in world px, y down. Every sheet is kept by itself.
     opts.cache = false: bake afresh and keep nothing. icons: finished 64 x 64 pictures of the heart and the power-ups. opts.log: an array that collects timings, for the test page. */
 export async function bakeSprites(opts = {}) {
-  const { pages, frames } = callSheet(), key = version(pages), kept = opts.cache === false ? null : await fetchKept(key);
-  if (kept) { opts.progress && opts.progress(1, 'done'); opts.log && opts.log.push('from the cupboard'); return { atlas: kept.atlas, frames, icons: kept.icons }; }
+  const { pages, frames } = callSheet(opts.stage), keeping = opts.cache !== false; for (const p of pages) p.key = version(p);
+  if (keeping) await fetchKept(pages);
+  const todo = pages.filter(p => !p.shot), had = pages.length - todo.length; opts.log && had && opts.log.push(had + ' of ' + pages.length + ' sheets from the cupboard');
+  if (!todo.length) { opts.progress && opts.progress(1, 'done'); return together(); }
   const T0 = performance.now(), mark = n => opts.log && opts.log.push(n + ' ' + Math.round(performance.now() - T0)), tell = (f, l) => opts.progress && opts.progress(f, l);
   const cv = document.createElement('canvas'); cv.width = cv.height = 4;
   const gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('The sprite bake needs WebGL2, which this browser does not offer.');
   try {
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('The sprite bake needs float render targets, which this graphics card does not offer.');
-    const out = await develop(); if (opts.cache !== false) await keep(key, out); return out;
+    await develop(); if (keeping) await keep(todo); return together();
   } finally { const e = gl.getExtension('WEBGL_lose_context'); if (e && !gl.isContextLost()) e.loseContext(); }
 
+  function together() {
+    const aw = SHEET[0], ah = pages.reduce((n, p) => n + p.size[1], 0), paste = i => { const im = new ImageData(aw, ah); for (const p of pages) { im.data.set(p.shot[i].data, p.y * aw * 4); p.shot[i] = null; } return im; };
+    return { atlas: { albedo: paste(0), relief: paste(1) }, frames, icons: pages[0].icons };
+  }
   async function develop() {
     tell(.02, 'rolling out the clay');
     const par = gl.getExtension('KHR_parallel_shader_compile'), Pr = {};
@@ -826,13 +1105,12 @@ export async function bakeSprites(opts = {}) {
     for (const n in Pr) { if (!gl.getProgramParameter(Pr[n].p, gl.LINK_STATUS)) { lost(); throw new Error('Sprite bake shader ' + n + ': ' + (gl.getShaderInfoLog(Pr[n].f) || gl.getProgramInfoLog(Pr[n].p))); } await yieldNow(); }
     mark('shaders'); tell(.4, 'modelling the cast');
 
-    const icons = {}, shots = []; for (const p of pages) shots.push(await page(p));
-    const aw = SHEET[0], ah = SHEET[1] + SHEET2[1] + SHEET3[1], paste = i => { const im = new ImageData(aw, ah); pages.forEach((p, j) => im.data.set(shots[j][i].data, p.y * aw * 4)); return im; }, albedo = paste(0), relief = paste(1);
+    for (const p of todo) await page(p);
     mark('end'); tell(1, 'done');
-    return { atlas: { albedo, relief }, frames, icons };
 
-    async function page({ O, size: [ow, oh], y: second }) {
-    const w = ow * SS, h = oh * SS, say = (f, l) => tell(.4 + .2 * (pages.findIndex(p => p.y === second) + f), l);
+    async function page(sheet) {
+    const { O, size: [ow, oh], y: second } = sheet, icons = sheet.icons = {}, waking = sheet.name.startsWith('monkey') ? 'waking the monkey' : 'waking the big one';
+    const w = ow * SS, h = oh * SS, say = (f, l) => tell(.4 + .6 / todo.length * (todo.indexOf(sheet) + f), l);
     for (const t of made.splice(0)) t();                 // the first sheet's pictures make room for the second's
     const g0 = texture(gl.RG32F, w, h), g1 = texture(gl.RGBA16F, w, h), g2 = texture(gl.RGBA8, w, h), gH = texture(gl.R16F, w, h), shot = fbo(g0, g1, g2);
     { const r = gl.createRenderbuffer(); made.push(() => gl.deleteRenderbuffer(r)); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); }
@@ -855,7 +1133,7 @@ export async function bakeSprites(opts = {}) {
     for (let i = 0; i < work.length; i++) { const p = work[i], o = p.o, u = k => loc(P, k);
       if (last !== o) { last = o; gl.uniform3fv(u('uA'), o.at); gl.uniformMatrix3fv(u('uR'), false, o.R); gl.uniform1f(u('uSc'), o.s); gl.uniform1f(u('uSeed'), o.seed); gl.uniform1f(u('uLump'), o.lump); gl.uniform1f(u('uId'), o.id); gl.uniform1f(u('uNear'), second ? .12 : .4); }   // row-major R read as column-major = its inverse
       gl.scissor(...p.sc); gl.uniform1i(u('uRow'), i); gl.uniform1i(u('uN'), p.idx.length); gl.uniform1f(u('uSoft'), p.soft); gl.uniform1f(u('uFront'), p.f + .1); gl.uniform1f(u('uBack'), p.b - .1); tri();
-      if (i === 0 || i % (second ? 72 : 24) === 23) { await sync(); say(.6 * i / work.length, second ? 'waking the monkey' : 'modelling the cast'); } }
+      if (i === 0 || i % (second ? 72 : 24) === 23) { await sync(); say(.6 * i / work.length, second ? waking : 'modelling the cast'); } }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); await sync(); mark('trace(' + work.length + ')'); say(.6, 'leaving thumb prints');
 
     /* 2. what hands leave behind, then colour and relief, then straight alpha */
@@ -871,8 +1149,7 @@ export async function bakeSprites(opts = {}) {
     await sync(); names.forEach((n, i) => { const im = icons[n] = new ImageData(64, 64); gl.readPixels(0, i * 64, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(im.data.buffer)); }); mark('icons'); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     const read = i => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); const im = new ImageData(ow, oh); gl.readPixels(0, 0, ow, oh, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(im.data.buffer)); return im; };
-    const both = [read(0), read(1)], err = gl.getError(); if (err) { lost(); throw new Error('The sprite bake failed (gl error ' + err + ').'); }
-    return both;
+    sheet.shot = [read(0), read(1)]; const err = gl.getError(); if (err) { lost(); throw new Error('The sprite bake failed (gl error ' + err + ').'); }
     }
   }
 }

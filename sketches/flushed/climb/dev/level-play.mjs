@@ -5,38 +5,42 @@
 //   stuck    it picks the cheapest column to rise in, eats what is overhead, and poops itself up (first cannon, straight down);
 //   hungry   it walks to the nearest food or soft clay and eats;
 //   enemies  it stops and shoots short bursts of the second cannon at what comes near, or waits.
+// STAGE=sump (in the environment) plays another stage; NEXT=1 uses level.next.js, WORLD=../world.next.js another world.
 // Power-ups go in the second cannon's free slots or stay in the library: the first cannon is kept for building.
 import { readFileSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { CELL, GW, GUT, HEARTS } from '../consts.js';
+import { CELL, GW, GUT, HEARTS, POOLS } from '../consts.js';
+import { stageOf } from '../stages.js';
 import { parse } from '../../../../claycraft/js/io/project.js';
 import { itemPolygons, itemCanvasBounds, pointInPolys } from '../../../../claycraft/js/geom/path.js';
 import { toLocal } from '../../../../claycraft/js/core/doc.js';
 const { readKit, pieceOf, generate, climber } = await import(process.env.NEXT ? '../level.next.js' : '../level.js');
 
+const STAGE = stageOf(process.env.STAGE || 'wall'), hurts0 = k => !!(POOLS[k] && POOLS[k].hurt), floats = (D, f) => D.KINDS ? !!(D.KINDS[f.kind] || {}).fly : f.kind === 'bubble';
 const DT = 1 / 60;
 function readyKit() {   // the kit without its pictures, as in level-test.mjs
-  const { doc } = parse(readFileSync(new URL('../kit.claycraft', import.meta.url), 'utf8')), K = readKit(doc), items = K.of('pieces').flatMap(r => r.layer.items).filter(i => i.visible && i.type !== 'paint').map(i => ({ i, b: itemCanvasBounds(i), g: itemPolygons(i, .25) }));
-  const pieces = K.boxes.filter(b => b.kind !== 'wall' && b.kind !== 'far').map(b => { const own = items.filter(q => q.b.x1 > b.x0 && q.b.x0 < b.x1 && q.b.y1 > b.y0 && q.b.y0 < b.y1); return pieceOf(b, (x, y) => own.some(q => pointInPolys(q.g, ...toLocal(q.i, b.x0 + x, b.y0 + y))) ? 1 : 0); });
+  const { doc } = parse(readFileSync(new URL('.' + STAGE.kit, import.meta.url), 'utf8')), K = readKit(doc), items = K.of('pieces').flatMap(r => r.layer.items).filter(i => i.visible && i.type !== 'paint').map(i => ({ i, b: itemCanvasBounds(i), g: itemPolygons(i, .25) }));
+  const pieces = K.boxes.filter(b => b.kind !== 'wall' && b.kind !== 'far').map(b => { const own = items.filter(q => q.b.x1 > b.x0 && q.b.x0 < b.x1 && q.b.y1 > b.y0 && q.b.y0 < b.y1); const c = (x, y) => own.some(q => pointInPolys(q.g, ...toLocal(q.i, b.x0 + x, b.y0 + y))); return pieceOf(b, (x, y) => c(x - .7, y) && c(x + .7, y) && c(x, y - .7) && c(x, y + .7) ? 1 : 0); });   // .7: the baked pictures' soft edges make a piece that much slimmer than its outline, and a level can hang on one cell
   return { ...K, name: doc.name, pieces, panels: [], far: [], front: [] };
 }
 
 export function play(createWorld, level, { limit = 900, loud = false, wall = 600, miss = false, wait = 0 } = {}) {
-  const w = createWorld({ ...level, cells: level.cells.slice(), sprites: null, far: [], front: [] }), h = w.hero, D = w.debug, occ = D.occ, GH = level.H / CELL, P = level.info.pads, C = climber(occ), TW = 7;
+  const w = createWorld({ ...level, cells: level.cells.slice(), sprites: null, far: [], front: [] }), h = w.hero, D = w.debug, occ = D.occ, GH = level.H / CELL, P = level.info.pads, solid = new Uint8Array(occ.length), springs = level.materials.map(m => m && m.bounce ? 1 : 0), C = climber(solid), TW = 7, ROOF = level.arena ? level.arena.floor + 80 : level.H - 3600;
+  const look = C.look; C.look = (...a) => { const m = w.grid.mat; for (let i = 0; i < occ.length; i++) solid[i] = occ[i] ? springs[m[i]] ? 2 : 1 : 0; return look(...a); }; C.bounce = springs.includes(1) ? [0, 0, 1] : null;      // caps are no place to stand
   w.hard = false; const log = [], hurts = [], bans = new Map(), secs = {}, mins = { bottom: 0, middle: 0, top: 0 }, tally = { jumps: 0, missed: 0, bored: 0, piled: 0, meals: 0, shots: 0, boosts: 0 };
   let steps = 0, deaths = 0, best = 0, bestAt = 0, task = 'walk', lastHurt = '';
   const say = s => { log.push(`${(steps / 60).toFixed(1)}s ${s}`); if (loud) console.log('   ', log[log.length - 1]); };
   const gut = () => { let n = 0; for (const g of h.gut) if (g) n++; return n; }, full = (x, y) => { const a = x >> 2, b = y >> 2; return a < 0 || b < 0 || a >= GW || b >= GH ? 1 : occ[b * GW + a]; }, mat = i => w.grid.mat[i], tough = i => { const m = mat(i); return m & 128 ? 1 : level.materials[m]?.tough || 1; };
-  const zone = () => { const t = 1 - (h.y - (level.H - 3600) - 284) / 3196; return t < 1 / 3 ? 'bottom' : t < 2 / 3 ? 'middle' : 'top'; };
+  const zone = () => { const t = 1 - (h.y - ROOF - 284) / (level.H - ROOF - 404); return t < 1 / 3 ? 'bottom' : t < 2 / 3 ? 'middle' : 'top'; };
 
   // ---- one step, and what it did to him
   function step(k = {}) {
     const inp = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null, ...k }; w.step(DT, inp); steps++; secs[task] = (secs[task] || 0) + DT; mins[zone()] += DT / 60;
     for (const e of w.events) {
       if (e.type === 'hurt') {
-        let why = '?', d = 90; if (e.v >= 1) { for (const f of D.foes) if (f.dead < 0) { const q = Math.hypot(f.x - h.x, f.y - 22 - (h.y - 27)); if (q < d) { d = q; why = f.kind; } } for (const f of D.falls) if (f.kind === 'brush' && Math.abs(f.x - h.x) < 60 && Math.abs(f.y - h.y) < 130) why = 'falling brush'; }
-        else if (w.pools.some(p => p.kind === 'bleach' && h.x > p.x0 && h.x < p.x1 && h.y > p.y0 && h.y < p.y1 + 20)) why = 'bleach pool'; else why = D.taps.some(q => Math.abs(q.x - h.x) < 24 && q.y < h.y && h.y - q.y < 700) ? 'tap' : 'falling bleach';
+        let why = '?', d = 90; if (e.v >= 1) { for (const f of D.foes) if (f.dead < 0) { const q = Math.hypot(f.x - h.x, f.y - 22 - (h.y - 27)); if (q < d) { d = q; why = f.kind; } } for (const f of D.falls) if ((f.kind === 'brush' || f.kind === 'pod') && Math.abs(f.x - h.x) < 60 && Math.abs(f.y - h.y) < 130) why = 'falling ' + f.kind; }
+        else if (w.pools.some(p => hurts0(p.kind) && h.x > p.x0 && h.x < p.x1 && h.y > p.y0 && h.y < p.y1 + 20)) why = 'bleach pool'; else why = D.taps.some(q => Math.abs(q.x - h.x) < 24 && q.y < h.y && h.y - q.y < 700) ? 'tap' : STAGE.falls && STAGE.falls.mix.bleach ? 'falling bleach' : 'falling goo';
         lastHurt = why; if (miss) say(`hurt by ${why} while he does '${task}' at ${h.x | 0}, ${h.y | 0}, gut ${gut()}`); hurts.push({ t: steps / 60, x: h.x | 0, y: h.y | 0, v: e.v, why, zone: zone(), task, pad: best });
       } else if (e.type === 'die') { deaths++; say(`flushed at ${h.x | 0}, ${h.y | 0} by ${lastHurt}, gut ${gut()}`); }
       else if (e.type === 'powerup') { for (let c = 0; c < 2; c++) for (let s = 0; s < 3; s++) { const want = c === 0 ? (s === 2 ? 'nugget' : null) : s === 0 ? 'coffee' : null; w.equip(c, s, want); } }   // the first cannon stays the building one
@@ -45,14 +49,14 @@ export function play(createWorld, level, { limit = 900, loud = false, wall = 600
   }
   // ---- enemies
   const sees = (x, y) => { const x0 = h.x, y0 = h.y - 30, n = Math.ceil(Math.hypot(x - x0, y - y0) / 10); for (let k = 1; k < n - 2; k++) if (full(x0 + (x - x0) * k / n, y0 + (y - y0) * k / n)) return false; return true; };
-  let idle = 0, idleAt = 0; const foe = (r, any) => { if (idleAt !== steps) { idleAt = steps; idle = 0; } else if (++idle > 1e5) throw new Error('the bot hangs while it does ' + task); let b = null, d = r; for (const f of D.foes) { if (f.dead >= 0 || (!any && f.proof)) continue; const q = Math.hypot(f.x - h.x, f.y - 20 - (h.y - 28)); if (q < d && sees(f.x, f.y - (f.kind === 'bubble' ? 0 : 16))) { d = q; b = f; } } return b; };
+  let idle = 0, idleAt = 0; const foe = (r, any) => { if (idleAt !== steps) { idleAt = steps; idle = 0; } else if (++idle > 1e5) throw new Error('the bot hangs while it does ' + task); let b = null, d = r; for (const f of D.foes) { if (f.dead >= 0 || (!any && f.proof)) continue; const q = Math.hypot(f.x - h.x, f.y - 20 - (h.y - 28)); if (q < d && sees(f.x, f.y - (floats(D, f) ? 0 : 16))) { d = q; b = f; } } return b; };
   /** on the ground: deal with what is near and with what is about to fall on him. False = he was flushed */
   function guard() {
     for (let k = 0; k < 150 && w.state === 'play' && h.onGround; k++) {
       const s = D.falls.find(f => f.kind !== 'food' && (f.warn > 0 || f.y < h.y) && f.stuck <= 0 && Math.abs(f.x - h.x) < 34); if (s) { const d = h.x >= s.x ? 1 : -1, ok = q => { for (let j = -8; j < 14; j += 4) if (full(h.x + q * 26, h.y + j)) return !full(h.x + q * 26, h.y - 30); return false; }; step({ x: ok(d) ? d : ok(-d) ? -d : 0 }); continue; }
-      const f = foe(170); if (!f || !gut()) break; if (k % 30 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (f.kind === 'bubble' ? 0 : 16) } }); } else step();
+      const f = foe(170); if (!f || !gut()) break; if (k % 30 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (floats(D, f) ? 0 : 16) } }); } else step();
     }
-    if (w.state === 'play' && h.onGround && w.pools.length >= 0) { const f = foe(120, true); if (f && f.kind !== 'bubble' && Math.abs(f.y - h.y) < 30 && (f.proof || !gut())) { tally.stomps = (tally.stomps || 0) + 1; for (let k = 0; k < 70; k++) { step({ jump: k < 16, x: Math.abs(f.x - h.x) > 6 ? Math.sign(f.x - h.x) : 0 }); if (k > 12 && h.onGround) break; } } }
+    if (w.state === 'play' && h.onGround && w.pools.length >= 0) { const f = foe(120, true); if (f && !floats(D, f) && Math.abs(f.y - h.y) < 30 && (f.proof || !gut())) { tally.stomps = (tally.stomps || 0) + 1; for (let k = 0; k < 70; k++) { step({ jump: k < 16, x: Math.abs(f.x - h.x) > 6 ? Math.sign(f.x - h.x) : 0 }); if (k > 12 && h.onGround) break; } } }
     return w.state === 'play';
   }
   const settle = (n = 90) => { for (let k = 0; k < n && w.state === 'play' && !h.onGround && !h.swim; k++) step(); };
@@ -88,7 +92,7 @@ export function play(createWorld, level, { limit = 900, loud = false, wall = 600
       let j = i; while (j < way.length && way[j][1] === 40) j++; if (j > i) { if (!walk(X(way[j - 1][0]))) return blocked(way, j); i = j; if (Math.abs(h.y - Y(way[j - 1][0])) > 16 && !h.swim) return false; continue; }
       const [n, k] = way[i], a = way[i - 1][0], pathX = []; if (!guard()) return false; if (!walk(X(a), 1)) return blocked(way, i);
       // wait for a tap on the way to have dripped, and for an enemy to be gone from where he will come down
-      for (let t = 0; t < 130 && w.state === 'play'; t++) { const lo = Math.min(h.x, X(n)) - 22, hi = Math.max(h.x, X(n)) + 22; if (!(D.taps.some(q => !q.gone && !q.shut && q.x > lo && q.x < hi && q.y < h.y && h.y - q.y < 420 && q.wait < .7) || w.debug.drops.n && [...Array(D.drops.n).keys()].some(q => D.drops.splat[q] < 0 && D.drops.x[q] > lo && D.drops.x[q] < hi && D.drops.y[q] < h.y && D.drops.y[q] > h.y - 260) || D.foes.some(f => f.dead < 0 && Math.abs(f.x - X(n)) < 60 && Math.abs(f.y - Y(n)) < 60))) break; if (t % 20 === 19 && !guard()) return false; const f = foe(260); if (f && gut() > 1 && t % 34 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (f.kind === 'bubble' ? 0 : 16) } }); } else step(); }
+      for (let t = 0; t < 130 && w.state === 'play'; t++) { const lo = Math.min(h.x, X(n)) - 22, hi = Math.max(h.x, X(n)) + 22; if (!(D.taps.some(q => !q.gone && !q.shut && q.x > lo && q.x < hi && q.y < h.y && h.y - q.y < 420 && q.wait < .7) || w.debug.drops.n && [...Array(D.drops.n).keys()].some(q => D.drops.splat[q] < 0 && D.drops.x[q] > lo && D.drops.x[q] < hi && D.drops.y[q] < h.y && D.drops.y[q] > h.y - 260) || D.foes.some(f => f.dead < 0 && Math.abs(f.x - X(n)) < 60 && Math.abs(f.y - Y(n)) < 60))) break; if (t % 20 === 19 && !guard()) return false; const f = foe(260); if (f && gut() > 1 && t % 34 < 9) { tally.shots++; step({ fire2: true, aim: { x: f.x, y: f.y - (floats(D, f) ? 0 : 16) } }); } else step(); }
       if (Math.abs(h.x - X(a)) > 5 && !walk(X(a), 1)) return blocked(way, i); if (w.state !== 'play') return false;
       C.fly(a % GW, a / GW | 0, k, x => pathX.push(x * 4)); const y0 = h.y; tally.jumps++; step(); let c = 0, landed = false;
       for (; c < 130 && w.state === 'play'; c++) { const x = pathX[Math.min(pathX.length - 1, c + 1)] ?? X(n), d = x - h.x; step({ jump: k >= 0, x: Math.abs(d) > 2.5 ? Math.sign(d) : 0 }); if (c > 3 && (h.onGround || h.swim)) { landed = true; break; } }
@@ -107,7 +111,7 @@ export function play(createWorld, level, { limit = 900, loud = false, wall = 600
     for (let gx = 12; gx < GW - 12; gx += 2) for (let gy = Math.min(GH - 2, (h.y >> 2) + 40); gy > Math.max(20, p.y >> 2); gy--) {
       const n = gy * GW + gx; if (!C.been(n) || !C.stands(gx, gy)) continue; if (C.pool(gx, gy)) continue; const x = gx * 4, px = Math.max(p.x0, Math.min(p.x1, x)), out = Math.abs(x - px), inside = x > p.x0 - 20 && x < p.x1 + 20, goal = up && !inside ? p.y + 70 : p.y; if (up && !inside && out > (wide ? 900 : 110)) continue; if (failed.has(gx >> 2)) continue;
       let c = out * .02 + Math.abs(x - h.x) * .006; const rise = Math.max(0, gy * 4 - goal); let sum = 0; for (let y = gy - 14; y > goal / 4 - 2; y--) for (let q = -TW; q <= TW; q++) { const i = y * GW + gx + q; if (occ[i]) sum += tough(i); }
-      c += rise * .03 + sum / (2 * TW + 1) * .06; for (const q of w.pools) if (q.kind === 'bleach' && x > q.x0 - 30 && x < q.x1 + 30 && gy * 4 > q.y0 - 70) c += 9; if (w.water.n) for (let i = 0; i < w.water.n; i++) if (w.water.dir[i] === 0 && x > w.water.x0[i] - 30 && x < w.water.x1[i] + 30 && w.water.y0[i] < gy * 4) c += 5; for (const q of D.taps) if (!q.gone && Math.abs(q.x - x) < 30 && q.y < gy * 4 && q.y > gy * 4 - 600) c += 6; if (c < bc) { bc = c; b = { n, x, k, goal: up && !inside ? p.y - 20 : goal, c }; }
+      c += rise * .03 + sum / (2 * TW + 1) * .06; for (const q of w.pools) if (hurts0(q.kind) && x > q.x0 - 30 && x < q.x1 + 30 && gy * 4 > q.y0 - 70) c += 9; if (w.water.n) for (let i = 0; i < w.water.n; i++) if (w.water.dir[i] === 0 && x > w.water.x0[i] - 30 && x < w.water.x1[i] + 30 && w.water.y0[i] < gy * 4) c += 5; for (const q of D.taps) if (!q.gone && Math.abs(q.x - x) < 30 && q.y < gy * 4 && q.y > gy * 4 - 600) c += 6; if (c < bc) { bc = c; b = { n, x, k, goal: up && !inside ? p.y - 20 : goal, c }; }
     }
     return b;
   }
@@ -178,8 +182,8 @@ export function play(createWorld, level, { limit = 900, loud = false, wall = 600
 
 // ---------------------------------------------------------------- many seeds at once, one process each
 if (process.send && process.argv[2] === '--child') {
-  globalThis.ImageData ??= class { constructor(a, b) { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } }; const { createWorld } = await import('../world.js'), kit = readyKit(); process.send({ ready: 1 });
-  process.on('disconnect', () => process.exit()); process.on('message', m => { let r; try { const l = generate(kit, { seed: m.seed, look: false }); r = play(createWorld, l, m); for (let k = 1; k <= m.again && !r.won; k++) { const q = play(createWorld, l, { ...m, wait: 47 * k }); if (q.won) { r.later = k + 1; r.laterTime = q.time; break; } } } catch (e) { r = { seed: m.seed, error: e.stack }; } process.send(r); });
+  globalThis.ImageData ??= class { constructor(a, b) { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } }; const { createWorld } = await import(process.env.WORLD || '../world.js'), kit = readyKit(); process.send({ ready: 1 });
+  process.on('disconnect', () => process.exit()); process.on('message', m => { let r; try { const l = generate(kit, { seed: m.seed, stage: STAGE, look: false }); r = play(createWorld, l, m); for (let k = 1; k <= m.again && !r.won; k++) { const q = play(createWorld, l, { ...m, wait: 47 * k }); if (q.won) { r.later = k + 1; r.laterTime = q.time; break; } } } catch (e) { r = { seed: m.seed, error: e.stack }; } process.send(r); });
 } else if (process.argv[1]?.endsWith('level-play.mjs')) {
   const A = process.argv.slice(2), num = (k, d) => +(A.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d), count = +(A.find(a => /^\d+$/.test(a)) || 20), from = num('from', 1), limit = num('limit', 900), loud = A.includes('-v'), todo = Array.from({ length: count }, (_, i) => from + i), out = [];
   await new Promise(done => { let live = Math.min(count, num('jobs', Math.min(12, Math.max(1, availableParallelism() >> 1)))); for (let k = live; k--;) { const c = fork(new URL(import.meta.url), ['--child']); let at = 0; if (loud) setInterval(() => at && console.error('playing', at), 60000).unref(); c.on('message', m => { if (!m.ready) out.push(m); at = 0; if (todo.length) c.send({ seed: at = todo.shift(), limit, wall: num('wall', 600), miss: A.includes('-m'), again: num('again', 0) }); else { c.disconnect(); if (!--live) done(); } }); } });

@@ -75,6 +75,10 @@ Object.assign(VOICES, {     // the adventurers: small, warm, nothing driven hard
   contra: { at: 'C2', who: 'bear', make: f => { const x = string(.7, f, { bright: .5, damp: .75, t60: 1.6, pick: .3, soft: true }); add(x, biquad(x, 'band', 420, 1), 1); return shape(level(x, 2.2), .004, .5, .4, .08); } },
   timp: { at: 'C3', who: 'bear', make: f => bars(.7, f, [[1, 1, .28], [1.5, .55, .2], [1.99, .35, .14], [2.44, .2, .1]], .4, 500) },
 });
+Object.assign(VOICES, {     // the Sump (round 7): round things that ring, and the big one's own voice
+  celesta: { at: 'C5', who: 'owl', make: f => { const x = bars(1.25, f, [[1, 1, .46], [2, .10, .30], [4, .24, .11], [5.02, .05, .05]], .035, 1500); return shape(x, .003, 1.2, .9, .08); } },      // felt on steel, over a wooden box
+  bassoon: { at: 'C3', who: 'bat', sus: true, make: (f, q, d) => { const s = wave(d, glide(f, -35, .04, d > .4 ? 9 : 0, 5.2, .25), 'saw', 4500), x = biquad(s, 'low', 520, .8); add(x, biquad(s, 'band', 480, 3), .9); add(x, biquad(s, 'band', 1150, 5), .35); return shape(x, .016, .35, .75, .06); } },
+});
 const later = (a, b, t) => { const k = Math.round(t * SR); for (let i = 0; i + k < a.length && i < b.length; i++) a[i + k] += b[i]; return a; };
 /** a blown pipe: a few partials, a chiff at the start, breath all along */
 function puff(d, g, partials, breath, attack) { const x = buf(d), n = buf(d), f0 = g(1); let p = 0; for (let i = 0; i < x.length; i++) { const t = i / SR; p += g(t) / SR; let s = 0; for (const [h, k] of partials) s += Math.sin(2 * Math.PI * h * p) * k; x[i] = s; n[i] = rnd() * (Math.exp(-t / .022) + .16); } return shape(add(x, biquad(n, 'band', f0 * 2, 1.6), breath * 3), attack, .4, .85, .06); }
@@ -128,9 +132,9 @@ function report(parts) { for (const [name, lanes] of Object.entries(parts)) { co
 // ------------------------------------------------------------------ writing by length
 /** 'E5:3 F5 G5:4 | ...' -> one token a step ('E5*3 . . F5*1 ...'); every bar is checked. '-' rests. */
 const T = (bar, text) => text.split('|').map((b, k) => { const out = []; for (const w of b.trim().split(/\s+/)) { const [n, d = '1'] = w.split(':'); out.push(n === '-' ? '.' : n.includes('/') ? n : `${n}*${d}`, ...Array(d - 1).fill('.')); } if (out.length !== bar) throw new Error(`bar ${k + 1} has ${out.length} of ${bar}: ${b}`); return out.join(' '); }).join(' | ');
-const NOTES = { C: ['C', 'E', 'G'], F: ['F', 'A', 'C'], G: ['G', 'B', 'D'], Am: ['A', 'C', 'E'], Dm: ['D', 'F', 'A'], Em: ['E', 'G', 'B'], Fm: ['F', 'C', 'F'], Bb: ['D', 'F', 'A'], E: ['E', 'B', 'E'] }, LOW = { C: ['C3', 'G2'], F: ['F2', 'C3'], G: ['G2', 'D3'], Am: ['A2', 'E3'], Dm: ['D3', 'A2'], Em: ['E3', 'B2'], Fm: ['F2', 'C3'], Bb: ['D3', 'F2'], E: ['E2', 'B2'] };
+const NOTES = { C: ['C', 'E', 'G'], F: ['F', 'A', 'C'], G: ['G', 'B', 'D'], Am: ['A', 'C', 'E'], Dm: ['D', 'F', 'A'], Em: ['E', 'G', 'B'], Fm: ['F', 'C', 'F'], Bb: ['D', 'F', 'A'], E: ['E', 'B', 'E'], D: ['D', 'A', 'D'] }, LOW = { C: ['C3', 'G2'], F: ['F2', 'C3'], G: ['G2', 'D3'], Am: ['A2', 'E3'], Dm: ['D3', 'A2'], Em: ['E3', 'B2'], Fm: ['F2', 'C3'], Bb: ['D3', 'F2'], E: ['E2', 'B2'], D: ['D3', 'A2'] };
 const per = (chords, f) => chords.split(' ').map((c, i) => f(c, i)).join(' | ');           // a bar for each chord
-const oct = (n, o) => n + o, down8 = lane => lane.replace(/([A-G]b?)(\d)/g, (_, a, b) => a + (+b - 1)), up8 = lane => lane.replace(/([A-G]b?)(\d)/g, (_, a, b) => a + (+b + 1)), sec = (name, bar, half, lanes) => { const o = {}; [0, 1].forEach(k => { o[name + (k + 1)] = Object.fromEntries(Object.entries(lanes).map(([w, l]) => [w, l.split('|').slice(k * half, (k + 1) * half).join('|')]).filter(([, l]) => /[^\s.|]/.test(l))); }); return o; };
+const oct = (n, o) => n + o, down8 = lane => lane.replace(/([A-G]b?)(\d)/g, (_, a, b) => a + (+b - 1)), up8 = lane => lane.replace(/([A-G]b?)(\d)/g, (_, a, b) => a + (+b + 1)), low8 = lane => lane.replace(/([A-G][#b]?)(\d)/g, (_, a, b) => a + (+b - 1)), high8 = lane => lane.replace(/([A-G][#b]?)(\d)/g, (_, a, b) => a + (+b + 1)), sec = (name, bar, half, lanes) => { const o = {}; [0, 1].forEach(k => { o[name + (k + 1)] = Object.fromEntries(Object.entries(lanes).map(([w, l]) => [w, l.split('|').slice(k * half, (k + 1) * half).join('|')]).filter(([, l]) => /[^\s.|]/.test(l))); }); return o; };
 // four-four, two to the bar: bass, chord, bass, chord
 const OOM = { bass: c => `${LOW[c][0]} . . . ${LOW[c][1]} . . .`, walk: c => `${LOW[c][0]} . . . ${LOW[c][1]} . ${LOW[c][0]} .`, pah: c => `. . ${c} . . . ${c} .`, skip: c => `. . ${c} . . . ${c} ${c}`, kick: () => 'x . . . x . . .', brush: () => '. . x . . . x .', march: (c, i) => i % 4 === 3 ? 'x . x x/x x . x/x x/x' : 'x . x x/x x . x .', off: c => { const n = NOTES[c]; return `. ${n[1]}4 . ${n[2]}4 . ${n[1]}4 . ${n[0]}4`; }, roll: c => { const n = NOTES[c], o = [n[0] + 3, n[2] + 3, n[0] + 4, n[1] + 4, n[2] + 4, n[1] + 4, n[0] + 4, n[2] + 3]; return o.join(' '); }, wood: () => '. o . . . o . o' };
 
@@ -210,6 +214,40 @@ const THEMES = [
     };
   })(),
   order: ['a1', 'a2', 'b1', 'b2', 'lift1', 'lift2', 'b1', 'b2'],
+},
+{ // The Sump, six-eight in E flat, unhurried: a celesta over a rolled guitar and a warm pad; the major chord on the second step is the wonder in it.
+  file: 'climb-sump', tempo: 168, up: 3, pairs: true, backdrop: 'cave', drop: ['trike', 'fox'], cuts: { horn: [2, 3, 5], pad: [6] }, gains: { celesta: [1, { reverb: 1 }], mbox: [.5, { reverb: 1 }], pad: .5, nylon: .62, contra: 1.05, horn: .62, uke: .55, glock: .4 },
+  sounds: { trike: ['kick-thump', .5], fox: ['snare-brush', .9], raccoon: ['hat-tss', .3], hedgehog: ['shaker-tamb', .3], witch: ['bubble-bloop', .5, { echo: 1 }] },
+  parts: (() => {
+    const A = 'C Em F G Am Fm C G', A2 = 'C Em F G Am Fm G C', B = 'F G Em Am F D G G', D_ = 'C D F C Am D F G', E = 'Am Em F C Dm Am D G', pad = c => `${c} . . . . .`, bass = c => `${LOW[c][0]} . . . . ${LOW[c][1]}`, two = c => `${LOW[c][0]} . . ${LOW[c][1]} . .`, roll = c => { const n = NOTES[c]; return `${n[0]}3 ${n[2]}3 ${n[0]}4 ${n[1]}4 ${n[0]}4 ${n[2]}3`; }, pah = c => `. . ${c} . . ${c}`, kick = () => 'x . . x . .', brush = () => '. . x . . x';
+    const t = 'G4:2 C5 E5:3 | D5:2 E5 B4:3 | C5:2 D5 A4:2 C5 | B4:2 C5 D5:3 | C5:2 E5 A5:3 | G5:2 F5 C5:3 |', a1 = t + ' E5:2 F5 G5:2 E5 | D5:5 -', a2 = t + ' D5:2 E5 F5 D5 B4 | C5:5 -', bed = ch => ({ contra: per(ch, bass), nylon: per(ch, roll) });
+    return {
+      drip: { celesta: T(6, '-:6 | -:3 B5:3 | -:6 | D5:3 G5:3 | -:6 | -:3 C6:3 | -:3 G5:3 | D6:3 B5:3'), ...bed(A), pad: per(A, pad) },
+      a: { celesta: T(6, a1), ...bed(A), pad: per(A, pad) },
+      b: { celesta: T(6, a2), glock: high8(T(6, a2)), contra: per(A2, two), uke: per(A2, pah), trike: per(A2, kick), fox: per(A2, brush) },
+      lift: { horn: low8(T(6, 'A5:3 G5:2 F5 | B5:3 A5:2 G5 | G5:2 E5 B4:2 E5 | C6:5 - | A5:2 B5 C6:2 A5 | D5:2 A5 D6:3 | B5:3 A5:2 G5 | D5:2 E5 F5:2 B4')), celesta: T(6, '-:3 C6 A5 F5 | -:3 D6 B5 G5 | -:3 B5 G5 E5 | - A5 C6 E6 C6 A5 | -:3 C6 A5 F5 | -:3 A5 F#5 D5 | -:3 D6 B5 G5 | -:6'), contra: per(B, two), pad: per(B, pad), trike: per(B, kick) },
+      deep: { celesta: T(6, 'E5:3 G5:3 | F#5:2 E5 D5:3 | C5:2 A5 G5:2 F5 | E5:5 - | C5:2 D5 E5:2 A5 | F#5:2 E5 A4:3 | A4:2 C5 F5:2 E5 | D5:5 -'), contra: per(D_, c => `C3 . . . . .`), pad: per(D_, pad), witch: T(6, '-:6 | -:6 | -:6 | -:6 | -:6 | -:6 | -:6 | -:6').replace(/\. \| \. \. \. \. \. \.$/, 'x | . . . x . .') },
+      wander: { horn: low8(T(6, 'A4:2 B4 C5:3 | B4:2 A4 G4:3 | A4:2 C5 F5:2 E5 | E5:3 D5:2 C5 | D5:2 E5 F5:3 | E5:2 D5 C5:3 | A4:2 D5 C5:2 A4 | B4:3 D5:2 -')), ...bed(E), celesta: T(6, '-:6 | -:3 E5 G5 B5 | -:6 | -:3 E6 G5 C6 | -:6 | -:3 A5 C6 E6 | -:6 | -:3 G5 B5 D6') },
+    };
+  })(),
+  order: ['drip', 'a', 'b', 'lift', 'b', 'deep', 'wander', 'a', 'lift', 'b', 'deep', 'lift', 'b'],
+},
+{ // The Big Mushroom: a six-eight stomp in D minor. A bassoon that is very pleased with itself, plucked spores round it, and a cornet that gets the better of it in F.
+  file: 'boss-spore', tempo: 282, up: 5, pairs: true, backdrop: 'swamp', drop: ['trike', 'fox'], cuts: { bassoon: [2, 3], cornet: [1, 2, 3] }, gains: { bassoon: 1.25, cornet: .85, stacc: .7, tuba: .95, timp: 1.1, pah: .5, xylo: .7 },
+  sounds: { trike: ['kick-thump', 1], fox: ['snare-pop', .8], raccoon: ['hat-tss', .4], hedgehog: ['shaker-tamb', .45] },
+  parts: (() => {
+    const A = 'Am Dm E Am Am F E Am', B = 'C G Am F C G F C', B2 = 'C G Am F Dm F G G', C = 'F G Em Am F G E E', D = 'Am Am F F Dm Dm E E', low = c => `${LOW[c][0]} . . ${LOW[c][1]} . .`, pah = c => c === 'E' ? `. ${c} ${c} . ${c} ${c}` : `. ${c} ${c} . ${c} ${c}`, third = c => c === 'E' ? 'G#4' : NOTES[c][1] + '4', pick = c => `. ${NOTES[c][0]}4 ${third(c)} . ${NOTES[c][2] === NOTES[c][0] ? 'B' : NOTES[c][2]}4 ${third(c)}`, gal = c => `${NOTES[c][0]}4 ${NOTES[c][0]}4 ${third(c)} ${NOTES[c][0]}4 ${NOTES[c][0]}4 ${third(c)}`, kick = () => 'x . . x . .', snare = (c, i) => i % 4 === 3 ? '. . x x x x' : '. . x . . x', drum = c => c === 'E' ? 'E3 . E3 E3 E3 E3' : `${LOW[c][0]} . . . . ${LOW[c][1]}`;
+    const big = 'A3:2 C4 E4:2 C4 | F4:2 E4 D4:3 | B3:2 D4 F4:2 D4 | E4:2 D4 C4:3 | A3:2 C4 E4:2 A4 | C5:2 A4 F4:3 | E4:2 D4 B3:2 D4 | A3:5 -', brave = 'G5:2 E5 C5:2 E5 | D5:2 G5 B4:3 | C5:2 D5 E5:2 A5 | A5:2 G5 F5:3 |';
+    return {
+      sway: { bassoon: low8(T(6, big)), stacc: per(A, pick), tuba: per(A, low), trike: per(A, kick), fox: per(A, snare) },
+      sway2: { bassoon: low8(T(6, big)), xylo: T(6, '-:6 | -:3 A5 F5 D5 | -:6 | -:3 E5 A5 C6 | -:6 | -:3 C6 A5 F5 | -:6 | -:3 E6 C6 A5'), timp: per(A, drum), stacc: per(A, gal), fox: per(A, snare) },
+      brave: { cornet: T(6, brave + ' G5:2 E5 C5:2 G5 | F5:2 E5 D5:2 B4 | A4:2 B4 C5:2 D5 | C5:5 -'), pah: per(B, pah), tuba: per(B, low), trike: per(B, kick), fox: per(B, snare) },
+      brave2: { cornet: T(6, brave + ' F5:2 E5 D5:2 F5 | A5:2 B5 C6:3 | B5:2 A5 G5:2 F5 | D5:2 E5 F5:2 G5'), pah: per(B2, pah), tuba: per(B2, low), xylo: high8(T(6, brave + ' F5:2 E5 D5:2 F5 | A5:2 B5 C6:3 | B5:2 A5 G5:2 F5 | D5:2 E5 F5:2 G5')).replace(/7/g, '6'), fox: per(B2, snare) },
+      spores: { xylo: T(6, 'A5 G5 F5 A5 C6 A5 | B5 A5 G5 B5 D6 B5 | G5 F5 E5 G5 B5 G5 | A5 B5 C6 E6 C6 A5 | F5 G5 A5 C6 A5 F5 | G5 A5 B5 D6 B5 G5 | E5 B5 D6 E6 D6 B5 | E6:2 B5 E5:3'), pah: per(C, c => `${c} . . ${c} . .`), timp: per(C, drum), fox: per(C, snare) },
+      creep: { tuba: per(D, c => `${LOW[c][0]} . . . . .`), stacc: per(D, (c, i) => i < 6 ? `. . ${third(c)} . . ${NOTES[c][0]}4` : gal(c)), bassoon: low8(T(6, 'A4:3 B4:3 | A4:2 E4 C4:3 | F4:3 E4:3 | F4:2 C4 A3:3 | D4:2 E4 F4:3 | D4:2 F4 A4:3 | E4:2 B3 E4:3 | E4:2 B4 D5:3')), fox: per(D, (c, i) => i < 6 ? '. . o . . o' : 'x x x x x x') },
+    };
+  })(),
+  order: ['sway', 'brave', 'sway2', 'brave2', 'spores', 'sway2', 'creep', 'sway', 'brave', 'spores', 'brave2', 'creep', 'sway2', 'brave'],
 },
 { // Grubby funk in D dorian: a slapped bass, a clavinet, a horn section that stabs. A step is an eighth, the clav plays sixteenths.
   file: 'climb-funk', tempo: 200, backdrop: 'cave', gains: { slap: 1.35, clav: .7, horns: 1.1, bone: 1.1 },
@@ -375,7 +413,7 @@ function tuning() { for (const [name, V] of Object.entries(VOICES)) for (const q
   for (let c = -80; c <= 80; c += 1) { const g = f * 2 ** (c / 1200); let e = 0; for (const h of [1, 2, 3]) { let a = 0, b = 0; for (let i = at * SR | 0; i < (at + W) * SR && i < x.length; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * (i / SR - at) / W), p = 2 * Math.PI * g * h * i / SR; a += x[i] * w * Math.cos(p); b += x[i] * w * Math.sin(p); } e += Math.hypot(a, b); } if (e > best[0]) best = [e, c]; }
   let p = 0, r = 0; for (const v of x) { p = Math.max(p, Math.abs(v)); r += v * v; } console.log(name.padEnd(10), (q || '-').padEnd(2), up ? 'black' : 'white', String(best[1]).padStart(4), 'cents   rms/peak', (Math.sqrt(r / x.length) / p).toFixed(2), Number.isFinite(p) ? '' : 'BROKEN'); } }
 // --lead: what the tunes are made of, over one whole loop (as written, before the song's own transposition)
-const LEADS = ['cornet', 'whistle', 'recorder', 'ocarina', 'melodica', 'mbox', 'xylo', 'horn', 'tuba'];
+const LEADS = ['bassoon', 'cornet', 'celesta', 'whistle', 'recorder', 'ocarina', 'melodica', 'mbox', 'xylo', 'horn', 'tuba'];
 function leads(t) {
   const bar = t.pairs ? 6 : 8, tot = { n: 0, maj: 0, four: 0, seven: 0, penta: 0, step: 0, moves: 0, strong: 0, fit: 0, lo: 999, hi: 0 }; let rest = 0, longest = 0, last = null; const roots = [];
   for (const k of t.order) { const P = t.parts[k], who = LEADS.find(w => P[w]), low = P.tuba || P.contra || P.upright || P.timp, ch = P.uke || P.pah || P.pad; const L = P[who].split(/[\s|]+/).filter(Boolean).flatMap(x => x.includes('/') ? x.split('/').map(y => [y, .5]) : [[x, 1]]), H = ch && ch.split('|').map(b => b.match(/[A-G][b#]?m?/g)), R = low.split('|').map(b => b.match(/[A-G]b?/)[0]); roots.push(k + ' ' + (H ? H.map(h => h[0]) : R).join(' ')); let at = 0, busy = 0;

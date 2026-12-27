@@ -13,11 +13,13 @@ const STAGE = { frog: -1, moose: -1, hedgehog: -1, cat: -1, snail: 1, raccoon: 1
 const LOUD = .16;             // every track is brought to this loudness (RMS), so the two match
 // kind -> name of the theme -> its file in songs/. The first of each is what you get if nobody chooses. ('classic' are the two from before.)
 export const THEMES = {
-  climb: { setout: 'climb-setout', meadow: 'climb-meadow', journey: 'climb-journey', funk: 'climb-funk', parade: 'climb-parade', ska: 'climb-ska', waltz: 'climb-waltz', classic: 'climb' },
-  boss: { chase: 'boss-chase', surf: 'boss-surf', riff: 'boss-riff', classic: 'boss' },
+  climb: { setout: 'climb-setout', meadow: 'climb-meadow', journey: 'climb-journey', funk: 'climb-funk', parade: 'climb-parade', ska: 'climb-ska', waltz: 'climb-waltz', classic: 'climb', sump: 'climb-sump' },
+  boss: { chase: 'boss-chase', surf: 'boss-surf', riff: 'boss-riff', classic: 'boss', spore: 'boss-spore' },
   victory: { triumph: 'victory-triumph', doowop: 'victory' },
 };
 export const TRACKS = Object.keys(THEMES);
+/** What a stage calls a tune -> the name of the theme. It may say the theme's name ('sump') or its file ('climb-sump'); nothing, the kind's own name or something unknown: the first of its kind. */
+export function themeFor(kind, name) { const all = THEMES[kind] || {}, names = Object.keys(all); return !name || name === kind ? names[0] : Object.hasOwn(all, name) ? name : names.find(n => all[n] === name) || names[0]; }
 
 const recordings = new Map();  // the animals' recorded sounds of the song being rendered: key -> Blob
 let tool = null;              // one engine for the page: its modules are singletons
@@ -104,9 +106,9 @@ export function createMusic({ fade = 1 } = {}) {
     play(kind, wait = 0) { want = Object.hasOwn(THEMES, kind) ? kind : 'none'; lead = ctx && wait > 0 ? ctx.currentTime + wait : 0; if (want !== 'none') load(want); start(); },
     getTheme: kind => pick[kind] ?? null,
     /** false if there is no such theme. The sound of the one before is let go: it is 30 to 50 MB. */
-    setTheme(kind, name) {
+    setTheme(kind, name, now = true) {            // now false: only say which; it is loaded when it is asked for
       if (!Object.hasOwn(THEMES, kind) || !Object.hasOwn(THEMES[kind], name)) return false; if (pick[kind] === name) return true;
-      const old = fileOf(kind); pick[kind] = name; delete tracks[old]; delete info[old]; load(kind); start(); return true;
+      const old = fileOf(kind); pick[kind] = name; delete tracks[old]; delete info[old]; if (now || want === kind) load(kind); start(); return true;
     },
     ready(kind = want) { if (kind === 'none') return true; const t = Object.hasOwn(THEMES, kind) && tracks[fileOf(kind)]; return !!(t && t.done); },
     get state() { return { want, playing: on ? on.kind : null, song: on ? on.file : null, themes: { ...pick } }; },

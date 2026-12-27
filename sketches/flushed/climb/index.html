@@ -74,6 +74,7 @@
   #library { display: flex; gap: .7cqw; justify-content: center; flex-wrap: wrap; margin: 1.6cqw 0 .6cqw; }
   .small { font-size: 1.3cqw; color: var(--dim); margin: 1cqw 0 0; }
   button.ghost { background: rgba(255, 255, 255, .14); color: var(--ink); box-shadow: none; font-size: 1.5cqw; }
+  #stages { margin: -.4cqw 0 -.5cqw; gap: .7cqw; } button.stagebtn { font-size: 1.25cqw; padding: .55cqw 1.3cqw; } button.stagebtn.on { background: var(--teal); color: #fff; }
   #c { cursor: crosshair; } #frame.aiming #c { cursor: none; }
   #hud { transition: opacity .25s; } #hud.faint { opacity: .22; }
   /* the target: bold enough to find at a glance on any background */
@@ -114,7 +115,7 @@
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"5c4090df8c","consts.js":"fd847abcb2","kitdoc.js":"99992f7748","level.js":"35011f9070","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"5e847f491b","mocklevel.js":"daab467a24","music.js":"7254a9f13a","render.js":"6ff3122c8c","sprites.js":"074c5deed7","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"de14ba1ba4"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"39fd6cc21c","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","consts.js":"ddbbcd546f","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"d1306467fd","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"8a533c176e","mocklevel.js":"daab467a24","music.js":"1ea123ac3e","render.js":"8012575b29","sprites.js":"d4dd2590e6","stages.js":"9dcda054a2","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"cd00512f15"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
@@ -137,6 +138,7 @@ document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __s
 
   <div id="title" class="over shade" hidden><div class="card">
     <h1>FLUSHED</h1><h2>the climb</h2>
+    <div class="row" id="stages"></div>
     <div class="row"><button id="easy">Easy<small>flags save your place</small></button><button id="hard" class="alt">Hard<small>one life</small></button></div>
     <div class="row"><button id="playbtn" class="ghost">Playground</button><button id="cannonsbtn" class="ghost">Your cannons</button><button id="keysbtn" class="ghost">Keys</button><button id="devbtn" class="ghost">Developer</button><button id="fullbtn" class="ghost touchonly" hidden>Full screen</button></div>
     <div class="sound" id="titlesound"></div>
