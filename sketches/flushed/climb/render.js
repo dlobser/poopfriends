@@ -114,6 +114,7 @@ const QUALITY = [ // scale: surface and shading; sight: size of the shadow field
 ];
 const W = VW, STEP = 64, AROUND = 152;                    // the level's width; the region's step; rows of light above and below the view, at least
 const UNDER = 400;                                        // px of floor that carry on below the level's last row for an upright view (world.under: up to .28 of the view), a whole number of cells
+const NEAR = 640, FINE = 2;                               // upright: canvas px across the glass that the picture is drawn with at least, and the most canvas px to a level px for it
 const CW = W / CELL;                                      // the coarse grids: CW x CR
 const MAXL = 8, MAXX = 4, MAXS = 256, MAXPOOL = 4, MAXRIP = 32, RELIEF = 40;
 const SLICE = 256, PAD = 48, SH = SLICE + 2 * PAD;        // clay is drawn through a scratch strip of this many rows
@@ -284,11 +285,24 @@ const float CG=1.;
 const float CG=2.5;
 #endif
 `;
+// --- what is baked at one texel to a level px, seen from close by: Catmull-Rom in five linear lookups instead of plain linear, so that edges and grain stay crisp
+const CRISP = `
+struct Cr { vec2 a,b,c,s0,s1,g; vec4 w; float m; }; // columns and rows before, at and after the point | the same for a smooth cubic (two linear lookups a way), and how they are mixed | weights
+Cr crisp(vec2 uv,vec2 sz){ vec2 p=uv*sz,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2; Cr k; k.a=(c-1.)/sz; k.b=(c+w2/w)/sz; k.c=(c+2.)/sz; k.w=vec4(w.x*w0.y,w0.x*w.y,w3.x*w.y,w.x*w3.y); k.m=w.x*w.y;
+  vec2 h=1.-f,v0=h*h*h/6.,v1=2./3.-f*f*(1.-.5*f),v3=f*f*f/6.,g1=1.-v0-v1,g0=v0+v1; k.g=g1; k.s0=(c-1.+v1/g0)/sz; k.s1=(c+1.+v3/g1)/sz; return k; }
+#define CR5(f) clamp((f(k.b)*k.m+f(vec2(k.b.x,k.a.y))*k.w.x+f(vec2(k.a.x,k.b.y))*k.w.y+f(vec2(k.c.x,k.b.y))*k.w.z+f(vec2(k.b.x,k.c.y))*k.w.w)/(k.m+k.w.x+k.w.y+k.w.z+k.w.w),0.,1.)
+#define SMOOTH(f) mix(mix(f(k.s0).a,f(vec2(k.s1.x,k.s0.y)).a,k.g.x),mix(f(vec2(k.s0.x,k.s1.y)).a,f(k.s1).a,k.g.x),k.g.y)
+float edge(float a,float g){ return clamp((a-.5)*g+.5,0.,1.); } // an outline: SMOOTH first, or the steps of its texels show, then as narrow as the canvas can draw it
+`;
 // --- full-size surface: the window, plus the chunk field. All three targets hold value x cover; cover in every alpha
-const SURF = `uniform sampler2D uC,uCw; uniform sampler2DArray uS; uniform float uCs,uCam; uniform vec2 uRes; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; ${CG} ${NOISE}
+const SURF = `uniform sampler2D uC,uCw; uniform sampler2DArray uS; uniform float uCs,uCam,uMag; uniform vec2 uRes; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; ${CG} ${NOISE} ${CRISP}
+#define S0(u) ta(uS,u,0.)
+#define S1(u) ta(uS,u,1.)
+#define S2(u) ta(uS,u,2.)
 float sk(vec2 uv,float b,float h){ float x=max(tx(uC,uv).a*CG+b-.30,0.),t=x/(x+.32); return h*(.82*sqrt(t*(2.-t))+.24*sqrt(x)); } // height of the chunk skin, px; b = help from the clay next to it, h = full height
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes,l=vec2((uv.x*VS.x+CX)/LW,(uv.y*VS.y+uCam)/CH),cu=vec2(l.x,uv.y); vec4 a=ta(uS,l,0.),s=ta(uS,l,1.),m=ta(uS,l,2.),c=tx(uC,cu)*CG; float w=c.a;
+  if(uMag>1.){ Cr k=crisp(l,vec2(LW,CH)); a=CR5(S0); s=CR5(S1); m=CR5(S2); a.a=edge(SMOOTH(S0),uMag*1.2); } // uMag: canvas px to a level px
   s.rg=(s.rg-.5)*BAKED_NORMAL+.5; o0=a; o1=vec4(s.rgb,a.a); o2=vec4(m.rgb,a.a);
   if(w>.03){
     float b=s.a*.35*smoothstep(.03,.2,w),k=smoothstep(.29,.37,w+b);
@@ -296,20 +310,24 @@ void main(){
       float e=max(1.,uCs*.75); vec2 dx=vec2(e/LW,0.),dy=vec2(0.,e/VS.y);
       vec2 wr=tx(uCw,cu).rg*CG/w; float wet=clamp(wr.x,0.,1.),h=wr.y*16.*mix(1.75,1.55,wet);
       vec2 g=vec2(sk(cu+dx,b,h)-sk(cu-dx,b,h),sk(cu+dy,b,h)-sk(cu-dy,b,h))*.5/e; if(wet>.05){ vec2 lp=(uv*VS+vec2(CX,uCam))*.07; g+=wet*WET_RIPPLE*(vec2(vn(lp),vn(lp+37.))+.5*vec2(vn(lp*2.3+11.),vn(lp*2.3+71.))-.75); } g/=1.+length(g)*.35; vec3 N=normalize(vec3(-g,1.));
-      vec3 col=c.rgb/w*mix(.72+.28*smoothstep(.3,.75,w),WET_DARK,wet); float kk=a.a>0.?k:1.;
+      vec3 col=c.rgb/w*mix(.72+.28*smoothstep(.3,.75,w),WET_DARK,wet); float kk=uMag>1.?k/max(a.a+k-a.a*k,.001):a.a>0.?k:1.;
       o0=vec4(mix(a.rgb,col,kk),max(a.a,k)); float hh=min(s.b*.55*a.a+sk(cu,b,h)/RELIEF,1.);
       o1=vec4(mix(s.rg,N.xy*.5+.5,kk),mix(s.b*a.a,hh,k),o0.a); o2=vec4(mix(m.rgb,packM(mix(vec4(.80,.22,0.,.30),vec4(.22,1.,.16,.04),smoothstep(.05,.9,wet))),kk),o0.a); } }
   o0.rgb*=o0.a; o1.rgb*=o0.a; o2.rgb*=o0.a; }`;
 
 // --- sprites. uV = what the target shows, in level px: left, top, width, height. mask: the quarter-size copy that casts the shadows
 const SPR_VS = `layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; layout(location=2) in vec4 a2; layout(location=3) in vec4 a3; // x y rot flip*scale | frame x y w h | ax ay glow flash | mat, alpha
-uniform sampler2D uA; uniform vec4 uV; out vec2 uv; out vec2 vL; flat out vec4 vR; flat out vec4 vB; flat out vec4 vM; flat out vec2 vG;
+uniform sampler2D uA; uniform vec4 uV; uniform float uMag; out vec2 uv; out vec2 vL; flat out vec4 vR; flat out vec4 vB; flat out vec4 vM; flat out vec2 vG;
 void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1),l=(q*a1.zw-a2.xy)*abs(a0.w); vL=l; l.x*=sign(a0.w); float c=cos(a0.z),s=sin(a0.z); vM=a3; vG=a2.zw; vec2 uAt=vec2(textureSize(uA,0));
-  uv=(a1.xy+q*a1.zw)/uAt; vB=vec4(a1.xy+.5,a1.xy+a1.zw-.5)/uAt.xyxy; vR=vec4(c,s,sign(a0.w),0.); gl_Position=vec4((a0.xy+vec2(c*l.x-s*l.y,s*l.x+c*l.y)-uV.xy)/uV.zw*2.-1.,0.,1.); }`;
-const SPR_FS = mask => `in vec2 uv; in vec2 vL; flat in vec4 vR; flat in vec4 vB; flat in vec4 vM; flat in vec2 vG; uniform sampler2D uA,uR; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; ${mask ? '' : 'layout(location=2) out vec4 o2;'}
+  uv=(a1.xy+q*a1.zw)/uAt; vB=vec4(a1.xy+.5,a1.xy+a1.zw-.5)/uAt.xyxy; vR=vec4(c,s,sign(a0.w),uMag>1.?abs(a0.w)*uMag:0.); // .. | canvas px to a texel, when seen from close by
+  gl_Position=vec4((a0.xy+vec2(c*l.x-s*l.y,s*l.x+c*l.y)-uV.xy)/uV.zw*2.-1.,0.,1.); }`;
+const SPR_FS = mask => `in vec2 uv; in vec2 vL; flat in vec4 vR; flat in vec4 vB; flat in vec4 vM; flat in vec2 vG; uniform sampler2D uA,uR; ${mask ? '' : CRISP}
+#define A0(u) tx(uA,clamp(u,vB.xy,vB.zw))
+#define A1(u) tx(uR,clamp(u,vB.xy,vB.zw))
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; ${mask ? '' : 'layout(location=2) out vec4 o2;'}
 void main(){ vec2 u=clamp(uv,vB.xy,vB.zw);
 ${mask ? `vec4 a=textureLod(uA,u,1.5); a.a*=vM.a; if(a.a<.02)discard; o0=a; o1=vec4(textureLod(uR,u,1.5).a,0.,0.,a.a); }` : `
-  vec4 a=tx(uA,u); if(a.a<.01)discard; vec4 r=tx(uR,u); vec2 n=(r.rg*2.-1.)*BAKED_NORMAL; n.x*=vR.z; n=vec2(vR.x*n.x-vR.y*n.y,vR.y*n.x+vR.x*n.y); a.a*=vM.a;
+  vec4 a=tx(uA,u); if(a.a<.01)discard; vec4 r=tx(uR,u); if(vR.w>1.3){ Cr k=crisp(u,vec2(textureSize(uA,0))); a=CR5(A0); r=CR5(A1); a.a=edge(SMOOTH(A0),1.+(vR.w-1.)*.8); } vec2 n=(r.rg*2.-1.)*BAKED_NORMAL; n.x*=vR.z; n=vec2(vR.x*n.x-vR.y*n.y,vR.y*n.x+vR.x*n.y); a.a*=vM.a;
   float e=vG.y*.45; vec3 m=vM.xyz; if(vG.x>0.){ float d=length(vL)/vG.x,k=smoothstep(1.35,.95,d)*smoothstep(.35,.7,dot(a.rgb,vec3(.4,.4,.2))); e=max(e,k*(.72+.28*smoothstep(1.,0.,d))); }
   if(e>0.)m.y=max(.5+.5*e,m.y);
   o0=vec4(mix(a.rgb,vec3(1.),vG.y),a.a); o1=vec4(n*.5+.5,r.a,a.a); o2=vec4(m,a.a); }`}`;
@@ -386,7 +404,9 @@ const PIC = `in vec2 uv; uniform sampler2D uT; out vec4 o; void main(){ o=tx(uT,
 // --- final. Writes colour x cover over the far layers
 const SHADE = `uniform sampler2DArray uG,uS,uV; uniform sampler2D uP,uE,uH,uBk,uWet; uniform vec2 uPs,uRes; uniform int uCn; uniform vec3 uAmb,uSunC,uSunD; uniform float uT; uniform vec4 uR; // uR: org, level height, camera in the region
 uniform vec4 uPl[${MAXPOOL}],uPt[${MAXPOOL}]; uniform vec3 uPk[${MAXPOOL}]; uniform int uPn; uniform vec4 uRp[${MAXRIP}]; uniform int uRn; // pools: box | linear tint, own glow | murk milk fizz. rings: x y age power
-out vec4 o; ${LIGHTS}${TONE}${NOISE}
+out vec4 o; ${LIGHTS}${TONE}${NOISE}${CRISP}
+#define W0(u) ta(uS,u,3.)
+#define W1(u) ta(uS,u,4.)
 vec2 P; vec3 b0,b1,b2,b3;
 vec3 bounce(vec2 n){ n*=.95; return .25*(b0*max(.55+n.x+n.y,0.)+b1*max(.55-n.x+n.y,0.)+b2*max(.55-n.x-n.y,0.)+b3*max(.55+n.x-n.y,0.)); } // tiles run 45, 135, 225, 315 degrees
 float lobe(float nh,float a){ a*=a; float d=nh*nh*(a-1.)+1.; d=a/d; return d*d; } // GGX, peak 1
@@ -423,9 +443,9 @@ void main(){
   vec2 q=clamp(rv*uPs,vec2(.5),uPs-.5),S=uPs*2.; b0=decR(tx(uP,q/S).rgb); b1=decR(tx(uP,(q+vec2(uPs.x,0.))/S).rgb); b2=decR(tx(uP,(q+vec2(0.,uPs.y))/S).rgb); b3=decR(tx(uP,(q+uPs)/S).rgb);
   float hb=tx(uH,rv).r*RELIEF; vec2 e=vec2(9.,0.)/WH; float hw=(tx(uH,rv+e).r+tx(uH,rv-e).r+tx(uH,rv+vec2(0.,9.)/WH).r+tx(uH,rv-vec2(0.,9.)/WH).r)*.25*RELIEF; hw=mix(hb,hw,.6);
   vec2 su=uSunD.xy/max(uSunD.z,.2); vec3 O=vec3(0.); float A=0.,zf=-WALL_GAP-6.;
-  if(g0.a<.997){ vec4 w=ta(uS,lv,3.),bk=tx(uBk,fv);
+  if(g0.a<.997){ vec4 w=ta(uS,lv,3.),bk=tx(uBk,fv); bool close=uRes.x>VS.x*1.01; Cr k_; if(close){ Cr k=crisp(lv,vec2(LW,CH)); k_=k; float a=edge(SMOOTH(W0),uRes.x/VS.x*1.2); w=CR5(W0); w.a=a; }
     float k=smoothstep(.42,.56,bk.a+.05*(sin(P.y*.31+2.*sin(P.x*.13))+sin(P.x*.27+(P.y+uR.x)*.11))*step(.01,bk.a)); // a torn edge, not smoke
-    if(w.a>0.||k>.01){ vec4 r=ta(uS,lv,4.),m=ta(uS,lv,5.); vec3 N=normalize(vec3((r.rg*2.-1.)*WALL_NORMAL,max(r.b*2.-1.,.05))),al=lin(w.rgb)*WALL_DIM; float cv=w.a;
+    if(w.a>0.||k>.01){ vec4 r=ta(uS,lv,4.),m=ta(uS,lv,5.); if(close){ Cr k=k_; r=CR5(W1); } vec3 N=normalize(vec3((r.rg*2.-1.)*WALL_NORMAL,max(r.b*2.-1.,.05))),al=lin(w.rgb)*WALL_DIM; float cv=w.a;
       if(k>.01){ float y=P.y+uR.x,a=P.x*.16+1.6*sin(y*.045)+.8*sin(P.x*.05+y*.021); N=normalize(mix(N,vec3(-cos(a)*.55,.12*sin(y*.21+P.x*.07),1.),k)); al=mix(al,lin(bk.rgb/max(bk.a,.01))*TUNNEL_BACK*(.8+.3*sin(a)),k); m=mix(m,vec4(.8,.2,0.,.4),k); cv=max(cv,k); }
       float sh=smoothstep(6.,24.,tx(uH,rv+su*20./WH).r*RELIEF)*.75; // drop shadow of the fill light
       vec3 c=lit(al,N,r.a*RELIEF*.4-WALL_GAP,V0,V2,m,1./(1.+hw*.05),1.-sh)/(1.+hw*.02); O=tone(c)*cv; A=cv; } }
@@ -569,7 +589,7 @@ export function createRenderer(canvas, first) {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const HEAD = head(half), T2 = gl.TEXTURE_2D, TA = gl.TEXTURE_2D_ARRAY, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lin = c => c * (c * (c * .3053 + .6822) + .0125);
   let H = level.H, GH = H / CELL;
-  let under = 0, RH = 0, CH = 0, CR = 0, vw = 0, vh = 0, cx = 0; // rows of the region, of a rolling window, of a coarse grid; the view; its left edge in this frame
+  let under = 0, RH = 0, CH = 0, CR = 0, vw = 0, vh = 0, cx = 0, fine = 1, chunkPx = 1; // rows of the region, of a rolling window, of a coarse grid; the view; its left edge in this frame
 
   // programs: start every compile first, then collect, so the driver can work on them side by side
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, HEAD + src); gl.compileShader(s); return s; };
@@ -696,17 +716,18 @@ export function createRenderer(canvas, first) {
   /** what has the size of the view, and what has that of the region round it. all: the quality changed as well */
   function build(all) {
     const w = Math.round(VIEW.w), h = Math.round(VIEW.h), rows_ = Math.ceil((h + 2 * AROUND) / STEP) * STEP, tall = rows_ !== RH, seen = w !== vw || h !== vh; if (!all && !seen) return;
-    vw = w; vh = h; if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+    vw = w; vh = h; fine = w < W ? clamp(NEAR / w, 1, FINE) : 1; chunkPx = fine > 1 ? 1 : Q.chunk; // fine: canvas px to a level px
+    const pw = Math.round(w * fine), ph = Math.round(h * fine); if (canvas.width !== pw) canvas.width = pw; if (canvas.height !== ph) canvas.height = ph;
     if (tall) { RH = rows_; CH = RH + 2 * STEP; CR = RH / CELL; lastGrid = null;
       renew({ stat: () => layers(W, CH, 6, 3, 3, gl.REPEAT), // the rolling windows: play layer + wall
         coarse: () => target(CW, CR, [gl.RGBA8, gl.RGBA8]), jA: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), jB: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), dist: () => target(CW, CR, [HR]), glow: () => target(CW, CR, [HF]) });
       }
     const n = vw < W ? MAXL : Q.lamps; if (tall || all || n !== lampN) { const pw = W / Q.probe * 2, ph = RH / Q.probe * 2; lampN = n; // a tall view meets more lamps, and one left out would go dark as the camera pans: a slot that stays empty costs nothing
       renew({ sight: () => layers(CW * Q.sight, CR * Q.sight, lampN > 4 ? 4 : 2, 2), casc0: () => target(pw, ph, [HF]), casc1: () => target(pw, ph, [HF]) }); R.casc = [R.casc0, R.casc1]; }
-    const gw = Math.round(w * Q.scale), gh = Math.round(h * Q.scale);
+    const gw = Math.round(pw * Q.scale), gh = Math.round(ph * Q.scale);
     renew({ g: () => layers(gw, gh, 3, 3), out: () => target(gw, gh, [gl.RGBA8]), // at full size only used while the view shakes
-      chunk: () => target(W / Q.chunk, Math.ceil(h / Q.chunk), [HF, half ? gl.RG16F : gl.RGBA8]), // as wide as the level: what is off to the side still throws its shadow
-      gel: () => target(Math.ceil(w / 2), Math.ceil(h / 2), [HF]), under: () => { const t = fresh(w, h, gl.RGB8); setTex(gl.LINEAR); return { t, tex: [t], fbs: [], bytes: size(gl.RGB8, w, h) }; } });
+      chunk: () => target(W / chunkPx, Math.ceil(h / chunkPx), [HF, half ? gl.RG16F : gl.RGBA8]), // as wide as the level: what is off to the side still throws its shadow
+      gel: () => target(Math.ceil(pw / 2), Math.ceil(ph / 2), [HF]), under: () => { const t = fresh(pw, ph, gl.RGB8); setTex(gl.LINEAR); return { t, tex: [t], fbs: [], bytes: size(gl.RGB8, pw, ph) }; } });
     warm = 4; const u = vw < W ? UNDER : 0; if (u !== under) { under = u; if (owner) loadLevel(); } // the first time the level is still to come
     stats.gpuMB = Math.round(bytes / 1048576);
   }
@@ -720,7 +741,7 @@ export function createRenderer(canvas, first) {
   let cur = null;
   const use = p => { cur = p; gl.useProgram(p.p); if (p.u.uVw) gl.uniform4f(p.u.uVw, vw, vh, cx, RH); };
   const bind = (name, t) => { if (cur.u[name] == null) return; gl.activeTexture(gl.TEXTURE0 + cur.u[name]); gl.bindTexture(cur.kind[name], t); };
-  const into = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : vw, t ? t.h : vh); };
+  const into = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height); };
   const tri = () => { gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const quad = () => { gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
 
@@ -812,7 +833,7 @@ export function createRenderer(canvas, first) {
     return n;
   }
   function drawSprites(p, set, n, left, width, top, height) {
-    if (!n) return; use(p); gl.uniform4f(cur.u.uV, left, top, width, height); gl.bindVertexArray(set.vao); gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
+    if (!n) return; use(p); gl.uniform4f(cur.u.uV, left, top, width, height); if (cur.u.uMag) gl.uniform1f(cur.u.uMag, fine); gl.bindVertexArray(set.vao); gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
     for (let i = 0; i < runs.length; i++) { const { at, pic } = runs[i], m = (i + 1 < runs.length ? runs[i + 1].at : n) - at; // in the world's order: stills from the atlas, live figures from their own textures
       bind('uA', pic ? pic.color : tex.atA); bind('uR', pic ? pic.relief : tex.atR); gl.bufferSubData(gl.ARRAY_BUFFER, 0, set.data, at * set.stride, m * set.stride); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m); }
   }
@@ -890,7 +911,7 @@ export function createRenderer(canvas, first) {
         into(R.gel); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE); use(P.gel); bind('uG', R.g.t); bind('uS', R.stat.t); bind('uWet', tex.wet); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); gl.uniform1f(cur.u.uT, t % 1000); gl.uniform1i(cur.u.uRn, rn); if (rn) gl.uniform4fv(cur.u.uRp, Rp); send(waters, n);
         into(out); const rw = R.g.w, rh = R.g.h, k = rh / vh, y = Math.floor((vh - hi) * k), hh = Math.ceil((hi - lo) * k); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, R.under.t); gl.copyTexSubImage2D(T2, 0, 0, y, 0, y, rw, Math.min(hh, rh - y));
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, rw, hh); use(P.gelShade); bind('uGl', R.gel.t); bind('uBg', R.under.t); bind('uV', R.sight.t); bind('uP', R.casc[0].t); bind('uG', R.g.t); bind('uS', R.stat.t); bind('uWet', tex.wet);
-        gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform2f(cur.u.uRes, rw, rh); gl.uniform2f(cur.u.uBs, rw / vw, rh / vh); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(cur.u.uTint, lin(c[0] + .06), lin(c[1] + .08), lin(c[2] + .10)); gl.uniform3f(cur.u.uTint2, lin(c2[0]), lin(c2[1]), lin(c2[2])); setLights(); tri(); gl.disable(gl.SCISSOR_TEST); } }
+        gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform2f(cur.u.uRes, rw, rh); gl.uniform2f(cur.u.uBs, rw / canvas.width, rh / canvas.height); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(cur.u.uTint, lin(c[0] + .06), lin(c[1] + .08), lin(c[2] + .10)); gl.uniform3f(cur.u.uTint2, lin(c2[0]), lin(c2[1]), lin(c2[2])); setLights(); tri(); gl.disable(gl.SCISSOR_TEST); } }
     const p = world.parts, b = world.blasts, d = glows.data; let n = 0; const add = (x, y, r, seed, kind, age, size) => { if (n < glows.max && y > cam - size && y < cam + vh + size) d.set([x, y, r, seed, kind, age, size, 0], n++ * 8); };
     if (b) for (let i = 0; i < b.n; i++) add(b.x[i], b.y[i], b.r[i], (b.x[i] * .137 + b.r[i]) % 1, 3, b.age[i], b.r[i] * 2.4 + 24);
     const m = world.puffs; if (m) for (let i = 0; i < m.n; i++) { const gas = m.kind && m.kind[i] === 1; add(m.x[i], m.y[i], m.r[i], gas ? .37 : (m.x[i] * .137 + m.r[i]) % 1, gas ? 5 : 4, m.age[i], m.r[i] * 1.9 + 4); }
@@ -903,7 +924,7 @@ export function createRenderer(canvas, first) {
     if (live) stepLive(world, t);
     const timing = timer && beginTimer();
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
-    const { grid, parts, hero } = world, cam = clamp(Math.round(world.cam.y), 0, Math.max(0, H - vh)); cx = clamp(Math.round(world.cam.x || 0), 0, W - vw);
+    const { grid, parts, hero } = world, snap = fine > 1 ? fine * Q.scale : 1, cam = clamp(Math.round(world.cam.y * snap) / snap, 0, Math.max(0, H - vh)); cx = clamp(Math.round((world.cam.x || 0) * snap) / snap, 0, W - vw); // the camera stands on whole px of the canvas
     { // where the light grids are now
       const o = clamp(Math.floor((cam - (RH - vh) / 2 + STEP / 2) / STEP) * STEP, 0, Math.max(0, Math.ceil((H - RH) / STEP) * STEP)); moved = o - org; if (Math.abs(moved) > RH / 2 || !lastGrid) warm = Math.max(warm, 4); org = o; }
     if (grid !== lastGrid) { lastGrid = grid; v0 = v1 = -1; updateGrid(grid, { x0: 0, y0: 0, x1: GW, y1: GH }, true); } else if (grid.dirty) updateGrid(grid, grid.dirty);
@@ -916,7 +937,7 @@ export function createRenderer(canvas, first) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); use(P.chunk); bind('uPal', tex.pal); gl.uniform1f(cur.u.uCam, cam); gl.bindVertexArray(chunks.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.disable(gl.BLEND); } }
 
     // full-size surface
-    into(R.g); use(P.surf); bind('uS', R.stat.t); bind('uC', R.chunk.t); bind('uCw', R.chunk.tex[1]); gl.uniform1f(cur.u.uCs, Q.chunk); gl.uniform1f(cur.u.uCam, cam); gl.uniform2f(cur.u.uRes, R.g.w, R.g.h); tri();
+    into(R.g); use(P.surf); bind('uS', R.stat.t); bind('uC', R.chunk.t); bind('uCw', R.chunk.tex[1]); gl.uniform1f(cur.u.uMag, fine > 1 ? R.g.w / vw : 1); gl.uniform1f(cur.u.uCs, chunkPx); gl.uniform1f(cur.u.uCam, cam); gl.uniform2f(cur.u.uRes, R.g.w, R.g.h); tri();
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const c = world.cords; if (c && c.n) { use(P.cord); gl.uniform4f(cur.u.uV, cx, cam, vw, vh); for (let i = 0; i < c.n; i++) { if (Math.max(c.y0[i], c.y1[i]) < cam || Math.min(c.y0[i], c.y1[i]) > cam + vh) continue; gl.uniform4f(cur.u.uE, c.x0[i], c.y0[i], c.x1[i], c.y1[i]); quad(); } }
     drawSprites(P.spr, sprites, gather(world, sprites, false, cx, vw, cam, vh), cx, vw, cam, vh);
@@ -947,7 +968,7 @@ export function createRenderer(canvas, first) {
     setLights(); setPools(); gl.uniform1i(cur.u.uRn, rn); if (rn) gl.uniform4fv(cur.u.uRp, Rp); tri();
     drawOver(world, cam, t, out);
     if (out) { const k = rw / vw, m = shake * k, x = m * (1 + Math.sin(t * 97)) * .5, y = m * (1 + Math.cos(t * 81)) * .5; // shaking: a slightly smaller piece of the picture, moved about
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(x, y, rw - m + x, rh - m + y, 0, 0, vw, vh, gl.COLOR_BUFFER_BIT, gl.LINEAR); }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(x, y, rw - m + x, rh - m + y, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR); }
 
     // in front
     const key = hero.hearts.toFixed(2) + '|' + hero.gut.join();
