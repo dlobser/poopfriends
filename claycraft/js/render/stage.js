@@ -50,7 +50,7 @@ export class Stage {
     Object.assign(this, { G, shared, w, h, S, org: [ox, oy], use });
     const T = (f, o) => G.texture(w, h, f, o), lit = use === 'export' ? 'rgba16f' : 'rgba8';
     this.F = [T('map', { nearest: true }), T('rgba8', { nearest: true }), T('rgba8', { nearest: true })];
-    this.M = T('r16f', { mips: true }); this.H = T('height'); this.A = T('rgba8'); this.Mt = T('rgba8'); this.N = T('rgba16f'); this.Ao = T('r8');
+    this.M = T('r16f', { mips: true }); this.H = T('height'); this.A = T('rgba8'); this.Mt = T('rgba16f');   /* Mt was rgba8 until 2026-12-27: shine, coat and subsurface may now be typed past 1 (doc.js LIMITS), and 8 bits cut them off there */ this.N = T('rgba16f'); this.Ao = T('r8');
     this.top = G.texture(1, 1, 'r16f'); this.U = null; this.V = []; this.vkeys = new Array(MAXL).fill(''); this.bg = T('rgba8');
     this.bw = Math.max(1, Math.round(w / S / 4)); this.bh = Math.max(1, Math.round(h / S / 4)); this.B = G.texture(this.bw, this.bh, 'rgba16f', { mips: true });
     this.C = T(lit, { mips: use === 'view' }); this.Bk = T(lit, { mips: use === 'view' });
@@ -95,7 +95,7 @@ export class Stage {
   unmake(plan, ch, d) {
     const keep = new Set(), m = LOOK.DRAPE * 1.5 * Math.min(4, Math.max(1, plan.depth)), near = (c, r) => meet([c.rect[0] - m, c.rect[1] - m, c.rect[2] + m, c.rect[3] + m], r); let at = -1;
     const look = (key, rect, layer) => { keep.add(key); if (!ch.some(c => c.at <= at && (!layer || !c.layer || c.layer === layer) && near(c, rect))) return; this.stale.add(key); d = join(d, rect); ch.push({ at, rect, layer: layer || null }); };
-    for (const L of plan.layers) { for (const e of L.items) { at++; if (e.follow < 1) look(e.id, e.rect, L.id); } if (L.follow < 1) look('layer:' + L.id, L.items.reduce((a, e) => join(a, e.rect), null), null); }
+    for (const L of plan.layers) { for (const e of L.items) { at++; if (e.follow < 1) look(e.id, e.rect, L.id); } if (L.follow < 1 || L.items.some(e => e.follow < 1)) look('layer:' + L.id, L.items.reduce((a, e) => L.follow < 1 || e.follow < 1 ? join(a, e.rect) : a, null), null); }
     for (const [key, b] of this.beds) if (!keep.has(key)) { this.G.give(b.tex); this.beds.delete(key); }
     return d;
   }
@@ -136,9 +136,12 @@ export class Stage {
         if (on || bed) { flush(!cur && !part.length); rest(e, bed); } else { part.push(e); if (part.length === BATCH) flush(); } }); flush();
       const last = li === list.length - 1; let out = this.F; if (!last) { if (below === Sa || !Sa) { if (!Sa) { temps.push(Sa = two()); out = Sa; } else { if (!Sb) temps.push(Sb = two()); out = Sb; } } else out = Sa; }
       if (below) { if (!this.U) this.U = G.texture(w, h, 'soft2', { mips: true }); G.pass(G.program('copy', SH.COPY), [this.U], { uT: below[0] }, { rect }); G.mipmap(this.U); }
-      let bed = null; if (L.follow < 1) bed = this.bed('layer:' + L.id, plan, below ? { state: below[0], map: cur[0], layer: true, over: L.items.reduce((a, e) => join(a, e.rect), null) } : null);
-      const lies = bed ? { uBed: bed.tex, uBedAt: bed.at, uFollow: L.follow, uOrg: this.org } : null;
-      G.pass(bed ? P('stackBed', '#define BED\n' + SH.STACK) : stack, out, { ...lies, ...s3('B', below), ...s3('L', cur), uFirst: below ? 0 : 1, uB0: below ? below[0] : k, uB1: below ? below[1] : k, uB2: below ? below[2] : k, uL0: cur[0], uL1: cur[1], uL2: cur[2], uS: S, uSm: this.U || k, uZ: L.z, uFuse: L.fuse }, { rect: last ? final : rect }); below = out;
+      // A piece with follow below 1 does not follow the layers below either: the layer gets a bed where those pieces are (mask), and STACK takes the least follow
+      let bed = null, mask = null; const stiff = below ? items.filter(e => e.follow < 1) : [], some = below && L.items.some(e => e.follow < 1);
+      if (stiff.length) { mask = G.take(w, h, 'soft2'); G.clear([mask], [-1e3, 1, 0, 1], rect); for (const e of stiff) { const q = this.texels(e.rect), r = q && [Math.max(q[0], rect[0]), Math.max(q[1], rect[1]), Math.min(q[2], rect[2]), Math.min(q[3], rect[3])]; if (r && r[2] > r[0] && r[3] > r[1]) G.pass(G.program('stiffMask', SH.STIFFMASK), [mask], { uI: e.map.tex, uR: [e.rect[0], e.rect[1], 1 / e.map.w, 1 / e.map.h], uOrg: this.org, uS: S, uF: e.follow }, { rect: r }); } }
+      if (L.follow < 1 || some) bed = this.bed('layer:' + L.id, plan, below && (L.follow < 1 || mask) ? { state: below[0], map: L.follow < 1 ? cur[0] : mask, layer: true, over: L.items.reduce((a, e) => L.follow < 1 || e.follow < 1 ? join(a, e.rect) : a, null) } : null);
+      const lies = bed ? { uBed: bed.tex, uBedAt: bed.at, uFollow: L.follow, uStiff: mask || k, uMask: mask ? 1 : 0, uOrg: this.org } : null;
+      G.pass(bed ? P('stackBed', '#define BED\n' + SH.STACK) : stack, out, { ...lies, ...s3('B', below), ...s3('L', cur), uFirst: below ? 0 : 1, uB0: below ? below[0] : k, uB1: below ? below[1] : k, uB2: below ? below[2] : k, uL0: cur[0], uL1: cur[1], uL2: cur[2], uS: S, uSm: this.U || k, uZ: L.z, uFuse: L.fuse }, { rect: last ? final : rect }); below = out; if (mask) G.give(mask);
     });
     for (const x of temps) x.forEach(G.give); this.stale.clear();
     G.pass(G.program('copy', SH.COPY), [this.M], { uT: this.F[0] }, { rect: final }); G.mipmap(this.M);

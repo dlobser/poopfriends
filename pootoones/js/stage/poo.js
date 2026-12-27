@@ -1,5 +1,6 @@
-// What lands on the stage, and what becomes of it: turds that drop, bounce and stay, piles that grow
-// where people stand and wobble on the kick, flies, and the mop.
+// What lands on the stage, and what becomes of it; flies, and the mop. The mess itself is liquid (goo.js) and
+// this file only keeps house for it. Where the liquid cannot be made (no WebGL2, or the context was lost) it is turds, as
+// pictures: they drop, bounce and stay, in piles that grow where people stand and wobble on the kick.
 //
 // Everything lies in fractions of the set (x of its width, y and sizes of its height), so a turn of the
 // phone, a recording's fixed picture or a change of quality moves nothing about. A turd is one bitmap
@@ -23,14 +24,15 @@ export const styleOf = (character) => STYLE[character] ?? TURD;
 
 const G = 5.2, COLS = 9;                 // gravity in set heights a second squared; columns in a pile
 
-export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, onLand = () => {} }) {
+export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, onLand = () => {}, goo = null }) {
+  const wet = () => !!goo?.ok;
   let piles = [], air = [], swept = [], flies = [], mop = null, clock = 0, streak = null;
   const count = { turds: 0, landed: 0, mopped: 0, mops: 0, puffs: 0, most: 0, piles: 0, tallest: 0 };
   const cap = () => cfg().poo ?? 90;
   const X = (x) => geo.set.x + x * geo.set.w, Y = (y) => geo.set.y + y * geo.set.h;
   const fx = (x) => (x - geo.set.x) / geo.set.w, fy = (y) => (y - geo.set.y) / geo.set.h;
   const wide = () => geo.set.w / geo.set.h;             // sizes are in set heights: so many of them across
-  const total = () => piles.reduce((n, p) => n + p.items.length, 0);
+  const lying = () => piles.reduce((n, p) => n + p.items.length, 0), total = () => (wet() ? goo.total() : lying());
   const shadow = document.createElement('canvas');
   shadow.width = 64; shadow.height = 24;
   { const c = shadow.getContext('2d'); c.scale(1, 24 / 64); const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(34,14,20,.5)'); g.addColorStop(0.55, 'rgba(34,14,20,.28)'); g.addColorStop(1, 'rgba(34,14,20,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
@@ -62,7 +64,7 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
   /** One drops from (x, y), world pixels, and lands about `ground`. h: how tall the figure is, px; side: which way it goes. */
   function drop({ x, y, ground, h, row, side = 1, character = '', big = 1, small = 1, late = 0 }) {
     const st = styleOf(character), k = pick(st.k), flat = k === 'splat', size = (h / geo.set.h) * st.size * big * small * rand(0.88, 1.14);
-    if (total() + air.length >= cap()) thin();
+    if (lying() + air.length >= cap()) thin();
     const far = st.fling ? rand(-0.05, 0.11) * side : rand(-0.012, 0.02) * side, foot = fx(x) + far / wide();
     const p = pileAt(foot, fy(ground), row, st.fling ? 0.07 : 0.085, (h / geo.set.h) * 0.42), o = slot(p, size, flat);
     const t = { k, size, flat, p, ox: o.ox, oy: o.oy, x: fx(x), y: fy(y), vx: 0, vy: 0, rot: rand(-0.4, 0.4), vr: rand(-5, 5), rest: rand(-0.16, 0.16), flip: chance(0.5) ? -1 : 1, age: late, sq: 0, sv: 0, hops: 0, row, mass: size };
@@ -78,7 +80,7 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
     t.state = 'rest'; t.sv = -7; t.rot = t.rest;
     t.p.items.push(t);
     count.landed++;
-    count.most = Math.max(count.most, total());
+    count.most = Math.max(count.most, lying());
     count.tallest = Math.max(count.tallest, t.p.top);
   }
   // Too many: the oldest pile sinks into the floor by one (it was at the bottom, nobody sees it go).
@@ -87,6 +89,7 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
   // ---------- time ----------
   function tick(dt, now, beat) {
     clock += dt;
+    if (wet()) { if (piles.length || air.length || swept.length) { piles = []; air = []; swept = []; } goo.tick(dt); }      // (the liquid is back after it was lost: the pictures go)
     for (let i = air.length - 1; i >= 0; i--) {
       const t = air[i];
       t.age += dt; t.vy += G * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.rot += t.vr * dt;
@@ -114,6 +117,7 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
   // The kick: every pile jumps, the tall ones most.
   function thump(strength = 1) {
     if (reduced()) return;
+    if (wet()) goo.thump(strength);
     for (const p of piles) { p.sv += -2.6 * strength; p.vel += (chance(0.5) ? 1 : -1) * strength * (0.35 + p.top * 9); }
   }
 
@@ -130,11 +134,14 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
   function sweep(dt, beat) {
     const u = (beat - mop.from) / (mop.to - mop.from);
     if (u < 0) return;
-    if (u >= 1) { mop = null; for (const t of swept) t.dir = Math.sign(t.dir) || 1; return; }
+    if (u >= 1) { mop = null; goo?.mopGone(); for (const t of swept) t.dir = Math.sign(t.dir) || 1; return; }
     const run = -0.12 + 1.24 * u, scrub = Math.sin(beat * Math.PI * 2), x = run + scrub * 0.022;
     mop.x = mop.dir > 0 ? x : 1 - x;
     mop.tilt = -0.3 * mop.dir + scrub * 0.17;
+    mop.reach = 0.72 + 0.22 * Math.cos(beat * Math.PI * 2);
+    const was = mop.best;
     mop.best = mop.dir > 0 ? Math.max(mop.best, mop.x) : Math.min(mop.best, mop.x);
+    if (wet()) goo.wipe(was, mop.best, mop.dir);
     streak = { from: mop.dir > 0 ? 0 : 1, to: mop.best, age: 0 };
     const under = (px) => (mop.best - px) * mop.dir > -0.015;
     for (let i = piles.length - 1; i >= 0; i--) {
@@ -152,8 +159,9 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
 
   // ---------- flies ----------
   let wanted = 0;
+  const pool = () => { const f = goo.fullest(); return f && f.n > 0.8 ? { x: f.x, y: f.y, top: 0.04 } : null; };
   function buzz(dt) {
-    const at = piles.reduce((a, b) => (b.items.length > (a?.items.length ?? 0) ? b : a), null), n = at ? wanted : 0;
+    const at = wet() ? pool() : piles.reduce((a, b) => (b.items.length > (a?.items.length ?? 0) ? b : a), null), n = at ? wanted : 0;
     while (flies.length < n) flies.push({ x: chance(0.5) ? -0.05 : 1.05, y: rand(0.2, 0.6), a: rand(6.28), w: rand(2.6, 4.6) * (chance(0.5) ? 1 : -1), r: rand(0.035, 0.09), up: rand(0.03, 0.12), ph: rand(6.28), out: false, vx: 0, vy: 0 });
     flies.forEach((f, i) => { f.out = i >= n; });
     for (let i = flies.length - 1; i >= 0; i--) {
@@ -210,7 +218,7 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
   function drawOver(c) {
     const U = geo.set.h;
     if (mop) {
-      const pic = prop('mop'), h = U * 0.42, w = h * (pic.w / pic.h), depth = geo.set.y + geo.set.h - geo.ah - geo.floorY, x = X(mop.x), y = geo.floorY + depth * 0.94;
+      const pic = prop('mop'), h = U * 0.42, w = h * (pic.w / pic.h), depth = geo.set.y + geo.set.h - geo.ah - geo.floorY, x = X(mop.x), y = geo.floorY + depth * (wet() ? mop.reach ?? 0.9 : 0.94);
       c.drawImage(shadow, x - w * 0.7, y - w * 0.18, w * 1.4, w * 0.34);
       c.save(); c.translate(x, y); c.rotate(mop.tilt); c.drawImage(pic.cv, -w / 2, -h, w, h); c.restore();
     }
@@ -219,16 +227,20 @@ export function createPoo({ geo, prop, cfg = () => ({}), reduced = () => false, 
     for (const f of flies) { c.save(); c.translate(X(f.x), Y(f.y)); c.scale(f.vx < 0 ? -1 : 1, 1 + 0.18 * Math.sin(f.ph * 60)); c.drawImage(pic.cv, -w / 2, -h / 2, w, h); c.restore(); }
   }
 
-  function clear() { piles = []; air = []; swept = []; flies = []; mop = null; streak = null; wanted = 0; }
+  function clear() { goo?.clear(); rest = 0; piles = []; air = []; swept = []; flies = []; mop = null; streak = null; wanted = 0; }
   // Outside the film there is no mop: what lies there sinks away after a while.
-  function fade(old) { for (let i = piles.length - 1; i >= 0; i--) { const p = piles[i]; p.old = (p.old ?? 0) + old; if (p.old > 14) { p.items.shift(); p.old = 13; if (!p.items.length) piles.splice(i, 1); } } }
-  function reset() { clear(); for (const k of Object.keys(count)) count[k] = 0; }
+  let rest = 0;
+  function fade(old) {
+    if (wet()) { rest = goo.spraying() || !goo.any() ? 0 : rest + old; goo.fade(rest > 9 ? 0.93 : 1); return; }
+    for (let i = piles.length - 1; i >= 0; i--) { const p = piles[i]; p.old = (p.old ?? 0) + old; if (p.old > 14) { p.items.shift(); p.old = 13; if (!p.items.length) piles.splice(i, 1); } }
+  }
+  function reset() { clear(); goo?.reset(); for (const k of Object.keys(count)) count[k] = 0; }
   return {
     drop, tick, thump, draw, drawFloor, drawOver, clear, reset, fade, startMop, count, styleOf,
-    flies: (n) => { wanted = n; }, total, mopping: () => !!mop, falling: () => air.length,
-    active: () => air.length + swept.length + flies.length > 0 || !!mop || !!streak || piles.some((p) => Math.abs(p.wob) + Math.abs(p.sq) + Math.abs(p.vel) + Math.abs(p.sv) > 0.02),
-    biggest: () => piles.reduce((m, p) => Math.max(m, p.items.length), 0),
-    any: () => piles.length > 0,
-    debug: () => ({ ...count, now: total(), air: air.length, piles: piles.map((p) => ({ x: p.x, y: p.y, row: p.row, n: p.items.length, top: p.top })), swept: swept.length, flies: flies.length, mop: mop ? { x: mop.x } : null }),
+    flies: (n) => { wanted = n; }, total, mopping: () => !!mop, falling: () => (wet() ? goo.live() : air.length),
+    active: () => (wet() && goo.moving()) || air.length + swept.length + flies.length > 0 || !!mop || !!streak || piles.some((p) => Math.abs(p.wob) + Math.abs(p.sq) + Math.abs(p.vel) + Math.abs(p.sv) > 0.02),
+    biggest: () => (wet() ? (goo.fullest()?.n ?? 0) * 1.6 : piles.reduce((m, p) => Math.max(m, p.items.length), 0)),
+    any: () => (wet() ? goo.any() : piles.length > 0),
+    debug: () => ({ ...count, now: total(), air: air.length, piles: piles.map((p) => ({ x: p.x, y: p.y, row: p.row, n: p.items.length, top: p.top })), swept: swept.length, flies: flies.length, mop: mop ? { x: mop.x } : null, wet: wet(), goo: goo ? { ...goo.count, live: goo.live() } : null }),
   };
 }

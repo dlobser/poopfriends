@@ -1,6 +1,6 @@
 // Every edit that more than one module needs (buttons, menus, shortcuts and tools all call these).
 // Each is one undo step. `createCommands(app)` is called by main.js; use them as app.cmd.name(...).
-import { newItem, newLayer, newMaterial, newLight, findItem, findLayer, uid, toCanvas, toLocal, MATERIAL_PRESETS, DEFAULT_STROKE, DEFAULT_TEXTURE, PALETTE_MAX } from './doc.js';
+import { newItem, newLayer, newMaterial, newLight, findItem, findLayer, findGroup, tidyGroups, uid, toCanvas, toLocal, MATERIAL_PRESETS, DEFAULT_STROKE, DEFAULT_TEXTURE, PALETTE_MAX } from './doc.js';
 import { newPaintSet, clonePaint } from './particles.js';
 import { flipField, paintEmpty } from './field.js';
 
@@ -9,6 +9,14 @@ export function createCommands(app) {
   const itemsOf = ids => ids.map(id => findItem(S.doc, id)).filter(Boolean);
   const editable = f => f && !f.item.locked && !f.layer.locked;
   const paintIds = ids => itemsOf(ids).filter(f => f.item.type === 'paint').map(f => f.item.id);
+  /** Copies of grouped items: a group that was copied whole becomes a new group (returned as metas to add to the layer the copies go to);
+   *  a copy of only some members joins the original's group when it stays in that layer (`stay`), and otherwise belongs to none. */
+  const regroup = (copies, sources, stay) => {
+    const metas = [], byGroup = new Map(); copies.forEach((c, i) => { if (c.group) (byGroup.get(c.group) || byGroup.set(c.group, []).get(c.group)).push([c, sources[i]]); });
+    for (const [g, list] of byGroup) { const src = findGroup(S.doc, g), whole = src ? src.items.every(m => list.some(([, s]) => s && s.id === m.id)) : list.whole; 
+      if (whole) { const id = uid('g'); metas.push({ id, name: ((src && src.group.name) || list[0][0].groupName || 'Group') + ' copy' }); for (const [c] of list) c.group = id; } else if (!stay) for (const [c] of list) c.group = ''; }
+    for (const c of copies) delete c.groupName; return metas;
+  };
   let clip = null;   // what Ctrl C took: { kind: 'items', items, paint } | { kind: 'light', light }, and n = how often it was pasted
   /** A copy of a light, moved by (dx, dy), selected. One undo step. */
   const putLight = (src, label, dx, dy) => {
@@ -67,20 +75,19 @@ export function createCommands(app) {
       if (ui.nodes.length && ui.selection.length) return cmd.deleteNodes();
       const ids = itemsOf(ui.selection).filter(editable).map(f => f.item.id); if (!ids.length) return;
       const set = new Set(ids), pids = paintIds(ids);
-      S.update(ids.length > 1 ? `Delete ${ids.length} items` : 'Delete', d => { for (const l of d.layers) l.items = l.items.filter(i => !set.has(i.id)); }, { paint: pids, select: [] });
+      S.update(ids.length > 1 ? `Delete ${ids.length} items` : 'Delete', d => { for (const l of d.layers) if (l.items.some(i => set.has(i.id))) { l.items = l.items.filter(i => !set.has(i.id)); tidyGroups(l); } }, { paint: pids, select: [] });
       for (const id of pids) S.paint.delete(id);
     },
-    /** Remove the selected nodes of the primary item. A path left with too few nodes is removed; an item left with no path is deleted. */
+    /** Remove the picked points (round 6: of every selected item that has some). A path left with too few points is removed; an item left with no path is deleted. */
     deleteNodes() {
-      const p = S.primary(); if (!p || !editable(p) || !p.item.paths) return;
-      const kill = new Map(); for (const n of S.ui.nodes) { if (!kill.has(n.path)) kill.set(n.path, new Set()); kill.get(n.path).add(n.node); }
-      const id = p.item.id, min = p.item.type === 'tube' ? 2 : 3; let gone = false;
-      const drop = (path, set) => {   // highest index first; geom.removeNode re-fits the neighbours so the shape changes as little as possible
+      const by = new Map(); for (const n of S.ui.nodes) { const f = findItem(S.doc, n.item); if (!f || !editable(f) || !f.item.paths) continue; const k = by.get(n.item) || by.set(n.item, new Map()).get(n.item); (k.get(n.path) || k.set(n.path, new Set()).get(n.path)).add(n.node); }
+      if (!by.size) return; const gone = [];
+      const drop = (path, set, min) => {   // highest index first; geom.removeNode re-fits the neighbours so the shape changes as little as possible
         if (!app.geom.removeNode || path.nodes.length - set.size < min) return { ...path, nodes: path.nodes.filter((_, ni) => !set.has(ni)) };
         let p = path; for (const ni of [...set].sort((a, b) => b - a)) p = app.geom.removeNode(p, ni); return p;
       };
-      S.update('Delete points', d => { const f = findItem(d, id); f.item.paths = f.item.paths.map((path, pi) => kill.has(pi) ? drop(path, kill.get(pi)) : path).filter(path => path.nodes.length >= min); if (!f.item.paths.length) { f.layer.items.splice(f.index, 1); gone = true; } });
-      if (!gone) S.selectNodes([]);
+      S.update('Delete points', d => { for (const [id, kill] of by) { const f = findItem(d, id), min = f.item.type === 'tube' ? 2 : 3; f.item.paths = f.item.paths.map((path, pi) => kill.has(pi) ? drop(path, kill.get(pi), min) : path).filter(path => path.nodes.length >= min); if (!f.item.paths.length) { f.layer.items.splice(f.index, 1); tidyGroups(f.layer); gone.push(id); } } });
+      S.selectNodes([]);
     },
     /** Copies of the selected items, each right above its original and exactly on top of it (the copies are selected, so the
      *  next drag moves them away), with the Select tool chosen so that it can be dragged at once. */
@@ -89,7 +96,8 @@ export function createCommands(app) {
       const made = [], pairs = [];
       for (const f of src) { const c = structuredClone(f.item); c.id = uid('s'); c.name = f.item.name + ' copy'; c.x += dx; c.y += dy; made.push({ c, layer: f.layer.id, after: f.item.id }); if (f.item.type === 'paint' && S.paint.has(f.item.id)) pairs.push([c.id, f.item.id]); }
       for (const [to, from] of pairs) S.paint.set(to, clonePaint(S.paint.get(from)));
-      S.update('Duplicate', d => { for (const m of made) { const l = findLayer(d, m.layer), i = l.items.findIndex(x => x.id === m.after); l.items.splice(i + 1, 0, m.c); } }, { select: made.map(m => m.c.id) });
+      const metas = new Map(); for (const lid of new Set(made.map(m => m.layer))) { const mine = made.filter(m => m.layer === lid); metas.set(lid, regroup(mine.map(m => m.c), mine.map(m => findItem(S.doc, m.after).item), true)); }
+      S.update('Duplicate', d => { for (const m of made) { const l = findLayer(d, m.layer), i = l.items.findIndex(x => x.id === m.after); l.items.splice(i + 1, 0, m.c); } for (const [lid, g] of metas) { const l = findLayer(d, lid); if (g.length) l.groups = [...l.groups, ...g]; tidyGroups(l); } }, { select: made.map(m => m.c.id) });
       if (S.ui.tool !== 'select') S.setUI({ tool: 'select' });
       return made.map(m => m.c.id);
     },
@@ -99,7 +107,7 @@ export function createCommands(app) {
     /** Copy the selected items (with their paint), or else the selected light, to paste later. Returns 'items' | 'light' | null. */
     copy() {
       const src = itemsOf(S.ui.selection), order = f => S.doc.layers.indexOf(f.layer) * 1e6 + f.index;
-      if (src.length) { src.sort((a, b) => order(a) - order(b)); clip = { kind: 'items', n: 0, items: src.map(f => structuredClone(f.item)), paint: new Map(src.filter(f => f.item.type === 'paint' && S.paint.has(f.item.id)).map(f => [f.item.id, clonePaint(S.paint.get(f.item.id))])) }; return 'items'; }
+      if (src.length) { src.sort((a, b) => order(a) - order(b)); clip = { kind: 'items', n: 0, whole: new Set(src.filter(f => f.item.group).map(f => f.item.group).filter(g => { const G = findGroup(S.doc, g); return G && G.items.every(m => src.some(f => f.item.id === m.id)); })), items: src.map(f => { const c = structuredClone(f.item); if (c.group) { const G = findGroup(S.doc, c.group); c.groupName = G ? G.group.name : 'Group'; } return c; }), paint: new Map(src.filter(f => f.item.type === 'paint' && S.paint.has(f.item.id)).map(f => [f.item.id, clonePaint(S.paint.get(f.item.id))])) }; return 'items'; }
       const l = S.doc.lights.find(x => x.id === S.ui.light); if (!l) return null;
       clip = { kind: 'light', n: 0, light: structuredClone(l) }; return 'light';
     },
@@ -110,21 +118,70 @@ export function createCommands(app) {
       if (clip.kind === 'light') return putLight(clip.light, 'Paste light', k * 1.5, k * 1.5);
       const lid = S.activeLayer().id, known = new Set(S.doc.materials.map(m => m.id));
       const made = clip.items.map(i => { const c = structuredClone(i); c.id = uid('s'); c.x += k; c.y += k; if (!known.has(c.material)) c.material = S.doc.materials[0].id; if (clip.paint.has(i.id)) S.paint.set(c.id, clonePaint(clip.paint.get(i.id))); return c; });   // the material may be gone since (deleted, or another picture opened)
-      S.update('Paste', d => { (findLayer(d, lid) || d.layers[d.layers.length - 1]).items.push(...made); }, { select: made.map(c => c.id) }); return made.map(c => c.id);
+      const metas = [], ids = new Map(); for (const c of made) { if (c.group && clip.whole.has(c.group)) { if (!ids.has(c.group)) { ids.set(c.group, uid('g')); metas.push({ id: ids.get(c.group), name: c.groupName || 'Group' }); } c.group = ids.get(c.group); } else c.group = ''; delete c.groupName; }   // a group copied whole arrives as a new group
+      S.update('Paste', d => { const l = findLayer(d, lid) || d.layers[d.layers.length - 1]; l.items.push(...made); if (metas.length) l.groups = [...l.groups, ...metas]; tidyGroups(l); }, { select: made.map(c => c.id) }); return made.map(c => c.id);
     },
-    /** Move an item to a layer and position (index 0 = bottom). */
-    moveItem(id, layerId, index) {
-      S.update('Reorder', d => { const f = findItem(d, id), to = findLayer(d, layerId); if (!f || !to) return; f.layer.items.splice(f.index, 1); to.items.splice(Math.max(0, Math.min(to.items.length, index)), 0, f.item); });
+    /** Move an item to a layer and position (index 0 = bottom; counted in the target layer's items as they are WITHOUT the moved item).
+     *  group (round 6): '' = it belongs to no group afterwards (the default), or the id of a group of the target layer that it joins. */
+    moveItem(id, layerId, index, group = '') {
+      S.update('Reorder', d => { const f = findItem(d, id), to = findLayer(d, layerId); if (!f || !to) return; f.layer.items.splice(f.index, 1); f.item.group = group && to.groups.some(g => g.id === group) ? group : ''; to.items.splice(Math.max(0, Math.min(to.items.length, index)), 0, f.item); tidyGroups(f.layer); if (to !== f.layer) tidyGroups(to); });
     },
-    /** dir: 1 forward, -1 back, Infinity to front, -Infinity to back (within its layer). */
+    /** Move a whole group, its members' order kept, to a layer and position (index counted in the target's items WITHOUT the group's members). */
+    moveGroup(gid, layerId, index) {
+      S.update('Reorder', d => { const G = findGroup(d, gid), to = findLayer(d, layerId); if (!G || !to) return; const set = new Set(G.items); G.layer.items = G.layer.items.filter(i => !set.has(i)); to.items.splice(Math.max(0, Math.min(to.items.length, index)), 0, ...G.items); if (to !== G.layer) { to.groups = [...to.groups, G.group]; tidyGroups(G.layer); } tidyGroups(to); });
+    },
+    /** dir: 1 forward, -1 back, Infinity to front, -Infinity to back (within its layer). Round 6: a group moves as one thing when all of
+     *  it is selected; some members of a group move only among the members of that group. */
     arrange(dir) {
       const set = new Set(S.ui.selection); if (!set.size) return;
+      const shift = (list, sel) => {   // list: things, sel(thing) -> selected; returns the list rearranged
+        if (!isFinite(dir)) { const a = list.filter(sel), b = list.filter(x => !sel(x)); return dir > 0 ? [...b, ...a] : [...a, ...b]; }
+        list = list.slice(); const n = list.length, order = dir > 0 ? [...Array(n).keys()].reverse() : [...Array(n).keys()];
+        for (const i of order) { const j = i + dir; if (sel(list[i]) && j >= 0 && j < n && !sel(list[j])) { const t = list[i]; list[i] = list[j]; list[j] = t; } }
+        return list;
+      };
       S.update(dir > 0 ? 'Bring forward' : 'Send back', d => { for (const l of d.layers) {
         if (!l.items.some(i => set.has(i.id))) continue;
-        if (!isFinite(dir)) { const a = l.items.filter(i => set.has(i.id)), b = l.items.filter(i => !set.has(i.id)); l.items = dir > 0 ? [...b, ...a] : [...a, ...b]; continue; }
-        const n = l.items.length, order = dir > 0 ? [...Array(n).keys()].reverse() : [...Array(n).keys()];
-        for (const i of order) { const j = i + dir; if (set.has(l.items[i].id) && j >= 0 && j < n && !set.has(l.items[j].id)) { const t = l.items[i]; l.items[i] = l.items[j]; l.items[j] = t; } }
+        let units = []; for (const it of l.items) { const u = units[units.length - 1]; if (it.group && u && u.g === it.group) u.items.push(it); else units.push({ g: it.group, items: [it] }); }
+        const all = u => u.items.every(i => set.has(i.id));
+        for (const u of units) if (u.g && !all(u) && u.items.some(i => set.has(i.id))) u.items = shift(u.items, i => set.has(i.id));
+        units = shift(units, all); l.items = units.flatMap(u => u.items);
       } });
+    },
+    // ---- groups (round 6) ----
+    /** Make one group of the selected items (ids). They must lie in one layer; they are gathered at the topmost one, their order kept,
+     *  and leave whatever groups they were in. Returns the new group's id, or null (fewer than two items, or more than one layer). */
+    group(ids = S.ui.selection) {
+      const fs = itemsOf(ids); if (fs.length < 2) return null;
+      if (new Set(fs.map(f => f.layer.id)).size > 1) { if (app.status) app.status('A group lives in one layer: these pieces are in different layers.', 'warn'); return null; }
+      const lid = fs[0].layer.id, set = new Set(fs.map(f => f.item.id)), gid = uid('g');
+      S.update('Group', d => { const l = findLayer(d, lid), mem = l.items.filter(i => set.has(i.id)), top = mem[mem.length - 1], rest = []; let at = 0; for (const i of l.items) { if (i === top) at = rest.length; if (!set.has(i.id)) rest.push(i); } for (const m of mem) m.group = gid; rest.splice(at, 0, ...mem); l.items = rest; l.groups = [...l.groups, { id: gid, name: 'Group ' + (l.groups.length + 1) }]; tidyGroups(l); });
+      return gid;
+    },
+    /** Dissolve every group that one of the items (ids) belongs to. The items stay where they are and stay selected. Returns how many groups. */
+    ungroup(ids = S.ui.selection) {
+      const gs = new Set(itemsOf(ids).map(f => f.item.group).filter(Boolean)); if (!gs.size) return 0;
+      S.update(gs.size > 1 ? 'Ungroup ' + gs.size + ' groups' : 'Ungroup', d => { for (const l of d.layers) { if (!l.items.some(i => gs.has(i.group))) continue; for (const i of l.items) if (gs.has(i.group)) i.group = ''; tidyGroups(l); } });
+      return gs.size;
+    },
+    /** fn(meta) changes a group's name. */
+    editGroup(gid, label, fn, opts = {}) { S.update(label, d => { const G = findGroup(d, gid); if (G) fn(G.group); }, { coalesce: opts.coalesce }); },
+    /** Select every member of a group. opts as store.select. */
+    selectGroup(gid, opts) { const G = findGroup(S.doc, gid); if (G) S.select(G.items.map(i => i.id), opts); },
+    /** Shape arithmetic on the selected shapes and lines (round 6). op: 'unite' | 'subtract' | 'intersect' | 'exclude'. The bottom-most
+     *  of them keeps its place, name, material and surface and gets the new outline; the others are deleted. 'subtract' takes all the
+     *  others away from the bottom one. Paint is left alone. One undo step. Returns the kept item's id, or null with a status line. */
+    boolean(op, ids = S.ui.selection) {
+      const say = t => { if (app.status) app.status(t, 'warn'); return null; }, order = f => S.doc.layers.indexOf(f.layer) * 1e6 + f.index;
+      const fs = itemsOf(ids).filter(f => f.item.paths && f.item.paths.length).sort((a, b) => order(a) - order(b));
+      if (fs.length < 2) return say('Select two or more shapes or lines first.'); if (fs.some(f => !editable(f))) return say('One of these pieces is locked.');
+      if (!app.geom.booleanItems) return say('Shape arithmetic is not there yet.');
+      let paths = null; try { paths = app.geom.booleanItems(fs.map(f => f.item), op); } catch (e) { console.error('[claycraft] boolean failed', e); }
+      if (!paths) return say('These shapes could not be worked out. Move one a little and try again.'); if (!paths.length) return say('Nothing would be left.');
+      const keep = fs[0].item.id, kill = new Set(fs.slice(1).map(f => f.item.id)), label = { unite: 'Unite', subtract: 'Subtract', intersect: 'Intersect', exclude: 'Exclude' }[op] || 'Combine';
+      S.update(label, d => { for (const l of d.layers) if (l.items.some(i => kill.has(i.id))) { l.items = l.items.filter(i => !kill.has(i.id)); tidyGroups(l); }
+        const it = findItem(d, keep).item; it.paths = paths; if (it.type === 'tube') { it.type = 'outline'; delete it.width; delete it.caps; if (it.name === 'Tube' || it.name === 'Line') it.name = 'Shape'; } }, { select: [keep] });
+      return keep;
     },
     selectAll() { const l = S.activeLayer(); S.select(l.items.filter(i => !i.locked && i.visible).map(i => i.id)); },
     /** Flip the selection about its own centre. axis: 'h' | 'v'. Paths only (paint is mirrored by moving its particles). */
@@ -177,11 +234,12 @@ export function createCommands(app) {
     duplicateLayer(id = S.ui.layer) {
       const l = findLayer(S.doc, id); if (!l) return; const c = structuredClone(l); c.id = uid('y'); c.name = l.name + ' copy';
       for (const it of c.items) { const old = it.id; it.id = uid('s'); if (it.type === 'paint' && S.paint.has(old)) S.paint.set(it.id, clonePaint(S.paint.get(old))); }
+      for (const g of c.groups || []) { const id = uid('g'); for (const it of c.items) if (it.group === g.id) it.group = id; g.id = id; }
       S.update('Duplicate layer', d => { d.layers.splice(d.layers.findIndex(x => x.id === id) + 1, 0, c); }); S.setUI({ layer: c.id }); return c.id;
     },
     moveLayer(id, index) { S.update('Reorder layers', d => { const i = d.layers.findIndex(x => x.id === id); if (i < 0) return; const [l] = d.layers.splice(i, 1); d.layers.splice(Math.max(0, Math.min(d.layers.length, index)), 0, l); }); },
     /** Put every item of the layer into the layer below it and remove the layer. */
-    mergeDown(id = S.ui.layer) { const i = S.doc.layers.findIndex(x => x.id === id); if (i < 1) return false; S.update('Merge down', d => { d.layers[i - 1].items.push(...d.layers[i].items); d.layers.splice(i, 1); }); return true; },
+    mergeDown(id = S.ui.layer) { const i = S.doc.layers.findIndex(x => x.id === id); if (i < 1) return false; S.update('Merge down', d => { d.layers[i - 1].items.push(...d.layers[i].items); d.layers[i - 1].groups = [...d.layers[i - 1].groups, ...d.layers[i].groups]; tidyGroups(d.layers[i - 1]); d.layers.splice(i, 1); }); return true; },
     editLayer(id, label, fn, opts = {}) { S.update(label, d => { const l = findLayer(d, id); if (l) fn(l); }, { coalesce: opts.coalesce }); },
 
     // ---- materials ----

@@ -80,3 +80,19 @@ sim.crowd = (n, tempo = 200) => sim.song(Object.fromEntries(sim.ALL.slice(0, n).
 sim.grabber = (times, w = 640) => { const from = t, left = times.slice(), out = []; const f = (ms) => { while (left.length && ms - from >= left[0] * 1000) { left.shift(); const cv = document.querySelector('.stage .cv'), k = w / cv.width, c = document.createElement('canvas'); c.width = w; c.height = Math.round(cv.height * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); out.push(c); } }; f.out = out; return f; };
 // Lay pictures out over the page, to be looked at in one screenshot.
 sim.sheet = (list, cols = 3) => { document.getElementById('simsheet')?.remove(); if (!list) return; const d = document.createElement('div'); d.id = 'simsheet'; d.style.cssText = `position:fixed;inset:0;z-index:9999;background:#222;display:grid;grid-template-columns:repeat(${cols},1fr);gap:4px;align-content:start;overflow:auto`; for (const c of list) { c.style.cssText = 'width:100%;display:block'; d.append(c); } document.body.append(d); };
+// Have these (ids; all of them if none are named) go right now, and keep pictures of the moments after the drop (s). In the film's wide shot unless told otherwise.
+sim.go = (ids = null, times = [0.08, 0.2, 0.35, 0.55, 0.8, 1.1, 1.6, 3, 6], { w = 640, shot = 'wide', opt = {}, z = null } = {}) => {
+  const S = app.stage, d = S.dance, all = [...S.geo.actors.keys()];
+  if (shot) S.director.force(shot);
+  sim.frames(200);
+  for (const id of ids ?? all) d.squat(all.includes(id) ? id : `i-${id}`, S.beat.at(t) + 0.05 + d.lead(), opt);
+  sim.frames((d.lead() + 0.05) * S.beat.secs() * 1000);
+  const g = sim.grabber(times, w), end = times[times.length - 1] * 1000 + 100, from = t;
+  void z;
+  while (t < from + end) { sim.frames(1000 / sim.fps); g(t); }
+  return g.out;
+};
+// The liquid by itself, on a flat colour: what lies (part -1) or flies (1, 0) in the last frame.
+sim.wet = (part = -1, col = '#3a6') => { const L = app.stage.goo.last(), b = L.bands.find((x) => x.row === part); if (!b) return null; const c = document.createElement('canvas'); c.width = b.sw; c.height = b.sh; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); x.drawImage(L.shot, b.sx, b.sy, b.sw, b.sh, 0, 0, c.width, c.height); return c; };
+// A copy of the canvas as it is now.
+sim.snap = (w = 640) => { const cv = document.querySelector('.stage .cv'), c = document.createElement('canvas'); c.width = w; c.height = Math.round((cv.height * w) / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c; };

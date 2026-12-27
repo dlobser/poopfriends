@@ -14,14 +14,15 @@
 // patch: pixels of sharp backdrop made for a close shot (0: the backdrop just goes soft).
 // lights: 0 washes only, 1 everything, 2 everything twice over. flies: fireflies.
 // normal / movie: the canvas, as device pixels per CSS pixel at most, total pixels at most, and (film)
-// longest side at most. poo: turds on the stage at most. tall: the most pixels a clay figure is asked for at.
+// longest side at most. goo: the liquid (goo.js): blobs in the air at most, rows of the field that lies on the set, its picture against the
+// canvas and in pixels at most, field in the air (1 texel to so many canvas pixels), steps of slumping a second. poo: turds at most, where it cannot be made. tall: the most pixels a clay figure is asked for at.
 export const LEVELS = [
-  { name: 'bare', poo: 45, tall: 380, note: [0.2, 0.4], sway: false, chase: false, cap: 110, amount: 0.45, trails: false, close: 400, patch: 0, lights: 0, flies: 0,
+  { name: 'bare', poo: 45, goo: { live: 260, bed: 224, res: 0.55, px: 0.32e6, div: 3, run: 12, cubic: false }, tall: 380, note: [0.2, 0.4], sway: false, chase: false, cap: 110, amount: 0.45, trails: false, close: 400, patch: 0, lights: 0, flies: 0,
     normal: { dpr: 2, px: 1.0e6 }, movie: { dpr: 1.5, long: 1024, px: 0.9e6 } },
-  { name: 'lite', poo: 80, tall: 620, note: [0.4, 0.6], sway: true, chase: true, cap: 220, amount: 0.7, trails: false, close: 576, patch: 0, lights: 1, flies: 8,
+  { name: 'lite', poo: 80, goo: { live: 520, bed: 288, res: 0.7, px: 0.75e6, div: 3, run: 20 }, tall: 620, note: [0.4, 0.6], sway: true, chase: true, cap: 220, amount: 0.7, trails: false, close: 576, patch: 0, lights: 1, flies: 8,
     normal: { dpr: 3, px: 1.5e6 }, movie: { dpr: 2, long: 1440, px: 1.6e6 } },
-  { name: 'full', poo: 140, tall: 1000, note: [0.4, 0.6], sway: true, chase: true, cap: 420, amount: 1, trails: true, close: 800, patch: 1.6e6, lights: 2, flies: 14,
-    normal: { dpr: 3, px: 2.6e6 }, movie: { dpr: 2, long: 2560, px: 3.7e6 } },
+  { name: 'full', poo: 140, goo: { live: 1000, bed: 384, res: 0.85, px: 1.7e6, div: 4, run: 30 }, tall: 1000, note: [0.4, 0.6], sway: true, chase: true, cap: 420, amount: 1, trails: true, close: 800, patch: 1.6e6, lights: 2, flies: 14,
+    normal: { dpr: 3, px: 2.6e6 }, movie: { dpr: 2, long: 1920, px: 2.1e6 } },   // (the film was 2560 long, 3.7e6, until 2026-12-27: full screen it ran at about 35 a second)
 ];
 
 const WINDOW = 40;             // frames judged at a time

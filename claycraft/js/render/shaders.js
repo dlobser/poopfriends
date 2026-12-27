@@ -192,7 +192,12 @@ float drape(float b,float d,vec2 uv){ if(d>.5){ float q=min(d*.7,DRAPE)*uS; if(q
 // BED (only for a piece or a layer with follow below 1): b, what it would rest on at P, d inside its outline, exchanged for the levelled bed (bed.js); right at the outline the piece still hugs what is there
 #ifdef BED
 ${SPLINE}uniform sampler2D uBed; uniform vec3 uBedAt; uniform float uFollow; // document position of its corner, px per cell
-float level(float b,float d,vec2 P){ return d>0.?mix(b,spline(uBed,(P-uBedAt.xy)/(uBedAt.z*vec2(textureSize(uBed,0)))).r,(1.-uFollow)*smoothstep(0.,uBedAt.z*1.25,d)):b; }
+// follow 1: the relief below. .5: the levelled skin (hugging what is there right at the outline). 0 (round 6): one flat height, the same right up to the outline: nothing below shapes it
+float gF=1.;   // how much this fragment follows what is below: main() sets it (a layer: the least of its own and of the piece that is here, see STIFFMASK)
+float level(float b,float d,vec2 P){ if(d<=0.)return b; vec2 k=spline(uBed,(P-uBedAt.xy)/(uBedAt.z*vec2(textureSize(uBed,0)))); return mix(mix(b,k.r,clamp(2.-2.*gF,0.,1.)*smoothstep(0.,uBedAt.z*1.25,d)),k.g,clamp(1.-2.*gF,0.,1.)); }
+#define STIFF clamp(2.*gF,0.,1.)   // the fillet where it meets what it rests on fades with the same half of the slider: at 0 there is none
+#else
+#define STIFF 1.
 #endif
 // T height of the piece, Z how much of that is a straight wall at its outline, d distance inside its outline, D distance inside the clay it
 // rests on, F width of the fillet, u how far up its own profile it is here (1 = the top) -> height to add, cover. The fillet is a curve of the distance alone, tangent to what is below, that goes over
@@ -204,7 +209,7 @@ vec2 lay(float T,float Z,float u,float d,float D,float F){ float w=clamp(d*uS+.5
 export const STACK = `${K}
 uniform sampler2D uSm; uniform sampler2D uB0,uB1,uB2,uL0,uL1,uL2; uniform int uFirst; uniform float uS,uZ,uFuse;
 #ifdef BED
-uniform vec2 uOrg;
+uniform vec2 uOrg; uniform sampler2D uStiff; uniform int uMask;   // uStiff (when uMask is 1): the pieces of this layer with follow below 1: distance inside, follow
 #endif
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; // height, cover, distance inside the outline | slots | paint
 ${MIXSLOT}${RESTS}
@@ -212,14 +217,18 @@ ${MIXSLOT}${RESTS}
 ${VEIL}uniform sampler2D uB3,uL3; layout(location=3) out vec4 o3;
 #endif
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 b=vec4(0.,0.,-1e3,0.),bg=vec4(0.),bc=vec4(0.); if(uFirst==0){ b=texelFetch(uB0,i,0); bg=texelFetch(uB1,i,0); bc=texelFetch(uB2,i,0); }
-  vec4 l=texelFetch(uL0,i,0),g=texelFetch(uL1,i,0),c=texelFetch(uL2,i,0); float top=uZ+max(l.y,0.); vec2 k=l.x>-900.?lay(top,uZ,l.w,l.x,b.y>0.?b.z:-1.,uFuse):vec2(0.); float w=k.y,D=max(b.z,l.x);
+  vec4 l=texelFetch(uL0,i,0),g=texelFetch(uL1,i,0),c=texelFetch(uL2,i,0);
+#ifdef BED
+  float dS=-1e3; gF=uFollow; if(uMask==1){ vec4 q=texelFetch(uStiff,i,0); dS=q.r; if(q.r>0.)gF=min(gF,q.g); }   // a piece that does not follow what is below does not follow the layers below either
+#endif
+  float top=uZ+max(l.y,0.); vec2 k=l.x>-900.?lay(top,uZ,l.w,l.x,b.y>0.?b.z:-1.,uFuse*STIFF):vec2(0.); float w=k.y,D=max(b.z,l.x);
 #ifdef CLEAR
   { E=vec4(1.,1.,1.,0.); Q=1.; if(uFirst==0)load(texelFetch(uB3,i,0)); if(w>0.){ vec4 n=E4(texelFetch(uL3,i,0)); vec2 v=unpack(n.a); vec4 f=vec4(n.rgb,v.y); if(b.y>0.)f*=veil(g.b>.5?g.g:g.r,bg,bc); lie(f,v.x,b.y<=0.?1.:w); } o3=save(); }
 #endif
   if(w<=0.){ o0=vec4(b.xy,D,1.); o1=bg; o2=bc; return; }
   float base=uFirst==0?drape(b.x,l.x,gl_FragCoord.xy/vec2(textureSize(uB0,0))):0.,add=b.y<=0.?top:w*k.x; // at the rim of a piece the cover fades, not the height
 #ifdef BED
-  base=level(base,l.x,gl_FragCoord.xy/uS+uOrg);
+  base=level(base,uFollow<1.?l.x:dS,gl_FragCoord.xy/uS+uOrg);
 #endif
   o0=vec4(base+add,b.y+(1.-b.y)*w,D,1.); o1=b.y<=0.?g:vec4(pick2(bg.rgb,g.rgb,w),mix(bg.a,g.a,w)); o2=b.y<=0.?c:mix(bc,c,w); }`;
 /** An 'over' item on the running state of its layer (same outputs as COMPOSE). uSm: heights of that state around the item, with mips; uAt: its corner in this picture. */
@@ -231,6 +240,9 @@ ${MIXSLOT}${RESTS}
 ${VEIL}uniform sampler2D uS3; layout(location=3) out vec4 o3;
 #endif
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0),g=texelFetch(uS1,i,0),c=texelFetch(uS2,i,0); vec2 P=gl_FragCoord.xy/uS+uOrg,v=(P-uR.xy)*uR.zw;
+#ifdef BED
+  gF=uFollow;
+#endif
 #ifdef CLEAR
   o3=texelFetch(uS3,i,0); load(o3);
 #endif
@@ -247,12 +259,16 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0),g=texelF
 #ifdef BED
   base=level(base,d,P);
 #endif
-  vec2 k=lay(T,0.,u,d,D,min(uP.y,uP.x*1.2));
+  vec2 k=lay(T,0.,u,d,D,min(uP.y,uP.x*1.2)*STIFF);
   float w=D>0.?k.y:max(k.y,step(D,d)),h=D>0.?mix(B,base+k.x,k.y):base+T;
 #ifdef CLEAR
   lie(D>0.?veil(uP.w,g,c):NONE,D>0.?k.x:T,w); o3=save();
 #endif
   o0=vec4(max(D,d),D<=0.&&d<=0.?(D>d?s.y:uP.x*u):h,mix(s.z,uP.y,w),mix(s.w,u,w)); o1=vec4(pick2(g.rgb,vec3(uP.w,uP.w,0.),w),mix(g.a,0.,w)); o2=c*(1.-w); }`;
+/** One piece with follow below 1 into the picture of such pieces of its layer (STACK's uStiff): where it is, its distance inside and its follow. */
+export const STIFFMASK = `${K}
+uniform sampler2D uI; uniform vec4 uR; uniform vec2 uOrg; uniform float uS,uF; out vec4 o;
+void main(){ vec2 P=gl_FragCoord.xy/uS+uOrg,v=(P-uR.xy)*uR.zw; if(v.x<=0.||v.y<=0.||v.x>=1.||v.y>=1.)discard; float d=tx(uI,v).r; if(d<=0.)discard; o=vec4(d,uF,0.,1.); }`;
 export const PATCH = `uniform sampler2D uT; uniform vec2 uAt; uniform float uS; out vec4 o; void main(){ vec4 s=texelFetch(uT,ivec2(gl_FragCoord.xy+uAt),0); o=vec4(clamp(s.x*uS+.5,0.,1.)*max(s.y,0.),0.,0.,1.); }`;
 export const COPY3 = `
 #ifdef CLEAR
@@ -300,7 +316,7 @@ void one(float slot,vec2 P,vec4 pc,float wet){ int i=int(slot*255.+.5); vec4 a=t
     vec3 to=a.a>.5?b.rgb:col*mix(vec3(1.),vec3(.96,.9,.98)*MOTTLE_DARK,.9); float k=smoothstep(-.12,.55,n.a); col=mix(col,to,k*d.w); if(a.a<.5)col+=col*(1.-col)*smoothstep(.05,-.6,n.a)*d.w*.5;
     col*=1.+n.b*d.z*SPECKLE; col*=1.+n.r*d.x*.05; }
   A=col; M=m; H=(n.r*d.x*LUMP*ds+n.g*d.y*PRINT*ds)+n.b*d.z*GRAIN*min(ds,1.5);
-  M.x=clamp(M.x+n.g*d.y*.05,0.,1.); wet*=.9; M.x=mix(M.x,min(M.x,.12),wet); M.y=mix(M.y,max(M.y,.7),wet); M.z=mix(M.z,max(M.z,.9),wet); H*=1.-.55*wet; }
+  M.x=clamp(M.x+n.g*d.y*.05,min(M.x,0.),1.); wet*=.9; M.x=mix(M.x,min(M.x,.12),wet); M.y=mix(M.y,max(M.y,.7),wet); M.z=mix(M.z,max(M.z,.9),wet); H*=1.-.55*wet; }
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0); o0=vec4(s.x); o1=vec4(0.); o2=vec4(0.);
 #ifdef TEX
   o3=vec4(0.);
@@ -474,22 +490,22 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec2 uv=gl_FragCoord.xy/vec2(textur
       o1=vec4(0.,0.,0.,1.-pow(r,.4545)); }
 #endif
     else { vec3 c=tx(uBg,uv).rgb; if(uBgLit==1)c=tone(lin(c)*(I1+b)); o1=vec4(clamp(c+gr,0.,1.),1.); } }
-  if(a.a>0.){ vec4 m=texelFetch(uMt,i,0),n=texelFetch(uNm,i,0); vec3 N=n.xyz,al=lin(a.rgb); float h=texelFetch(uH,i,0).r*uDepth,rough=m.x,sss=m.w,nv=N.z;
+  if(a.a>0.){ vec4 m=texelFetch(uMt,i,0),n=texelFetch(uNm,i,0); vec3 N=n.xyz,al=lin(a.rgb); float h=texelFetch(uH,i,0).r*uDepth,shp=clamp(1.+.72*min(m.x,0.),.28,1.),rough=max(m.x,0.),sss=m.w,nv=N.z; // shp: rough below 0 (2026-12-27, "i want negative roughness - my highlights are still too soft") narrows every highlight, also what the bend of the surface and the size of the light add to it: -1 leaves 28 % of the width (at 8 % a highlight on a gently curved piece was thinner than a pixel and all but gone)
     float cre=clamp(n.w,-1.,1.)*.10,occ=ao*(1.-max(cre,0.)); vec3 d=vec3(0.),sp=vec3(0.),ct=vec3(0.),gl=vec3(0.); vec3 V3=vec3(0.,0.,1.);
 #ifdef LOSS
     float all=lum(uAmb.rgb);
 #endif
-    float kv=min(abs(n.w)*.35,1.),ra=.03+rough*rough*.75,rv=sqrt(ra*ra+kv*kv*.3),ca=COAT_ROUGH*COAT_ROUGH+.02,cv=sqrt(ca*ca+kv*kv*.3),pk=mix(SPEC_SHARP,SPEC_CHALK,pow(rough,.32)),wr=sss*WRAP,chalk=smoothstep(.75,1.,rough),thin=exp(-max(h,0.)/THIN),edge=pow(1.-nv,1.5);
+    float kv=min(abs(n.w)*.35,1.)*shp,ra=(.03+rough*rough*.75)*shp,rv=sqrt(ra*ra+kv*kv*.3),ca=(COAT_ROUGH*COAT_ROUGH+.02)*shp,cv=sqrt(ca*ca+kv*kv*.3),pk=mix(SPEC_SHARP,SPEC_CHALK,pow(rough,.32))/sqrt(shp),wr=sss*WRAP,chalk=smoothstep(.75,1.,rough),thin=exp(-max(h,0.)/THIN),edge=pow(1.-nv,1.5);
     for(int j=0;j<uLn;j++){ vec3 I; float w; vec3 L=toward(j,P,h,I,w); VT v=mix(VT(1.),V[j],uShadow); float nl=dot(N,L),q=(nl+wr)/(1.+wr); q=max(q,0.); q=mix(q,q*q*(1.5-.5*q)+.0,sss*.35); q=mix(q,sqrt(max(nl,0.))*.86,chalk*.45);
       d+=I*q*mix(v,VT(1.),sss*.12); vec3 Hh=normalize(L+V3); float nh=max(dot(N,Hh),0.),fr=pow(1.-max(dot(V3,Hh),0.),5.); VT on=smoothstep(-.02,.12,nl)*v;
 #ifdef LOSS
       { float e=lum(I)*max(L.z,0.); lost.y+=e*(1.-Vo[j]); all+=e; }
 #endif
 #ifdef MORE
-      if(uLq[j].y>=0.){ float s=uLq[j].y*sqrt(uLq[j].y),ws=s*SHEEN,wc=s*SHEEN_COAT; // the light has its own highlight size: apart from the softness of its shadows, and spread out it is dimmer
+      if(uLq[j].y>=0.){ float s=uLq[j].y*sqrt(uLq[j].y)*shp,ws=s*SHEEN,wc=s*SHEEN_COAT; // the light has its own highlight size: apart from the softness of its shadows, and spread out it is dimmer
         sp+=I*on*lobe(nh,clamp(rv+ws,0.,1.))*(1.+fr*3.)*pk*ra/rv*pow(rv/(rv+ws),SHEEN_DIM); if(m.z>0.)ct+=I*on*lobe(nh,clamp(cv+wc,0.,1.))*(.8+fr*4.)*ca/cv*pow(cv/(cv+wc),SHEEN_DIM); } else
 #endif
-      { sp+=I*on*lobe(nh,clamp(rv+w*.35,0.,1.))*(1.+fr*3.)*pk*ra/rv; if(m.z>0.)ct+=I*on*lobe(nh,clamp(cv+w*.10,0.,1.))*(.8+fr*4.)*ca/cv; }
+      { sp+=I*on*lobe(nh,clamp(rv+w*.35*shp,0.,1.))*(1.+fr*3.)*pk*ra/rv; if(m.z>0.)ct+=I*on*lobe(nh,clamp(cv+w*.10*shp,0.,1.))*(.8+fr*4.)*ca/cv; }
       gl+=I*(thin*.22+edge*.45*max(dot(N,L)+.55,0.))*mix(v,VT(1.),.35); }
 #ifdef LOSS
     lost.y/=max(all,1e-4);
@@ -499,7 +515,7 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec2 uv=gl_FragCoord.xy/vec2(textur
     vec3 c=al*(d*mix(1.,occ,.45)+amb*mo+bn*uBounce*BOUNCE);
     float mx=max(al.r,max(al.g,al.b)); c+=sqrt(al/max(mx,.02))*al*gl*sss*GLOW;
 #ifdef MORE
-    if(sss>0.)for(int j=uLn;j<uLm;j++)c+=behind(j,P,h,al)*sss*(2.-sss)*BACK;
+    if(sss>0.)for(int j=uLn;j<uLm;j++)c+=behind(j,P,h,al)*sss*max(2.-sss,1.)*BACK;
 #endif
 #ifdef CLEAR
     vec4 T=texelFetch(uT,i,0),R=texelFetch(uR,i,0); c*=R.z; // the clearer, the less of its own colour; highlights, coat and reflections stay

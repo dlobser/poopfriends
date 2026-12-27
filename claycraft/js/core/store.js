@@ -28,7 +28,7 @@ export function createStore(initial) {
     tool: 'select',
     layer: doc.layers[doc.layers.length - 1].id,  // the layer new things go into
     selection: [],                                // item ids; the last one is the primary
-    nodes: [],                                    // selected nodes of the primary item: [{ path, node }]
+    nodes: [],                                    // picked points of the selected items: [{ item, path, node }] (round 6)
     light: null,                                  // selected light id
     view: { zoom: 1, x: 0, y: 0 },                // screen = (canvas - [x, y]) * zoom
     mode: 'lit',                                  // what the viewport shows: doc.VIEW_MODES
@@ -42,14 +42,15 @@ export function createStore(initial) {
   const emit = (kind, info) => { for (const f of [...subs]) { try { f(kind, info || {}); } catch (e) { console.error('[claycraft] subscriber failed', e); } } };
   const snap = (label, ids) => {
     const p = new Map(); for (const id of ids || []) p.set(id, paint.has(id) ? clonePaint(paint.get(id)) : null);
-    return { label, doc, paint: p, selection: [...ui.selection], layer: ui.layer };
+    return { label, doc, paint: p, selection: [...ui.selection], nodes: ui.nodes, layer: ui.layer };   // nodes: the picked points come back with an undo (2026-12-27), so a transform of points can be undone and tried again
   };
   const restore = (s) => {
     doc = s.doc; for (const [id, set] of s.paint) { if (set) { const c = clonePaint(set); c.version = (paint.get(id)?.version || 0) + 1 + c.version; paint.set(id, c); } else paint.delete(id); }
-    ui.selection = s.selection.filter(id => findItem(doc, id)); ui.nodes = []; ui.layer = doc.layers.some(l => l.id === s.layer) ? s.layer : doc.layers[doc.layers.length - 1].id;
+    ui.selection = s.selection.filter(id => findItem(doc, id)); ui.nodes = (s.nodes || []).filter(n => { const f = ui.selection.includes(n.item) && findItem(doc, n.item), p = f && f.item.paths && f.item.paths[n.path]; return !!p && n.node < p.nodes.length; }); ui.layer = doc.layers.some(l => l.id === s.layer) ? s.layer : doc.layers[doc.layers.length - 1].id;
   };
   const fixUI = () => {
     ui.selection = ui.selection.filter(id => findItem(doc, id));
+    if (ui.nodes.length) { const ok = n => { const f = ui.selection.includes(n.item) && findItem(doc, n.item), p = f && f.item.paths && f.item.paths[n.path]; return !!p && n.node < p.nodes.length; }; if (!ui.nodes.every(ok)) ui.nodes = ui.nodes.filter(ok); }   // round 6: points belong to items
     if (!doc.layers.some(l => l.id === ui.layer)) ui.layer = doc.layers[doc.layers.length - 1].id;
     if (ui.light && !doc.lights.some(l => l.id === ui.light)) ui.light = null;
     if (!doc.materials.some(m => m.id === ui.shape.material)) ui.shape.material = doc.materials[0].id;
@@ -109,16 +110,17 @@ export function createStore(initial) {
     markSaved() { savedRev = rev; emit('ui', { keys: ['saved'] }); },
     get dirty() { return savedRev !== rev; },
 
-    /** ids: array. opts: { add, toggle } */
+    /** ids: array. opts: { add, toggle, keepNodes }. keepNodes (round 6): the picked points of items that stay selected stay picked. */
     select(ids, opts = {}) {
       ids = (ids || []).filter(id => findItem(doc, id));
       if (opts.toggle) { const s = new Set(ui.selection); for (const id of ids) s.has(id) ? s.delete(id) : s.add(id); ui.selection = [...s]; }
       else if (opts.add) ui.selection = [...new Set([...ui.selection, ...ids])];
       else ui.selection = ids;
-      ui.nodes = []; if (ui.selection.length) { ui.light = null; const f = findItem(doc, ui.selection[ui.selection.length - 1]); if (f) ui.layer = f.layer.id; }
+      ui.nodes = opts.keepNodes ? ui.nodes.filter(n => ui.selection.includes(n.item)) : []; if (ui.selection.length) { ui.light = null; const f = findItem(doc, ui.selection[ui.selection.length - 1]); if (f) ui.layer = f.layer.id; }
       emit('select');
     },
-    selectNodes(nodes) { ui.nodes = nodes || []; emit('select', { nodes: true }); },
+    /** nodes: [{ item, path, node }] (round 6: points of any selected item; an entry without `item` means the primary item). */
+    selectNodes(nodes) { const p = ui.selection[ui.selection.length - 1]; ui.nodes = (nodes || []).map(n => n.item ? n : { ...n, item: p }).filter(n => ui.selection.includes(n.item)); emit('select', { nodes: true }); },
     selectLight(id) { ui.light = id; if (id) { ui.selection = []; ui.nodes = []; } emit('select'); },
     /** Shallow patch of the interface state; nested objects (view, brush, shape) are merged one level deep. */
     setUI(patch) {

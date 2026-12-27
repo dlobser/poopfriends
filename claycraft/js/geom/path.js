@@ -8,9 +8,10 @@ import { segPoint, segCount, segLength, segTangent, isStraight, nodeW, samplePat
 import { fitPoints, fitCurve, simplify } from './fit.js';
 import { tubePolygon, tubeToOutline, tubeLoops } from './stroke.js';
 import { wavy, edgeKey, hasEdge } from './edge.js';
+import { booleanItems } from './boolean.js';
 import { strokeItem } from '../core/doc.js';
 
-export { segPoint, segCount, samplePath, flattenPath, simplify, fitCurve, tubePolygon, tubeToOutline, edgeKey, hasEdge };
+export { segPoint, segCount, samplePath, flattenPath, simplify, fitCurve, tubePolygon, tubeToOutline, edgeKey, hasEdge, booleanItems };
 
 const clone = n => ({ x: n.x, y: n.y, ix: n.ix || 0, iy: n.iy || 0, ox: n.ox || 0, oy: n.oy || 0, c: n.c ? 1 : 0, w: nodeW(n) });
 const copy = (path, nodes = path.nodes.map(clone)) => ({ ...path, nodes });

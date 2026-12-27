@@ -62,6 +62,10 @@ export function createOverlay(app) {
       if (opts.fill) { ctx.fillStyle = opts.fill; ctx.fill(); } ink(color, opts);
     },
     seg(ax, ay, bx, by, color, opts) { ctx.beginPath(); ctx.moveTo(ax * dpr, ay * dpr); ctx.lineTo(bx * dpr, by * dpr); ink(color, opts); },
+    /** Many separate lines of one look: [[a, b], ...] in screen px. */
+    segs(list, color, opts) { if (!list.length) return; ctx.beginPath(); for (const [a, b] of list) { ctx.moveTo(a[0] * dpr, a[1] * dpr); ctx.lineTo(b[0] * dpr, b[1] * dpr); } ink(color, opts); },
+    /** Many handles of one look at screen points. One by one: measured, stamping a picture of them or one big path is slower. */
+    knobs(shape, at, size, fill, stroke = C.dark) { for (const q of at) o.knob(shape, q[0], q[1], size, fill, stroke); },
     /** A handle at a screen point. shape: 'square' | 'round' | 'diamond'. size in CSS px. */
     knob(shape, sx, sy, size, fill, stroke = C.dark) {
       const x = snap(sx * dpr), y = snap(sy * dpr), r = Math.round(size * dpr / 2); ctx.beginPath();

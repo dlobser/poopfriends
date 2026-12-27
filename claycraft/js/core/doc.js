@@ -7,6 +7,20 @@ let seq = 0;
 export const uid = (p = 'i') => p + (Date.now().toString(36).slice(-4)) + (seq++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
 const num = (v, d, lo = -Infinity, hi = Infinity) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : d;
+/** The hard limits of what may be typed, where they are wider than a slider's ends: [lowest, highest]. A slider covers the useful part; its number box takes
+ *  anything in here, and the document keeps it (2026-12-27: "type in a number and have it go above or below what the slider can do", and it must stick).
+ *  The interface reads the same table (ui/controls.js: typed()), so a typed value is never taken and then quietly cut back when the file is opened again.
+ *  What is NOT in here keeps the slider's own ends, because more would not do anything or would break:
+ *    fractions (follow, clear, density, opacity, the brush's shares) have no meaning outside 0..1; rough above 1 is still chalk (below 0, down to -1, it narrows the highlights further: shaders.js shp; coat past 2 would make the clay under it negative at grazing angles); a spot's cone must stay under 180 degrees; brush and drip values drive the live paint. */
+export const LIMITS = {
+  height: [0, 2000], bevel: [0, 2000], round: [-1, 2], fuse: [0, 400], soft: [0, 240], lift: [0, 2000], width: [0.1, 2000],
+  edgeFreq: [0.005, 500], edgeAmp: [0, 1000],
+  detail: [0, 4], detailScale: [0.02, 50], ior: [1, 4], rough: [-1, 1], shine: [0, 4], coat: [0, 2], sss: [0, 2],
+  texSize: [1, 65536], bump: [-20, 20],
+  lightPower: [0, 100], lightSize: [0, 4000], lightRange: [1, 100000],
+  exposure: [0.001, 100], ambient: [0, 100], bounce: [0, 4], depth: [0.01, 20], grain: [0, 4],
+};   // round: above 1 the edge bulges, below 0 it is scooped out. (Occlusion, shadows and ground shadow were tried up to 3 on 2026-12-27: past 1 the light goes negative and the picture breaks into white and orange patches, so they stay 0..1.)
+const lim = (v, d, k) => num(v, d, LIMITS[k][0], LIMITS[k][1]);
 const str = (v, d) => typeof v === 'string' && v ? v : d;
 const bool = (v, d) => typeof v === 'boolean' ? v : d;
 const hex = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
@@ -34,11 +48,12 @@ function normalizeMaterial(m) {
   m = m && typeof m === 'object' ? m : {};
   const kind = pick(m.kind, MATERIAL_KINDS, 'clay'), p = MATERIAL_PRESETS[kind];
   const o = { id: str(m.id, uid('m')), name: str(m.name, 'Material'), kind, color: hex(m.color, '#b08050'), color2: m.color2 == null ? null : hex(m.color2, null) };
-  for (const k of ['rough', 'spec', 'coat', 'sss', 'lumps', 'prints', 'grain', 'mottle']) o[k] = num(m[k], p[k], 0, 1);
+  o.rough = lim(m.rough, p.rough, 'rough'); o.spec = lim(m.spec, p.spec, 'shine'); o.coat = lim(m.coat, p.coat, 'coat'); o.sss = lim(m.sss, p.sss, 'sss');
+  for (const k of ['lumps', 'prints', 'grain', 'mottle']) o[k] = lim(m[k], p[k], 'detail');
   o.clear = num(m.clear, p.clear, 0, 1);       // see-through: 0 = solid (as before), 1 = clear where it is thin enough
   o.density = num(m.density, p.density, 0, 1); // how quickly thickness closes it up: 0 = equally clear at any thickness, 1 = only the thinnest parts are clear
-  o.ior = num(m.ior, p.ior, 1, 2.5);           // refraction of what is seen through it: 1 = none
-  o.detailScale = num(m.detailScale, 1, 0.2, 5);
+  o.ior = lim(m.ior, p.ior, 'ior');           // refraction of what is seen through it: 1 = none
+  o.detailScale = lim(m.detailScale, 1, 'detailScale');
   o.texture = normalizeTexture(m.texture);
   return o;
 }
@@ -52,8 +67,8 @@ function normalizeMaterial(m) {
 export const DEFAULT_TEXTURE = { color: null, normal: null, height: null, size: 256, rot: 0, amount: 1, tint: false, bump: 1, flip: false };
 function normalizeTexture(t) {
   if (!t || typeof t !== 'object') return null;
-  const o = { color: str(t.color, null), normal: str(t.normal, null), height: str(t.height, null), size: num(t.size, 256, 4, 8192), rot: num(t.rot, 0, -360, 360),
-    amount: num(t.amount, 1, 0, 1), tint: bool(t.tint, false), bump: num(t.bump, 1, 0, 4), flip: bool(t.flip, false) };
+  const o = { color: str(t.color, null), normal: str(t.normal, null), height: str(t.height, null), size: lim(t.size, 256, 'texSize'), rot: num(t.rot, 0, -360, 360),
+    amount: num(t.amount, 1, 0, 1), tint: bool(t.tint, false), bump: lim(t.bump, 1, 'bump'), flip: bool(t.flip, false) };
   return o.color || o.normal || o.height ? o : null;   // no picture at all = no texture
 }
 
@@ -67,10 +82,10 @@ function normalizeLight(l) {
     type: pick(l.type, ['point', 'sun', 'spot'], 'point'),
     // sun: the direction is from (x, y, z) toward the canvas centre at z = 0. z below 0: the light is behind the clay (a backlight)
     x: num(l.x, 320), y: num(l.y, 160), z: (z => Math.abs(z) < 1 ? (z < 0 ? -1 : 1) : z)(num(l.z, 320, -5000, 5000)),
-    color: hex(l.color, '#fff1dc'), power: num(l.power, 1, 0, 8),
-    size: num(l.size, 40, 0, 600),                                    // how soft its shadows are (and, while highlight is null, how broad its highlights)
+    color: hex(l.color, '#fff1dc'), power: lim(l.power, 1, 'lightPower'),
+    size: lim(l.size, 40, 'lightSize'),                                    // how soft its shadows are (and, while highlight is null, how broad its highlights)
     highlight: l.highlight == null ? null : num(l.highlight, 0.3, 0, 1),   // the size of the highlights it makes, apart from the shadows: 0 = a pin point, 1 = a broad sheen; null = follows size, as before
-    range: l.range == null ? null : num(l.range, 600, 10, 20000),     // point and spot: where its light has faded to nothing (px from the light); null = the natural falloff only
+    range: l.range == null ? null : lim(l.range, 600, 'lightRange'),     // point and spot: where its light has faded to nothing (px from the light); null = the natural falloff only
     tx: num(l.tx, num(l.x, 320)), ty: num(l.ty, num(l.y, 160)),       // spot: the point on the canvas it aims at
     cone: num(l.cone, 50, 1, 170), blend: num(l.blend, 0.3, 0, 1),    // spot: full angle of the cone in degrees, and how much of it is the soft edge
     shadows: bool(l.shadows, true),
@@ -96,7 +111,7 @@ export const EDGE_KINDS = ['none', 'sine', 'noise'];
 export const DEFAULT_EDGE = { kind: 'none', freq: 2, amp: 4, mirror: false, seed: 0 };
 function normalizeEdge(e) {
   e = e && typeof e === 'object' ? e : {};
-  return { kind: pick(e.kind, EDGE_KINDS, 'none'), freq: num(e.freq, DEFAULT_EDGE.freq, 0.02, 50), amp: num(e.amp, DEFAULT_EDGE.amp, 0, 200), mirror: bool(e.mirror, false), seed: Math.round(num(e.seed, 0, 0, 9999)) };
+  return { kind: pick(e.kind, EDGE_KINDS, 'none'), freq: lim(e.freq, DEFAULT_EDGE.freq, 'edgeFreq'), amp: lim(e.amp, DEFAULT_EDGE.amp, 'edgeAmp'), mirror: bool(e.mirror, false), seed: Math.round(num(e.seed, 0, 0, 9999)) };
 }
 // A stroke along the outline of a shape (CONTRACT.md, "Round 4", Strokes): a line of clay that follows the shape's own paths, so it
 // can never come apart from it. It belongs to the item (item.stroke, null = none) and is drawn as a tube right above or below it.
@@ -108,7 +123,7 @@ function normalizeEdge(e) {
 export const DEFAULT_STROKE = { width: 10, material: '', color: null, height: 14, below: false };
 function normalizeStroke(t) {
   if (!t || typeof t !== 'object') return null;
-  return { width: num(t.width, DEFAULT_STROKE.width, 0.5, 600), material: typeof t.material === 'string' ? t.material : '', color: t.color == null ? null : hex(t.color, null), height: num(t.height, DEFAULT_STROKE.height, 0, 400), below: bool(t.below, false) };
+  return { width: lim(t.width, DEFAULT_STROKE.width, 'width'), material: typeof t.material === 'string' ? t.material : '', color: t.color == null ? null : hex(t.color, null), height: lim(t.height, DEFAULT_STROKE.height, 'height'), below: bool(t.below, false) };
 }
 export const DEFAULT_DRIP = { on: true, time: 3, length: 1, speed: 1, angle: 90, runny: 0.6, trail: 0.6, fingers: 0.5 };
 export const BRUSH_MODES = ['paint', 'splatter', 'erase', 'smear'];
@@ -164,15 +179,16 @@ function normalizeItem(it) {
     id: str(it.id, uid('s')), type, name: str(it.name, type === 'outline' ? 'Shape' : type === 'tube' ? 'Line' : 'Paint'),
     visible: bool(it.visible, true), locked: bool(it.locked, false),
     material: str(it.material, ''), color: it.color == null ? null : hex(it.color, null),
+    group: str(it.group, ''),            // '' or the id of one of its layer's groups (round 6): the pieces of a group are picked and moved together
     op: pick(it.op, ITEM_OPS, 'over'),   // over = rests on what is below it in the layer; add = merges with it into one lump; subtract = cuts into it
     x: num(it.x, 0), y: num(it.y, 0), rot: num(it.rot, 0), scale: num(it.scale, 1, 0.01, 100),
     surface: {
-      height: num(s.height, DEFAULT_SURFACE.height, 0, 400),         // peak height
-      bevel: s.bevel == null ? null : num(s.bevel, 12, 0, 400),      // width of the rising edge; null = automatic (a full pillow)
-      round: num(s.round, 1, 0, 1),                                  // edge profile: 0 = straight chamfer, 1 = quarter circle
-      fuse: num(s.fuse, DEFAULT_SURFACE.fuse, 0, 120),               // how widely it melts into neighbours in the same layer
+      height: lim(s.height, DEFAULT_SURFACE.height, 'height'),         // peak height
+      bevel: s.bevel == null ? null : lim(s.bevel, 12, 'bevel'),      // width of the rising edge; null = automatic (a full pillow)
+      round: lim(s.round, 1, 'round'),                                  // edge profile: 0 = straight chamfer, 1 = quarter circle
+      fuse: lim(s.fuse, DEFAULT_SURFACE.fuse, 'fuse'),               // how widely it melts into neighbours in the same layer
       follow: num(s.follow, DEFAULT_SURFACE.follow, 0, 1),             // op 'over' only: 1 = every bump of the clay below shows in it (the default); 0 = it lies on a levelled bed, nothing prints through
-      soft: num(s.soft, 0, 0, 60),                                   // blur of the outline itself
+      soft: lim(s.soft, 0, 'soft'),                                   // blur of the outline itself
     },
   };
   if (type === 'paint') {
@@ -190,7 +206,7 @@ function normalizeItem(it) {
   } else {
     o.paths = (Array.isArray(it.paths) ? it.paths : []).map(p => normalizePath(p, type === 'outline')).filter(p => p.nodes.length >= 2);
     o.edge = normalizeEdge(it.edge);
-    if (type === 'tube') { o.width = num(it.width, 26, 0.5, 600); o.caps = pick(it.caps, ['round', 'flat', 'taper'], 'round'); }
+    if (type === 'tube') { o.width = lim(it.width, 26, 'width'); o.caps = pick(it.caps, ['round', 'flat', 'taper'], 'round'); }
     else o.stroke = normalizeStroke(it.stroke);
   }
   return o;
@@ -232,14 +248,44 @@ export function usedAssets(doc) {
 export function newLayer(name = 'Layer', over = {}) { return normalizeLayer({ id: uid('y'), name, ...over }); }
 function normalizeLayer(l) {
   l = l && typeof l === 'object' ? l : {};
-  return {
+  return tidyGroups({
     id: str(l.id, uid('y')), name: str(l.name, 'Layer'), visible: bool(l.visible, true), locked: bool(l.locked, false),
-    z: num(l.z, 0, 0, 400),                // lift: extra thickness under everything in this layer (a straight wall at its edges)
-    fuse: num(l.fuse, 0, 0, 120),          // 0 = sits on the layers below with a crisp edge; more = a fillet this wide where it meets them
+    groups: (Array.isArray(l.groups) ? l.groups : []).filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id).map(g => ({ id: g.id, name: str(g.name, 'Group') })),   // round 6; kept right by tidyGroups
+    z: lim(l.z, 0, 'lift'),                // lift: extra thickness under everything in this layer (a straight wall at its edges)
+    fuse: lim(l.fuse, 0, 'fuse'),          // 0 = sits on the layers below with a crisp edge; more = a fillet this wide where it meets them
     follow: num(l.follow, 1, 0, 1),        // as surface.follow, for the whole layer on the layers below
     items: (Array.isArray(l.items) ? l.items : []).map(normalizeItem),   // index 0 = bottom
-  };
+  });
 }
+
+// ---- groups (round 6). A group is a name for some items of ONE layer: `item.group` holds its id, `layer.groups` its name (whether the panel shows
+// it open is the panel's own business, not saved). Items stay in the layer's one flat list, so nothing that draws them needs to know about groups.
+/** Put a layer's groups right, in place (a draft's layer, or a new one), and return the layer. After it: the members of a group lie next
+ *  to each other (pulled to the topmost member, their own order kept), every group that has members has one entry in `groups`, and there
+ *  is no entry without members and no second entry with the same id. It writes only what was wrong, so a tidy layer keeps its arrays. */
+export function tidyGroups(layer) {
+  const items = layer.items, used = new Map(); items.forEach((it, i) => { if (it.group) used.set(it.group, i); });   // id -> index of its topmost member
+  let split = false; { const done = new Set(); let prev = ''; for (const it of items) { if (it.group !== prev && it.group && done.has(it.group)) { split = true; break; } if (it.group) done.add(it.group); prev = it.group; } }
+  if (split) {
+    let list = items.slice();
+    for (const [g] of [...used].sort((a, b) => a[1] - b[1])) { const mem = list.filter(i => i.group === g), top = mem[mem.length - 1]; let at = 0; const rest = []; for (const i of list) { if (i === top) at = rest.length; if (i.group !== g) rest.push(i); } rest.splice(at, 0, ...mem); list = rest; }
+    layer.items = list;
+  }
+  const have = Array.isArray(layer.groups) ? layer.groups : [], seen = new Set(), keep = have.filter(g => used.has(g.id) && !seen.has(g.id) && seen.add(g.id));
+  let n = have.length; for (const g of used.keys()) if (!seen.has(g)) { seen.add(g); keep.push({ id: g, name: 'Group ' + ++n }); }
+  if (keep.length !== have.length || keep.some((g, i) => g !== have[i]) || !Array.isArray(layer.groups)) layer.groups = keep;
+  return layer;
+}
+/** { group, layer, items } of the group with this id (its items bottom first), or null. */
+export function findGroup(doc, id) { if (!id) return null; for (const layer of doc.layers) { const group = (layer.groups || []).find(g => g.id === id); if (group) return { group, layer, items: layer.items.filter(i => i.group === id) }; } return null; }
+/** The ids, and with them every other member of a group that one of them belongs to (document order inside a group; the last id stays last). */
+export function withGroups(doc, ids) {
+  const out = [], seen = new Set(), add = id => { if (!seen.has(id)) { seen.add(id); out.push(id); } };
+  for (const id of ids) { const f = findItem(doc, id); if (!f) continue; if (f.item.group) for (const m of f.layer.items) if (m.group === f.item.group && m.id !== id) add(m.id); }
+  const last = ids[ids.length - 1]; for (const id of ids) if (id !== last) add(id); const res = out.filter(id => id !== last); if (last != null && findItem(doc, last)) res.push(last); return res;
+}
+/** What the layers panel lists, bottom first: [{ group: meta | null, items: [item] }], a group's members as one entry. */
+export function layerRows(layer) { const rows = []; for (const it of layer.items) { const r = rows[rows.length - 1]; if (it.group && r && r.group && r.group.id === it.group) r.items.push(it); else rows.push({ group: it.group ? (layer.groups || []).find(g => g.id === it.group) || { id: it.group, name: 'Group' } : null, items: [it] }); } return rows; }
 
 export function newDoc() {
   const mats = [newMaterial('Plum clay', '#5c2666', 'clay'), newMaterial('Bone clay', '#e6dcc8', 'clay'), newMaterial('Teal clay', '#1f9d9c', 'clay'),
@@ -267,11 +313,11 @@ export function normalizeDoc(d) {
     // a picture to trace over: shown in the viewport only, never exported
     reference: { image: typeof ref.image === 'string' ? ref.image : null, show: bool(ref.show, true), opacity: num(ref.opacity, 0.5, 0, 1), x: num(ref.x, 0), y: num(ref.y, 0), scale: num(ref.scale, 1, 0.01, 100), above: bool(ref.above, true) },
     render: {
-      exposure: num(r.exposure, 1, 0.05, 8), ambient: { color: hex(amb.color, '#ffffff'), power: num(amb.power, 0.28, 0, 4) },
-      ao: num(r.ao, 0.6, 0, 1), shadow: num(r.shadow, 0.8, 0, 1), bounce: num(r.bounce, 0.3, 0, 1),
+      exposure: lim(r.exposure, 1, 'exposure'), ambient: { color: hex(amb.color, '#ffffff'), power: lim(amb.power, 0.28, 'ambient') },
+      ao: num(r.ao, 0.6, 0, 1), shadow: num(r.shadow, 0.8, 0, 1), bounce: lim(r.bounce, 0.3, 'bounce'),
       groundShadow: num(r.groundShadow, 0.6, 0, 1),     // the shadow the clay drops on the background (kept, with alpha, when exporting on transparency)
-      depth: num(r.depth, 1, 0.1, 4),                   // multiplies every height for the lighting only
-      grain: num(r.grain, 0, 0, 1),
+      depth: lim(r.depth, 1, 'depth'),                   // multiplies every height for the lighting only
+      grain: lim(r.grain, 0, 'grain'),
     },
     // limit: the most live blobs one paint item keeps. Past it the oldest set blobs are baked (see CONTRACT.md, "Baked paint").
     paint: { limit: Math.round(num(d.paint && d.paint.limit, PAINT_LIMIT.def, PAINT_LIMIT.min, PAINT_LIMIT.max)) },

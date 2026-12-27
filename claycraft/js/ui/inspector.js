@@ -1,6 +1,6 @@
 // Right panel: the settings of whatever is selected, then the layer, the material, the scene and the canvas.
 import { el, setText, plural } from './util.js';
-import { slider, textInput, colorInput, selectInput, checkInput, segs, button, buttonRow, section, when } from './controls.js';
+import { typed, slider, textInput, colorInput, selectInput, checkInput, segs, button, buttonRow, section, when } from './controls.js';
 import { dripControls, CAPS } from './bars.js';
 import { MATERIAL_KIND_LABELS, LIGHT_TYPES } from './actions.js';
 import { turnSun } from './calc.js';
@@ -13,11 +13,11 @@ export function buildInspector(app, act) {
 
   // ---- surface: the same controls edit the selection or what new shapes start with ----
   const surfaceSpec = {
-    height: ['Height', { min: 0, max: 200, hi: 400, step: 1, pow: 2, title: 'Height of the highest point, in pixels. For an item that cuts: how deep it cuts' }],
-    bevel: ['Bevel', { min: 0, max: 200, hi: 400, step: 1, pow: 2, auto: true, autoStart: 12, autoTitle: 'Rise all the way to the middle, like a pillow', title: 'Width of the rising edge, in pixels. Further in, the shape is flat' }],
-    round: ['Round', { title: 'Profile of the edge. 0: a straight ramp. 1: a quarter circle' }],
-    fuse: ['Fuse', { min: 0, max: 120, step: 1, pow: 1.5, title: 'How widely the item melts into the others in its layer, in pixels. 0: they only overlap' }],
-    soft: ['Soft', { min: 0, max: 60, step: 0.5, pow: 1.5, title: 'Rounds off the corners of the outline by about this many pixels' }],
+    height: ['Height', { min: 0, max: 200, ...typed('height'), step: 1, pow: 2, title: 'Height of the highest point, in pixels. For an item that cuts: how deep it cuts' }],
+    bevel: ['Bevel', { min: 0, max: 200, ...typed('bevel'), step: 1, pow: 2, auto: true, autoStart: 12, autoTitle: 'Rise all the way to the middle, like a pillow', title: 'Width of the rising edge, in pixels. Further in, the shape is flat' }],
+    round: ['Round', { ...typed('round'), title: 'Profile of the edge. 0: a straight ramp. 1: a quarter circle. Typed past the slider: above 1 it bulges, below 0 it is scooped out' }],
+    fuse: ['Fuse', { min: 0, max: 120, ...typed('fuse'), step: 1, pow: 1.5, title: 'How widely the item melts into the others in its layer, in pixels. 0: they only overlap' }],
+    soft: ['Soft', { min: 0, max: 60, ...typed('soft'), step: 0.5, pow: 1.5, title: 'Rounds off the corners of the outline by about this many pixels' }],
   };
   const surface = (get, set) => Object.entries(surfaceSpec).map(([k, [label, o]]) => slider(label, () => get(k), (v, x) => set(k, v, x), { def: SURF[k], ...o }));
   const itemSurface = surface(k => multi(i => i.surface[k]), (k, v, x) => editMulti(surfaceSpec[k][0], i => { i.surface[k] = v; }, x));
@@ -25,7 +25,7 @@ export function buildInspector(app, act) {
 
   // how much an item or a layer takes on the relief it lies on: 1 everything, 0 nothing
   const follow = (what, get, set) => slider('Follow below', () => { const v = get(); return typeof v === 'number' ? Math.round(v * 1000) / 10 : v; }, (v, x) => set(v / 100, x),
-    { min: 0, max: 100, step: 1, def: 100, title: `In percent: how much the clay underneath shows through this ${what}. 100 %: every bump. 0 %: it lies on a smooth bed` });
+    { min: 0, max: 100, step: 1, def: 100, title: `In percent: how much the clay underneath shapes this ${what}. 100 %: every bump shows. 50 %: only the broad lie of what is under it. 0 %: nothing: it lies flat, like a stiff piece resting on the highest clay under its edge` });
   const lies = i => i.op === 'over' && !isPaint(i), itemFollow = when(follow('piece', () => multi(i => i.surface.follow, lies), (v, x) => editMulti('Follow below', i => { i.surface.follow = v; }, x, lies)), () => act.selected().some(lies));
 
   const field = (label, name, read, write, o, test) => slider(label, () => multi(read, test), (v, x) => editMulti(name, i => write(i, v), x, test), o);
@@ -44,6 +44,7 @@ export function buildInspector(app, act) {
 
   const TYPES = [{ value: 'outline', label: 'Shape', title: 'A filled shape. A line becomes the area inside it; the points stay' }, { value: 'tube', label: 'Line', title: 'A line of clay. A shape becomes a line along its outline; the points stay' }];
   const itemSection = section('item', 'Item', [
+    when(textInput('Group', () => act.wholeGroup().group.name, v => cmd.editGroup(act.wholeGroup().group.id, 'Rename group', g => { g.name = v; }), { title: 'Name of the group in the layer list' }), () => !!act.wholeGroup()),
     when(textInput('Name', () => multi(i => i.name), v => editMulti('Rename', i => { i.name = v; }), { title: 'Name in the layer list and in exports' }), any),
     when(segs('Type', TYPES, () => multi(i => i.type, hasPaths), v => cmd.setType(v), { title: 'What it is, and what to turn it into. A shape becomes a line along its outline, a line becomes a filled shape. The points stay' }), () => act.selected().some(hasPaths)),
     selectInput('Material', act.materialOptions, () => act.fillMaterial(), v => act.chooseMaterial(v), { title: 'What it is made of: the finish (clay, matte, plastic, shiny, glass) and its base colour. Edit the material itself in the Material section below' }),
@@ -63,13 +64,13 @@ export function buildInspector(app, act) {
     selectInput('Kind', D.MATERIAL_KINDS.map(k => ({ value: k, label: MATERIAL_KIND_LABELS[k] })), () => mat().kind, v => cmd.setMaterialKind(mat().id, v), { title: 'Sets all the numbers below to those of this kind. Name and colours stay' }),
     colorInput('Colour', () => mat().color, (v, x) => editMat('Material colour', m => { m.color = v; }, x), { title: 'The base colour' }),
     colorInput('Second', () => mat().color2, (v, x) => editMat('Second colour', m => { m.color2 = v; }, x), { nullable: true, nullTitle: 'On: patches drift toward this colour. Off: toward a darker shade', start: () => mat().color, title: 'Second colour: what the patches made by Mottle drift toward' }),
-    matSlider('rough', 'Rough', '0: a mirror. 1: chalk'), matSlider('spec', 'Shine', 'Strength of the highlights'), matSlider('coat', 'Coat', 'A clear glossy layer on top'), matSlider('sss', 'Subsurface', 'Light that shines through thin and edge-on clay, also from a light behind it'),
-    matSlider('lumps', 'Lumps', 'Broad, hand-made unevenness'), matSlider('prints', 'Fingerprints', 'Ridges of fingerprints pressed into the surface'), matSlider('grain', 'Grain', 'Fine speckle in the surface'), matSlider('mottle', 'Mottle', 'Patchy variation of the colour'),
-    slider('Detail size', () => mat().detailScale, (v, x) => editMat('Detail size', m => { m.detailScale = v; }, x), { min: 0.2, max: 5, step: 0.05, pow: 2, def: 1, title: 'Size of the lumps, fingerprints, grain and patches' }),
+    matSlider('rough', 'Rough', '0: a mirror. 1: chalk. Typed below 0: the highlights get tighter still, down to -1 for the sharpest', typed('rough')), matSlider('spec', 'Shine', 'Strength of the highlights', typed('shine')), matSlider('coat', 'Coat', 'A clear glossy layer on top', typed('coat')), matSlider('sss', 'Subsurface', 'Light that shines through thin and edge-on clay, also from a light behind it', typed('sss')),
+    matSlider('lumps', 'Lumps', 'Broad, hand-made unevenness', typed('detail')), matSlider('prints', 'Fingerprints', 'Ridges of fingerprints pressed into the surface', typed('detail')), matSlider('grain', 'Grain', 'Fine speckle in the surface', typed('detail')), matSlider('mottle', 'Mottle', 'Patchy variation of the colour', typed('detail')),
+    slider('Detail size', () => mat().detailScale, (v, x) => editMat('Detail size', m => { m.detailScale = v; }, x), { min: 0.2, max: 5, ...typed('detailScale'), step: 0.05, pow: 2, def: 1, title: 'Size of the lumps, fingerprints, grain and patches' }),
     el('h3', { text: 'See-through' }),
     matSlider('clear', 'Clear', 'How much of what lies under it shows through. 0: solid'),
     matSlider('density', 'Density', 'How thickness closes it up. 0: equally clear at any thickness. Higher: thick parts turn solid, thin parts and runny paint stay clear', clear),
-    matSlider('ior', 'Refraction', 'Index of refraction: bends what is seen through it. 1: none, 1.33: water, 1.5: glass', { min: 1, max: 2.5, ...clear }),
+    matSlider('ior', 'Refraction', 'Index of refraction: bends what is seen through it. 1: none, 1.33: water, 1.5: glass', { min: 1, max: 2.5, ...typed('ior'), ...clear }),
     el('h3', { text: 'Texture', title: 'Pictures that repeat over the canvas, laid over the material' }), ...textureControls(app, act, mat)],
     { heading: () => { const n = act.materialUse(mat().id); return `Material: ${mat().name} (${n ? 'used by ' + n : 'unused'})`; } });
 
@@ -81,15 +82,15 @@ export function buildInspector(app, act) {
   const lightSection = section('light', 'Light', [
     textInput('Name', L('name'), editL('Rename light', 'name'), { title: 'Name of the light' }), checkInput('On', L('on'), editL('Light on or off', 'on'), { title: 'Whether it shines' }),
     segs('Type', LIGHT_TYPES, L('type'), editL('Light type', 'type'), { title: 'Point: a lamp. Sun: light from one direction, equal everywhere. Spot: a cone of light aimed at a target' }),
-    colorInput('Colour', L('color'), editL('Light colour', 'color'), { title: 'Colour of the light' }), slider('Power', L('power'), editL('Light power', 'power'), { min: 0, max: 4, hi: 8, step: 0.05, pow: 1.5, def: 1, title: 'How bright it is' }),
-    slider('Shadow softness', L('size'), editL('Shadow softness', 'size'), { min: 0, max: 300, hi: 600, step: 1, pow: 1.5, def: 40, title: 'How soft the edges of its shadows are' }),
+    colorInput('Colour', L('color'), editL('Light colour', 'color'), { title: 'Colour of the light' }), slider('Power', L('power'), editL('Light power', 'power'), { min: 0, max: 4, ...typed('lightPower'), step: 0.05, pow: 1.5, def: 1, title: 'How bright it is' }),
+    slider('Shadow softness', L('size'), editL('Shadow softness', 'size'), { min: 0, max: 300, ...typed('lightSize'), step: 1, pow: 1.5, def: 40, title: 'How soft the edges of its shadows are' }),
     slider('Highlight size', L('highlight'), editL('Highlight size', 'highlight'), { auto: true, autoStart: 0.3, autoTitle: 'Follows Shadow softness', def: null, title: 'The size of the highlights this light makes: 0 = a pin point, 1 = a broad sheen. Auto: follows Shadow softness' }),
     sun('dir', 'Direction', { min: 0, max: 360, lo: -360, title: 'The way the light travels across the canvas, in degrees: 0 right, 90 down, 180 left, 270 up' }), sun('elev', 'Elevation', { min: -89, max: 89, gap: 1, title: 'How high it stands above the canvas, in degrees. Low gives long shadows. Below zero it is behind the clay' }),
     across('x', 'X', 'Move light', 'Position from the left edge of the canvas'), down('y', 'Y', 'Move light', 'Position from the top edge of the canvas'),
     slider('Height', L('z'), editL('Light height', 'z'), { min: -1200, max: 1200, lo: -5000, hi: 5000, step: 1, gap: 1, def: 320, title: 'How high the light stands above the canvas. Lower gives longer shadows. Below zero it is behind the clay: a backlight, which shines through thin clay (needs Subsurface on the material)' }),
     spot(across('tx', 'Target X', 'Aim light', 'The point it aims at, from the left edge of the canvas')), spot(down('ty', 'Target Y', 'Aim light', 'The point it aims at, from the top edge of the canvas')),
     spot(slider('Cone', L('cone'), editL('Light cone', 'cone'), { min: 1, max: 170, step: 1, def: 50, title: 'The full angle of the cone, in degrees' })), spot(slider('Edge', L('blend'), editL('Light edge', 'blend'), { def: 0.3, title: 'How much of the cone is soft edge. 0: a hard edge' })),
-    when(slider('Reach', L('range'), editL('Light reach', 'range'), { min: 10, max: 3000, hi: 20000, step: 1, pow: 2, auto: true, autoStart: 600, autoTitle: 'Only its natural falloff', def: null, title: 'Where the light has faded to nothing, in pixels from the light. Auto: only its natural falloff. A short reach on a low light makes a pool of light' }), () => light().type !== 'sun'), checkInput('Shadows', L('shadows'), editL('Light shadows', 'shadows'), { title: 'Whether clay casts shadows in this light' })],
+    when(slider('Reach', L('range'), editL('Light reach', 'range'), { min: 10, max: 3000, ...typed('lightRange'), step: 1, pow: 2, auto: true, autoStart: 600, autoTitle: 'Only its natural falloff', def: null, title: 'Where the light has faded to nothing, in pixels from the light. Auto: only its natural falloff. A short reach on a low light makes a pool of light' }), () => light().type !== 'sun'), checkInput('Shadows', L('shadows'), editL('Light shadows', 'shadows'), { title: 'Whether clay casts shadows in this light' })],
     { shown: () => !!light(), heading: () => 'Light: ' + light().name });
 
   // ---- layer, scene, canvas ----
@@ -116,7 +117,7 @@ export function buildInspector(app, act) {
     { title: 'What you draw next gets this edge too: new lines and shapes start with it, and changing it here changes both.\nOff: new ones are drawn clean. The cog in the line and outline tools has the same settings', enabled: () => { const e = edgeOf(); return !!e && e.kind !== 'none'; } });
   const sections = [
     itemSection, section('surface', 'Surface', itemSurface, { shown: any, enabled: free }),
-    section('tube', 'Line', [field('Width', 'Line width', i => i.width, (i, v) => { i.width = v; }, { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'Thickness of the line, in pixels ([ and ])' }, isTube), segs('Caps', CAPS, () => multi(i => i.caps, isTube), v => editMulti('Line caps', i => { i.caps = v; }, {}, isTube), { title: 'The ends of the line' })], { shown: () => act.selected().some(isTube), enabled: free }),
+    section('tube', 'Line', [field('Width', 'Line width', i => i.width, (i, v) => { i.width = v; }, { min: 1, max: 200, ...typed('width'), step: 1, pow: 2, def: 26, title: 'Thickness of the line, in pixels ([ and ])' }, isTube), segs('Caps', CAPS, () => multi(i => i.caps, isTube), v => editMulti('Line caps', i => { i.caps = v; }, {}, isTube), { title: 'The ends of the line' })], { shown: () => act.selected().some(isTube), enabled: free }),
     section('stroke', 'Stroke', strokeControls(app, act), { shown: () => act.selected().some(i => i.type === 'outline'), enabled: free }),
     section('edge', 'Edge', [...edgeControls(D, k => multi(i => i.edge[k], k === 'mirror' ? isTube : hasPaths), setItemEdge, () => act.selected().some(isTube)), edgeForNew], { shown: () => act.selected().some(hasPaths), enabled: free }),
     section('paint', 'Paint', [paintCounts, ...dripControls(act, ['on', 'time', 'length', 'speed', 'angle', 'runny', 'trail', 'fingers']), paintButtons], { shown: () => act.selected().some(isPaint), enabled: free }),
@@ -127,13 +128,13 @@ export function buildInspector(app, act) {
       when(buttonRow(button('Use the material\'s colour', 'New shapes take the colour of their material again', () => act.clearFillColor())), () => act.fillOwn()), ...surface(k => S.ui.shape.surface[k], (k, v) => act.setSurface(k, v)),
       newLineEdge], { shown: nothing }),
     material,
-    section('layer', 'Layer', [textInput('Name', () => layer().name, v => cmd.editLayer(layer().id, 'Rename layer', l => { l.name = v; }), { title: 'Name of the active layer' }), layerSlider('z', 'Lift', { min: 0, max: 200, hi: 400, title: 'Raises the whole layer on a straight wall, in pixels' }), layerSlider('fuse', 'Fuse', { min: 0, max: 120, title: 'Width of the fillet where the layer meets what is below it. 0: a crisp edge' }), follow('layer', () => layer().follow, (v, x) => cmd.editLayer(layer().id, 'Layer follow below', l => { l.follow = v; }, x))], { heading: () => 'Layer: ' + layer().name }),
+    section('layer', 'Layer', [textInput('Name', () => layer().name, v => cmd.editLayer(layer().id, 'Rename layer', l => { l.name = v; }), { title: 'Name of the active layer' }), layerSlider('z', 'Lift', { min: 0, max: 200, ...typed('lift'), title: 'Raises the whole layer on a straight wall, in pixels' }), layerSlider('fuse', 'Fuse', { min: 0, max: 120, ...typed('fuse'), title: 'Width of the fillet where the layer meets what is below it. 0: a crisp edge' }), follow('layer', () => layer().follow, (v, x) => cmd.editLayer(layer().id, 'Layer follow below', l => { l.follow = v; }, x))], { heading: () => 'Layer: ' + layer().name }),
     section('scene', 'Scene', [
-      S1('exposure', 'Exposure', 'Overall brightness of the picture', { min: 0.05, max: 4, hi: 8, step: 0.05, pow: 2 }),
+      S1('exposure', 'Exposure', 'Overall brightness of the picture', { min: 0.05, max: 4, ...typed('exposure'), step: 0.05, pow: 2 }),
       colorInput('Ambient', () => S.doc.render.ambient.color, (v, x) => cmd.editScene('Ambient colour', d => { d.render.ambient.color = v; }, x), { title: 'Colour of the light that comes from everywhere' }),
-      scene('Ambient power', r => r.ambient.power, (r, v) => { r.ambient.power = v; }, { min: 0, max: 2, hi: 4, title: 'Strength of the light that comes from everywhere' }),
-      S1('ao', 'Occlusion', 'Darkening in creases and where shapes meet'), S1('shadow', 'Shadows', 'How dark the shadows on the clay are'), S1('bounce', 'Bounce', 'Coloured light thrown from one shape onto the next'), S1('groundShadow', 'Ground shadow', 'The shadow the clay drops on the background'),
-      S1('depth', 'Depth', 'Multiplies every height, for the lighting only', { min: 0.1, max: 4, step: 0.05, pow: 2 }), S1('grain', 'Grain', 'Fine noise over the finished picture'),
+      scene('Ambient power', r => r.ambient.power, (r, v) => { r.ambient.power = v; }, { min: 0, max: 2, ...typed('ambient'), title: 'Strength of the light that comes from everywhere' }),
+      S1('ao', 'Occlusion', 'Darkening in creases and where shapes meet'), S1('shadow', 'Shadows', 'How dark the shadows on the clay are'), S1('bounce', 'Bounce', 'Coloured light thrown from one shape onto the next', typed('bounce')), S1('groundShadow', 'Ground shadow', 'The shadow the clay drops on the background'),
+      S1('depth', 'Depth', 'Multiplies every height, for the lighting only', { min: 0.1, max: 4, ...typed('depth'), step: 0.05, pow: 2 }), S1('grain', 'Grain', 'Fine noise over the finished picture', typed('grain')),
       el('h3', { text: 'Paint' }), blobs], { open: false }),
     section('canvas', 'Canvas', [canvasSize('Width', 'w'), canvasSize('Height', 'h'),
       segs('Background', [{ value: 'transparent', label: 'Transparent', title: 'No background: exports keep the alpha' }, { value: 'color', label: 'Colour', title: 'One flat colour' }, { value: 'image', label: 'Picture', title: 'A picture that covers the canvas' }], () => C().bg.mode, v => { if (v === 'image' && !C().bg.image) return act.picture('background'); canvas('Background', (c, m) => { c.bg.mode = m; })(v); }, { title: 'What lies behind the clay' }),

@@ -64,6 +64,24 @@ export function smoothNode(path, i) {
   return { ...a, ix: -dx / l * li, iy: -dy / l * li, ox: dx / l * lo, oy: dy / l * lo, c: 0 };
 }
 
+// ---- picked points: [{ item, path, node }] ----
+/** A quick "is it picked?" for a list of picked points. */
+export function pickIndex(nodes) { const m = new Map(); for (const n of nodes) { let s = m.get(n.item); if (!s) m.set(n.item, s = new Set()); s.add(n.path * 1e6 + n.node); } return { any: id => m.has(id), has: (id, path, node) => { const s = m.get(id); return !!s && s.has(path * 1e6 + node); } }; }
+/** Points sorted by the item they belong to: Map of id -> points. */
+export function byItem(nodes) { const m = new Map(); for (const n of nodes) { const l = m.get(n.item); l ? l.push(n) : m.set(n.item, [n]); } return m; }
+const hulls = new WeakMap();
+/** A canvas box that holds all of an item's points, handles, curves and line width (items are immutable, so it is worked out once). */
+export function pathHull(item, toCanvas) {
+  let b = hulls.get(item); if (b !== undefined) return b; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, w = 0;
+  for (const p of item.paths) for (const n of p.nodes) { w = Math.max(w, n.w || 0); x0 = Math.min(x0, n.x, n.x + n.ix, n.x + n.ox); x1 = Math.max(x1, n.x, n.x + n.ix, n.x + n.ox); y0 = Math.min(y0, n.y, n.y + n.iy, n.y + n.oy); y1 = Math.max(y1, n.y, n.y + n.iy, n.y + n.oy); }
+  if (x0 > x1) b = null; else { const r = item.type === 'tube' ? item.width * w / 2 * item.scale : 0, q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(c => toCanvas(item, c[0], c[1])), X = q.map(c => c[0]), Y = q.map(c => c[1]); b = { x0: Math.min(...X) - r, y0: Math.min(...Y) - r, x1: Math.max(...X) + r, y1: Math.max(...Y) + r }; }
+  hulls.set(item, b); return b;
+}
+/** The points of an item inside a canvas rectangle. */
+export function nodesInRect(item, r, toCanvas) {
+  const out = []; item.paths.forEach((path, pi) => path.nodes.forEach((n, ni) => { const q = toCanvas(item, n.x, n.y); if (q[0] >= r.x0 && q[0] <= r.x1 && q[1] >= r.y0 && q[1] <= r.y1) out.push({ item: item.id, path: pi, node: ni }); })); return out;
+}
+
 // ---- freehand strokes: points are [x, y, pressure] ----
 /** Even spacing, then a few averaging passes, so mouse jitter never reaches the curve fitting. */
 export function cleanStroke(pts, step, passes, closed) {

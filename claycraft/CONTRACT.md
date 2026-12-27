@@ -652,3 +652,143 @@ and then: "how to fix claycraft to render shapes on top of other shapes without 
   the operation is "On top"; multi-selection edits like the other surface sliders; one more in the Layer section. Titles
   in plain words ("How much the clay underneath shows through this piece. 100 %: every bump. 0 %: it lies on a smooth bed").
 - Export (`io`): game bundle `meta.json` and anything else that lists `surface` or a layer's `fuse` carries `follow` too.
+
+## Round 6 (2026-12-27): groups, points of several shapes at once, shape arithmetic
+
+The owner: "can i boolean shapes? if not, can you add that? In new paint sub layer - the tooltip should just say 'new paint sub
+layer'. Can i group things? I'd like to be able to make groups, inside the layers, so i can move things together. I also want to
+be able to multi edit points on shapes - not sure what the best way would be for that - maybe - right now when i double click a
+shape it puts me in edit mode - maybe i click another shape, i see both points, if i drag select, it should only select points -
+not add objects to the selection."
+
+The integrator has done core (`js/core/doc.js`, `store.js`, `commands.js`, test `dev/group-test.mjs`). Read those: they are the authority.
+
+### Data (done)
+- `item.group`: `''` or the id of one of its layer's groups. `layer.groups: [{ id, name }]`. Items stay in the layer's one flat
+  `items` list; the renderer and the file formats need to know nothing. A group lives in one layer, there are no groups in groups.
+- `doc.tidyGroups(layer)` runs on every `store.update` (through `normalizeDoc`): members of a group always lie next to each
+  other, every group with members has its entry, entries without members go. So never rely on an empty group existing.
+- Helpers in doc.js: `findGroup(doc, id) -> { group, layer, items }`, `withGroups(doc, ids)` (the ids plus every other member of
+  their groups; the last id stays last, so the primary stays the primary), `layerRows(layer)` (what the panel lists, bottom first:
+  `[{ group: meta | null, items }]`).
+- `store.ui.nodes` is now `[{ item, path, node }]`: picked points of ANY selected item. `store.selectNodes(nodes)` fills in the
+  primary's id where `item` is missing (old callers keep working) and drops points of items that are not selected.
+  `store.select(ids, { keepNodes: true })` keeps the picked points of items that stay selected (a plain select still clears them).
+
+### Commands (done)
+`group(ids?) -> id | null` (one layer only; says so in the status line otherwise), `ungroup(ids?) -> count`,
+`editGroup(gid, label, fn)` (rename), `selectGroup(gid, opts)`, `moveGroup(gid, layerId, index)`,
+`moveItem(id, layerId, index, group = '')` (4th argument: the group it joins, `''` = none: **the panel must now pass it**),
+`arrange(dir)` (a wholly selected group moves as one thing; some members move only inside their group),
+`duplicateSelection`, `copy`/`paste`, `duplicateLayer`, `mergeDown`, `deleteSelection` all keep groups right
+(a group copied whole becomes a new group; a copy of some members joins the group in the same layer, has none elsewhere),
+`deleteNodes()` (points of every item, one undo step),
+`boolean(op, ids?) -> kept id | null`: `op` is `'unite' | 'subtract' | 'intersect' | 'exclude'`; it calls
+`app.geom.booleanItems(items, op)` with the items bottom-most first, gives the result to the bottom-most one (which keeps its
+place, name, material, surface, stroke; a line becomes a shape) and deletes the others. One undo step, status line when it cannot.
+
+### GEOM (`js/geom/*`, new test `dev/bool-test.mjs`)
+`booleanItems(items, op) -> paths | [] | null`, exported from `js/geom/path.js` like the rest (so it is `app.geom.booleanItems`).
+- `items`: document items of type `outline` (paths closed, several paths filled even-odd: holes) or `tube` (its drawn outline:
+  width, per-node `w`, caps, as `tubeToOutline` makes it), each with its own `x, y, rot, scale`. Use `doc.toCanvas`/`toLocal`.
+  A wavy `edge` and an attached `stroke` are ignored: the arithmetic is done on the paths as their nodes define them.
+- `unite`: covered by any. `subtract`: items[0] minus all the others. `intersect`: covered by all. `exclude`: covered by an odd number.
+- Returns closed paths **in the local space of items[0]**, right under an even-odd fill (outer loops and their holes, nothing
+  overlapping), each `{ closed: true, nodes: [newNode...] }`. `[]` when nothing is left; `null` when it cannot be worked out.
+- The curves must survive: a stretch of the result that runs along an original curve IS that curve (split where others cross
+  it), not a row of short straight pieces. New corners where two outlines cross are corner nodes (`c: 1`). The edge of the result
+  lies within 0.05 px of the true edge, and the node count stays near the originals' (two circles of 4 nodes unite into about 8).
+  `js/io/svg.js` already traces a union back onto its curves (`retrace`), and `js/geom/union.js` finds the crossings: build on them.
+- Hard cases that must work: shapes that only touch, shared edges (two squares side by side), one inside the other, identical
+  shapes, a shape with holes, more than two items, a self-crossing outline, slivers (drop pieces under about half a square px).
+- Fast: two shapes of 200 nodes each well under 50 ms.
+- The test compares areas with a brute-force count on many random pairs (rotated, scaled, with holes, lines of varying width)
+  and measures how far the result's edge is from the true one.
+
+### TOOLS (`js/tools/*`)
+1. **Points of several shapes.** The node tool works on every selected item that has paths, is visible and not locked ("the
+   set"), not only on the primary. All their points are drawn. `ui.nodes` entries carry `item`.
+   - Click a point: it alone is picked (Shift: toggled). Its handles show as now. Drag a picked point: every picked point of
+     every item moves with it (the same movement on the canvas, each converted into its own item's space), one undo step.
+   - Click the body of a shape that is NOT in the set: it joins the set (`store.select([id], { add: true, keepNodes: true })`)
+     and so shows its points. Shift+click the body of one that is in the set: it leaves the set (never the last one).
+     A grouped shape joins by itself, not with its group.
+   - Drag starting on empty canvas, or on a body away from any point, handle or curve: a marquee that picks **points only**, of the
+     set's items; it never changes `ui.selection`. Shift adds to the picked points.
+   - Click on empty canvas: no point is picked any more; the set stays.
+   - Everything the tool did for one item works for each of them: handles, curve dragging, adding a point on a curve, width
+     handles of lines, arrow keys (move every picked point), Delete (already `cmd.deleteNodes`), Escape as now.
+   - Double-click with the select tool still starts point editing: with the selection as it then is (a group: all its shapes).
+   - It must stay quick with 50 shapes and 2000 points in the set (do not test or draw what is off the screen).
+2. **Groups in the select tool.** A click on a member selects its whole group (`doc.withGroups`); Shift+click adds or removes the
+   whole group; Ctrl (Cmd) + click picks that one piece only. A marquee takes the whole group of anything it catches; with Ctrl
+   only the pieces. Moving, turning and sizing a group is the multi-selection you already have. Alt-drag copies use
+   `cmd.duplicateSelection`, which makes the copy a group of its own.
+
+### UI (`js/ui/*`, `css/ui.css`)
+1. The tooltip of the paint sub-layer button is exactly `New paint sub layer`.
+2. **Layers panel.** `doc.layerRows(layer)`: a group is a row of its own with its members indented under it. The group row: a
+   caret to fold it (the panel's own memory, not saved, not an undo step), its name (double-click to rename, `cmd.editGroup`),
+   eye and lock for all members at once (`cmd.editItems`; show a mixed state), click = `cmd.selectGroup` (Shift adds), drag to
+   reorder or to another layer (`cmd.moveGroup`), and it is marked when all its members are selected. A member row behaves as an
+   item row does now and selects that piece alone. Dragging an item into a group, out of one, or between members passes the right
+   4th argument to `cmd.moveItem`.
+3. **Group / Ungroup**: buttons where the other item actions are, Ctrl+G and Ctrl+Shift+G (prevent the browser's own), greyed when
+   they would do nothing.
+4. **Shape arithmetic**: four buttons with icons, Unite, Subtract, Intersect, Exclude, where two or more shapes or lines are
+   selected (greyed otherwise), calling `cmd.boolean(op)`. Tooltips in plain words, e.g. Subtract: "Cut the upper shapes out of
+   the bottom one". The existing Operation control (On top / Merge / Cut) stays: that one is live and can be undone by changing
+   it back; these four make one new outline.
+5. Everything that reads `ui.nodes` (`actions.js` setNodeKind, simplify...; `bars.js`) works on points of several items.
+
+### For all three
+- The page is in use: never leave a module unloadable. Build beside, swap in when it loads. `node --check` does NOT catch a name
+  declared twice in a module: parse with `node --experimental-vm-modules -e "new (require('vm').SourceTextModule)(require('fs').readFileSync(f,'utf8'))"` or load the page.
+- Test in your own tab of the browser pane at `http://127.0.0.1:8377/claycraft/index.html?manual&nocache` (the dev server is
+  running: do not start or stop one), with the test hooks (`app.tools.stroke`, `app.tools.click`, `app.cmd`, `app.frame(dt)`);
+  reset the viewport and close the tab at the end. Keep the node tests passing (`dev/*.mjs`, including `dev/group-test.mjs`).
+- Only your own files. Something you need in another module: say it under "Changes wanted", do not edit it. No git commands that
+  change anything. Until GEOM delivers, `cmd.boolean` answers "Shape arithmetic is not there yet."
+
+### Round 6 addition (2026-12-27): "Follow below" at 0 means nothing below shapes the piece
+
+Owner: "follow below is not working 100 percent - if follow below is at 0 - it shouldn't be affected by anything below it".
+Before, 0 meant the levelled skin and dome of round 5, which still carried the broad lie of what was under the piece (a bar under half of a disc showed as a slope and two lumps at the rim), and the fillet still crept onto the clay below.
+
+- `bed.js` now also works out ONE flat height for a piece: the highest clay that its outline passes over (channel g of the bed; r is the skin and dome as before). A layer has one such height for each of its pieces that lie apart (`FLOOD`), so a piece on bare ground does not float as high as one that lies on something.
+- The slider: 1 the relief below, .5 the skin and dome (what 0 was), 0 the flat height, right up to the outline. In between they mix (`level()` in `shaders.js`).
+- The fillet where the piece meets what it rests on fades over the lower half of the slider (`STIFF`): none at 0.
+- Clay that is higher than the outline's highest point and wholly inside the piece is buried under it, not shown. Files saved with follow 0 look flatter than before; with follow .5 they would look as they did.
+- (same day, later) A piece with follow below 1 does not follow the LAYERS below either. Before, the piece was levelled only against the clay of its own layer, and its layer then draped over the layers under it (a shoe at 0 in one layer still showed the dent of a microphone in the layer below). `stage.js` draws the layer's pieces with follow below 1 into a mask (`STIFFMASK`: distance inside, follow), the layer gets a bed where those pieces are, and `STACK` takes the least of the layer's follow and the piece's (`gF`).
+
+## Typed numbers past the slider (2026-12-27)
+
+The user: "i want to be able to type in a number and have it go above or below what the slider can do and i want that value to stick".
+
+- `core/doc.js` exports `LIMITS`: the hard limits of what the document keeps, `[lowest, highest]` per kind of value. `normalizeDoc` uses it, and so does the
+  interface (`ui/controls.js`: `typed(kind)` gives `{ lo, hi }` to spread into a slider's options). One table, so a typed value is never taken and then cut
+  back when the file is opened again. A slider's `min`/`max` stay the useful range; its number box takes anything inside the hard limits.
+- Wider than the slider: height, bevel (0 to 2000), fuse (0 to 400), soft (0 to 240), layer lift (0 to 2000), line width (0.1 to 2000), edge frequency and size,
+  lumps / fingerprints / grain / mottle (0 to 4), detail size (0.02 to 50), refraction (1 to 4), texture tile size and bump (-20 to 20), light power, shadow
+  softness and reach, exposure, ambient power, bounce (0 to 4), depth (0.01 to 20), picture grain (0 to 4).
+- Round takes -1 to 2 (above 1 the edge bulges, below 0 it is scooped out).
+- Not widened, on purpose: fractions with no meaning outside 0..1 (follow, clear, density, opacities, the brush's shares); occlusion, shadows and ground
+  shadow (tried up to 3: the light goes negative and the picture breaks); rough above 1 (still chalk); a spot's cone; everything of the brush and the drips.
+- Checked in the page at each new end (the wombat file, 149 pieces): no GL error, nothing blank. Very wide fuse or soft on many pieces at once takes seconds
+  to rebuild (all 149 at fuse 400: 3.5 s).
+- Later the same day ("i can't change material values"): shine takes 0 to 4, coat and subsurface 0 to 2. The stage's material buffer `Mt` went from rgba8 to
+  rgba16f for it (8 bits cut them off at 1).
+
+## Transforming picked points (2026-12-27)
+
+The user: "i need to be able to transform points together when they're selected".
+
+- `tools/node.js`: two or more picked points (of any items in the set) get a box round them, 12 screen px clear: square handles scale (corners) and stretch
+  (sides) from the opposite side (Alt: from the middle; Shift: both ways alike), the round knob above turns them round the middle (Shift: 15 degree steps).
+  The sums are done on the canvas, so points of items with different rotation or scale move as one; each point's curve handles are carried through the same
+  map. Tube widths are left alone. A point or a curve handle under the pointer wins over a box handle, a box handle over a curve.
+- `core/store.js`: an undo step remembers the picked points and gives them back (those that still exist), where it used to clear them.
+
+- Rough takes -1 to 1 ("i want negative roughness - my highlights are still too soft"). Below 0 the LIGHT shader narrows every highlight by `shp` = 1 + 0.72 rough
+  (0.28 at -1; 0.08 was tried and left highlights thinner than a pixel): the material's own width, what the bend of the surface adds, what the light's size or highlight size adds, and the coat's highlight.
+  The peak rises by 1 / sqrt(shp), so a tighter highlight does not look dimmer.

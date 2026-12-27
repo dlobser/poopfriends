@@ -10,11 +10,14 @@ import { paint } from './flat.js';
 
 const BLEND = 0.13, PI2 = Math.PI * 2, num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 /* What each quality may cost: texels per canvas pixel, texels on the whole sheet, how much is spent on shading, and every how many frames a
-   figure is taken again when there are n of them (clay animation is allowed to move on twos). */
+   figure is taken again when there are n of them (clay animation is allowed to move on twos, and on threes).
+   Measured 2026-12-27, nine figures in the film on a 2560x1440 canvas: taking them is nearly all of a frame (2.8 ms each; the stage, lights and liquid 3.4 ms
+   together), and the shading (light) costs next to nothing. All nine every frame 28.5 ms, on twos 16.2, on threes 12.7. So the best quality goes on threes
+   too when there are many: sharp figures at 20 a second in a film that runs at 60. */
 const GRADE = [
-  { fine: 0.70, area: 0.55e6, sheet: SMALL, light: 0, every: (n) => (n <= 2 ? 1 : n <= 6 ? 2 : 3) },
-  { fine: 0.85, area: 1.1e6, sheet: SMALL, light: 1, every: (n) => (n <= 5 ? 1 : 2) },
-  { fine: 0.90, area: 1.6e6, sheet: LARGE, light: 2, every: () => 1 },
+  { fine: 0.70, area: 0.55e6, sheet: SMALL, light: 0, every: (n) => (n <= 2 ? 1 : n <= 4 ? 2 : 3) },
+  { fine: 0.85, area: 1.1e6, sheet: SMALL, light: 1, every: (n) => (n <= 2 ? 1 : n <= 5 ? 2 : 3) },
+  { fine: 0.90, area: 1.6e6, sheet: LARGE, light: 2, every: (n) => (n <= 2 ? 1 : n <= 5 ? 2 : 3) },
 ];
 
 let cam = null; try { cam = createCamera(); } catch (err) { console.error('[band]', err); }

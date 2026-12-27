@@ -3,6 +3,9 @@
 // The bed knows what lies under the piece in two ways only, so that no ridge, step or outline that is buried can show in it:
 //   H   the heights along the piece's own outline, carried inward like a skin stretched over that rim (Laplace), so that the rim still meets the clay around it;
 //   W   a smooth dome over the same outline (Poisson, 0 at the rim), times ONE number: how much higher than that skin the clay under the piece is, taken together.
+//   L   (round 6) ONE number for the whole piece: the highest clay that its outline passes over. A piece with follow 0 lies flat at that height, like a stiff
+//       sheet resting on the highest thing under its rim: then nothing below shapes it at all. follow .5 is the skin and dome above, 1 the relief itself.
+//       A layer has one such number for each of its pieces that lie apart (FLOOD), or a piece on bare ground would float as high as one that lies on something.
 // It is worked out on a coarse grid that is fixed to the document, by the stage that shows the whole canvas; the pieces of an export and the sharp piece of the viewport
 // look it up there (stage.base), so they fit together.
 export const BED = {
@@ -13,6 +16,7 @@ export const BED = {
   STEPS: 24,     // rounds of smoothing on each grid, and
   STEPS_FIRST: 80, // on the coarsest
   LIFT: 0.8,     // share of the height under the piece that the dome makes up
+  FLOOD: 128,    // cells along the longer side of the grid on which a layer's flat level is carried through each of its pieces
   AREA: 96,      // document px: in a layer, pieces further apart than about this have a dome of their own
 };
 
@@ -29,11 +33,19 @@ const RELAX = `${AT}uniform float uH; out vec4 o; void main(){ ivec2 i=ivec2(gl_
   vec2 e=at(i+ivec2(1,0))+at(i-ivec2(1,0))+at(i+ivec2(0,1))+at(i-ivec2(0,1)),c=at(i+1)+at(i-1)+at(i+ivec2(1,-1))+at(i+ivec2(-1,1)); o=vec4((4.*e+c)/20.+vec2(0.,uH*uH*.3),0.,1.); }`;
 const FINER = `${AT}out vec4 o; void main(){ vec2 p=gl_FragCoord.xy*.5-.5,f=fract(p); ivec2 i=ivec2(floor(p)); o=vec4(mix(mix(at(i),at(i+ivec2(1,0)),f.x),mix(at(i+ivec2(0,1)),at(i+1),f.x),f.y),0.,1.); }`;
 const FIT = `uniform sampler2D uA,uV; out vec4 o; void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uA,i,0); vec2 v=texelFetch(uV,i,0).rg; o=a.g>.5?vec4((a.b/a.g-v.x)*v.y,v.y*v.y,0.,1.):vec4(0.,0.,0.,1.); }`;
+// the height of the clay below in the cells that the piece's outline passes through or beside, 0 elsewhere; and the most of four cells
+const RIM = `uniform sampler2D uA; out vec4 o; void main(){ ivec2 i=ivec2(gl_FragCoord.xy),m=textureSize(uA,0)-1; vec4 a=texelFetch(uA,i,0); float lo=1.,hi=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float g=texelFetch(uA,clamp(i+ivec2(x,y),ivec2(0),m),0).g; lo=min(lo,g); hi=max(hi,g); }
+  float h=max(a.g<.999?a.r/(1.-a.g):0.,a.g>.001?a.b/a.g:0.); o=vec4(hi>.001&&lo<.999?h:0.,0.,0.,1.); }`;
+const MOST = `uniform sampler2D uT; out vec4 o; void main(){ ivec2 i=ivec2(gl_FragCoord.xy)*2,m=textureSize(uT,0)-1; o=max(max(texelFetch(uT,min(i,m),0),texelFetch(uT,min(i+ivec2(1,0),m),0)),max(texelFetch(uT,min(i+ivec2(0,1),m),0),texelFetch(uT,min(i+1,m),0))); }`;
+// a layer: uMode 0 each cell of a piece takes the most of RIM around it, 1 it takes the most of its neighbours in the piece (again and again: the number runs through the whole piece), 2 the cells beside a piece take its number, for the smooth look-up
+const FLOOD = `uniform sampler2D uA,uV; uniform int uMode; out vec4 o; void main(){ ivec2 i=ivec2(gl_FragCoord.xy),m=textureSize(uA,0)-1; bool on=texelFetch(uA,i,0).g>.02; float v=0.;
+  if(on==(uMode<2)){ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 q=clamp(i+ivec2(x,y),ivec2(0),m); if(uMode!=1||texelFetch(uA,q,0).g>.02)v=max(v,texelFetch(uV,q,0).r); } } else if(uMode==2)v=texelFetch(uV,i,0).r;
+  o=vec4(v,0.,0.,1.); }`;
 /** Smooth look-up (cubic B-spline) in a picture that can be filtered. */
 export const SPLINE = `vec2 spline(sampler2D s,vec2 uv){ vec2 z=vec2(textureSize(s,0)),p=uv*z-.5,i=floor(p),u=p-i,w0=(1.-u)*(1.-u)*(1.-u)/6.,w1=(4.-6.*u*u+3.*u*u*u)/6.,w3=u*u*u/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,a=(i-.5+w1/g0)/z,b=(i+1.5+w3/g1)/z;
   return (tx(s,a).rg*g0.x+tx(s,vec2(b.x,a.y)).rg*g1.x)*g0.y+(tx(s,vec2(a.x,b.y)).rg*g0.x+tx(s,b).rg*g1.x)*g1.y; }
 `;
-const LAST = `${SPLINE}uniform sampler2D uV,uF; uniform vec2 uK; uniform float uLift; out vec4 o; void main(){ vec2 v=texelFetch(uV,ivec2(gl_FragCoord.xy),0).rg,k=spline(uF,gl_FragCoord.xy*uK); o=vec4(v.x+v.y*uLift*max(k.x,0.)/max(k.y,1e-9),0.,0.,1.); }`;
+const LAST = `${SPLINE}uniform sampler2D uV,uF,uM; uniform vec2 uK; uniform float uLift; uniform int uJ; out vec4 o; void main(){ vec2 v=texelFetch(uV,ivec2(gl_FragCoord.xy),0).rg,k=spline(uF,gl_FragCoord.xy*uK); o=vec4(v.x+v.y*uLift*max(k.x,0.)/max(k.y,1e-9),texelFetch(uM,min(ivec2(gl_FragCoord.xy)>>uJ,textureSize(uM,0)-1),0).r,0.,1.); }`;   // r: skin and dome, g: the flat level
 
 /** state: the picture of what is below (of an item: the running state of its layer; of a layer: the finished stack under it). map: the item's map, or for a layer its state. box: document rectangle.
  *  Returns { tex, at: [x, y, cell] } or null when there is nothing to do. */
@@ -50,6 +62,8 @@ export function makeBed(G, { state, map, rect, box, layer, org, S }) {
   }
   let f = take(v.w, v.h), c = cell; G.pass(P('Fit', FIT), [f], { uA: A[0], uV: v }); while ((f.w > 1 || f.h > 1) && !(layer && c >= BED.AREA)) { const b = take(half(f.w), half(f.h)); G.pass(P('Half', HALF), [b], { uT: f }); f = b; c *= 2; }
   const F = G.take(f.w, f.h, 'soft2'), tex = G.take(v.w, v.h, 'soft2'); G.pass(G.program('bedCopy', 'uniform sampler2D uT; out vec4 o; void main(){ o=texelFetch(uT,ivec2(gl_FragCoord.xy),0); }'), [F], { uT: f });
-  G.pass(P('Last', LAST), [tex], { uV: v, uF: F, uK: [cell / c / f.w, cell / c / f.h], uLift: BED.LIFT }); G.give(F); temps.forEach(G.give);
+  let top = take(A[0].w, A[0].h), j = 0; G.pass(P('Rim', RIM), [top], { uA: A[0] }); while ((top.w > 1 || top.h > 1) && !(layer && Math.max(top.w, top.h) <= BED.FLOOD)) { const t = take(half(top.w), half(top.h)); G.pass(P('Most', MOST), [t], { uT: top }); top = t; j++; }
+  if (layer) { const flood = P('Flood', FLOOD); let o = take(top.w, top.h); for (let i = -1, n = Math.max(top.w, top.h); i < n + 2; i++) { G.pass(flood, [o], { uA: A[j], uV: top, uMode: i < 0 ? 0 : i < n ? 1 : 2 }); [top, o] = [o, top]; } }
+  G.pass(P('Last', LAST), [tex], { uV: v, uF: F, uM: top, uJ: layer ? j : 30, uK: [cell / c / f.w, cell / c / f.h], uLift: BED.LIFT }); G.give(F); temps.forEach(G.give);
   return { tex, at: [box[0], box[1], cell] };
 }

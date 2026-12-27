@@ -3,7 +3,7 @@
 // A tool turns a press into a gesture { slop, start, move, up, cancel, draw, cursor }. This file feeds it, gives it one
 // undo step (T.step), and takes that step back on Escape.
 import { createOverlay, CURSOR } from './overlay.js';
-import { createShapes, createInk, dist } from './util.js';
+import { createShapes, createInk, dist, byItem } from './util.js';
 import { createSelect } from './select.js';
 import { createNodeTool } from './node.js';
 import { createDraw } from './draw.js';
@@ -15,7 +15,7 @@ export function init(app) {
   const { store: S, doc: D } = app, view = app.els.viewport;
   const api = { draw, pointer: { x: 0, y: 0, inside: false }, stroke, click, cancel };
   const T = { app, S, D, api, g: null, stepped: false, o: createOverlay(app), shapes: createShapes(app) };
-  let serial = 0, key = '', before = null, own = false, last = null, press = null, tap = null, space = false, tool = S.ui.tool, drawMode = '', cursor = '';
+  let serial = 0, key = '', before = null, own = false, moving = false, last = null, press = null, tap = null, space = false, tool = S.ui.tool, drawMode = '', cursor = '';
 
   // ---- what the tools share ----
   /** Change the document as part of the current gesture's single undo step. */
@@ -31,7 +31,7 @@ export function init(app) {
     let r = null, list = [];
     return {
       slop: 3, cursor: 'crosshair',
-      move(q) { r = { x0: Math.min(p.x, q.x), y0: Math.min(p.y, q.y), x1: Math.max(p.x, q.x), y1: Math.max(p.y, q.y) }; list = m.list(r); },
+      move(q) { r = { x0: Math.min(p.x, q.x), y0: Math.min(p.y, q.y), x1: Math.max(p.x, q.x), y1: Math.max(p.y, q.y) }; list = m.list(r, q); },
       up(q, moved) { moved ? m.done(list, q) : m.click(q); },
       draw() { if (!r) return; m.show(list); const a = app.toScreen(r.x0, r.y0), b = app.toScreen(r.x1, r.y1); T.o.poly([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], T.o.C.accent2, { fill: 'rgba(90,160,255,0.12)', dash: [4, 3], halo: false }); },
     };
@@ -80,7 +80,7 @@ export function init(app) {
   function advance(p) {
     const g = T.g; if (!g) return;
     if (!press.moved) { if (dist(p.sx, p.sy, press.p.sx, press.p.sy) < g.slop) return; press.moved = true; if (g.start) g.start(p); if (T.g !== g) return; }
-    g.move(p);
+    moving = true; try { g.move(p); } finally { moving = false; }   // whoever called this draws afterwards: once is enough
   }
   function end(p) { const g = T.g, moved = press.moved; T.g = null; try { g.up(p, moved); } finally { S.endGesture(); press = null; } refresh(); }
   function cancel() {
@@ -91,7 +91,7 @@ export function init(app) {
       const restored = S.cancelGesture();   // drops the drag's step without leaving it in redo
       if (T.stepped && !restored) S.undo();
       if (S.ui.light !== before.light) S.selectLight(before.light); if (S.ui.selection.join() !== before.sel.join()) S.select(before.sel);
-      if (before.nodes.length) S.selectNodes(before.nodes); if (S.ui.layer !== before.layer && D.findLayer(S.doc, before.layer)) S.setUI({ layer: before.layer });
+      if (before.nodes.length || S.ui.nodes.length) S.selectNodes(before.nodes); if (S.ui.layer !== before.layer && D.findLayer(S.doc, before.layer)) S.setUI({ layer: before.layer });
     } finally { own = false; }
     app.requestRender(); refresh(); return true;
   }
@@ -144,8 +144,9 @@ export function init(app) {
 
   // ---- keys: Space, Escape, Enter, arrows and the modifiers. Everything else belongs to the interface. ----
   const busyElsewhere = e => { const t = e.target; return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable], dialog, [role=dialog]')) || !!document.querySelector('dialog[open]'); };
+  const isMod = e => e.key === 'Shift' || e.key === 'Alt' || e.key === 'Control' || e.key === 'Meta', mods = e => ({ shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey });
   addEventListener('keydown', e => {
-    if (e.key === 'Shift' || e.key === 'Alt' || e.key === 'Control') { if (e.key === 'Alt' && (T.g || api.pointer.inside)) e.preventDefault(); if (!e.repeat) replay({ shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey }); return; }
+    if (isMod(e)) { if (e.key === 'Alt' && (T.g || api.pointer.inside)) e.preventDefault(); if (!e.repeat) replay(mods(e)); return; }
     if (busyElsewhere(e)) return;
     if (e.code === 'Space') { if (!api.pointer.inside && e.target.closest && e.target.closest('button, a, [tabindex]')) return; e.preventDefault(); if (!space) { space = true; refresh(); } return; }
     if (e.key === 'Escape') { if (cancel()) { e.preventDefault(); return; } if (S.ui.nodes.length) S.selectNodes([]); else if (S.ui.selection.length) S.select([]); else if (S.ui.light) S.selectLight(null); return; }
@@ -154,18 +155,17 @@ export function init(app) {
     if (e.target.closest && e.target.closest('[role=listbox], [role=tree], [role=menu], [role=tablist], [role=slider]')) return;
     if (nudge(arrow[0] * (e.shiftKey ? 10 : 1), arrow[1] * (e.shiftKey ? 10 : 1))) e.preventDefault();
   });
-  addEventListener('keyup', e => { if (e.code === 'Space') { space = false; refresh(); } else if (e.key === 'Shift' || e.key === 'Alt' || e.key === 'Control') replay({ shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey }); });
+  addEventListener('keyup', e => { if (e.code === 'Space') { space = false; refresh(); } else if (isMod(e)) replay(mods(e)); });
   addEventListener('blur', () => { space = false; if (T.g) cancel(); ink.lift(); });
 
   function nudge(dx, dy) {
     if (T.g || pen.busy) return false; const ui = S.ui;
     if (ui.light) { app.cmd.editLight(ui.light, 'Nudge light', l => { l.x += dx; l.y += dy; }, { coalesce: 'tools:nudge:' + ui.light }); return true; }
-    const f = S.primary();
-    if (ui.tool === 'node' && ui.nodes.length && f) {
-      if (f.item.locked || f.layer.locked) return false; const a = D.toLocal(f.item, dx, dy), b = D.toLocal(f.item, 0, 0), list = ui.nodes.slice();
-      app.cmd.editItems([f.item.id], 'Nudge points', it => { for (const k of list) { const n = it.paths[k.path].nodes[k.node]; n.x += a[0] - b[0]; n.y += a[1] - b[1]; } }, { coalesce: 'tools:nudge:' + f.item.id + JSON.stringify(list) }); return true;
+    if (ui.tool === 'node' && ui.nodes.length) {   // every picked point, of every shape, the same way on the canvas
+      const by = byItem(ui.nodes), ids = [...by.keys()].filter(id => { const f = S.item(id); return f && f.item.visible && f.layer.visible && !f.item.locked && !f.layer.locked; }); if (!ids.length) return false;
+      app.cmd.editItems(ids, 'Nudge points', it => { const a = D.toLocal(it, dx, dy), b = D.toLocal(it, 0, 0); for (const k of by.get(it.id)) { const n = it.paths[k.path].nodes[k.node]; n.x += a[0] - b[0]; n.y += a[1] - b[1]; } }, { coalesce: 'tools:nudge:' + JSON.stringify(ui.nodes) }); return true;
     }
-    const ids = select.movable().map(g => g.item.id); if (!ids.length) return false;
+    const ids = select.carried().map(g => g.item.id); if (!ids.length) return false;
     app.cmd.editItems(ids, 'Nudge', it => { it.x += dx; it.y += dy; }, { coalesce: 'tools:nudge:' + ids.join() }); return true;
   }
 
@@ -178,7 +178,7 @@ export function init(app) {
       if (S.ui.tool !== tool) { const old = TOOLS[tool]; tool = S.ui.tool; tap = null; if (T.g) cancel(); if (old && old.leave) old.leave(); if (pen.busy) pen.finish(); }
       if (mode() !== drawMode) { drawMode = mode(); if (pen.busy) pen.finish(); }
     }
-    if (kind === 'view') { if (!T.g || !T.g.view) replay({}); else draw(); } else refresh();
+    if (kind === 'view') { if (!T.g || !T.g.view) replay({}); else draw(); } else if (!moving) refresh();
   });
   drawMode = mode();
 

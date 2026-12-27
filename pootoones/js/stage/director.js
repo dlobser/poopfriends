@@ -29,13 +29,19 @@ const EASE = {
   outBack: (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2),
   inCubic: (t) => t * t * t,
 };
-const MOVES = [EASE.sine, EASE.cubic, EASE.outQuint, EASE.outBack];
 
 const mix = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: Math.exp(lerp(Math.log(a.z), Math.log(b.z), t)), r: lerp(a.r, b.r, t) });
 
 // Shot kinds and how often each is wanted. Gags are rare.
-const WEIGHTS = { wide: 1, push: 1.2, close: 2.6, two: 1.9, pan: 1.1, whip: 1.1, low: 0.9, handheld: 0.9, punch: 0.9, spin: 0.14, eyes: 0.2, peek: 0.2 };
-const CALM = { wide: 1, push: 1.4, close: 2, two: 1.5 };          // prefers-reduced-motion
+// The owner (2026-12-27): "keep the camera at a wider angle for the most part, maybe with very subtle camera moves, then occasionally zoom in closer - but not
+// to full close ups - with the resolution being what it is - better to stay a bit farther away". So: the whole-stage kinds (WIDE) are most of the cuts and
+// last longest, nothing comes nearer than NEAR, shake and the kick on the beat are small, and the fast gags (whip, spin, eyes, peek) are not picked.
+const WEIGHTS = { wide: 3.2, drift: 3, push: 2.2, punch: 1.2, pan: 1.2, close: 1, two: 1.1, low: 0.4, handheld: 0.5, whip: 0, spin: 0, eyes: 0, peek: 0 };
+const CALM = { wide: 3, drift: 2, push: 2, close: 1, two: 1 };          // prefers-reduced-motion
+const WIDE = new Set(['wide', 'drift', 'push', 'punch', 'pan']);   // the whole stage, or most of it: from one of these to another the camera glides
+const NEAR = 0.72, NEAR_UP = 0.55; // the nearest the camera comes: the biggest figure fills about this share of the frame (of its width, on a phone held upright)
+const STARE_GAP = 14000;           // ms from one look at somebody on the job to the next: the others are seen from where the camera is
+const SHAKE = 0.5, KICK = 0.45;    // how much of a shot's shake, and of its kick on the beat, is left
 const NEEDS_ONE = new Set(['close', 'low', 'handheld', 'eyes']);
 const NEEDS_TWO = new Set(['two', 'whip']);
 const NO_INTERRUPT = new Set(['spin', 'eyes', 'whip', 'peek']);
@@ -46,11 +52,12 @@ const LEAD = [320, 620];           // ms: a catch cuts this long before the note
 const LATEST = 250;                // ...and never later than this before it
 const CLEAR = 900;                 // no other cut in this long before a catch
 const SPACING = 500;               // ms between a cut and a catch, or a cut on a busy beat after one
-const CATCH_GAP = 2600;            // from one catch to the next, at least
+const CATCH_GAP = 6000;            // from one catch to the next, at least
 
 // prepare(ids): have the close-ups of these characters made. ready(ids): they are there.
 export function createDirector({ geo, lights, reduced = () => false, onCut = () => {}, prepare = () => {}, ready = () => true }) {
   let shot = null, prevType = '', shotStart = 0, fromPose = null, lastPose = null;
+  let lastStare = -1e9;            // when the camera last went to somebody on the job
   let cutAt = -1e9;                // when the picture last changed (shotStart may lie further back: a shot can be taken up again)
   let punch = 0, lastStepAt = -1e9, stepDur = 0.3, lookAge = 0, cuts = 0;
   const heat = new Map();        // id -> when it last sounded
@@ -83,6 +90,15 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
     return { cx: rc.cx, cy: rc.cy, w: rc.w * m, h: rc.h * m };
   }
   const widePose = () => fit(setRect());
+  // Never nearer than NEAR. What a shot wanted beyond that still shows, as a very slow creep.
+  function nearest() {
+    let w = 0, h = 0;
+    for (const a of geo.actors.values()) { w = Math.max(w, a.w); h = Math.max(h, a.h); }
+    const wide = widePose().z;
+    return w ? Math.max(wide * 1.12, Math.min(geo.W / (w * 1.25), geo.H / (h * 1.26)) * (geo.W < geo.H ? NEAR_UP : NEAR)) : wide * 1.4;
+  }
+  const far = (p) => { const z = nearest(); if (p.z > z) p.z = z * Math.pow(p.z / z, 0.05); return p; };
+  const upright = () => geo.W < geo.H;   // a phone held upright: the whole stage is small in it, so the wide kinds may come a little nearer
 
   // Keep the picture on screen. Ordinary shots stay inside the stage picture wherever the frame is
   // smaller than it (so a close-up at the edge shows the band, not a wall of curtain); shots that
@@ -129,15 +145,21 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
   // Each builder returns { secs, pose(u, t), subjects, shake, punch, ease?, onStep? } or null when it cannot work now.
   const SHOTS = {
     wide() {
-      const p = widePose(), z1 = rand(1, 1.07), dx = rand(-0.012, 0.012) * geo.set.w;
-      return { secs: rand(2, 3.6), subjects: [], shake: 1.5, punch: 0.035, pose: (u) => ({ x: p.x + dx * u, y: p.y, z: p.z * lerp(1, z1, u), r: 0 }) };
+      const p = widePose(), z1 = rand(1.02, 1.06), dx = rand(-0.012, 0.012) * geo.set.w;
+      return { secs: rand(4, 7), subjects: [], shake: 1.5, punch: 0.035, pose: (u) => ({ x: p.x + dx * u, y: p.y, z: p.z * lerp(1, z1, u), r: 0 }) };
+    },
+    // most of the stage, sliding slowly sideways
+    drift() {
+      const wide = widePose(), group = castRect(1.1), z = wide.z * (upright() ? rand(1.3, 1.7) : rand(1.08, 1.2)), d = (geo.set.w - geo.W / z) * rand(0.25, 0.5) * (chance(0.5) ? 1 : -1);
+      const y = lerp(wide.y, group.cy, 0.6);
+      return { secs: rand(5, 8), subjects: [], shake: 1, punch: 0.03, pose: (u) => ({ x: group.cx + d * (EASE.sine(u) - 0.5), y, z, r: 0 }) };
     },
     push(act) {
       const wide = widePose(), id = act.all.length ? choose(act.all) : null, a = id ? geo.actors.get(id) : null, group = castRect(1.1);
-      const k = rand(1.35, 1.9);
-      const tight = { x: a ? lerp(group.cx, a.x, 0.7) : group.cx, y: a ? a.feet - a.h * 0.5 : group.cy, z: wide.z * k, r: reduced() ? 0 : rand(-1.5, 1.5) };
+      const k = upright() ? rand(1.3, 1.7) : rand(1.12, 1.3);
+      const tight = { x: a ? lerp(group.cx, a.x, 0.5) : group.cx, y: a ? a.feet - a.h * 0.5 : group.cy, z: wide.z * k, r: reduced() ? 0 : rand(-0.5, 0.5) };
       const out = chance(0.4), ease = pick([EASE.sine, EASE.cubic]);
-      return { secs: rand(2.6, 4.6), subjects: [], shake: 1.5, punch: 0.03, pose: (u) => mix(wide, tight, out ? 1 - ease(u) : ease(u)) };
+      return { secs: rand(4, 7), subjects: [], shake: 1.5, punch: 0.03, pose: (u) => mix(wide, tight, out ? 1 - ease(u) : ease(u)) };
     },
     close(act) {
       const id = choose(act.now.length ? act.now : act.all);
@@ -156,14 +178,14 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
       const list = [...geo.actors.values()];
       if (list.length < 2) return null;
       const group = castRect(), hmax = Math.max(...list.map((a) => a.h)), wide = widePose();
-      const z = clamp(geo.H / (hmax * 1.45), wide.z * 1.35, wide.z * 4);
+      const z = Math.min(clamp(geo.H / (hmax * 1.45), wide.z * 1.35, wide.z * 4), Math.max(wide.z * 1.2, nearest() * 0.8));
       const hw = geo.W / (2 * z);
       let x0 = group.cx - group.w / 2 + hw * 0.9, x1 = group.cx + group.w / 2 - hw * 0.9;
       if (x1 - x0 < hw * 0.5) return null;                 // everybody already fits: nothing to pan along
       if (chance(0.5)) [x0, x1] = [x1, x0];
-      const y = group.cy + group.h * 0.02, tilt = rand(-1.5, 1.5);
+      const y = group.cy + group.h * 0.02, tilt = rand(-0.5, 0.5);
       void act;
-      return { secs: rand(3, 5), subjects: [], shake: 2, punch: 0.035, pose: (u) => ({ x: lerp(x0, x1, EASE.sine(u)), y, z, r: tilt }) };
+      return { secs: rand(5.5, 8.5), subjects: [], shake: 2, punch: 0.035, pose: (u) => ({ x: lerp(x0, x1, EASE.sine(u)), y, z, r: tilt }) };
     },
     whip(act) {
       const pair = choosePair(act);
@@ -187,7 +209,7 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
       const ids = pair ?? [choose(act.now.length ? act.now : act.all)].filter(Boolean);
       if (!ids.length) return null;
       const rc = ids.map((id) => rectFull(geo.actors.get(id), 1.2)).reduce(union);
-      const p = fit(rc), r0 = (chance(0.5) ? 1 : -1) * rand(5, 9), r1 = r0 * rand(0.3, 0.7);
+      const p = fit(rc), r0 = (chance(0.5) ? 1 : -1) * rand(2, 4), r1 = r0 * rand(0.3, 0.7);
       p.y -= (geo.H / p.z) * 0.05;                       // looking up at them: the players sit low in the frame
       return { secs: rand(1.8, 3.2), subjects: ids, shake: 2, punch: 0.05, pose: (u) => ({ ...p, r: lerp(r0, r1, EASE.sine(u)) }) };
     },
@@ -196,7 +218,7 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
       const ids = pair ?? [choose(act.now.length ? act.now : act.all)].filter(Boolean);
       if (!ids.length) return null;
       const p = fit(ids.map((id) => rectFull(geo.actors.get(id), 1.18)).reduce(union)), ph = rand(6.3), amp = geo.W / p.z * 0.02;
-      return { secs: rand(2, 3.6), subjects: ids, shake: 9, punch: 0.04, pose: (u, t) => ({ x: p.x + Math.sin(t * 0.7 + ph) * amp, y: p.y + Math.cos(t * 0.5 + ph) * amp * 0.5, z: p.z, r: 0 }) };
+      return { secs: rand(2, 3.6), subjects: ids, shake: 5, punch: 0.04, pose: (u, t) => ({ x: p.x + Math.sin(t * 0.7 + ph) * amp, y: p.y + Math.cos(t * 0.5 + ph) * amp * 0.5, z: p.z, r: 0 }) };
     },
     punch() {
       const p = chance(0.5) ? fit(castRect(1.12)) : widePose();
@@ -252,7 +274,8 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
     const a = id === null ? null : geo.actors.get(id);
     if (id === null) cue = null;
     if ((id !== null && !a) || !shot || shot.pinned || booked(now) || now - cutAt < SPACING || (NO_INTERRUPT.has(shot.type) && now - shotStart < shot.secs * 1000 - 150)) return false;
-    if (!a) start(allShot(dropAt, until, now), 'drop', now); else start(dropShot({ ...a, id }, side, dropAt, until, now), 'drop', now);
+    if (a && now - lastStare < STARE_GAP) return false;
+    if (!a) start(allShot(dropAt, until, now), 'drop', now); else { start(dropShot({ ...a, id }, side, dropAt, until, now), 'drop', now); lastStare = now; }
     return true;
   }
 
@@ -281,12 +304,15 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
     }
     if (!next) { type = prevType === 'wide' ? 'push' : 'wide'; next = SHOTS[type](act); }
     // most shots are hard cuts; some glide over from the last framing with a random ease
-    if (next.ease === undefined) next.ease = lastPose && chance(calm ? 0.5 : 0.32) ? { ms: calm ? rand(900, 1500) : rand(320, 900), fn: calm ? EASE.sine : pick(MOVES) } : null;
+    // from one view of the whole stage to another the camera always glides, slowly: a cut between two pictures that are nearly the same would only look like a jolt
+    if (next.ease === undefined) next.ease = lastPose && WIDE.has(type) && WIDE.has(prevType) ? { ms: rand(1400, 2400), fn: EASE.sine }
+      : lastPose && chance(calm ? 0.5 : 0.3) ? { ms: calm ? rand(900, 1500) : rand(500, 1000), fn: calm ? EASE.sine : pick([EASE.sine, EASE.cubic]) } : null;
     start(next, type, now);
   }
 
   function start(next, type, now) {
     next.type = type;
+    if (!next.far) { const raw = next.pose; next.pose = (u, t) => far(raw(u, t)); next.far = true; }
     saved = null;
     fromPose = lastPose ? { ...lastPose, r: ((lastPose.r % 360) + 540) % 360 - 180 } : null;
     shot = next;
@@ -436,7 +462,7 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
     if (shot.pinned || booked(now) || now - cutAt < SPACING || now < (shot.until ?? 0) - 120) return;
     if (shot.catching && (e.cell ?? 0) === 0) { moveOn(now, ids); return; }
     if (downbeat && t >= shot.secs - stepDur * 1.5) cut(now, ids);
-    else if (!downbeat && ids.length >= 3 && t > 1.3 && !NO_INTERRUPT.has(shot.type) && !reduced() && chance(0.22)) cut(now, ids, ['close', 'two', 'low', 'handheld']);
+    else if (!downbeat && ids.length >= 3 && t > 1.3 && !NO_INTERRUPT.has(shot.type) && !reduced() && chance(0.05)) cut(now, ids, ['close', 'two', 'low', 'handheld']);
   }
 
   // The camera pose for this frame.
@@ -452,14 +478,14 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
       if (k < 1) p = mix(fromPose, p, shot.ease.fn(k));
     }
     if (!reduced()) {
-      const s = shot.shake, tt = now / 1000;
+      const s = shot.shake * SHAKE, tt = now / 1000;
       if (s) {
         p.x += (Math.sin(tt * 1.3 + seeds[0]) + 0.5 * Math.sin(tt * 2.9 + seeds[1])) * s / p.z;
         p.y += (Math.sin(tt * 1.1 + seeds[2]) + 0.5 * Math.sin(tt * 3.3 + seeds[3])) * s * 0.7 / p.z;
         p.r += Math.sin(tt * 0.9 + seeds[1]) * s * 0.035;
       }
       punch *= Math.exp(-dt / 0.14);
-      p.z *= 1 + punch;
+      p.z *= 1 + punch * KICK;
     }
     lastPose = hold(p, shot.wings || (shot.ease && fromPose && now - shotStart < shot.ease.ms));
     return lastPose;
@@ -468,7 +494,7 @@ export function createDirector({ geo, lights, reduced = () => false, onCut = () 
   function reset() {
     shot = null; fromPose = null; lastPose = null; prevType = ''; punch = 0; cuts = 0; lookAge = 0;
     heat.clear(); featured.clear();
-    cue = null; saved = null; decided = lastCatch = -1e9; lately = [];
+    cue = null; saved = null; decided = lastCatch = lastStare = -1e9; lately = [];
   }
   // the layout changed under the camera (rotation, resize, cast change): reframe at once
   function reframe(now = pageNow()) {

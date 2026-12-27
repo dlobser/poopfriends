@@ -1,6 +1,6 @@
 // Groups of controls for one thing each: the wavy edge, the stroke of a shape, the brush, the texture of a material.
 import { el, setTitle } from './util.js';
-import { slider, colorInput, selectInput, checkInput, segs, button, buttonRow, when } from './controls.js';
+import { typed, slider, colorInput, selectInput, checkInput, segs, button, buttonRow, when } from './controls.js';
 import { ICONS } from './icons.js';
 
 /** get(field), set(patch or a function that makes one, opts). lines(): show what only lines have. */
@@ -8,8 +8,8 @@ export function edgeControls(D, get, set, lines = () => true) {
   const E = D.DEFAULT_EDGE, on = { enabled: () => get('kind') !== 'none' };
   return [
     segs('Kind', [{ value: 'none', label: 'Clean', title: 'The edge exactly as drawn' }, { value: 'sine', label: 'Sine', title: 'Even waves' }, { value: 'noise', label: 'Noise', title: 'Uneven waves, like something made by hand' }], () => get('kind'), v => set({ kind: v }), { title: 'What the edge does. The points of the shape or line stay clean' }),
-    slider('Frequency', () => get('freq'), (v, x) => set({ freq: v }, x), { min: 0.05, max: 50, step: 0.01, log: true, def: E.freq, title: 'Waves per 100 pixels along the edge', ...on }),
-    slider('Size', () => get('amp'), (v, x) => set({ amp: v }, x), { min: 0, max: 40, hi: 200, step: 0.5, pow: 1.5, def: E.amp, title: 'How far the edge moves in and out, in pixels. Up to 200 in the number field', ...on }),
+    slider('Frequency', () => get('freq'), (v, x) => set({ freq: v }, x), { min: 0.05, max: 50, ...typed('edgeFreq'), step: 0.01, log: true, def: E.freq, title: 'Waves per 100 pixels along the edge', ...on }),
+    slider('Size', () => get('amp'), (v, x) => set({ amp: v }, x), { min: 0, max: 40, ...typed('edgeAmp'), step: 0.5, pow: 1.5, def: E.amp, title: 'How far the edge moves in and out, in pixels. Up to 200 in the number field', ...on }),
     when(checkInput('Mirror', () => get('mirror'), v => set({ mirror: v }), { title: 'Lines only. Sine: off = both sides move the same way, so the line snakes; on = it swells and thins.\nNoise: off = each side has its own noise; on = both sides the same, so it swells and thins', ...on }), lines),
     when(buttonRow(button('New pattern', 'Another noise of the same frequency and size', () => set(() => ({ seed: Math.floor(Math.random() * 10000) })))), () => get('kind') === 'noise')];
 }
@@ -20,10 +20,10 @@ export function strokeControls(app, act) {
   const shape = () => { const p = S.primary()?.item; return p && p.type === 'outline' ? p : act.selected().filter(i => i.type === 'outline').at(-1); };
   const stroke = () => shape()?.stroke, has = () => !!stroke(), get = k => () => stroke()[k], set = k => (v, x = {}) => cmd.setStroke({ [k]: v }, S.ui.selection, { coalesce: x.coalesce });
   const rows = [
-    slider('Width', get('width'), set('width'), { min: 0.5, max: 100, hi: 600, step: 0.5, pow: 2, def: St.width, title: 'Thickness of the stroke, in pixels' }),
+    slider('Width', get('width'), set('width'), { min: 0.5, max: 100, ...typed('width'), step: 0.5, pow: 2, def: St.width, title: 'Thickness of the stroke, in pixels' }),
     selectInput('Material', () => [{ value: '', label: 'Same as shape' }, ...act.materialOptions()], get('material'), set('material'), { title: 'What the stroke is made of' }),
     colorInput('Colour', get('color'), set('color'), { nullable: true, nullTitle: 'On: the stroke has a colour of its own. Off: the colour of its material', start: () => D.findMaterial(S.doc, stroke().material || shape().material).color, title: 'A colour of its own for the stroke' }),
-    slider('Height', get('height'), set('height'), { min: 0, max: 200, hi: 400, step: 1, pow: 2, def: St.height, title: 'Height of the stroke at its highest point, in pixels' }),
+    slider('Height', get('height'), set('height'), { min: 0, max: 200, ...typed('height'), step: 1, pow: 2, def: St.height, title: 'Height of the stroke at its highest point, in pixels' }),
     checkInput('Below', get('below'), set('below'), { title: 'On: the stroke lies under the shape, so only what sticks out shows. Off: on top of it' }),
     buttonRow(button('Edit material', 'Show the material of the stroke in the Material section below. Click again for that of the shape', () => act.editStrokeMaterial(shape()), { enabled: () => !!stroke().material && stroke().material !== shape().material, on: () => !!stroke().material && stroke().material !== shape().material && act.currentMaterial().id === stroke().material }),
       button('Separate', 'Make the stroke a line item of its own. It then no longer follows the shape', () => cmd.detachStroke()))];
@@ -85,11 +85,11 @@ export function textureControls(app, act, mat) {
   const set = k => (v, x = {}) => cmd.setTexture(mat().id, { [k]: v }, { coalesce: x.coalesce }), any = { enabled: () => !!mat().texture }, col = { enabled: () => !!T().color }, rough = { enabled: () => !!(T().normal || T().height) };
   return [
     { el: el('div', { class: 'tex-slots' }, slots.map(s => s.el)), refresh: () => slots.forEach(s => s.refresh()) },
-    slider('Tile size', () => T().size, set('size'), { min: 4, max: 8192, step: 1, log: true, def: DEF.size, title: 'Width of one tile on the canvas, in pixels. The picture repeats from the corner of the canvas', ...any }),
+    slider('Tile size', () => T().size, set('size'), { min: 4, max: 8192, ...typed('texSize'), step: 1, log: true, def: DEF.size, title: 'Width of one tile on the canvas, in pixels. The picture repeats from the corner of the canvas', ...any }),
     slider('Turn', () => T().rot, set('rot'), { min: -180, max: 180, lo: -360, hi: 360, step: 1, def: 0, title: 'Turns the tiling, in degrees, clockwise', ...any }),
     slider('Amount', () => T().amount, set('amount'), { def: DEF.amount, title: "How much the colour picture replaces the material's own colour. Needs a colour picture", ...col }),
     checkInput('Tint', () => T().tint, set('tint'), { title: "On: the colour picture is multiplied by the colour of the material or the item. Off: it replaces it. Needs a colour picture", ...col }),
-    slider('Bump', () => T().bump, set('bump'), { min: 0, max: 4, step: 0.05, def: DEF.bump, title: 'Strength of the bumps from the normal picture, or from the height picture when there is no normal picture', ...rough }),
+    slider('Bump', () => T().bump, set('bump'), { min: 0, max: 4, ...typed('bump'), step: 0.05, def: DEF.bump, title: 'Strength of the bumps from the normal picture, or from the height picture when there is no normal picture', ...rough }),
     checkInput('Green down', () => T().flip, set('flip'), { title: 'For normal maps exported in the DirectX way, with green pointing down. If bumps look like dents, switch this. Needs a normal picture', enabled: () => !!T().normal }),
     when(buttonRow(button('Remove texture', 'Take all three pictures off this material', () => cmd.setTexture(mat().id, null), { cls: 'danger' })), any.enabled)];
 }

@@ -1,6 +1,6 @@
 // Top bar, tool bar, tool options bar and status bar.
 import { el, setText, setTitle, focused, toggleMenu, togglePopup, plural } from './util.js';
-import { slider, colorInput, selectInput, checkInput, segs, button, when } from './controls.js';
+import { typed, slider, colorInput, selectInput, checkInput, segs, button, when } from './controls.js';
 import { TOOL_INFO, VIEW_LABELS } from './actions.js';
 import { edgeControls, brushPanel } from './panels.js';
 import { ICONS } from './icons.js';
@@ -65,10 +65,15 @@ export function buildOptbar(app, act) {
     colorInput('Colour', () => act.fillColor(), (v, x) => act.setFillColor(v, x), { title: 'Colour of the selected items, or of new shapes when nothing is selected. Click the swatch to change it' }),
     button('Reset', "Go back to the material's own colour", () => act.clearFillColor(), { enabled: () => act.fillOwn() }),
     selectInput('Material', act.materialOptions, () => act.fillMaterial(), v => act.chooseMaterial(v), { title: 'Material of the selected items, or of new shapes when nothing is selected: clay, matte, plastic, shiny or glass, with its own colour' }), sep()];
-  const height = () => slider('Height', () => surf('height'), v => act.setSurface('height', v), { min: 0, max: 200, hi: 400, step: 1, pow: 2, def: U.DEFAULT_SURFACE.height, title: 'How high new shapes are at their highest point, in pixels' });
+  const height = () => slider('Height', () => surf('height'), v => act.setSurface('height', v), { min: 0, max: 200, ...typed('height'), step: 1, pow: 2, def: U.DEFAULT_SURFACE.height, title: 'How high new shapes are at their highest point, in pixels' });
   const smooth = () => slider('Smooth', () => ui.shape.smooth, v => act.setShape({ smooth: v }), { def: 0.5, title: 'How much a freehand stroke is smoothed into a clean curve' });
-  const any = () => act.editable().length > 0, tubes = () => act.editable().some(act.isTube), paths = () => act.editable().some(act.hasPaths), nodes = () => S.ui.nodes.length > 0 && act.editable().includes(S.primary()?.item);
+  const any = () => act.editable().length > 0, tubes = () => act.editable().some(act.isTube), paths = () => act.editable().some(act.hasPaths), nodes = () => act.pickedNodes().size > 0;
   const convert = () => button('Trace line edge', 'Turn the selected lines into shapes that look the same, with points along the edge of the line. The centre line is lost.\nTo fill the area inside a line instead, set Type to Shape in the Item section', () => cmd.tubeToOutline(), { enabled: tubes });
+
+  const arithmetic = () => { const b = (op, label, title) => button('', `${label}: ${title}`, () => act.combine(op), { icon: op, enabled: act.canCombine }), l = [
+    b('unite', 'Unite', 'make the selected shapes and lines into one shape'), b('subtract', 'Subtract', 'cut the upper shapes out of the bottom one'),
+    b('intersect', 'Intersect', 'keep only where all the selected shapes overlap'), b('exclude', 'Exclude', 'keep everything except where the shapes overlap')];
+    return { el: el('div', { class: 'joined', role: 'group', 'aria-label': 'Shape arithmetic' }, l.map(x => x.el)), refresh: () => l.forEach(x => x.refresh()) }; };
 
   const dripWho = el('span', { class: 'bar-label drip-who' });
   /** A button that opens a small panel of controls. lit(): the button is also drawn switched on while this is true. */
@@ -98,15 +103,16 @@ export function buildOptbar(app, act) {
       button('To front', 'To the top of its layer', () => cmd.arrange(Infinity), { enabled: any }), button('To back', 'To the bottom of its layer', () => cmd.arrange(-Infinity), { enabled: any }), sep(),
       button('Flip H', 'Flip horizontal: mirror the selection left to right', () => cmd.flip('h'), { enabled: any }), button('Flip V', 'Flip vertical: mirror the selection top to bottom', () => cmd.flip('v'), { enabled: any }), sep(),
       button('Duplicate', 'Duplicate the selected items, or the selected light, in place: the copy lies exactly on the original and is selected (Ctrl D)', () => act.duplicate(), { enabled: () => act.selected().length > 0 || !!S.ui.light }), button('Delete', 'Delete the selection (Delete)', () => cmd.deleteSelection(), { enabled: any, cls: 'danger' }), sep(),
+      button('Group', 'Group the selected items of one layer, so that they are picked and moved together (Ctrl G)', act.group, { enabled: act.canGroup }), button('Ungroup', 'Dissolve the group: its items stay where they are (Ctrl Shift G)', act.ungroup, { enabled: act.canUngroup }), sep(), arithmetic(), sep(),
       convert(), button('Centre origin', 'Put the point the item turns and scales about at its centre', () => cmd.centreOrigin(), { enabled: paths })],
     node: [...fill(),
       button('Smooth', 'Make the selected points smooth: their handles stay in line', () => act.setNodeKind(false), { enabled: nodes }), button('Corner', 'Make the selected points corners: their handles move independently', () => act.setNodeKind(true), { enabled: nodes }),
       button('Delete points', 'Delete the selected points (Delete)', () => cmd.deleteNodes(), { enabled: nodes, cls: 'danger' }), sep(),
-      button('Simplify', 'Use fewer points for nearly the same shape', () => act.simplify(), { enabled: paths }), convert()],
+      button('Simplify', 'Use fewer points for nearly the same shape', () => act.simplify(), { enabled: paths }), convert(), sep(), arithmetic()],
     outline: [drawSegs('outline', [{ value: 'free', label: 'Free', title: 'Drag to draw the outline by hand' }, { value: 'pen', label: 'Pen', title: 'Click to place points, drag for curves' }, { value: 'rect', label: 'Rectangle', title: 'Drag a rectangle' }, { value: 'ellipse', label: 'Ellipse', title: 'Drag an ellipse' }]),
       when(smooth(), () => ui.draw.outline === 'free'), edgePop(false), sep(), ...fill(), height()],
     line: [drawSegs('line', [{ value: 'free', label: 'Free', title: 'Drag to draw the line by hand' }, { value: 'pen', label: 'Pen', title: 'Click to place points, drag for curves' }, { value: 'straight', label: 'Straight', title: 'Drag a straight line' }]),
-      slider('Width', () => ui.shape.width, v => act.setShape({ width: v }), { min: 1, max: 200, lo: 0.5, hi: 600, step: 1, pow: 2, def: 26, title: 'How thick new lines are, in pixels ([ and ])' }),
+      slider('Width', () => ui.shape.width, v => act.setShape({ width: v }), { min: 1, max: 200, ...typed('width'), step: 1, pow: 2, def: 26, title: 'How thick new lines are, in pixels ([ and ])' }),
       segs('Caps', CAPS, () => ui.shape.caps, v => act.setShape({ caps: v }), { title: 'The ends of new lines' }), when(smooth(), () => ui.draw.line === 'free'),
       when(slider('Pressure', () => ui.shape.pressure, v => act.setShape({ pressure: v }), { def: 0.7, title: 'How much a light touch of a pen thins the line. At full pressure the line has the set Width. 0: pressure has no effect' }), () => ui.draw.line === 'free'),
       edgePop(true), sep(), ...fill(), height()],
@@ -142,7 +148,7 @@ export function buildStatusbar(app, act) {
     if (text && text.title !== text.textContent) text.title = text.textContent;
   };
   return { tick, refresh() {
-    const l = act.selected(), g = S.ui.light && S.doc.lights.find(x => x.id === S.ui.light), k = S.ui.nodes.length;
-    setText(sel, g ? `Light: ${g.name}` : !l.length ? 'Nothing selected' : l.length === 1 ? `${l[0].name} (${act.itemMeta(l[0])})${k ? ', ' + plural(k, 'point') : ''}` : plural(l.length, 'item') + ' selected'); tick();
+    const l = act.selected(), g = S.ui.light && S.doc.lights.find(x => x.id === S.ui.light), k = S.ui.nodes.length, G = act.wholeGroup(), pts = k ? ', ' + plural(k, 'point') : '';
+    setText(sel, g ? `Light: ${g.name}` : !l.length ? 'Nothing selected' : l.length === 1 ? `${l[0].name} (${act.itemMeta(l[0])})${pts}` : (G ? `${G.group.name} (${plural(l.length, 'item')})` : plural(l.length, 'item') + ' selected') + pts); tick();
   } };
 }

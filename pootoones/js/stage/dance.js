@@ -169,7 +169,7 @@ export function createDance({ moves, beat, familyOf = () => '', suits = () => nu
   const lead = () => dropAt() * beatsOf(SQUAT(), 4);                          // beats from sitting down to the drop
   // Sit down so that it drops on beat `drop`. more: beats after it for the ones that follow. tease: at first
   // nothing comes but air, and he has to try again: the real one drops that many beats later.
-  function squat(id, drop, { more = [], tease = 0, face = 0, proud = true, big = 1 } = {}) {
+  function squat(id, drop, { more = [], tease = 0, face = 0, proud = true, big = 1, finale = false } = {}) {
     const a = who.get(id);
     if (!a || !SQUAT() || (a.poo && !(a.poo.drop + 1.5 <= drop - lead() && a.poo.i >= a.poo.drops.length))) return false;      // (admiring the last one can be cut short)
     const len = beatsOf(SQUAT(), 4), start = drop - lead(), seq = [];
@@ -178,7 +178,7 @@ export function createDance({ moves, beat, familyOf = () => '', suits = () => nu
     let t = Math.max(real - lead() + len, real + Math.max(0, ...more) + 0.4);
     seq.push({ m: SQUAT(), a: real - lead(), b: t, len });
     for (const [m, yes] of [['poo.shake', true], ['poo.proud', proud]]) if (yes && has(m)) { const n = beatsOf(m, 2); seq.push({ m, a: t, b: t + n, len: n }); t += n; }
-    a.poo = { seq, drops: [...(tease ? [{ d: drop, air: true }] : []), ...[0, ...more].map((x, k) => ({ d: real + x, air: false, k }))], i: 0, big, end: t, drop: real, start };
+    a.poo = { seq, drops: [...(tease ? [{ d: drop, air: true }] : []), ...[0, ...more].map((x, k) => ({ d: real + x, air: false, k }))], i: 0, big, finale, end: t, drop: real, start };
     a.over = null;
     if (face) a.face = face;
     return true;

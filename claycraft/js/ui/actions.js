@@ -19,7 +19,7 @@ export const VIEW_LABELS = {
   material: ['Material', 'Roughness, shine, coat and subsurface as colour channels'], sdf: ['Distance', 'Distance to the nearest clay edge'],
 };
 export const TOOL_INFO = {
-  select: ['Select', 'V', 'Select, move, scale and rotate items'], node: ['Edit points', 'A', 'Edit the points and handles of a shape or line'],
+  select: ['Select', 'V', 'Select, move, scale and rotate items'], node: ['Edit points', 'A', 'Edit the points and handles of a shape or line. With two or more points picked, a box appears round them: drag its squares to scale or stretch them together (Shift: both ways alike, Alt: from the middle), its round knob to turn them (Shift: steps of 15 degrees)'],
   outline: ['Outline', 'O', 'Draw a closed shape'], line: ['Line', 'L', 'Draw a line of clay with editable points'],
   paint: ['Paint', 'B', 'Lay down, splatter, erase or smear paint'], light: ['Lights', 'I', 'Move and add lights on the canvas'], pan: ['Pan', 'H', 'Move the view'],
 };
@@ -43,6 +43,10 @@ export function createActions(app) {
   /** get / edit a value over the selected items that pass `test`. Locked items are shown but not changed. */
   const multi = (fn, test) => common(test ? selected().filter(test) : selected(), fn);
   const editMulti = (label, fn, opts, test) => { const ids = (test ? editable().filter(test) : editable()).map(i => i.id); if (ids.length) app.cmd.editItems(ids, label, fn, opts); };
+
+  // ---- groups ----
+  /** The group that the selection is exactly: { group, layer, items } when all its members and nothing else are selected, else null. */
+  function wholeGroup() { const l = selected(), g = l.length && l[0].group; if (!g || l.some(i => i.group !== g)) return null; const G = D.findGroup(S.doc, g); return G && G.items.length === l.length ? G : null; }
 
   const isTube = i => i.type === 'tube', isPaint = i => i.type === 'paint', hasPaths = i => !!i.paths;
 
@@ -160,6 +164,28 @@ export function createActions(app) {
     /** Show the material of a shape's stroke in the Material section, or that of the shape again. */
     editStrokeMaterial(shape) { const id = shape.stroke.material; act.material = act.material === id ? shape.material : id; S.setUI({}); },
 
+    // ---- groups and shape arithmetic ----
+    wholeGroup,
+    /** Two or more unlocked items of one layer that are not a group already. */
+    canGroup() { const l = selected(); return l.length > 1 && editable().length === l.length && new Set(l.map(i => D.findItem(S.doc, i.id).layer.id)).size === 1 && !wholeGroup(); },
+    canUngroup: () => editable().some(i => i.group),
+    group() {
+      const l = selected(), G = wholeGroup(); if (l.length < 2) return app.status('Select two or more items to group them');
+      if (G) return app.status(`These items are a group already: "${G.group.name}"`);
+      if (editable().length < l.length) return app.status('Locked items cannot be grouped', 'warn');
+      const id = app.cmd.group(); if (id) app.status(`${plural(l.length, 'item')} grouped as "${D.findGroup(S.doc, id).group.name}"`);   // when it cannot, the command has said why
+    },
+    ungroup() {
+      const ids = editable().filter(i => i.group).map(i => i.id); if (!ids.length) return app.status(selected().some(i => i.group) ? 'Locked items cannot be ungrouped' : 'Nothing selected is in a group');
+      const n = app.cmd.ungroup(ids); if (n) app.status(n > 1 ? `${n} groups dissolved` : 'Group dissolved');
+    },
+    /** Two or more shapes or lines, none of them locked: what cmd.boolean takes. */
+    canCombine: () => selected().filter(hasPaths).length > 1 && selected().filter(hasPaths).every(i => editable().includes(i)),
+    combine(op) {
+      const n = selected().filter(hasPaths).length, id = app.cmd.boolean(op); if (!id) return;   // the command has said why
+      app.status(`${plural(n, 'piece')} made into one: "${D.findItem(S.doc, id).item.name}"`, 'ok');
+    },
+
     // ---- textures ----
     pickTexture(material, slot) { pickFile('image/png,image/jpeg,image/webp', file => act.loadTexture(material, slot, file)); },
     /** Read a picture file into a slot ('color', 'normal', 'height') of a material's texture. */
@@ -175,10 +201,16 @@ export function createActions(app) {
     },
 
     // ---- paths ----
+    /** The picked points that can be edited, by item: Map(item id -> [{ item, path, node }]). */
+    pickedNodes() {
+      const by = new Map(), ok = new Map(editable().filter(hasPaths).map(i => [i.id, i]));
+      for (const n of S.ui.nodes) if (ok.get(n.item)?.paths[n.path]?.nodes[n.node]) by.has(n.item) ? by.get(n.item).push(n) : by.set(n.item, [n]);
+      return by;
+    },
     setNodeKind(corner) {
-      const p = S.primary(), nodes = S.ui.nodes; if (!p || !p.item.paths || !nodes.length || !editable().includes(p.item)) return;
+      const by = act.pickedNodes(); if (!by.size) return;
       if (!has(app.geom, 'setNodeKind')) return missing('Point type');
-      app.cmd.editItems([p.item.id], corner ? 'Corner points' : 'Smooth points', it => { for (const n of nodes) if (it.paths[n.path]?.nodes[n.node]) it.paths[n.path] = app.geom.setNodeKind(it.paths[n.path], n.node, corner ? 1 : 0); });
+      app.cmd.editItems([...by.keys()], corner ? 'Corner points' : 'Smooth points', it => { for (const n of by.get(it.id)) it.paths[n.path] = app.geom.setNodeKind(it.paths[n.path], n.node, corner ? 1 : 0); });
     },
     simplify() {
       if (!has(app.geom, 'simplifyPath')) return missing('Simplify');
@@ -195,7 +227,7 @@ export function createActions(app) {
       const step = (v, lo, hi) => { const n = round(v * (dir > 0 ? 1.12 : 1 / 1.12), v < 10 ? 1 : 0); return clamp(n === v ? v + dir : n, lo, hi); };
       const t = S.ui.tool;
       if (t === 'paint') { const v = step(S.ui.brush.size, 1, 400); act.setBrush({ size: v }); app.status('Brush size ' + v); }
-      else if (t === 'line') { const v = step(S.ui.shape.width, 0.5, 600); act.setShape({ width: v }); app.status('Line width ' + v); }
+      else if (t === 'line') { const v = step(S.ui.shape.width, 0.5, Math.max(600, S.ui.shape.width)); act.setShape({ width: v }); app.status('Line width ' + v); }
       else if (editable().some(isTube)) { editMulti('Line width', i => { i.width = step(i.width, 0.5, 600); }, { coalesce: 'key-width' }, isTube); }
     },
 

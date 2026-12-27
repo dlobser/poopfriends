@@ -1,4 +1,5 @@
-// The select tool: pick, move, duplicate, scale, stretch and rotate whole items.
+// The select tool: pick, move, duplicate, scale, stretch and rotate whole items. A piece of a group stands for its whole group (with Ctrl
+// or Cmd: for itself).
 import { D2R, clamp, dist, normDeg, fmt, apply, mul, inverse, rotation, scaleAbout, rotateAbout, bakePath, stretchField } from './util.js';
 import { CURSOR, resizeCursor } from './overlay.js';
 
@@ -6,11 +7,16 @@ const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-
 
 export function createSelect(T) {
   const { app, S, D, shapes, o } = T, C = o.C;
-  let hoverId = null, frame = null;   // frame = the box shown while a transform is running
+  let hover = [], frame = null;   // frame = the box shown while a transform is running
 
   const usable = f => f && f.item.visible && f.layer.visible && !f.item.locked && !f.layer.locked;
   const chosen = () => S.ui.selection.map(id => S.item(id)).filter(f => f && f.item.visible && f.layer.visible);
   const movable = () => chosen().filter(usable);
+  /** What a press on an item means: its whole group, itself last (so it becomes the primary), or with `alone` just the item. */
+  const unit = (id, alone) => alone ? [id] : D.withGroups(S.doc, [id]);
+  const whole = gid => { const G = gid && D.findGroup(S.doc, gid); return !!G && G.items.every(i => S.ui.selection.includes(i.id)); };   // is all of that group selected?
+  /** What a move or a turn takes along: what can be moved, and the hidden pieces of groups that are selected whole, so that a group stays together. */
+  const carried = () => { const m = movable(), g = new Set(m.map(f => f.item.group).filter(whole)); return S.ui.selection.map(id => S.item(id)).filter(f => f && (usable(f) || !f.item.visible && !f.item.locked && !f.layer.locked && g.has(f.item.group))); };
 
   /** The box round some items: { cx, cy, hw, hh, rot }. One item keeps its own rotation, several get an upright box. */
   function boxOf(list) {
@@ -41,8 +47,8 @@ export function createSelect(T) {
     return {
       slop: 3, cursor: 'move',
       start(q) {
-        if (press.pending) S.select([press.pending], { add: q.shift });
-        let list = movable(); if (!list.length) { orig = []; app.status('The selection is locked', 'warn'); return; }
+        if (press.pending) S.select(press.pending, { add: q.shift });
+        let list = carried(); if (!list.length) { orig = []; app.status('The selection is locked', 'warn'); return; }
         if (q.alt) { copying = true; list = duplicate(list); }
         orig = list.map(f => ({ id: f.item.id, x: f.item.x, y: f.item.y }));
       },
@@ -56,17 +62,19 @@ export function createSelect(T) {
       draw() { if (orig && orig.length) T.readout(`${fmt(delta[0])}, ${fmt(delta[1])}`); },
     };
   }
-  /** Same result as app.cmd.duplicateSelection, but inside this drag's undo step, so that copy + move is one undo. */
+  /** Same result as app.cmd.duplicateSelection, but inside this drag's undo step, so that copy + move is one undo. A group that is
+   *  selected whole gives a group of its own; copies of some pieces join the group they came from. */
   function duplicate(list) {
     const made = list.map(f => ({ c: { ...structuredClone(f.item), id: D.uid('s'), name: f.item.name + ' copy' }, from: f.item.id, layer: f.layer.id }));
+    const metas = new Map(); for (const m of made) if (m.c.group) { const old = m.c.group; let g = metas.get(old); if (!g && whole(old)) metas.set(old, g = { id: D.uid('g'), name: D.findGroup(S.doc, old).group.name + ' copy', layer: m.layer }); if (g) m.c.group = g.id; }
     for (const m of made) if (m.c.type === 'paint' && S.paint.has(m.from)) S.paint.set(m.c.id, app.particles.clonePaint(S.paint.get(m.from)));
-    T.step('Duplicate', d => { for (const m of made) { const l = D.findLayer(d, m.layer); l.items.splice(l.items.findIndex(x => x.id === m.from) + 1, 0, m.c); } }, { select: made.map(m => m.c.id) });
+    T.step('Duplicate', d => { for (const m of made) { const l = D.findLayer(d, m.layer); l.items.splice(l.items.findIndex(x => x.id === m.from) + 1, 0, m.c); } for (const g of metas.values()) D.findLayer(d, g.layer).groups.push({ id: g.id, name: g.name }); }, { select: made.map(m => m.c.id) });
     return made.map(m => S.item(m.c.id));
   }
 
   // ---- scaling, stretching, rotating ----
   function transformGesture(p, h) {
-    const box = h.box, orig = h.items.map(f => f.item), ids = orig.map(i => i.id), several = orig.length > 1, done = new Map(), fields = new Map(), flip = h.v === 1 && h.kind === 'rotate';
+    const box = h.box, orig = carried().map(f => f.item), several = h.items.length > 1, done = new Map(), fields = new Map(), flip = h.v === 1 && h.kind === 'rotate';
     const start = at(box, h.u, h.v), off = [p.x - start[0], p.y - start[1]], a0 = Math.atan2(p.y - box.cy, p.x - box.cx) / D2R, paints = orig.filter(i => i.type === 'paint').map(i => i.id);
     let text = '', turned = 0, lastA = a0;
     const kMin = Math.max(...orig.map(i => 0.01 / i.scale)), kMax = Math.min(...orig.map(i => 100 / i.scale));
@@ -112,29 +120,35 @@ export function createSelect(T) {
   }
 
   const tool = {
-    boxOf, movable,
+    boxOf, movable, carried,
     down(p) {
       const h = grab(p); if (h) return transformGesture(p, h);
       const tol = 3 / S.ui.view.zoom, f = shapes.top(p.x, p.y, tol);
       if (!f) return T.marquee(p, {
-        list: r => [...shapes.stack()].filter(g => shapes.inRect(g.item, r)).map(g => g.item.id).reverse(),   // the topmost becomes the primary one
+        list: (r, q) => { const ids = [...shapes.stack()].filter(g => shapes.inRect(g.item, r)).map(g => g.item.id).reverse(); return q.ctrl ? ids : D.withGroups(S.doc, ids); },   // the topmost becomes the primary one
         show: ids => { for (const id of ids) outline(S.item(id), 0.9); },
         done: (ids, q) => S.select(ids, { add: q.shift }),
         click: q => { if (!q.shift) { if (S.ui.selection.length) S.select([]); if (S.ui.light) S.selectLight(null); } },
       });
-      const id = f.item.id, sel = S.ui.selection, held = sel.includes(id) || (!p.shift && sel.some(i => { const g = S.item(i); return usable(g) && shapes.hit(g.item, p.x, p.y, tol); }));
-      if (!held && !p.shift) S.select([id]);
-      return moveGesture(p, { pending: !held && p.shift ? id : null, click: () => { if (p.dbl && !p.shift) { S.select([id]); if (f.item.paths) S.setUI({ tool: 'node' }); else app.status('Paint has no points to edit'); } else if (p.shift) S.select([id], { toggle: true }); else if (S.ui.selection.length !== 1 || S.ui.selection[0] !== id) S.select([id]); } });
+      const id = f.item.id, sel = S.ui.selection, mine = unit(id, p.ctrl), held = p.ctrl && whole(f.item.group) ? false : sel.includes(id) || (!p.shift && !p.ctrl && sel.some(i => { const g = S.item(i); return usable(g) && shapes.hit(g.item, p.x, p.y, tol); }));
+      if (!held && !p.shift) S.select(mine);
+      const click = () => {
+        const now = S.ui.selection, has = i => now.includes(i);
+        if (p.dbl && !p.shift) { if (!has(id)) S.select(mine); if (S.ui.selection.some(i => S.item(i).item.paths)) S.setUI({ tool: 'node' }); else app.status('Paint has no points to edit'); }   // the first click has set the selection
+        else if (p.shift) S.select(mine.every(has) ? now.filter(i => !mine.includes(i)) : [...now.filter(i => !mine.includes(i)), ...mine]);   // all of it in, or all of it out
+        else if (now.join() !== mine.join()) S.select(mine);
+      };
+      return moveGesture(p, { pending: p.shift && !sel.includes(id) ? mine : null, click });
     },
     hover(p) {
-      hoverId = null; const h = grab(p); if (h) return h.kind === 'rotate' ? CURSOR.rotate : dirCursor(h);
+      hover = []; const h = grab(p); if (h) return h.kind === 'rotate' ? CURSOR.rotate : dirCursor(h);
       const f = shapes.top(p.x, p.y, 3 / S.ui.view.zoom); if (!f) return 'default';
-      hoverId = f.item.id; return p.alt ? CURSOR.copy : S.ui.selection.includes(hoverId) ? 'move' : 'default';
+      hover = unit(f.item.id, p.ctrl); return p.alt ? CURSOR.copy : S.ui.selection.includes(f.item.id) ? 'move' : 'default';
     },
-    leave() { hoverId = null; },
+    leave() { hover = []; },
     draw(show) {
       if (!show) return;
-      if (hoverId && !T.g && !S.ui.selection.includes(hoverId)) outline(S.item(hoverId), 0.75);
+      if (!T.g) for (const id of hover) { const f = S.item(id); if (f && f.item.visible && !S.ui.selection.includes(id)) outline(f, 0.75); }
       const m = movable(), b = frame || (m.length ? boxOf(m) : null);
       if (b) o.poly([at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), at(b, -1, 1)].map(q => app.toScreen(q[0], q[1])), C.accent2);
       for (const f of chosen()) outline(f, 1);

@@ -2,7 +2,7 @@
 //
 // On every first beat of a bar it looks at the bar in which somebody who sits down now would be done, and
 // decides: does anybody go there? Loud parts more often than quiet ones, never two neighbours at once, and
-// rather someone who plays a note on that very beat (then the noise and the turd are one thing). Now and then
+// rather someone who plays a note on that very beat (then the noise and what comes with it are one thing). Now and then
 // one strains and only air comes, and has to try again. The last bar of the whole song is the finale: all of
 // them, together or one after the other down the line. When another part begins the mop comes by.
 // Outside the film: nothing but a single one, once in a long while.

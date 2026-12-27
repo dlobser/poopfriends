@@ -13,7 +13,8 @@
 //   clock.js      what time it is, and the beat
 //   dance.js      the choreographer: who does which move, from the notes
 //   show.js       who goes, and when (the film's running gag); the finale, the mop, the flies
-//   poo.js        what lands on the stage: turds, piles, flies, the mop
+//   goo.js        the liquid: sprays, puddles, drips
+//   poo.js        what becomes of it: flies, the mop (and turds, where there can be no liquid)
 //   props.js      their pictures
 //   quality.js    adaptive quality: how much to spend on this device
 //
@@ -54,6 +55,7 @@ import { createQuality } from './quality.js';
 import { now as pageNow, hold as holdClock, isHeld, createBeat } from './clock.js';
 import { createDance } from './dance.js';
 import { createPoo } from './poo.js';
+import { createGoo } from './goo.js';
 import { createShow } from './show.js';
 import { createProps } from './props.js';
 
@@ -116,7 +118,8 @@ export function init(app) {
   let liveWas = !!band();
   const beat = createBeat();
   const prop = createProps(art, () => wake());
-  const poo = createPoo({ geo, prop, cfg, reduced, onLand: (t, x, y) => { if (t.size * geo.set.h > 14) particles.puff(x, y, t.size * geo.set.h * 2.2, chance(0.5) ? 1 : -1, 0.8); } });
+  const goo = createGoo({ geo, cfg, reduced });
+  const poo = createPoo({ goo, geo, prop, cfg, reduced, onLand: (t, x, y) => { if (t.size * geo.set.h > 14) particles.puff(x, y, t.size * geo.set.h * 2.2, chance(0.5) ? 1 : -1, 0.8); } });
   const dance = createDance({ moves: () => band()?.MOVES, beat, familyOf: (ch) => model.familyOf(ch), onDrop: dropped,
     suits: (id) => { const r = band()?.REPERTOIRE, a = actors.get(id); return r ? r[a?.inst.character] ?? r[a?.pup?.id] ?? null : null; } });
   const show = createShow({ dance, beat, poo, film: () => geo.movie, recording: () => !!holding, stare: (id, at, till) => director.stare(id, -(dance.who(id)?.face ?? 1), at, till, pageNow()) });
@@ -147,12 +150,27 @@ export function init(app) {
     const s = spotOf(a, 'bum'), x0 = a.x.at(), off = s.x - x0, dir = Math.abs(off) > s.h * 0.05 ? Math.sign(off) : -(dance.who(id)?.face ?? 1);
     particles.puff(x0 + dir * Math.max(Math.abs(off), s.h * 0.23), s.y, s.h, dir, big);
   }
+  // Where it comes out of him, asked on every frame of a spray: fractions of the set (goo.js). Like the puffs: from behind if we
+  // see him from behind, and otherwise past the side he has turned away from.
+  function nozzle(a) {
+    const o = { x: 0, y: 0, d: 0, dir: 1, toUs: false };
+    return () => {
+      if (actors.get(a.inst.id) !== a || !a.pup) return null;
+      const s = spotOf(a, 'bum'), x0 = a.x.at(), off = s.x - x0, back = !!a.pup.spots?.back, set = geo.set;
+      o.dir = Math.abs(off) > s.h * 0.05 ? Math.sign(off) : -(dance.who(a.inst.id)?.face ?? 1);
+      o.toUs = back && Math.abs(off) < s.h * 0.12;
+      o.x = ((o.toUs ? s.x : x0 + o.dir * Math.max(Math.abs(off), s.h * 0.19)) - set.x) / set.w; o.y = (s.y - set.y) / set.h; o.d = (a.feet.at() + s.h * (o.toUs ? 0.02 : -0.01) - set.y) / set.h;
+      return o;
+    };
+  }
+  let loudness = 1;              // how many notes there are on this beat: a spray on a loud one is stronger
   // dance.js: it comes out now. q: { air, k } which of this visit; p: the visit.
   function dropped(id, q, p, late) {
     const a = actors.get(id);
     if (!a) return;
     puffFrom(id, q.air ? 1.9 : 1.3);
     if (q.air) return;
+    if (goo.ok) { goo.spray({ from: nozzle(a), row: a.row, character: a.inst.character, tall: spotOf(a, 'bum').h / geo.set.h, force: p.big * (q.k ? 0.7 : 1) * (p.finale ? 1.35 : 1) * (geo.movie ? 1 : 0.5) * loudness, late: Math.min(0.03, late * beat.secs()) }); wake(); return; }
     const s = spotOf(a, 'bum'), face = dance.who(id)?.face ?? 1, st = poo.styleOf(a.inst.character), n = q.k ? Math.ceil(st.n / 2) : st.n;
     for (let i = 0; i < n; i++) poo.drop({ x: s.x - face * i * 0.01 * s.h, y: s.y, ground: a.feet.at() + s.h * 0.035, h: s.h, row: a.row, side: -face, character: a.inst.character, big: p.big, small: q.k ? 0.72 : 1, late: Math.min(0.03, late * beat.secs()) });
     wake();
@@ -788,7 +806,7 @@ export function init(app) {
     const x0 = Math.max(set.x, bx, set.x + dx * set.w), x1 = Math.min(set.x + set.w, bx + back.w, set.x + set.w + dx * set.w);
     const y0 = Math.max(set.y, back.y), y1 = Math.min(set.y + set.h, back.y + back.h);
     if (x1 <= x0 || y1 <= y0) return true;
-    const kx = e.w / back.w, ky = e.h / back.h;
+    const kx = e.bmp.width / back.w, ky = e.bmp.height / back.h;      // (its own size: a photographed set is never made larger than it is)
     c.globalAlpha = alpha;
     c.drawImage(e.bmp, (x0 - bx) * kx, (y0 - back.y) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0);
     c.globalAlpha = 1;
@@ -918,6 +936,15 @@ export function init(app) {
     if (!order.length && !leaving.length) theatre.drawInvite(c, now);
     c.restore();
     poo.drawFloor(c);
+    // What lies on the stage is one picture, cut where the rows stand: each row stands in it (line: their feet).
+    if (goo.ok) goo.frame(c.getTransform(), cv.width, cv.height, frameDt);
+    const wide = set.w * 0.2, line = [0, 0], hair = 1 / (scale * (camera ? camera.z : 1));      // (a hair of overlap: no seam)
+    for (const a of geo.actors.values()) line[a.row] = a.feet + a.h * 0.012;
+    line[1] ||= line[0] || set.y + set.h; line[0] ||= line[1];
+    const lying = (y0, y1) => { c.save(); c.beginPath(); c.rect(set.x - wide, y0 - hair, set.w + wide * 2, y1 - y0 + hair); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); goo.put(c, -1); c.restore(); };
+    const flying = (row) => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); goo.put(c, row); c.restore(); };
+    const wet = goo.ok && goo.any();
+    if (wet) { lying(set.y, line[1]); flying(2); }
 
     // the cast: back row, then front row; whoever is hopping off goes with their row
     if (showCast) {
@@ -925,6 +952,7 @@ export function init(app) {
         for (const a of leaving) if (a.row === row) drawActor(c, a, now);
         for (const id of order) { const a = actors.get(id); if (a && a.row === row) drawActor(c, a, now); }
         poo.draw(c, row);
+        if (wet) { if (row) lying(line[1], line[0]); else lying(line[0], set.y + set.h); flying(row); }
       }
     }
     poo.drawOver(c);
@@ -945,6 +973,10 @@ export function init(app) {
       pros = !(camera.x - rx > set.x + geo.cw * 1.25 && camera.x + rx < set.x + set.w - geo.cw * 1.25 && camera.y - ry > set.y + geo.vd + 2 && camera.y + ry < set.y + set.h - geo.ah * 5.6);
     }
     if (pros) theatre.drawPros(c, { now, playing, bar: barMs / 1000, footMode: lights.footMode(), crowd: usable(crowd), calm: !cfg().chase });
+    if (pros && wet) {                                        // what hit the curtains, and what runs down the front of the stage
+      const cw = geo.cw * 0.97, edge = set.y + set.h - geo.ah;
+      c.save(); c.beginPath(); c.rect(set.x, set.y + geo.vd, cw, set.h); c.rect(set.x + set.w - cw, set.y + geo.vd, cw, set.h); c.rect(set.x + cw, edge, set.w - cw * 2, geo.ah); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); goo.put(c, -1); c.restore();
+    }
 
     // lights that stay put on the screen, then everything loose in the air
     c.setTransform(scale, 0, 0, scale, 0, 0);
@@ -969,7 +1001,7 @@ export function init(app) {
     dirty = true;
     if (!raf && !document.hidden && !isHeld()) raf = requestAnimationFrame(frame);
   }
-  let dirty = true, drawFailed = false, poseFailed = false, poseMs = 0;
+  let dirty = true, drawFailed = false, poseFailed = false, poseMs = 0, frameDt = 0;
   function lively(now) {
     if (geo.movie || playing || poo.active() || particles.count() || leaving.length || now < busyUntil || dim.moving(now)) return 2;
     let slow = 0;
@@ -988,9 +1020,9 @@ export function init(app) {
     const pace = lively(now);
     if (!once && pace === 1 && !dirty && !skipped) { skipped = true; raf = requestAnimationFrame(frame); return; }
     skipped = false;
-    const raw = last ? now - last : 16.7, dt = Math.min(0.05, raw / 1000);
+    const raw = last ? now - last : 16.7, dt = frameDt = Math.min(0.05, raw / 1000);
     last = now;
-    if (pace === 2 && fastBefore && !once) band() ? quality.feed(raw, 25, (lastDraw + poseMs) * 0.14) : quality.feed(raw, 16.7, lastDraw);      // (live figures cost more by nature: a steady 30 a second is good enough with them, and a third of a frame is still roomy)
+    if (pace === 2 && fastBefore && !once) band() ? quality.feed(raw, 18, (lastDraw + poseMs) * 0.14) : quality.feed(raw, 16.7, lastDraw);      // (2026-12-27: the film is meant to run at 60 with live figures too, now that they are taken in turns; before, a steady 30 was let be. Live figures cost more by nature, and a third of a frame is still roomy)
     fastBefore = pace === 2 && !once;
     if (geo.movie) {
       camera = director.tick(now, dt);
@@ -1114,6 +1146,7 @@ export function init(app) {
       const at = pageNow(), sc = scoreNow(e), song = model.getSong(store.get(), e.songId);
       const d = beat.step(e, song ? 60 / (song.tempo || 200) : e.dur, at);
       dance.setScore(sc);
+      loudness = clamp(0.86 + ids.length * 0.05, 0.86, 1.25);
       const r = dance.step(e, ids, d, at);
       part01 = show.progress(sc, e);
       if (r.down) show.bar(e, sc, d, at);
@@ -1171,7 +1204,7 @@ export function init(app) {
 
   // for testers and the console
   app.stage = {
-    geo, director, lights, particles, movie, layout, holdPicture, dance, beat, poo, show, fireworks, cannons, changeScenery, quality,
+    geo, director, lights, particles, movie, layout, holdPicture, dance, beat, poo, goo, show, fireworks, cannons, changeScenery, quality,
     debug: {
       // Run the stage by hand: drive(ms) draws the frame of that moment (page time) and leaves the clock there;
       // drive(null) gives it back to the browser. For tests in a page whose frames and timers are throttled.

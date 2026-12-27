@@ -27,43 +27,62 @@ export function beats(bpms = [80, 120, 160], late = 40) {
 }
 const band = () => globalThis.__stageBand ?? app.art.band;
 
-/** One whole song in the film. Counts, and how much of the band the heaps hide. */
-export async function song(tempo = 200, loops = 1) {
-  sim.demo(tempo); sim.film(); await rest(200); sim.begin();
-  let tall = 0, most = 0, near = 0, worstHidden = 0, hid = 0, nh = 0;
-  const r = sim.play({ loops, tail: 2500, each: () => {
-    const p = S.poo.debug(); most = Math.max(most, p.now);
-    const h = Math.max(0.01, ...[...S.geo.actors.values()].map((a) => a.h * 0.9 / S.geo.set.h)); for (const q of p.piles) tall = Math.max(tall, q.top / h);
-    const o = S.dance.order(), busy = o.map((id) => S.dance.busy(id));
-    if (!S.show.log().some((x) => x.finale && busy[o.indexOf(x.id)])) for (let i = 1; i < o.length; i++) if (busy[i] && busy[i - 1]) near++;
-    // share of each figure's box, below its middle, that lies behind heaps in front of it
-    for (const a of S.geo.actors.values()) { let w = 0; for (const q of p.piles) { const x = S.geo.set.x + q.x * S.geo.set.w, y = S.geo.set.y + q.y * S.geo.set.h; if (y >= a.feet - 1 && Math.abs(x - a.x) < a.w * 0.4) w += Math.min(0.06 * S.geo.set.h, a.w * 0.8) * (q.top + 0.05) * S.geo.set.h; } const k = w / (a.w * 0.8 * a.h * 0.9); worstHidden = Math.max(worstHidden, k); hid += k; nh++; }
-  } });
-  const p = S.poo.debug();
-  const out = { seconds: +(r.frames / sim.fps).toFixed(1), ...S.show.count, turds: p.turds, landed: p.landed, piles: p.count ?? p.piles.length, pilesMade: S.poo.count.piles, mops: p.mops, mopped: p.mopped, most, left: p.now, flies: p.flies, tallestPileOfTallest: +tall.toFixed(2), neighboursAtOnce: near, hiddenWorst: +worstHidden.toFixed(2), hiddenMean: +(hid / nh).toFixed(3), shots: S.director.log().join(' ') };
+/** How much of every figure's box (its middle: 70% of the width, 85% of the height) flying liquid covers in the last frame. What lies on the floor covers nobody: it is cut at their feet. */
+let small = null;
+export function hidden() {
+  const L = S.goo.last(), cv = document.querySelector('.stage .cv'), k = 1 / 6, out = {};
+  if (!L.bands.some((b) => b.row >= 0) || !S.goo.live()) return out;
+  small ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const w = Math.ceil(cv.width * k), h = Math.ceil(cv.height * k), al = {};
+  for (const row of [1, 0]) {
+    small.canvas.width = w; small.canvas.height = h; small.setTransform(k, 0, 0, k, 0, 0);
+    if (row) S.goo.put(small, 1); S.goo.put(small, 0);
+    al[row] = small.getImageData(0, 0, w, h).data;
+  }
+  for (const s of S.debug.sprites()) {
+    const r = s.rect, x0 = Math.round((r.x + r.w * 0.15) * k), x1 = Math.round((r.x + r.w * 0.85) * k), y0 = Math.round((r.y + r.h * 0.1) * k), y1 = Math.round((r.y + r.h * 0.95) * k); let c = 0, m = 0;
+    for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { m++; if (al[s.row][(y * w + x) * 4 + 3] > 128) c++; }
+    if (m > 30) out[s.character] = c / m;
+  }
   return out;
 }
 
-/** ms a frame of the stage's own drawing (2D canvas calls), for n members and t turds. The figures' own part is not in it with the stand-in. */
-export async function cost(ns = [4, 8, 13], turds = 200) {
-  const out = {};
-  for (const n of ns) for (const t of [0, turds]) {
-    sim.crowd(n); sim.film(); await rest(150); sim.begin();
-    S.director.force('wide');
-    const cap = S.quality.cfg().poo; S.quality.cfg().poo = 1000;
-    const g = [...S.geo.actors.entries()];
-    for (let i = 0; i < t; i++) { const [id, a] = g[i % g.length]; S.poo.drop({ x: a.x + (Math.random() - 0.5) * a.w, y: a.feet - a.h * 0.3, ground: a.feet + 4, h: a.h * 0.9, row: a.row, character: S.dance.who(id).character }); }
-    sim.frames(1500);
-    const cv = document.querySelector('.stage .cv').getContext('2d');
-    S.debug.stats();
-    const js = []; let k = 0;
-    sim.play({ each: () => { const a = performance.now(); S.debug.drive(sim.now + 0.01); js.push(performance.now() - a); if (++k % 20 === 0) cv.getImageData(0, 0, 1, 1); } });
-    js.sort((a, b) => a - b);
-    const st = S.debug.stats();
-    out[`${n} members, ${S.poo.total()} turds`] = { drawAvg: +st.drawMs.toFixed(2), drawMax: +st.drawMax.toFixed(2), frameMedian: +js[js.length >> 1].toFixed(2), frameP95: +js[Math.floor(js.length * 0.95)].toFixed(2), level: st.level, canvas: st.canvas.join('x') };
-    S.quality.cfg().poo = cap; S.poo.clear();
+/** One whole song in the film. Counts, and how much of the band the liquid hides. grab: also called after every frame. */
+export async function song(tempo = 200, loops = 1, grab = null) {
+  sim.demo(tempo); sim.film(); await rest(200); sim.begin();
+  let near = 0, worst = 0, who = '', sum = 0, k = 0, wetFrames = 0, half = 0, mostTotal = 0;
+  const r = sim.play({ loops, tail: 2500, each: (ms, n) => {
+    grab?.(ms, n); mostTotal = Math.max(mostTotal, S.goo.total());
+    const o = S.dance.order(), busy = o.map((id) => S.dance.busy(id));
+    if (!S.show.log().some((x) => x.finale && busy[o.indexOf(x.id)])) for (let i = 1; i < o.length; i++) if (busy[i] && busy[i - 1]) near++;
+    if (n % 4) return;
+    k++; const h = Object.entries(hidden()); if (h.length) wetFrames++;
+    for (const [id, v] of h) { sum += v / h.length; if (v > worst) { worst = v; who = id; } if (v > 0.5) half++; }
+  } });
+  const p = S.poo.debug(), g = S.goo.count;
+  return { seconds: +(r.frames / sim.fps).toFixed(1), level: S.quality.level(), ...S.show.count, sprays: g.sprays, blobs: g.blobs, landed: g.landed, liveMost: g.most, units: +g.units.toFixed(1), unitsMost: +mostTotal.toFixed(1), unitsLeft: +S.goo.total().toFixed(1), mops: p.mops, mopped: +g.mopped.toFixed(1), flies: p.flies, picturesOfTurds: p.turds ?? 0, neighboursAtOnce: near,
+    hiddenWorst: +worst.toFixed(2), hiddenWho: who, hiddenMeanWhileFlying: +(sum / Math.max(1, wetFrames)).toFixed(3), samplesOverHalf: half, samples: k, shots: S.director.log().join(' ') };
+}
+
+/** What the liquid costs, per level: n members all go at once as in the finale, on a stage that is already wet; wide shot, 60 frames a second.
+ *  sim: the particles. drawJs: our own part of the picture. drawAll: the same picture made once more and waited for (graphics chip included). */
+export async function cost(levels = [0, 1, 2], n = 9, secs = 2.5) {
+  const out = {}, fps = sim.fps, was = S.quality.level(); sim.fps = 60;
+  const st = (l) => { l.sort((a, b) => a - b); return { mean: +(l.reduce((a, b) => a + b, 0) / l.length).toFixed(2), p95: +l[Math.floor(l.length * 0.95)].toFixed(2) }; };
+  for (const lv of levels) {
+    sim.crowd(n); sim.film(); await rest(200); S.quality.set(lv); sim.begin(); S.poo.reset();
+    sim.go(null, [2], { w: 64, opt: { more: [0.5], finale: true, big: 1.25 } });
+    const g = S.goo, cv = document.querySelector('.stage .cv'), d = S.dance, js = [], si = [], all = [], live = []; g.count.most = 0;
+    for (const id of S.geo.actors.keys()) d.squat(id, S.beat.at(sim.now) + 0.05 + d.lead(), { more: [0.5], finale: true, big: 1.25 });
+    sim.frames((d.lead() + 0.05) * S.beat.secs() * 1000);
+    for (let i = 0; i < secs * 60; i++) {
+      const s0 = g.count.simMs, j0 = g.count.gpuJs; sim.frames(1000 / 60); si.push(g.count.simMs - s0); js.push(g.count.gpuJs - j0); live.push(g.live());
+      g.finish(); const a = performance.now(); g.frame(g.last().m, cv.width, cv.height, 1 / 60); g.finish(); all.push(performance.now() - a);
+    }
+    out[`level ${lv}`] = { is: S.quality.level(), canvas: `${cv.width}x${cv.height}`, size: g.size(), sim: st(si), drawJs: st(js), drawAll: st(all), liveMost: g.count.most, liveMean: Math.round(live.reduce((a, b) => a + b, 0) / live.length), units: +g.total().toFixed(1) };
     sim.film(false);
   }
+  sim.fps = fps; S.quality.set(was);
   return out;
 }
 

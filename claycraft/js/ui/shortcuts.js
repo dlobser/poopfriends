@@ -7,7 +7,8 @@ export function bindShortcuts(app, act) {
   const penBack = () => !!(app.tools && typeof app.tools.back === 'function' && app.tools.back() && (app.requestRender(), true));   // while a pen path is being drawn, undo and delete take back its last point
   const remove = () => { if (!penBack()) cmd.deleteSelection(); };
   const copy = () => { const k = cmd.copy(); if (k) app.status(k === 'light' ? 'Light copied. Ctrl V pastes it' : 'Copied. Ctrl V pastes into the active layer'); return k; };
-  const ctrl = { z: () => { if (!penBack()) S.undo(); }, y: () => S.redo(), s: act.save, o: act.open, e: act.exportDialog, d: act.duplicate, c: copy, v: () => { if (cmd.paste() === null && !cmd.canPaste()) app.status('Nothing copied yet'); }, x: () => { if (!S.ui.nodes.length && copy()) cmd.deleteSelection(); }, a: () => cmd.selectAll(), ']': () => cmd.arrange(1), '[': () => cmd.arrange(-1), 0: act.fit, 1: act.zoom100 };
+  const ctrl = { z: () => { if (!penBack()) S.undo(); }, y: () => S.redo(), s: act.save, o: act.open, e: act.exportDialog, d: act.duplicate, c: copy, v: () => { if (cmd.paste() === null && !cmd.canPaste()) app.status('Nothing copied yet'); }, x: () => { if (!S.ui.nodes.length && copy()) cmd.deleteSelection(); }, a: () => cmd.selectAll(), ']': () => cmd.arrange(1), '[': () => cmd.arrange(-1), 0: act.fit, 1: act.zoom100, g: act.group };
+  const ctrlShift = { z: () => S.redo(), g: act.ungroup };
   const plain = { delete: remove, backspace: remove, '[': () => act.size(-1), ']': () => act.size(1), f: act.fit, '+': () => act.zoom(1.25), '=': () => act.zoom(1.25), '-': () => act.zoom(1 / 1.25), '?': act.help };
   const shifted = { n: act.newPaint };
   for (const k in tools) plain[k] = () => act.tool(tools[k]);
@@ -17,9 +18,9 @@ export function bindShortcuts(app, act) {
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]') || e.defaultPrevented) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey; let f = null;
-    if (isTyping(e)) { if (mod && !e.shiftKey && !e.altKey && 'soe'.includes(k) && k.length === 1) { e.preventDefault(); e.target.blur(); ctrl[k](); } return; }   // the browser's own save, open and search never make sense here
+    if (isTyping(e)) { if (mod && !e.shiftKey && !e.altKey && 'soe'.includes(k) && k.length === 1) { e.preventDefault(); e.target.blur(); ctrl[k](); } else if (mod && !e.altKey && k === 'g') e.preventDefault(); return; }   // the browser's own save, open and search never make sense here
     if (e.altKey) return;
-    if (mod) f = e.shiftKey ? (k === 'z' ? () => S.redo() : null) : ctrl[k];
+    if (mod) f = e.shiftKey ? ctrlShift[k] : ctrl[k];
     else if (k === 'tab') { if (!e.shiftKey && (document.activeElement === document.body || document.body.classList.contains('panels-hidden'))) f = act.togglePanels; }   // with a control focused, Tab still walks through the controls
     else if (e.shiftKey && Object.hasOwn(shifted, k)) f = shifted[k];
     else f = Object.hasOwn(plain, k) ? plain[k] : null;

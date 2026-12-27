@@ -1,4 +1,4 @@
-// The clay props the stage throws about: turds, flies, the mop. Pictures come from the band's clay
+// The clay props the stage throws about: flies, the mop (and turds, where the liquid of goo.js cannot be had). Pictures come from the band's clay
 // (art.propURL) when it has them; until one has loaded, or for ever if there is none, a little one
 // painted here stands in. Every picture is cut to what is in it, so a prop is placed by its own edges:
 // { cv, w, h } with w / h its shape. Painted once, stamped for ever.

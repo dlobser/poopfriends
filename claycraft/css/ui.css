@@ -68,6 +68,12 @@ input[type=range].mixed { opacity: .45; }
 .opts .strong input[type=range] { width: 110px; }
 .drip-who { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
 
+.joined { display: inline-flex; }
+.joined button.icon { border-radius: 0; margin-left: -1px; width: 25px; }
+.joined button.icon:hover:not(:disabled) { position: relative; }
+.joined button.icon:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+.joined button.icon:last-child { border-radius: 0 3px 3px 0; }
+
 /* ---- tool bar ---- */
 #toolbar button.tool { width: 30px; height: 30px; background: transparent; border-color: transparent; color: #b4bac3; }
 #toolbar button.tool:hover { background: var(--panel2); color: var(--text); }
@@ -126,6 +132,12 @@ input[type=range].mixed { opacity: .45; }
 .li.layer:hover { background: #2a2f35; }
 .li.layer.active { color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
 .li.layer.has-sel .count { color: var(--on-text); }
+.li.group { padding-left: 1px; }                                  /* the caret stands left of the eye, which lines up with those of the items */
+.li.group .count { margin-left: 4px; }
+.li.group.has-sel .count { color: var(--on-text); }
+.li.member { padding-left: 38px; position: relative; }
+.li.member::before { content: ""; position: absolute; left: 9px; top: 0; width: 20px; height: 100%; border-left: 1px solid var(--line2); pointer-events: none; }   /* the guide: these belong to the row above */
+.li.member.end::before { height: 50%; border-bottom: 1px solid var(--line2); border-bottom-left-radius: 3px; }
 .li.sel { background: var(--sel); color: #f3dc9a; }
 .li.primary { background: var(--sel2); color: var(--on-text); box-shadow: inset 2px 0 0 var(--accent); }
 .li.off :is(.name, .swatch, .type, .count) { opacity: .45; }
@@ -149,6 +161,7 @@ button.tw svg { transition: none; }
 button.tw.open svg { transform: rotate(90deg); }
 .rename-input { width: 100%; height: 18px !important; font: inherit; }
 .drop-line { position: absolute; left: 4px; right: 4px; height: 2px; background: var(--accent2); pointer-events: none; z-index: 2; }
+.li.drop-group .name, .li.drop-group .type { color: var(--accent2); }
 .li.drop-into { box-shadow: inset 0 0 0 1px var(--accent2); }
 .row-dragging, .row-dragging * { cursor: grabbing !important; user-select: none; }
 

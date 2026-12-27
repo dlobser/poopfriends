@@ -24,6 +24,14 @@ export const ICONS = {
   undo: svg('<path d="M5.500 3 2.500 6l3 3M2.500 6h6.800a3.700 3.700 0 0 1 0 7.400H6"/>'),
   redo: svg('<path d="m10.500 3 3 3-3 3M13.500 6H6.700a3.700 3.700 0 0 0 0 7.400H10"/>'),
   arrow: svg('<path d="m6 4 4 4-4 4"/>'),
+  eyeSome: svg('<path d="M1.500 8S4 3.800 8 3.800 14.500 8 14.500 8 12 12.200 8 12.200 1.500 8 1.500 8z"/><path d="M6 8h4" stroke-width="1.800"/>'),
+  lockSome: svg('<rect x="3.500" y="7" width="9" height="6.500" rx="1"/><path d="M5.500 7V4.500a2.500 2.500 0 0 1 4.800-1"/><path d="M6.200 10.200h3.600" stroke-width="1.800"/>'),
+  group: svg('<path d="M1.800 4.300V1.800h2.500M11.700 1.800h2.500v2.500M14.200 11.700v2.500h-2.500M4.300 14.200H1.800v-2.500"/><rect x="4.300" y="4.300" width="4.800" height="4.800"/><path d="M11.700 7.200v4.500H7.200"/>'),
+  // shape arithmetic: the bottom shape is the square at the top left; what is left is filled
+  unite: svg('<path d="M2 2h8v4h4v8H6v-4H2z" fill="currentColor" fill-opacity=".75"/>', 1.2),
+  subtract: svg('<path d="M2 2h8v4H6v4H2z" fill="currentColor" fill-opacity=".75"/><path d="M10 6h4v8H6v-4" stroke-dasharray="1.500 2"/>', 1.2),
+  intersect: svg('<path d="M6 6h4v4H6z" fill="currentColor"/><path d="M6 10H2V2h8v4M10 6h4v8H6v-4" stroke-opacity=".75"/>', 1.2),
+  exclude: svg('<path fill-rule="evenodd" d="M2 2h8v4h4v8H6v-4H2zM6 6v4h4V6z" fill="currentColor" fill-opacity=".75"/>', 1.2),
   apply: svg('<path d="m3 8.500 3.300 3.300L13 5"/>'),
   tube: svg('<path d="M3 11.500C4.500 5 6.800 5 8 8s3.500 3 5-3.500"/>', 2.6),
 };

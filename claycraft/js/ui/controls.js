@@ -5,10 +5,14 @@ import { el, clamp, round, focused, readJSON, writeJSON, setText } from './util.
 import { TRACK, toTrack, fromTrack, toLog, fromLog } from './calc.js';
 import { toggleColour } from './colour.js';
 import { ICONS } from './icons.js';
+import { LIMITS } from '../core/doc.js';
 
 export const MIXED = Symbol('mixed');
 let store = null, seq = 0;
 export function bindStore(s) { store = s; }
+/** What may be typed into a slider's number box, from the document's own table of hard limits (core/doc.js LIMITS): { lo, hi } to spread into a slider's options.
+ *  The slider's ends (min, max) stay where they are useful; a typed number may go past them, and it is kept. */
+export const typed = k => ({ lo: LIMITS[k][0], hi: LIMITS[k][1] });
 
 /** The common value of a list, or MIXED. */
 export function common(list, fn) { if (!list.length) return undefined; const a = fn(list[0]); for (let i = 1; i < list.length; i++) if (fn(list[i]) !== a) return MIXED; return a; }
@@ -24,7 +28,7 @@ function name(input, label) { input.setAttribute('aria-label', label); return in
 
 /**
  * Slider and number box.
- * opts: min, max (the slider's ends), lo, hi (what may be typed; default min, max), step, pow (> 1 gives more room to small values),
+ * opts: min, max (the slider's ends), lo, hi (what may be typed; default min, max; see typed() above), step, pow (> 1 gives more room to small values),
  *       log (a logarithmic track; min must be above 0),
  *       late (a drag shows the number and sets the value once, when it ends: for what is costly or cannot be taken back halfway),
  *       def (double-click on the label: a value or a function), title, auto (adds an Auto checkbox: ticked = null), range: false leaves the slider out,
@@ -41,7 +45,8 @@ export function slider(label, get, set, opts = {}) {
   const off = () => !!opts.enabled && !opts.enabled();
   let dragging = false, lastValue = null, pending = null;
   const autoBox = auto ? name(el('input', { type: 'checkbox' }), label + ' automatic') : null;
-  const r = row(label, title + (opts.def !== undefined ? `${title ? '\n' : ''}Double-click the label for the default.` : ''),
+  let past = ''; try { if (range && isFinite(lo()) && isFinite(hi()) && (lo() < min() || hi() > max())) past = `${title ? '\n' : ''}Type a number to go past the slider: ${lo()} to ${hi()}.`; } catch { /* ends that depend on a document that is not there yet */ }
+  const r = row(label, title + past + (opts.def !== undefined ? `${title || past ? '\n' : ''}Double-click the label for the default.` : ''),
     auto ? el('label', { class: 'auto-box', title: opts.autoTitle }, [autoBox, el('span', { text: 'Auto' })]) : null, range, num);
 
   if (range) {
@@ -56,7 +61,7 @@ export function slider(label, get, set, opts = {}) {
       put(step1(v, d * unit(v) * (e.shiftKey ? 10 : 1)), { coalesce: key }); refresh();
     });
   }
-  num.addEventListener('change', () => { if (num.value !== '' && isFinite(+num.value)) put(clamp(+num.value, lo(), hi())); });
+  num.addEventListener('change', () => { if (num.value !== '' && isFinite(+num.value)) { put(clamp(+num.value, lo(), hi())); const v = get(); if (typeof v === 'number') show(v); } });   // the box shows at once what was kept: a number past the slider's ends stays, one past the hard limits lands on the limit
   num.addEventListener('blur', () => refresh());
   num.addEventListener('focus', () => num.select());
   num.addEventListener('keydown', e => {
