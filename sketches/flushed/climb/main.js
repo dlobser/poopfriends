@@ -172,17 +172,18 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   }
 
   // ---- the shape of the view (R6.1): lying down 1280 x 720; on a tall window a 640 wide piece of the level, as tall as the glass ----
-  const stand = q.has('upright'), MAXH = 1400;
+  const stand = q.has('upright'), MAXH = 1400, UPW = Math.max(240, Math.min(VW, +q.get('wide') || 320));   // upright: how many px of the level fit across the glass (640 was "too far away", 2026-12-26; ?wide=640 for the old view)
   function fitView() {
     if (!world || !renderer) return; const W = $('stage').clientWidth, H = $('stage').clientHeight; if (!W || !H) return;
     const up = H > W * 1.15 && (stand || (world.flex === true && renderer.flex === true)); let w = VW, h = VH;
-    if (up) { w = 640; h = Math.round(640 * H / W); if (h > MAXH) { h = MAXH; w = Math.round(MAXH * W / H); } }
+    if (up) { w = UPW; h = Math.round(UPW * H / W); if (h > MAXH) { h = MAXH; w = Math.round(MAXH * W / H); } }
     const same = VIEW.w === w && VIEW.h === h && VIEW.upright === up;
     if (!same) {
       mouse.x *= w / VIEW.w; mouse.y *= h / VIEW.h; VIEW.w = w; VIEW.h = h; VIEW.upright = up; document.documentElement.classList.toggle('upright', up);
       if (renderer.resize) renderer.resize(); if (world.resize) world.resize(); lean();
     }
     if (up) document.documentElement.style.setProperty('--aim', Math.max(1, Math.min(2.4, 21 / (W * .023))).toFixed(2));
+    if (renderer.hud) renderer.hud.s = up ? Math.min(1, VIEW.w / 640) : 1;   // the same size on the glass however far in the view is
     if (renderer.hud) renderer.hud.y = up ? Math.round((parseFloat(getComputedStyle(document.querySelector('.safeprobe')).paddingTop) || 0) * VIEW.w / W) : 0;      // hearts and gut clear of a notch
     touch.layout(); if (!same && state !== 'boot') { draw(); ui(); }
   }

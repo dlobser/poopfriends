@@ -267,10 +267,10 @@ const CHUNK_VS = `layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; 
 out vec2 q; flat out vec4 vC; flat out vec3 vS;
 void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; float sp=length(a1.xy),st=1.+min(max(sp-160.,0.)*.0012,.9); vec2 ax=sp>1.?a1.xy/sp:vec2(1,0);
   int mf=int(a1.z+.5),m=mf&255,fx=mf>>8; float wt=a1.w; if((fx&21)!=0)wt=max(wt,.75); if((fx&8)!=0)wt=0.; if((fx&64)!=0)wt=max(wt,texelFetch(uPal,ivec2(m,1),0).a*.5); // acid, gum and iron shine; marshmallow does not
-  float R=a0.z*mix(1.95,2.5,a1.w)*((fx&8)!=0?1.25:1.); vec2 w=a0.xy+ax*q.x*R*st+vec2(-ax.y,ax.x)*q.y*R/sqrt(st); w-=vec2(CX,uCam); vS=vec3(a0.w*83.,wt,a0.z/16.);
+  float R=a0.z*mix(1.95,2.5,a1.w)*((fx&8)!=0?1.25:1.); vec2 w=a0.xy+ax*q.x*R*st+vec2(-ax.y,ax.x)*q.y*R/sqrt(st); w.y-=uCam; vS=vec3(a0.w*83.,wt,a0.z/16.); // x stays in LEVEL px: this picture is as wide as the level, whatever the camera shows of it
   vec3 c=texelFetch(uPal,ivec2(m,fract(a0.w*7.7)<.3?2:(fx&64)!=0&&fract(a0.w*7.7)<.5?1:0),0).rgb*(1.02+.16*fract(a0.w*3.1));
   if((fx&1)!=0)c=mix(c,vec3(.72,.95,.10),.62); if((fx&2)!=0)c=mix(c,vec3(.95,.34,.05),.45); if((fx&4)!=0)c=mix(c,vec3(1.,.42,.68),.5); if((fx&8)!=0)c=mix(c,vec3(.97,.93,.88),.6); if((fx&16)!=0)c=mix(c,vec3(.20,.21,.25),.65); vC=vec4(min(c,1.),1.);
-  gl_Position=vec4(w/VS*2.-1.,0.,1.); }`;
+  gl_Position=vec4(w/vec2(LW,VS.y)*2.-1.,0.,1.); }`;
 const CHUNK_FS = `in vec2 q; flat in vec4 vC; flat in vec3 vS; layout(location=0) out vec4 o; layout(location=1) out vec4 o1; ${NOISE}
 void main(){ float d=1.-dot(q,q); if(d<=0.)discard; float w=d*d*mix(.72+.56*vn(q*2.3+vS.x),.8,vS.y);
 #if !HALF
