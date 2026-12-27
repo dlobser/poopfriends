@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><title>The Runs: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 } .ev button { background: #8a2f5c } .ev button:hover { background: #c33a80 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin-right: 22px } input[type=range] { width: 170px } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px } #bar { height: 14px; background: #17101a; border-radius: 7px; overflow: hidden } #dot { width: 26px; height: 26px; border-radius: 50%; background: #fabc34; margin: 10px 0; opacity: 0 } p { max-width: 78ch } #bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #28a0a2 60%, #fabc34 85%, #f0227a) }
+</style>
+<h1>The Runs: sound test</h1><p>The first button you press switches the sound on (browsers insist).</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label><label>runner <select id="who"><option value="0">one<option value="1">two</select></label><label>friend <select id="friend"></select></label><label><input id="cpu" type="checkbox"> the other is the computer</label></div>
+<h2>Level at the speakers</h2><div id="bar"><i></i></div><pre id="stat">-</pre>
+<h2>The races: do the clicks agree with the song?</h2>
+<p>Play a race with the metronome on. The clicks come from the game's clock (<code>songTime</code>), not from the song: if they sit exactly on the thumps from the first beat to the last, the game and the music agree. The dot flashes by the same clock: if it is early or late against what you hear, that is what the timing check in the settings is for.</p>
+<div id="races"></div><label><input id="metro" type="checkbox" checked> metronome</label><label><input id="feet" type="checkbox" checked> two runners' feet</label><div id="dot"></div><pre id="clock">-</pre>
+<h2>Title and stings</h2><div id="tunes"></div>
+<h2>Events, as the game sends them</h2><div id="events" class="ev"></div>
+<h2>Every sound</h2><div id="sounds"></div>
+<h2>Measure (makes no sound)</h2><button id="m1">Every event, through the whole desk</button><button id="m2">A crowd at once</button><button id="m3">The tunes: level, clicks, length</button><button id="m4">The songs: is every thump on its beat?</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { clicks, loudest } from '../js/audio/dsp.js';
+import { SOUNDS, ANIMALS } from '../js/audio/sounds.js';
+import { TUNES, renderSong } from '../js/audio/music.js';
+import { LIMITER } from '../js/audio/song.js';
+import { TRACKS } from '../js/audio/tracks.js';
+import { VIEW, SONGS, RACE } from '../js/core/catalog.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+const $ = (id) => document.getElementById(id), audio = createAudio(), queue = [];
+const makeRace = (a = 'rabbit', b = 'cow', cpu = 0, id = 'dash') => ({ track: TRACKS[id], time: 0, beat: 0, players: [{ friend: a, cpu: 0 }, { friend: b, cpu }], runners: [a, b].map((friend) => ({ friend, state: 'wait', streak: 1, gut: 0 })), state: { phase: 'run' } });
+const makeStage = (theme = 'bathroom') => ({ theme, state: { busy: false } });
+let race = makeRace(); const stage = makeStage();
+/** the events, one of each kind that sounds different; p is put in */
+export const EVENTS = { 'move up': { from: 1, to: 0, judge: 'near' }, 'move down': { from: 1, to: 2, judge: 'near' }, 'move clean': { from: 1, to: 2, judge: 'clean' }, jump: { judge: 'near' }, 'jump clean': { judge: 'clean' }, land: {}, bump: {}, streak: { n: 8 }, trip: { kind: 'block' }, slip: {}, skid: {}, up: {}, 'snack beans': { snack: 'beans' }, 'snack chili': { snack: 'chili' }, 'snack donut': { snack: 'donut' }, gut: { full: true }, boost: { judge: 'near', beats: 1 }, 'boost clean': { judge: 'clean', beats: 2 }, drop: { judge: 'near' }, lead: {}, count: { n: 3 }, go: {}, 'finish 1': { place: 1 }, 'finish 2': { place: 2 }, door: {}, 'door opens': { shut: false }, split: { on: true }, knock: {}, accident: {}, finale: {} };
+const event = (k, p = 0) => ({ type: k.split(' ')[0], p, ...(k === 'drop' ? { to: 1 - p } : {}), ...EVENTS[k] });
+const after = (list) => { for (const [t, e] of list) setTimeout(() => queue.push(e), t * 1000); };
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.unlock(); fn(); }; $(host).append(b); }, who = () => +$('who').value;
+for (const f of ANIMALS) $('friend').add(new Option(f)); const again = (id) => { race = makeRace($('friend').value, 'cow', $('cpu').checked ? 2 : 0, id || race.track.id); race.beat = 8; }; $('friend').onchange = $('cpu').onchange = () => again();
+for (const id in SONGS) btn('races', SONGS[id].name, async () => { again(id); audio.music('play'); ticked = -99; await audio.startSong(id); }); btn('races', 'pause', () => audio.pauseSong()); btn('races', 'carry on', () => audio.resumeSong()); btn('races', 'stop', () => { audio.stopSong(); audio.stopCheck(); }); btn('races', 'the timing check', () => { audio.music('play'); audio.stopSong(); audio.startCheck(); });
+btn('tunes', 'title', () => { audio.stopSong(); audio.music('title'); }); for (const r of ['won', 'lost']) btn('tunes', 'result: ' + r, () => { audio.stopSong(); audio.music('result', r); }); btn('tunes', 'none', () => audio.music('none'));
+btn('events', 'the finish', () => after([[0, event('finish 1', who())], [.9, event('door', who())], [1.6, event('finish 2', 1 - who())], ...[2, 2.2, 2.4, 2.8, 2.95, 3.1].map((t) => [t, event('knock', 1 - who())]), [3.6, event('accident', 1 - who())]]));
+btn('events', 'eight clean presses', () => Array.from({ length: 8 }, (_, i) => setTimeout(() => { race.runners[who()].streak = i + 1; queue.push(event(i % 3 ? 'move clean' : 'jump clean', who())); if (i === 7) queue.push(event('streak', who())); }, i * 250)));
+btn('events', 'a full gut, held 3 s', () => { queue.push(event('gut', who())); const r = race.runners[who()]; r.gut = 1; setTimeout(() => { r.gut = 0; queue.push(event('boost clean', who())); }, 3000); });
+for (const k in EVENTS) btn('events', k, () => queue.push(event(k, who())));
+for (const n in SOUNDS) for (let s = 0; s < SOUNDS[n][2]; s++) btn('sounds', SOUNDS[n][2] > 1 ? `${n} ${SOUNDS[n][2] === 8 && n !== 'note' ? ANIMALS[s] : s}` : n, () => audio.play(n, { step: s }));
+for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); }
+let hold = 0, ticked = -99; setInterval(() => {
+  const T = audio.songTime(), id = audio.song.id, k = id ? audio.song.beatLength : .5;
+  if (T !== null) {
+    race.time = T; race.beat = T / k; race.state.phase = T < 0 ? 'count' : 'run'; for (const r of race.runners) r.state = $('feet').checked && T >= 0 && T / k < race.track.beats ? 'run' : 'wait';
+    const c = audio.desk.ctx, late = (c.outputLatency || 0) + (c.baseLatency || 0), b = Math.ceil((T + late + .02) / k); $('dot').style.opacity = 1 - Math.min(1, (T / k - Math.floor(T / k)) * 3);
+    if ($('metro').checked && id && b > ticked && b < race.track.beats && b * k - T - late < .12) { ticked = b; audio.play('tick', { step: b % 4 ? 0 : 1, delay: Math.max(0, b * k - T - late - LIMITER), most: 9 }); }
+    $('clock').textContent = `song time ${T.toFixed(3)} s   beat ${(T / k).toFixed(2)}   output latency the browser gives ${(late * 1000).toFixed(0)} ms`;
+  } else $('dot').style.opacity = 0;
+  audio.handle(queue.splice(0), race, stage); const s = audio.stats; hold = Math.max(s.level, hold * .93); $('bar').firstChild.style.width = Math.min(100, hold * 100) + '%'; $('stat').textContent = `peak ${hold.toFixed(2)}   sound ${s.context}   voices ${s.voices} (most ${s.most})   played ${s.played}, held back ${s.dropped}, cut short ${s.stolen}\ntakes ready ${s.bank.takes}, to come ${s.bank.pending}   handle() ${s.handleMs.toFixed(3)} ms   music ${JSON.stringify(s.music && { want: s.music.want, playing: s.music.playing })}   song ${s.song && (s.song.waiting ? 'being made' : s.song.id)}`; }, 16);
+
+// ---- measuring, in an OfflineAudioContext: `script` = [[seconds, events]], through the same desk as the speakers
+export async function render(script, { secs = 4, theme = 'bathroom', vol = 1, friend = 'rabbit' } = {}) {
+  await loadRecordings();
+  const lead = .3, sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil((secs + lead) * sr), sr), a = createAudio({ context: ctx }), m = makeRace(friend), st = makeStage(theme); m.beat = 8; m.time = 4; a.setVolume('fx', vol); a.unlock(); const at = new Map();
+  for (let t = 0; t < secs; t += 1 / 30) at.set(Math.round((lead + t) * sr / 128), []); for (const [t, ev] of script) { const k = Math.round((lead + Math.round(t * 30) / 30) * sr / 128); at.set(k, (at.get(k) || []).concat(ev)); }
+  for (const [k, ev] of at) if (k * 128 < ctx.length) ctx.suspend(k * 128 / sr).then(() => { a.handle(ev, m, st); ctx.resume(); });
+  const b = await ctx.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), stats: a.stats, lead };
+}
+export function measure({ L, R, lead }) { const sr = 48000, c = clicks([L, R], .15, sr), w = 480; let top = 0, end = 0; const e = []; for (let i = 0; i + w <= L.length; i += w) { let s = 0; for (let j = 0; j < w; j++) s += L[i + j] ** 2 + R[i + j] ** 2; e.push(s); top = Math.max(top, s); } for (let i = 0; i < e.length; i++) if (e[i] > top * 1e-4) end = i + 1; return { ...c, loud: Math.max(loudest(L, sr), loudest(R, sr)), length: +Math.max(0, end / 100 - lead).toFixed(2) }; }
+const row = (n, m) => n.padEnd(20) + m.peak.toFixed(2).padStart(6) + m.loud.toFixed(3).padStart(8) + String(m.length).padStart(7) + String(m.steps).padStart(8) + m.worst.toFixed(3).padStart(8) + m.lone.toFixed(0).padStart(7);
+export async function measureAll(names = Object.keys(EVENTS)) { const out = []; for (const k of names) { const m = measure(await render([[0, [event(k)]]], { secs: k === 'accident' ? 7 : 4, friend: 'rabbit' })); out.push([k, m]); $('out').textContent = 'event                 peak    loud length steps>.15 worst corner\n' + out.map(([a, b]) => row(a, b)).join('\n'); } return out; }
+export const crowd = () => ['boost clean', 'trip', 'slip', 'snack chili', 'gut', 'drop', 'streak', 'door', 'jump clean', 'lead', 'finish 1', 'knock'].map((k, i) => event(k, i % 2));
+export async function tunes() { const out = {}; for (const [k, f, once] of [...Object.keys(SONGS).map((k) => [k, k, true]), ...Object.entries(TUNES).map(([k, t]) => [k, t.file, t.once])]) { const r = await renderSong(f, once); out[k] = r.info; if (SONGS[k]) out[k].catalog = +((SONGS[k].beats + RACE.countIn) * 60 / SONGS[k].bpm).toFixed(2); $('out').textContent = Object.entries(out).map(([a, b]) => a.padEnd(8) + JSON.stringify(b)).join('\n'); } return out; }
+/** Every beat of a race song: the kick alone, rendered as the game renders the song, sent through the game's own desk off line from an exact moment; where does each thump come out? */
+export async function thumps(id) {
+  const S = SONGS[id], k = 60 / S.bpm, lead = RACE.countIn * k, r = await renderSong(id, true, /^i-trike$/), sr = 48000, t0 = .5, ctx = new OfflineAudioContext(2, Math.ceil((t0 + lead + S.beats * k + 1) * sr), sr), a = createAudio({ context: ctx }); a.setVolume('music', 1); a.unlock();
+  const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = r.gain; s.buffer = r.buffer; s.connect(g); g.connect(a.desk.nodes.mus); s.start(t0); const x = (await ctx.startRendering()).getChannelData(0), at = [], peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  for (let b = 0; b < S.beats; b++) { const w = Math.round((t0 + lead + b * k - .03) * sr); let i = w; while (i < w + .12 * sr && Math.abs(x[i]) < peak * .1) i++; at.push((i / sr - (t0 + lead + b * k)) * 1000); }
+  const m = at.reduce((p, q) => p + q) / at.length, n = at.length, half = (n - 1) / 2; let up = 0, dn = 0; at.forEach((v, i) => { up += (i - half) * (v - m); dn += (i - half) ** 2; });
+  return { id, beats: n, bufferSeconds: +r.buffer.duration.toFixed(3), lateMs: +m.toFixed(2), earliest: +Math.min(...at).toFixed(3), latest: +Math.max(...at).toFixed(3), driftMsOverSong: +(up / dn * (n - 1)).toFixed(4), first: +at[0].toFixed(3), last: +at[n - 1].toFixed(3) };
+}
+Object.assign(window, { audio, stage, queue, render, measure, measureAll, crowd, tunes, thumps, EVENTS, event, renderSong, TUNES, row, clicks });
+$('m1').onclick = () => measureAll(); $('m2').onclick = async () => { const r = await render([[0, crowd()], [.3, crowd()], [.6, crowd()]]); $('out').textContent = row('three crowds', measure(r)) + '\n' + JSON.stringify(r.stats); };
+$('m3').onclick = tunes; $('m4').onclick = async () => { $('out').textContent = ''; for (const k in SONGS) $('out').textContent += JSON.stringify(await thumps(k)) + '\n'; };
+</script>

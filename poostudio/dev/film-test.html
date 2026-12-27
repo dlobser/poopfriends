@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Poop Friends Studio: film test</title>
+<style>body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 20px auto; max-width: 1000px; padding: 0 16px } button, select { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 8px 14px; margin: 0 6px 8px 0 } canvas, video { height: 420px; background: #000; vertical-align: top; margin-right: 12px } pre { background: #17101a; padding: 12px; border-radius: 8px; white-space: pre-wrap; font-size: 13px }</style>
+<h1>Film recorder, on a made-up film</h1><p>A bar sweeps once a second; at each second the picture turns white for a moment and a tone sounds. In the finished file the two must still fall together.</p>
+<p><button id="go">Record 8 seconds</button><button id="cancel">Cancel</button><button id="save">Save</button><select id="format"><option>upright<option>square<option>wide</select><label><input id="mute" type="checkbox"> no sound</label> <label>extra work per frame, ms <input id="work" type="number" value="0" style="width:60px"></label></p>
+<canvas id="gl"></canvas><video id="video" controls playsinline></video><pre id="out">-</pre>
+<script type="module">
+import * as catalog from '../js/core/catalog.js';
+import { createFilm } from '../js/film/index.js';
+import { mp4 } from '../js/film/mp4.js';
+if (location.search.includes('timer')) { // the browser pane is not on screen, and gives no animation frames: 60 a second from a timer instead
+  let id = 0, next = performance.now(); const q = new Map(), ch = new MessageChannel(); window.requestAnimationFrame = (f) => { q.set(++id, f); return id; }; window.cancelAnimationFrame = (i) => q.delete(i);
+  ch.port1.onmessage = () => { const n = performance.now(); if (n >= next && !window.hold) { next = Math.max(next + 1000 / 60, n - 20); const l = [...q.values()]; q.clear(); for (const f of l) f(n); } setTimeout(() => ch.port2.postMessage(0), 1); }; ch.port2.postMessage(0);
+}
+const $ = (id) => document.getElementById(id), canvas = $('gl'), gl = canvas.getContext('webgl2', { antialias: false });
+let ctx = null, dest = null, an = null, last = 0, acc = 0, sec = -1; const stage = { time: 0, duration: 8, done: false };
+const beep = () => { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = 660; g.gain.value = 0; g.gain.setTargetAtTime(.3, t, .003); g.gain.setTargetAtTime(0, t + .08, .02); o.connect(g); g.connect(an); g.connect(dest); o.start(t); o.stop(t + .3); };
+const audio = { unlock() { if (!ctx) { ctx = new AudioContext(); dest = ctx.createMediaStreamDestination(); an = ctx.createAnalyser(); const z = ctx.createConstantSource(); z.offset.value = 0; z.connect(dest); z.start(); } ctx.resume(); }, stream: () => dest && dest.stream, get stats() { let m = 0; if (an) { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); } return { level: m, context: ctx ? ctx.state : 'none' }; } };
+const app = window.app = { catalog, stage, format: 'upright', playing: false, program: {}, get time() { return stage.time; }, get duration() { return stage.duration; }, get audio() { return $('mute').checked ? { isStandIn: true, stream: () => null, stats: {} } : audio; },
+  setCanvasSize(w, h) { const F = catalog.FORMATS[app.format]; canvas.width = w || 360; canvas.height = h || Math.round(360 * F.h / F.w); }, seek(t) { stage.time = t; stage.done = false; sec = -1; }, play(t) { if (t != null) app.seek(t); app.playing = true; }, pause() { app.playing = false; } };
+const rect = (x, y, w, h, c) => { gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (t - last) / 1000); last = t;
+  if (app.playing) { acc += dt; for (let n = 0; acc >= 1 / 60 && n < 4; n++) { acc -= 1 / 60; stage.time += 1 / 60; if (Math.floor(stage.time) !== sec) { sec = Math.floor(stage.time); if (stage.time < stage.duration) beep(); } if (stage.time >= stage.duration) { stage.done = true; app.playing = false; break; } } }
+  const W = canvas.width, H = canvas.height, k = stage.time % 1; gl.disable(gl.SCISSOR_TEST); rect(0, 0, W, H, k < .1 && stage.time > 0 && !stage.done ? [1, 1, 1] : [.1, .3, .32]); rect(Math.round(k * W * .9), H * .3, W * .1, H * .4, [.94, .13, .48]);
+  for (let i = 0; i < 24; i++) rect(((i * 97 + stage.time * 200) % 1000) / 1000 * W, ((i * 53) % 100) / 100 * H, W * .05, H * .03, [.98, .74, .2]); const w = +$('work').value || 0; if (w) { const t0 = performance.now(); while (performance.now() - t0 < w); }
+}
+app.setCanvasSize(); requestAnimationFrame(frame); const film = window.film = createFilm(app);
+$('format').onchange = () => { app.format = $('format').value; app.setCanvasSize(); };
+
+/** the file, played back: does it open, how long and how big is it, and where do the white flashes and the tones fall? */
+export async function check(res, { sync = false } = {}) {
+  const v = $('video'); v.src = URL.createObjectURL(res.blob); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('it does not play: ' + (v.error && v.error.message))); }); const out = { kB: Math.round(res.blob.size / 1024), mime: res.codecs, says: { seconds: res.seconds, width: res.width, height: res.height, fps: res.fps, gap: res.gap, late: res.late, drawn: res.drawn, sound: res.sound }, video: { duration: v.duration, width: v.videoWidth, height: v.videoHeight } };
+  if (res.ext === 'mp4') out.tracks = mp4(await res.blob.arrayBuffer());
+  if (sync) {
+    const pcm = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(await res.blob.arrayBuffer()).catch((e) => { out.decode = String(e); return null; }), tones = []; if (pcm) { const d = pcm.getChannelData(0), sr = pcm.sampleRate; let quiet = 1; for (let i = 0; i < d.length; i++) { if (Math.abs(d[i]) > .05) { if (quiet > sr * .3) tones.push(+(i / sr).toFixed(3)); quiet = 0; } else quiet++; } }
+    const c = new OffscreenCanvas(16, 16).getContext('2d', { willReadFrequently: true }), flashes = []; let was = true; for (let t = 0; t < v.duration; t += 1 / 60) { v.currentTime = t; await new Promise((r) => { v.onseeked = r; }); c.drawImage(v, 0, 0, 16, 16); const p = c.getImageData(1, 14, 1, 1).data, w = p[0] > 200 && p[2] > 200; if (w && !was) flashes.push(+t.toFixed(3)); was = w; if (flashes.length > 3) break; } out.tones = tones; out.flashes = flashes;
+  }
+  return out;
+}
+export async function test(o) { try { const r = window.result = await film.record({ onProgress: (f, l) => { $('out').textContent = `${l} ${Math.round(f * 100)}%`; } }); const c = await check(r, o); $('out').textContent = JSON.stringify(c, null, 1); return c; } catch (e) { $('out').textContent = `${e.name}: ${e.message}`; return { error: e.name + ': ' + e.message }; } }
+Object.assign(window, { check, test, mp4, audio });
+$('go').onclick = () => { audio.unlock(); test({ sync: true }); }; $('cancel').onclick = () => film.cancel(); $('save').onclick = () => window.result && film.save(window.result, 'Film test');
+</script></html>

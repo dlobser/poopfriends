@@ -1,0 +1,166 @@
+// The small screens: loading, title, pause, result, how to play, settings, the keys. (Setting up a race is in setup.js, the timing check in timing.js.)
+import { el, btn, any, num, clamp01, coarse, onCoarse, many, ICON, cap, setText, setOn } from './dom.js';
+import { fillPics, pooSVG, ROLL, foodAt, pooAt, faceAt, animalName, picTag } from './art.js';
+import { ANIMAL_IDS, SONGS } from '../core/catalog.js';
+import { ACTS, ACT_NAME, SETS, isFixed } from './keys.js';
+import { createLogo } from './logo.js';
+import { duel } from './duel.js';
+
+const SILLY = ['Holding it in', 'Rolling out the clay', 'Stacking the toilet rolls', 'Tuning the band', 'Laying the pipes', 'Cooking the beans', 'Mopping the finish line', 'Counting the sheets. Two-ply', 'Putting the lid down. Putting it up again',
+  'Locking all the other toilets', 'Crossing everybody\'s legs', 'Lighting a match', 'Icing the donuts', 'Washing hands. Briefly'];
+
+/** Behind the menus: a tiled wall, two fat pipes and a floor of three lanes with somebody's skid marks. Plain shapes, so there is nothing to wait for. */
+export const createBackdrop = () => el(`<div class="ru-back" hidden><i class="ru-tiles"></i><i class="ru-pipe"></i><i class="ru-pipe is-right"></i>
+  <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60H1600V300H0z" fill="#b8646e"/><path d="M0 48H1600V66H0z" fill="#f4eee0"/><path d="M0 118H1600M0 196H1600" stroke="#8d4552" stroke-width="7"/><path d="M80 158q300-26 620-4t560-10" stroke="#7a4a2a" stroke-width="15" stroke-linecap="round" fill="none" opacity=".75"/><path d="M420 250q260 18 700-6" stroke="#7a4a2a" stroke-width="13" stroke-linecap="round" fill="none" opacity=".6"/><g fill="#f4eee0" opacity=".55">${[0, 1, 2].map((r) => Array.from({ length: 11 }, (_, i) => `<ellipse cx="${70 + i * 148 - r * 26}" cy="${94 + r * 78}" rx="13" ry="6"/>`).join('')).join('')}</g></svg></div>`);
+
+export function createLoading() {
+  const node = el(`<section class="ru-screen ru-loading"><div>
+    <h1>The Runs</h1><p class="ru-silly">${SILLY[0]}...</p>
+    <div class="ru-load"><u><i></i></u><b>${pooSVG('cow')}</b></div><p class="ru-loadnote"></p></div></section>`);
+  const line = node.querySelector('.ru-silly'), bar = node.querySelector('u i'), poo = node.querySelector('b'), note = node.querySelector('.ru-loadnote');
+  let at = 0, turn = 0, f0 = 0, timer = 0;
+  const next = () => { const t = Date.now(); if (t - at < 1900) return; at = t; turn = (turn + 1 + Math.floor(Math.random() * (SILLY.length - 1))) % SILLY.length; line.textContent = SILLY[turn] + '...'; };
+  return {
+    node,
+    enter() { note.textContent = ''; f0 = 0; this.progress(0.02, ''); at = Date.now(); clearInterval(timer); timer = setInterval(next, 700); },
+    leave() { clearInterval(timer); },
+    progress(f, label) { f0 = Math.max(f0, clamp01(num(f))); bar.style.transform = `translateX(${(f0 - 1) * 100}%)`; poo.style.left = `${f0 * 88}%`; if (label) note.textContent = label; next(); },
+  };
+}
+
+/** Only where the browser can, and only for fingers (index.js shows it). */
+const FULL = `<button type="button" class="ru-round ru-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
+
+export function createTitle(app) {
+  const node = el(`<section class="ru-screen ru-title"><div class="ru-title-name"></div>
+    <div class="ru-title-go">${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="ru-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
+    <div class="ru-title-pic"></div>
+    <a class="ru-home" href="../">poopfriends.com</a>${FULL}</section>`);
+  node.querySelector('.ru-title-name').append(createLogo()); const pic = node.querySelector('.ru-title-pic');
+  const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
+  return {
+    node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && !coarse() ? 'two' : 'one'; },
+    enter() { say(); const a = any(ANIMAL_IDS), b = any(ANIMAL_IDS.filter((x) => x !== a)); pic.replaceChildren(duel(a, b)); },
+  };
+}
+
+/* ------------------------------------------------------------------ what the hands do, in one line */
+export function keyRow(keys, i) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span><span>${k('drop')} drop a poo</span>`; }
+export const THUMB = '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span><span><b>Swipe left</b> drop a poo</span>';
+
+/* ------------------------------------------------------------------ pause */
+export function createPause(app, keys) {
+  const node = el(`<section class="ru-screen ru-shade ru-pause"><div class="ru-box"><h1>Hold it!</h1>
+    <div class="ru-col">${btn('resume', 'Carry on', 'pink is-huge')}<div class="ru-pair">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
+    <div class="ru-sides"></div>
+    <div class="ru-pair">${btn('again', 'Start again', 'ghost')}${btn('title', 'Leave the race', 'ghost')}</div></div>${FULL}</section>`);
+  const sides = node.querySelector('.ru-sides');
+  return {
+    node, primary: 'resume', back: 'resume',
+    enter(g) {
+      g = g || app.game || {}; const two = g.mode === 'two', f = (g.friends || []).slice(0, two ? 2 : 1);
+      sides.innerHTML = f.map((a, p) => `<div class="ru-side is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? THUMB : keyRow(keys, 2)}</p></div></div>`).join('');
+      fillPics(sides);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ the result of a race */
+const WON = ['Sweet, sweet relief.', 'Ahhhh.', 'And there was even paper.', 'Take your time in there.'], LOST = ['It happens to everybody.', 'You will want a towel.', 'So close. And yet so warm.', 'Nobody look down.'];
+export function createResult(app, input) {
+  const node = el(`<section class="ru-screen ru-shade ru-result"><div class="ru-result-pic"></div><div class="ru-result-say"><h1></h1><p class="ru-line"></p>
+    <div class="ru-table"></div><p class="ru-offer" hidden></p><div class="ru-foot"></div></div></section>`);
+  const q = (s) => node.querySelector(s); let shown = null;
+  return {
+    node, primary: 'again', back: 'title',
+    enter(r) {
+      r = r || app.result || {}; const f = r.friends || ['rabbit', 'cow'], two = r.mode === 'two', w = r.winner === 1 ? 1 : 0, name = (p) => animalName(f[p]), R = [0, 1].map((p) => (r.runners || [])[p] || {}), gap = Math.round(num(r.gap));
+      q('.ru-result-pic').replaceChildren(duel(f[w], f[1 - w]));
+      setText(q('h1'), two || w ? `${name(w)} got the toilet!` : 'You got the toilet!');
+      setText(q('.ru-line'), `${gap >= 1 ? `By ${many(gap, 'beat')}.` : 'By a whisker: more clean presses.'} ${any(two || !w ? WON : LOST)}`);
+      const row = (label, k, less) => { const v = R.map((x) => Math.round(num(x[k]))), best = (p) => (less ? v[p] < v[1 - p] : v[p] > v[1 - p]); return `<div role="row"><b class="${best(0) ? 'is-best' : ''}">${v[0]}</b><span>${label}</span><b class="${best(1) ? 'is-best' : ''}">${v[1]}</b></div>`; };
+      q('.ru-table').innerHTML = `<div role="row" class="is-head"><b>${picTag('face.' + f[0])}</b><span>${two ? 'Player 1 and player 2' : `You and ${name(1)}`}<br>${(SONGS[r.song] || {}).name || ''}</span><b>${picTag('face.' + f[1])}</b></div>${row('Clean presses', 'clean')}${row('Best streak', 'best')}${row('Falls', 'trips', true)}${row('Snacks', 'snacks')}`;
+      // once ever, and only if the presses were steadily off to one side: perhaps it is the headphones and not the player
+      if (r !== shown) { shown = r; const h = !two && input && input.habit, seen = app.save && (app.save.seen ||= {}), offer = h && h.steady && Math.abs(h.ms) > 45 && seen && !seen.timing; q('.ru-offer').hidden = !offer; setOn(node, 'has-offer', offer);
+        if (offer) { seen.timing = 1; if (app.saveNow) app.saveNow(); q('.ru-offer').innerHTML = `<span>Nearly all your presses came a little ${h.ms > 0 ? 'late' : 'early'}. It may be your speaker or your screen, not you.</span>${btn('timing', 'Check the timing', 'teal')}`; } }
+      q('.ru-foot').innerHTML = btn('again', two ? 'Race again!' : w ? 'Try again' : 'Run it again', 'pink is-huge') + btn('setup', 'Another song', 'ghost') + btn('title', 'Menu', 'ghost');
+      fillPics(node);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ how to play: pictures over words */
+const LANE = [62, 100, 138];
+const S = (body) => `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M0 44H320V170H0z" fill="#b8646e"/><path d="M0 37H320V47H0z" fill="#f4eee0"/><path d="M0 82H320M0 120H320" stroke="#8d4552" stroke-width="4"/>${LANE.map((y) => [40, 100, 160, 220, 280].map((x) => `<ellipse cx="${x}" cy="${y + 9}" rx="7" ry="3" fill="#f4eee0" opacity=".6"/>`).join('')).join('')}${body}</svg>`;
+const INK = '#2a1026', line = (d, w, c) => `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const ARROW = (d, c = '#ffe28a') => line(d, 14, INK) + line(d, 8, c);
+/** somebody running, feet at x, y */
+const RUN = (id, x, y, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a})">${line('M-4-16Q-16-10-22 0M4-16Q16-14 14-2', 8, INK)}<ellipse cx="0" cy="-26" rx="14" ry="15" fill="#e9ddc6" stroke="${INK}" stroke-width="3"/>${faceAt(id, -21, -72, 42)}</g>`;
+const ROLLS = (x, y) => [0, 1, 2].map((i) => `<rect x="${x - 17}" y="${y - 20 * (i + 1)}" width="34" height="19" rx="7" fill="#fbf5e8" stroke="${INK}" stroke-width="3"/><ellipse cx="${x}" cy="${y - 20 * (i + 1) + 5}" rx="6" ry="2.500" fill="#b98a58"/>`).join('');
+const PIPE = (x) => `<path d="M${x + 14} 50L${x - 12} 152" stroke="${INK}" stroke-width="27" stroke-linecap="round"/><path d="M${x + 14} 50L${x - 12} 152" stroke="#2ba3a2" stroke-width="20" stroke-linecap="round"/><path d="M${x + 9} 52L${x - 16} 148" stroke="#9fe6df" stroke-width="5" stroke-linecap="round"/>`;
+const GAS = (x, y) => [[0, 0, 15], [-22, 6, 12], [-14, -13, 11], [-38, -4, 8]].map(([a, b, r]) => `<circle cx="${x + a}" cy="${y + b}" r="${r}" fill="#c9cf7a" opacity=".9"/>`).join('');
+const PADS = [
+  ['Change lane', ['up', 'down'], '<b>Swipe up or down</b>', S(`${ROLLS(206, 112)}${RUN('rabbit', 92, 108)}${ARROW('M122 92Q150 88 160 66m-14 5 14-5 6 14')}`)],
+  ['Jump', ['jump'], '<b>Tap</b>', S(`${PIPE(190)}${RUN('goose', 186, 78, -8)}${ARROW('M92 118Q116 40 158 34m-14-9 14 9-10 13')}`)],
+  ['Do it on the beat', null, 'A clean press fills your gut.', S(`${[40, 100, 160, 220, 280].map((x, i) => `<circle cx="${x}" cy="104" r="${i === 2 ? 27 : 14}" fill="${i === 2 ? '#f0227a' : '#ffe28a'}" stroke="${INK}" stroke-width="5"/>`).join('')}<text x="160" y="58" class="ru-pad-x">clean!</text>`)],
+  ['Gut full? Blast off', ['boost'], '<b>Swipe right</b>', S(`${foodAt('beans', 14, 78, 34)}${foodAt('chili', 50, 78, 34)}${GAS(150, 96)}${RUN('elephant', 192, 118, 16)}${ARROW('M232 92H292m-14-12 14 12-14 12')}`)],
+  ['Leave them a present', ['drop'], '<b>Swipe left</b>. Half a gut each.', S(`${pooAt('cow', 176, 66, 52)}${RUN('penguin', 82, 116)}${ARROW('M250 20Q240 44 214 58m4-17-4 17 17 2')}${faceAt('cow', 256, 2, 48)}`)],
+  ['One toilet. First one in wins', null, 'The other one does not make it.', '<div class="ru-pad-duel"></div>'],
+];
+export function createHow(app, keys) {
+  const node = el(`<section class="ru-screen ru-how"><h1>How to play</h1><div class="ru-pads">${PADS.map(([t, , , p]) => `<article><div class="ru-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
+    <div class="ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
+  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : '') : touch; });
+  onCoarse(() => { if (!node.hidden) paint(); });
+  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends; node.querySelector('.ru-pad-duel').replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit')); } };
+}
+
+/* ------------------------------------------------------------------ settings */
+export const offsetWords = (ms) => (ms ? `${Math.abs(ms)} ms ${ms < 0 ? 'earlier' : 'later'}` : 'as they come');
+export function createSettings(app) {
+  const row = (k, name) => `<div class="ru-set"><b>${name}</b><button type="button" class="ru-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="ru-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
+  const node = el(`<section class="ru-screen ru-settings"><div class="ru-panel"><h1>Settings</h1>
+    ${row('music', 'Music')}${row('fx', 'Rude noises')}
+    <div class="ru-set" data-row="q"><b>Picture</b><div class="ru-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="ru-pair">${btn('timing', 'Timing check<small></small>', 'teal')}${btn('keys', 'Change the keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></div></section>`);
+  const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7), rude = () => { if (app.audio && app.audio.play) app.audio.play('boost'); };
+  const paint = () => {
+    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.ru-set').querySelector('output').textContent = v || 'off'; }
+    const quality = num(app.save && app.save.quality, 1); node.querySelector('[data-row=q]').hidden = !app.setQuality; node.querySelector('[data-act=timing] small').textContent = `presses count ${offsetWords(Math.round(num(app.save && app.save.offset)))}`;
+    for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('is-on', +b.dataset.q === quality);
+  };
+  const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
+  node.addEventListener('input', (e) => { const k = e.target.dataset.range; if (k) set(k, e.target.value / 10); });
+  node.addEventListener('change', (e) => { e.target.blur(); if (e.target.dataset.range === 'fx') rude(); });
+  node.addEventListener('click', (e) => {
+    const v = e.target.closest('[data-vol]'), b = e.target.closest('[data-q]');
+    if (v) { const [k, d] = v.dataset.vol.split(' '); set(k, Math.round(vol(k) * 10 + +d) / 10); if (k === 'fx') rude(); }
+    if (b && app.setQuality) { app.setQuality(+b.dataset.q); paint(); }
+  });
+  return { node, primary: 'back', back: 'back', enter: paint };
+}
+
+/** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
+export function createKeysScreen(app, keys) {
+  const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.';
+  const node = el(`<section class="ru-screen ru-keyset"><h1>Keys</h1><div class="ru-binds">${Array.from({ length: SETS }, (_, i) => `<div class="ru-bind is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd></kbd></button>`).join('')}</div>`).join('')}</div>
+    <p class="ru-line" aria-live="polite">${HELLO}</p><div class="ru-foot">${btn('usual', 'The usual keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></section>`);
+  const note = node.querySelector('.ru-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
+  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'is-on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
+  const who = (i, a) => `${HEAD[i][0]}, ${ACT_NAME[a].toLowerCase()}`;
+  keys.onChange(() => { if (!node.hidden) paint(); });
+  node.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bind]'), u = e.target.closest('[data-act=usual]'); if (u) { wait = null; keys.reset(); paint('Back to the usual keys.'); } if (!b) return;
+    const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. Esc leaves it as it was.`);
+  });
+  return {
+    node, primary: 'back', back: 'back', enter() { wait = null; paint(HELLO); }, leave() { wait = null; },
+    /** true = the key was meant for this */
+    take(code) {
+      if (!wait) return false; const { i, a } = wait; if (code === 'Escape') { wait = null; paint(HELLO); return true; }
+      if (isFixed(code)) { paint('The game keeps that one for itself. Press another, or Esc.'); return true; }
+      wait = null; const had = keys.bind(i, a, code); paint(`${who(i, a)} is now ${keys.label(code)}.${had ? ` ${who(had.set, had.act)} is now ${keys.of(had.set, had.act)}.` : ''}`); return true;
+    },
+  };
+}
+

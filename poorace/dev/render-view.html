@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>The Runs: the renderer</title>
+<style>body{margin:0;background:#241a24;color:#fff;font:13px system-ui}#bar{position:fixed;z-index:2;right:6px;top:6px;background:#241a24cc;padding:4px}canvas{display:block}</style><div id="bar"></div><canvas id="c"></canvas>
+<script type="module">
+// The renderer alone on a made-up stage. ?theme= &split &many &up &a= &b= &pose= &q= &finish &noart &nofig &manual. window.view: { set(more), step(n), at(beat), bench(n), R }
+import { VIEW, THEMES } from '../js/core/catalog.js'; import { bakeArt } from '../js/art/index.js'; import { createRenderer } from '../js/render/index.js'; import { madeUpStage } from './render-stage.js';
+const Q = new URLSearchParams(location.search), o = Object.fromEntries(Q), c = document.getElementById('c'); for (const k of ['split', 'many', 'finish', 'odd']) if (k in o) o[k] = o[k] !== '0';
+const figs = Q.has('nofig') ? null : await import('../js/figure/index.js').catch((e) => (console.error(e), null)), art = Q.has('noart') ? { atlas: null, frames: {}, backdrop: async () => null } : await bakeArt();
+const size = () => { VIEW.w = o.up !== undefined ? 900 : 1600; VIEW.h = o.up !== undefined ? 1600 : 900; const q = [0.6, 0.8, 1][+(o.q ?? 1)]; c.width = VIEW.w * q; c.height = VIEW.h * q; const k = Math.min(innerWidth / VIEW.w, innerHeight / VIEW.h); c.style.width = VIEW.w * k + 'px'; };
+size(); const R = createRenderer(c, { art, quality: +(o.q ?? 1), preserve: true, figures: figs && ((gl) => figs.createFigures(gl)) }); let S, beat = +(o.beat || 8), time = 0;
+R.draw(null, 0, 0);                                                    // before there is a stage: must be fine
+const px = new Uint8Array(4), wait = () => R.gl.readPixels(0, 0, 1, 1, R.gl.RGBA, R.gl.UNSIGNED_BYTE, px);
+const view = window.view = { R, art, o, get S() { return S; },
+  async set(more = {}) { Object.assign(o, more); size(); S = madeUpStage(o.theme || 'bathroom', o); R.setLevel(S, await art.backdrop(S.theme)); R.setQuality(+(o.q ?? 1)); view.step(1); },
+  step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) { beat += dt * 2; time += dt; S.tick(beat); R.draw(S, time, dt); } return beat; }, at(b) { beat = b; view.step(1, 0); },
+  /** n frames, each waited for: ms */
+  bench(n = 120) { const t = []; for (let i = 0; i < n; i++) { const a = performance.now(); view.step(1); wait(); t.push(performance.now() - a); } const s = t.slice().sort((a, b) => a - b); return { mean: +(t.reduce((a, b) => a + b) / n).toFixed(2), median: +s[n >> 1].toFixed(2), p95: +s[Math.floor(n * 0.95)].toFixed(2), worst: +s[n - 1].toFixed(2), cpu: +R.stats.cpu.toFixed(2), gpu: +R.stats.gpu.toFixed(2), records: R.stats.records, draws: R.stats.draws, missing: [...R.missing] }; } };
+if (Q.has('nofig')) { const F = (await import('../js/figure/index.js')).createFigures(document.createElement('canvas').getContext('webgl2')); R.setStills(await F.stills()); }      // stand-ins, as main hands them over
+await view.set();
+const bar = document.getElementById('bar'), b = (t, f) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; bar.append(e); };
+for (const t in THEMES) b(t, () => view.set({ theme: t })); for (const k of ['split', 'many', 'finish']) b(k, () => view.set({ [k]: !o[k] })); b('shape', () => view.set({ up: o.up === undefined ? 1 : undefined }));
+if (!Q.has('manual')) { let last = 0; requestAnimationFrame(function f(t) { view.step(1, Math.min(0.05, (t - last) / 1000)); last = t; requestAnimationFrame(f); }); }
+</script>

@@ -1,0 +1,137 @@
+// Poop Friends Studio: every picture on the stage (CONTRACT.md, section 6). Sculpted, ray-marched once, kept in the browser's cupboard after that.
+//
+// frames[name]: { x, y, w, h, ax, ay (atlas px), s (world units to one atlas px) }. The anchor of what stands on the floor (prop.*, pile.*) is the middle of its foot,
+// of everything else the middle. frames['prop.toilet'].seat = { x, y }: where whoever sits on it sits, from the anchor (y down); frames['prop.sign'].board = { x, y, w, h }: the blank
+// board, its upper left corner from the anchor. White and pale things (piles, pellet, cube, splats, drops, puffs, sparks) are to be tinted.
+// relief: rgb = normal * 0.5 + 0.5 (x right, y down, z toward us, in the sprite's own frame); its LENGTH says how shiny the spot is: 1 matt, 0.85 satin,
+// 0.7 glazed (normalise it before use). a = height: 0.5 the plane it stands on, 0..1 = 25 units behind .. in front, eased.
+import * as catalog from '../core/catalog.js';
+import { solid, sum, createDarkroom } from './clay.js';
+import { thingOf, NEAR, SEAT, BOARD } from './things.js';
+import { roomOf } from './rooms.js';
+
+const { SPRITES, PROPS, PROP_IDS, FORMATS } = catalog;
+const WIDE = 2048, GAP = 8;
+// three sheets, by how sharp they need to be (the camera comes as near as catalog.CAMERA.near). px: atlas px to a unit; ss: samples to a px each way
+const SHEETS = [{ px: 1.3, ss: 2 }, { px: 2.1, ss: 2 }, { px: 3, ss: 2 }];
+const sheetOf = (n) => (n === 'pile.huge' || n === 'shadow' ? 0 : /^prop\.(toilet|cake|box|sign|bucket|plunger|flower)|^pile\.[12]/.test(n) ? 1 : 2);
+
+/** how far a sprite reaches from its anchor: [left, up, right, down], units. By the longest name that fits */
+const REACH = {
+  'prop.toilet': [82, 194, 82, 12], 'prop.cake': [80, 140, 80, 22], 'prop.box': [76, 134, 76, 14], 'prop.sign': [68, 224, 68, 12], 'prop.bucket': [50, 106, 50, 12], 'prop.plunger': [34, 156, 34, 10], 'prop.flower': [34, 118, 34, 8], 'prop.roll': [38, 72, 38, 4], 'prop.chili': [36, 74, 36, 3], 'prop.donut': [38, 74, 38, 4], 'prop.beans': [36, 94, 36, 8], 'prop.duck': [46, 88, 48, 4], 'prop.fly': [26, 44, 26, 4],
+  'pile.0': [40, 66, 40, 8], 'pile.1': [58, 96, 58, 10], 'pile.2': [84, 138, 84, 14], 'pile.huge': [240, 440, 240, 40], pellet: [15, 15, 15, 15], cube: [42, 42, 42, 42], splat: [54, 54, 54, 54], drop: [10, 14, 10, 12], puff: [36, 32, 36, 32], spark: [21, 21, 21, 21], star: [28, 28, 28, 26],
+  heart: [27, 24, 27, 27], tear: [18, 27, 18, 25], sweat: [24, 24, 24, 24], zzz: [30, 32, 34, 27], note: [26, 28, 28, 26], steam: [28, 30, 28, 26], shock: [36, 26, 36, 18], dot: [15, 15, 15, 15], ha: [32, 26, 32, 26], whiff: [28, 30, 28, 30], shadow: [84, 24, 84, 24],
+};
+const reach = (name) => { for (let n = name; n; n = n.slice(0, Math.max(0, n.lastIndexOf('.')))) if (REACH[n]) return REACH[n]; const p = PROPS[name.slice(5)]; return p ? [p.w / 2 + 8, p.h + 8, p.w / 2 + 8, 10] : [40, 40, 40, 40]; };
+const stands = /^(prop|pile)\./, flat = /^(prop\.(sign|chili|donut|duck|fly|flower|roll|beans))/;
+/** what a thing is made of, and how it is turned to the camera: what stands on the floor is seen a little from above, as the floor is */
+function sculpture(name) {
+  const front = name === 'prop.toilet.front', b = thingOf(front ? 'prop.toilet' : name); if (!b) return null;
+  const pile = name.startsWith('pile'), big = name === 'pile.huge';
+  return { build: b, front: front ? NEAR : null, look: { cell: big ? 60 : pile ? 30 : name.startsWith('prop') ? 30 : 22, lump: big ? 3 : name.startsWith('puff') || name === 'steam' ? 1.4 : pile ? 0.9 : 0.6, rot: front || name === 'prop.toilet' || !stands.test(name) ? undefined : [flat.test(name) ? 5 : 11, 0, 0] } };
+}
+
+/** where everything goes */
+function plan() {
+  const frames = {}, pages = SHEETS.map((s) => ({ ...s, w: WIDE, h: 0, names: [], objs: [], y: 0 })); let top = 0;
+  for (const n of SPRITES) pages[sheetOf(n)].names.push(n);
+  pages.forEach((pg) => {
+    const q = pg.names.map((n) => { const [l, u, r, d] = reach(n); return { n, l: Math.ceil(l * pg.px), u: Math.ceil(u * pg.px), w: Math.ceil(l * pg.px) + Math.ceil(r * pg.px), h: Math.ceil(u * pg.px) + Math.ceil(d * pg.px) }; }).sort((a, b) => b.h - a.h || b.w - a.w);
+    const rows = []; let y = GAP;                      // tallest first, on shelves; a short thing may go on top of another short thing in a tall row
+    for (const it of q) {
+      let put = null; for (const s of rows) { for (const c of s.cols) if (c.w >= it.w && c.y + it.h <= s.y + s.h) { put = [c.x, c.y]; c.y += it.h + GAP; break; } if (put) break; if (s.x + it.w + GAP <= WIDE) { put = [s.x, s.y]; s.cols.push({ x: s.x, w: it.w, y: s.y + it.h + GAP }); s.x += it.w + GAP; break; } }
+      if (!put) { const s = { y, h: it.h, x: GAP + it.w + GAP, cols: [{ x: GAP, w: it.w, y: y + it.h + GAP }] }; rows.push(s); put = [GAP, y]; y += it.h + GAP; }
+      frames[it.n] = { x: put[0], y: put[1], w: it.w, h: it.h, ax: it.l, ay: it.u, s: 1 / pg.px };
+    }
+    pg.h = Math.ceil(y / 8) * 8; pg.y = top; top += pg.h;
+    for (const n of pg.names) { const f = frames[n], m = sculpture(n); if (n !== 'shadow') {
+      if (!m) console.warn('[art] nothing sculpted for', n); const o = { seed: 1.3 + (hash(n.replace(/\.front$/, '')) % 97) * 0.37, ...(m ? m.look : {}), front: m && m.front, clip: [f.x / pg.px, f.y / pg.px, (f.x + f.w) / pg.px, (f.y + f.h) / pg.px] };
+      pg.objs.push(solid(m ? m.build : (k) => k.ball([0, 0, 0], 16, [240, 34, 122], { mat: 3 }), [(f.x + f.ax) / pg.px, (f.y + f.ay) / pg.px, 0], o)); }
+      f.y += pg.y; }
+  });
+  if (frames['prop.toilet']) frames['prop.toilet'].seat = { x: SEAT.x, y: -SEAT.y }; if (frames['prop.sign']) frames['prop.sign'].board = { x: -BOARD.w, y: -BOARD.y - BOARD.h, w: 2 * BOARD.w, h: 2 * BOARD.h };
+  return { frames, pages, h: top };
+}
+const hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+/** the soft dark oval for under feet: painted, not sculpted */
+function shade(f, albedo, relief) {
+  const W = albedo.width; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const u = (x + 0.5 - f.ax) * f.s / 80, v = (y + 0.5 - f.ay) * f.s / 20, r = Math.hypot(u, v), a = r >= 1 ? 0 : Math.pow(1 - r * r, 1.6) * 0.62, i = ((f.y + y) * W + f.x + x) * 4; albedo.data.set([22, 10, 20, Math.round(a * 255)], i); relief.data.set([128, 128, 255, 128], i); }
+}
+
+/* the panels' pictures, 96 px, lit: every prop, and the poops in brown */
+const ICON = 96, ICELL = 64, ICOLS = 6, BROWN = [150, 92, 54];
+function iconPlan() {
+  const list = [...PROP_IDS.map((p) => [p, 'prop.' + p, PROPS[p]]), ['pile', 'pile.1', { w: 100, h: 88 }], ['pellet', 'pellet', { w: 30, h: 30 }], ['cube', 'cube', { w: 72, h: 72 }], ['mountain', 'pile.huge', { w: 440, h: 430 }], ['star', 'star', { w: 54, h: 54 }], ['heart', 'heart', { w: 56, h: 52 }]].map(([id, n, p]) => [id, n, p, 57 / Math.max(p.w, p.h)]);
+  const rows = Math.ceil(list.length / ICOLS), poo = /^(pile|pellet|cube)/;
+  const objs = list.map(([, n, p, s], i) => { const m = sculpture(n) || { build: (k) => k.ball([0, 0, 0], 16, [240, 34, 122]), look: {} }, x = i % ICOLS * ICELL, y = Math.floor(i / ICOLS) * ICELL; return solid(poo.test(n) ? (k) => m.build(k, BROWN) : m.build, [x + ICELL / 2, y + ICELL / 2 + (stands.test(n) ? p.h * s / 2 : 0), 0], { ...m.look, s, seed: 2.3 + i * 1.9, clip: [x + 1, y + 1, x + ICELL - 1, y + ICELL - 1] }); });
+  return { names: list.map((l) => l[0]), scene: { w: ICOLS * ICELL, h: rows * ICELL, px: ICON / ICELL, ss: 3, objs, key: [2.15, 1.95, 1.7], sky: [0.50, 0.50, 0.56], ground: [0.40, 0.32, 0.30], ao: 11 } };
+}
+function cutIcons(names, im) {
+  const all = canvasOf(im), out = {}; names.forEach((n, i) => { const c = document.createElement('canvas'); c.width = c.height = ICON; c.getContext('2d').drawImage(all, -(i % ICOLS) * ICON, -Math.floor(i / ICOLS) * ICON); out[n] = c; if (PROPS[n]) out['prop.' + n] = c; });
+  return out;
+}
+const canvasOf = (im) => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').putImageData(im, 0, 0); return c; };
+
+/* ------------------------------------------------------------------ the cupboard (IndexedDB). No storage, a private window, a slow disk: it simply bakes. */
+const soon = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('storage is slow')), ms))]);
+const cupboard = () => new Promise((ok, no) => { const q = indexedDB.open('poostudio-art', 1); q.onupgradeneeded = () => { const d = q.result; if (d.objectStoreNames.contains('pics')) d.deleteObjectStore('pics'); d.createObjectStore('pics'); }; q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error || new Error('blocked')); });
+let stuck = false;
+async function kept(name, key) {
+  if (stuck) return null;
+  try { stuck = true; const db = await soon(cupboard(), 1500); stuck = false;
+    try { const r = await soon(new Promise((ok, no) => { const q = db.transaction('pics').objectStore('pics').get(name); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }), 4000); return r && r.key === key ? r.pics.map(([w, h, d]) => new ImageData(new Uint8ClampedArray(d), w, h)) : null; } finally { db.close(); }
+  } catch { return null; }
+}
+async function keep(name, key, pics) {
+  if (stuck) return; try { const db = await soon(cupboard(), 1500), t = db.transaction('pics', 'readwrite'); t.oncomplete = t.onerror = t.onabort = () => db.close(); t.objectStore('pics').put({ key, pics: pics.map((p) => [p.width, p.height, p.data.buffer]) }, name); } catch { /* it will bake again next time */ }
+}
+
+/* one darkroom at a time, put away when nobody has needed it for a while */
+let room = null, users = 0, timer = 0;
+async function withRoom(fn) {
+  clearTimeout(timer); users++; if (!room) room = createDarkroom(); const mine = room;
+  try { const r = await mine; if (r.lost) throw new Error('the darkroom is gone'); return await (r.busy = (r.busy || Promise.resolve()).catch(() => {}).then(() => fn(r))); } catch (e) { if (room === mine) { room = null; mine.then((r) => r.close(), () => {}); } throw e; }
+  finally { users--; timer = setTimeout(() => { if (!users && room) { const r = room; room = null; r.then((q) => q.close(), () => {}); } }, 1500); }
+}
+
+/** see the contract. opts: { progress(fraction, label), cache = true, log: [] (timings, for the test page) } */
+export async function bakeArt(opts = {}) {
+  const T0 = performance.now(), cache = opts.cache !== false, tell = (f, l) => { try { opts.progress && opts.progress(Math.min(1, f), l); } catch { /* not my problem */ } }, log = (s) => opts.log && opts.log.push(s + ' ' + Math.round(performance.now() - T0));
+  tell(0.01, 'Rolling out the clay');
+  const { frames, pages, h } = plan(), ip = iconPlan(), key = sum([...pages.flatMap((p) => p.objs), ...ip.scene.objs], pages.map((p) => [p.w, p.h, p.px, p.ss]), ip.scene.key, String(shade)); log('modelled');
+  let pics = cache ? await kept('atlas', key) : null;
+  if (pics) log('from the cupboard');
+  else {
+    const area = pages.map((p) => p.w * p.h * p.ss ** 2), all = area.reduce((a, b) => a + b, 0), say = ['Piling it up', 'Plumbing in the toilet', 'Rolling the small stuff']; let at = 0.1;
+    const sheets = [], icons = await withRoom(async (r) => { log('shaders'); for (let i = 0; i < pages.length; i++) { const part = 0.8 * area[i] / all; tell(at, say[i]); sheets.push(await r.sheet(pages[i], (f) => tell(at + part * f, say[i]))); at += part; log('sheet ' + i); }
+      const im = await r.picture(ip.scene, (f) => tell(0.9 + 0.09 * f, 'Posing for portraits')); log('icons'); if (opts.log) opts.log.push(...r.log.map((l) => '  ' + l)); return im; });
+    const paste = (k) => { const im = new ImageData(WIDE, h); pages.forEach((p, i) => im.data.set(sheets[i][k].data, p.y * WIDE * 4)); return im; };
+    pics = [paste('albedo'), paste('relief'), icons]; if (frames.shadow) shade(frames.shadow, pics[0], pics[1]); if (cache) keep('atlas', key, pics);
+  }
+  const shelf = {};
+  tell(1, 'Done'); log('done');
+  return {
+    atlas: { albedo: pics[0], relief: pics[1] }, frames, icons: cutIcons(ip.names, pics[2]),
+    /** A set for a format (an id, or { w, h }). -> { lens (lens.js), sky: [top, bottom], open (no room: the sky has no wall to cast a shadow on),
+        layers: [{ canvas, z, rect: [left from the middle, top over the floor, w, h] (units there), front }] far to near, floor: { canvas, y, h } the frame's rows from y down } */
+    backdrop: (theme, format = 'upright') => {
+      const F = typeof format === 'object' && format ? format : FORMATS[format] || FORMATS.upright, shape = F.w > F.h * 1.2 ? 'wide' : F.h > F.w * 1.2 ? 'upright' : 'square', id = `${catalog.THEMES[theme] ? theme : 'bathroom'}.${F.w}x${F.h}`;
+      return shelf[id] || (shelf[id] = (async () => {
+        const t0 = performance.now(), R = roomOf(theme, shape, F.w, F.h), L = R.lens, walls = R.layers.filter((l) => !l.front && l.z >= L.zw), behind = R.layers.indexOf(walls[walls.length - 1]);
+        const floor = { px: 1.25, ss: 2, blur: [46, 50, 11], ...R.floor, lens: L, feet: R.feet.map(([x, rx, rz, z = 0]) => [x, L.zw - z, rx, rz]) };
+        const k = sum(R.layers.flatMap((l) => l.scene.objs), R.layers.map((l) => ({ ...l.scene, objs: 0, wall: l.scene.wall && { ...l.scene.wall, far: 0 }, feet: l.feet })), { ...floor, lens: [L.W, L.H, L.D, L.zw] });
+        let ims = cache ? await kept('set.' + id, k) : null, from = 'cupboard';
+        if (!ims) { from = 'baked'; ims = await withRoom(async (r) => { const out = []; for (const l of R.layers) out.push(await r.picture(l.scene)); out.push((await r.floor(floor, { im: out[behind], rect: R.layers[behind].rect })).im); return out; }); if (cache) keep('set.' + id, k, ims); }
+        const y = Math.floor(L.line(L.zw)) - 6;
+        return { id, lens: L, sky: R.sky, open: !!R.open, gloss: R.floor.mirror || 0, floor: { canvas: canvasOf(ims[ims.length - 1]), y, h: L.H - y },
+          layers: R.layers.map((l, i) => ({ canvas: stand(canvasOf(ims[i]), l), z: l.z, rect: l.rect, front: !!l.front })), ms: Math.round(performance.now() - t0), from };
+      })().catch((e) => { delete shelf[id]; throw e; }));
+    },
+  };
+}
+/** a soft dark place on the floor under what stands in a picture of its own */
+function stand(c, l) {
+  if (!l.feet) return c; const g = c.getContext('2d'), q = l.scene.px; g.globalCompositeOperation = 'destination-over';
+  for (const [x, r] of l.feet) { g.save(); g.translate((x + r * 0.12 - l.rect[0]) * q, l.rect[1] * q); g.scale(r * 1.35 * q, 13 * q); const v = g.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0, 'rgba(24,10,20,.72)'); v.addColorStop(0.6, 'rgba(24,10,20,.42)'); v.addColorStop(1, 'rgba(24,10,20,0)'); g.fillStyle = v; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); }
+  return c;
+}

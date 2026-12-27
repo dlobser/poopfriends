@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Poop Friends Studio: type a few lines, the clay friends act them out, save it as a video.">
+<title>Poop Friends Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- #ui fills the window: the editor (js/ui) builds itself there and must contain an element with id "screen".
+     #sheet is the film's frame. js/main.js moves it into #screen and fits it there at the film's shape (upright, square or wide);
+     with no editor it fills the window.
+       #gl       WebGL2: the whole picture, words included (js/render)
+       #overlay  2D: only used by the outline stand-in (?render=debug) -->
+<div id="ui"></div>
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="veil"><div id="veilbox"><b>Poop Friends Studio</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Poop Friends Studio needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

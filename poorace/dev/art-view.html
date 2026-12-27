@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>The Runs: the art</title>
+<style>body{margin:0;background:#4a3a48;color:#fff;font:13px system-ui}#bar{padding:6px 10px;background:#241a24}button{margin-right:6px}canvas{display:block}#out{white-space:pre;padding:6px 10px}.g{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:flex-end}figure{margin:0;text-align:center}</style>
+<div id="bar"></div><div id="out">baking...</div><div id="main"></div>
+<script type="module">
+// Every picture, by group, or a corridor as it will be stacked. ?fresh bakes again. window.st = { art, log, show(group, zoom), place(theme, scroll) }
+import { bakeArt } from '../js/art/index.js';
+import { SPRITES } from '../js/core/catalog.js';
+const Q = new URLSearchParams(location.search), log = [], main = document.getElementById('main'), out = document.getElementById('out'), bar = document.getElementById('bar');
+const t0 = performance.now(), art = await bakeArt({ cache: !Q.has('fresh'), log }), ms = Math.round(performance.now() - t0), A = art.atlas;
+out.textContent = `baked in ${ms} ms, atlas ${A.albedo.width} x ${A.albedo.height}\n` + log.filter((l) => l[0] !== ' ').join(' | ');
+/** a sprite, lit simply */
+function pic(n, zoom) {
+  const f = art.frames[n], c = document.createElement('canvas'); c.width = f.w; c.height = f.h; const im = new ImageData(f.w, f.h), W = A.albedo.width, a = A.albedo.data, r = A.relief.data;
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = ((f.y + y) * W + f.x + x) * 4, o = (y * f.w + x) * 4, nx = r[i] / 127.5 - 1, ny = r[i + 1] / 127.5 - 1, nz = r[i + 2] / 127.5 - 1, l = Math.hypot(nx, ny, nz) || 1, d = Math.max(0, (nx * -0.45 + ny * -0.6 + nz * 0.66) / l), s = Math.pow(d, 30) * (l < 0.8 ? 90 : l < 0.92 ? 40 : 0); for (let j = 0; j < 3; j++) im.data[o + j] = a[i + j] * (0.42 + 0.7 * d) + s; im.data[o + 3] = a[i + 3]; }
+  c.getContext('2d').putImageData(im, 0, 0); c.style.width = f.w * f.s * zoom + 'px'; const g = document.createElement('figure'), t = document.createElement('figcaption'); t.textContent = n; g.append(c, t); return g;
+}
+const GROUPS = { things: /^thing|^snack/, finish: /^finish|^gap/, small: /^(beat|splat|drop|puff|spark|star|note|sweat|stink|shadow)/, divider: /^divider/ };
+function show(g, zoom = 1) { main.innerHTML = ''; const d = document.createElement('div'); d.className = 'g'; for (const n of SPRITES) if (GROUPS[g].test(n)) d.append(pic(n, zoom)); if (g === 'small') for (const [n, c] of Object.entries(art.icons)) { const f = document.createElement('figure'); f.append(c, n); d.append(f); } main.append(d); }
+/** the four strips stacked as the race stacks them: 1280 x 520 */
+async function place(theme, scroll = 0, h = 620) {
+  const B = await art.backdrop(theme), c = document.createElement('canvas'); c.width = 1280; c.height = h; const x = c.getContext('2d'), k = 0.8; x.scale(k, k); const H = h / k, W = 1600, F = B.floor, fy = H - 280 - F.rows[1];
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgb(${B.sky[0]})`); g.addColorStop(1, `rgb(${B.sky[1]})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const lay = (L, y, sp) => { const o = (scroll * sp) % L.w; for (let q = -o; q < W; q += L.w) x.drawImage(L.canvas, q, y, L.w, L.h); }; lay(B.wall, fy + 14 - B.wall.h, 0.35); lay(F, fy, 1); lay(B.mid, fy + 26 - B.mid.h, 0.8); lay(B.front, H - B.front.h + 40, 1.6);
+  main.innerHTML = ''; main.append(c); out.textContent = `${theme}: ${B.ms} ms, ${B.from}; ` + ['wall', 'mid', 'floor', 'front'].map((n) => `${n} ${B[n].canvas.width}x${B[n].canvas.height}`).join(', ');
+}
+for (const g in GROUPS) { const b = document.createElement('button'); b.textContent = g; b.onclick = () => show(g, g === 'divider' ? 0.75 : 1.3); bar.append(b); }
+for (const t of ['bathroom', 'kitchen', 'garden', 'sewer']) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => place(t, 300); bar.append(b); }
+window.st = { art, log, show, place, ms }; show('things', 1.3);
+</script>

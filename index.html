@@ -81,6 +81,18 @@ a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
 .puzzle svg{left:16%;bottom:0;width:68%;height:96%;overflow:visible}
 .puzzle .ball{left:39%;top:0;width:22%;animation:backup 2.2s cubic-bezier(.5,0,.8,.6) infinite}
 @keyframes backup{0%{transform:translateY(-30%) scale(.9);opacity:0}12%{opacity:1}55%,80%{transform:translateY(118%) scale(1.06,.9);opacity:1}100%{transform:translateY(118%) scale(1.3,.5);opacity:0}}
+/* The Runs: one of them is not going to make it */
+.runs .toilet{right:0;bottom:0;width:42%}
+.runs .runner{left:0;bottom:-2%;width:62%;transform-origin:50% 100%;animation:dash .46s ease-in-out infinite}
+.runs svg{left:-8%;top:34%;width:30%;height:36%;overflow:visible;animation:streak .46s linear infinite}
+@keyframes dash{0%,100%{transform:translate(0,0) rotate(7deg)}50%{transform:translate(5%,-7%) rotate(11deg)}}
+@keyframes streak{0%{transform:translateX(30%);opacity:0}30%{opacity:.9}100%{transform:translateX(-40%);opacity:0}}
+/* Poop Friends Studio: a clapperboard and somebody with a line to say */
+.studio .actor{left:2%;bottom:0;width:52%}
+.studio svg{right:2%;bottom:4%;width:48%;height:70%;overflow:visible}
+.studio .clap{transform-origin:8% 34%;animation:clap 2.4s ease-in-out infinite}
+.studio .bubble{left:34%;top:0;width:40%;padding:.25em 0 .3em;border-radius:999px;background:#fffaf0;border:calc(var(--t) * .014) solid #3b2410;font-size:calc(var(--t) * .075);font-weight:900;text-align:center;color:#3b2410;animation:note 2.4s ease-in-out infinite}
+@keyframes clap{0%,70%,100%{transform:rotate(-24deg)}80%,90%{transform:rotate(0)}}
 /* the original */
 .legacy .q{left:36%;top:9%;width:28%;animation:swing 2.8s ease-in-out infinite;transform-origin:50% 0}
 .legacy .flower{left:8%;bottom:0;width:21%}
@@ -150,6 +162,19 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
         <svg viewBox="0 0 100 86" aria-hidden="true"><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="#4a3a47" stroke="#3b2410" stroke-width="9" stroke-linejoin="round"/><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="none" stroke="#fff6dc" stroke-width="5" stroke-linejoin="round"/><circle cx="31" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="72" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="54" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="54" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="54" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="36" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="35.5" r="1.3" fill="#1a1010"/></svg>
         <img class="ball" src="menu/poop.png" alt=""></span>
       <span class="name">Backed Up</span><span class="say">Clear your pipe. Clog theirs.</span>
+    </a>
+    <a class="tile runs" href="poorace/">
+      <span class="art"><img class="toilet" src="menu/toilet.png" alt="">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 8h30M10 20h28M2 32h26" fill="none" stroke="#6d4318" stroke-width="3.4" stroke-linecap="round"/></svg>
+        <img class="runner" src="menu/runs-rabbit.png" alt=""></span>
+      <span class="name">The Runs</span><span class="say">Race to the only free toilet.</span>
+    </a>
+    <a class="tile studio" href="poostudio/">
+      <span class="art"><img class="actor" src="menu/studio-wombat.png" alt="">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="38" width="86" height="56" rx="7" fill="#2a1c12" stroke="#3b2410" stroke-width="4"/><path d="M20 58h62M20 74h44" stroke="#fff6dc" stroke-width="5" stroke-linecap="round"/>
+          <g class="clap"><rect x="6" y="20" width="88" height="17" rx="5" fill="#fff6dc" stroke="#3b2410" stroke-width="4"/><path d="M22 20l-9 17M44 20l-9 17M66 20l-9 17M88 20l-9 17" stroke="#3b2410" stroke-width="7"/></g></svg>
+        <span class="bubble" aria-hidden="true">Action!</span></span>
+      <span class="name">The Studio</span><span class="say">Type a little film. Share it.</span>
     </a>
     <a class="tile band" href="music/">
       <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>
