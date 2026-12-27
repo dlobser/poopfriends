@@ -23,6 +23,11 @@ export function buildInspector(app, act) {
   const itemSurface = surface(k => multi(i => i.surface[k]), (k, v, x) => editMulti(surfaceSpec[k][0], i => { i.surface[k] = v; }, x));
   const heightRefresh = itemSurface[0].refresh; itemSurface[0].refresh = () => { itemSurface[0].setLabel(prim()?.op === 'subtract' ? 'Depth' : 'Height'); heightRefresh(); };
 
+  // how much an item or a layer takes on the relief it lies on: 1 everything, 0 nothing
+  const follow = (what, get, set) => slider('Follow below', () => { const v = get(); return typeof v === 'number' ? Math.round(v * 1000) / 10 : v; }, (v, x) => set(v / 100, x),
+    { min: 0, max: 100, step: 1, def: 100, title: `In percent: how much the clay underneath shows through this ${what}. 100 %: every bump. 0 %: it lies on a smooth bed` });
+  const lies = i => i.op === 'over' && !isPaint(i), itemFollow = when(follow('piece', () => multi(i => i.surface.follow, lies), (v, x) => editMulti('Follow below', i => { i.surface.follow = v; }, x, lies)), () => act.selected().some(lies));
+
   const field = (label, name, read, write, o, test) => slider(label, () => multi(read, test), (v, x) => editMulti(name, i => write(i, v), x, test), o);
   const C = () => S.doc.canvas;
   const transform = [
@@ -44,7 +49,7 @@ export function buildInspector(app, act) {
     selectInput('Material', act.materialOptions, () => act.fillMaterial(), v => act.chooseMaterial(v), { title: 'What it is made of: the finish (clay, matte, plastic, shiny, glass) and its base colour. Edit the material itself in the Material section below' }),
     colorInput('Colour', () => act.fillColor(), (v, x) => act.setFillColor(v, x), { title: 'Click the swatch to give the item a colour of its own. Without one it shows the colour of its material' }),
     when(buttonRow(button('Use the material\'s colour', 'Drop the colour of its own and show the colour of its material again', () => act.clearFillColor())), () => act.fillOwn()),
-    segs('Operation', OPS, () => multi(i => i.op), v => editMulti({ over: 'Lay on top', add: 'Merge clay', subtract: 'Cut clay' }[v], i => { i.op = v; }), { title: 'How the item meets the clay below it in the same layer: rest on top of it, merge with it into one lump, or cut into it' })],
+    segs('Operation', OPS, () => multi(i => i.op), v => editMulti({ over: 'Lay on top', add: 'Merge clay', subtract: 'Cut clay' }[v], i => { i.op = v; }), { title: 'How the item meets the clay below it in the same layer: rest on top of it, merge with it into one lump, or cut into it' }), itemFollow],
     { shown: any, enabled: free, heading: () => { const l = act.selected(); return (l.length > 1 ? plural(l.length, 'item') : { outline: 'Shape', tube: 'Line', paint: 'Paint item' }[l[0].type]) + (free() ? '' : ' (locked)'); } });
 
   // ---- material ----
@@ -122,7 +127,7 @@ export function buildInspector(app, act) {
       when(buttonRow(button('Use the material\'s colour', 'New shapes take the colour of their material again', () => act.clearFillColor())), () => act.fillOwn()), ...surface(k => S.ui.shape.surface[k], (k, v) => act.setSurface(k, v)),
       newLineEdge], { shown: nothing }),
     material,
-    section('layer', 'Layer', [textInput('Name', () => layer().name, v => cmd.editLayer(layer().id, 'Rename layer', l => { l.name = v; }), { title: 'Name of the active layer' }), layerSlider('z', 'Lift', { min: 0, max: 200, hi: 400, title: 'Raises the whole layer on a straight wall, in pixels' }), layerSlider('fuse', 'Fuse', { min: 0, max: 120, title: 'Width of the fillet where the layer meets what is below it. 0: a crisp edge' })], { heading: () => 'Layer: ' + layer().name }),
+    section('layer', 'Layer', [textInput('Name', () => layer().name, v => cmd.editLayer(layer().id, 'Rename layer', l => { l.name = v; }), { title: 'Name of the active layer' }), layerSlider('z', 'Lift', { min: 0, max: 200, hi: 400, title: 'Raises the whole layer on a straight wall, in pixels' }), layerSlider('fuse', 'Fuse', { min: 0, max: 120, title: 'Width of the fillet where the layer meets what is below it. 0: a crisp edge' }), follow('layer', () => layer().follow, (v, x) => cmd.editLayer(layer().id, 'Layer follow below', l => { l.follow = v; }, x))], { heading: () => 'Layer: ' + layer().name }),
     section('scene', 'Scene', [
       S1('exposure', 'Exposure', 'Overall brightness of the picture', { min: 0.05, max: 4, hi: 8, step: 0.05, pow: 2 }),
       colorInput('Ambient', () => S.doc.render.ambient.color, (v, x) => cmd.editScene('Ambient colour', d => { d.render.ambient.color = v; }, x), { title: 'Colour of the light that comes from everywhere' }),

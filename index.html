@@ -38,7 +38,7 @@ h1 img{width:100%;height:auto;filter:drop-shadow(0 6px 0 rgba(90,60,10,.25));ani
 .fly i + i{background-image:url(menu/fly-1.png);animation-delay:-.045s}
 
 /* ---- the things to play ---- */
-.grid{display:grid;grid-template-columns:repeat(2,var(--t));gap:clamp(6px,1.6vh,18px) clamp(10px,3vw,44px);margin-top:clamp(4px,1.4vh,16px);justify-content:center}
+.grid{--g:clamp(10px,3vw,44px);display:flex;flex-wrap:wrap;gap:clamp(6px,1.6vh,18px) var(--g);margin-top:clamp(4px,1.4vh,16px);justify-content:center;width:calc(var(--t) * 2 + var(--g))}   /* two across; a last one alone sits in the middle */
 a.tile{position:relative;display:grid;justify-items:center;text-decoration:none;color:inherit;outline:none;border-radius:28px}
 .art{position:relative;width:var(--t);height:calc(var(--t) * .86);transition:transform .25s cubic-bezier(.3,1.6,.5,1);transform-origin:50% 90%}
 .art img,.art span,.art svg{position:absolute;display:block}
@@ -69,13 +69,17 @@ a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
 .band .dance{left:20%;bottom:0;width:60%;aspect-ratio:263/336;background:url(menu/kengo-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite;filter:drop-shadow(0 4px 3px rgba(70,50,0,.28))}
 .band .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
 .band .n1{left:8%;top:22%}.band .n2{right:6%;top:8%;animation-delay:-.8s}.band .n3{right:14%;top:46%;animation-delay:-1.6s;font-size:calc(var(--t) * .12)}
+/* PooToones: the clay band dances */
+.toones .dance{left:3%;bottom:0;width:94%;aspect-ratio:360/340;background:url(menu/pootoones-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite}
+.toones .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
+.toones .n1{left:4%;top:10%}.toones .n2{right:4%;top:4%;animation-delay:-.8s}
 /* the original */
 .legacy .q{left:36%;top:9%;width:28%;animation:swing 2.8s ease-in-out infinite;transform-origin:50% 0}
 .legacy .flower{left:8%;bottom:0;width:21%}
 .legacy .cloud{right:0;top:2%;width:40%;opacity:.9;animation:drift 9s ease-in-out infinite}
 
 /* a wide window: three across, and all of it on one screen */
-@media (min-width:860px) and (min-aspect-ratio:11/10){ main{--t:min(27vw, 27.5vh, 260px)} .grid{grid-template-columns:repeat(3,var(--t))} h1{width:min(34vw, 24vh + 60px, 330px)} }
+@media (min-width:860px) and (min-aspect-ratio:11/10){ main{--t:min(21vw, 27.5vh, 240px)} .grid{--g:clamp(10px,2.2vw,36px);width:calc(var(--t) * 4 + var(--g) * 3)} h1{width:min(34vw, 24vh + 60px, 330px)} }
 
 footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5a4414;text-align:center;opacity:.85}
 
@@ -129,6 +133,10 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
     <a class="tile band" href="music/">
       <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>
       <span class="name">Scraggle Band</span><span class="say">Make some music.</span>
+    </a>
+    <a class="tile toones" href="pootoones/">
+      <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9835;</span><span class="note n2" aria-hidden="true">&#9834;</span></span>
+      <span class="name">PooToones</span><span class="say">The band, but gassier.</span>
     </a>
     <a class="tile legacy" href="legacy/">
       <span class="art"><img class="cloud" src="menu/cloud.png" alt=""><img class="flower" src="menu/flower.png" alt=""><img class="q" src="menu/question.png" alt=""></span>

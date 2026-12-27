@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>chrome: icons and sets</title>
+<style>body{margin:0;background:#2C7F84;font-size:0}#g{display:grid;grid-template-columns:repeat(auto-fill,96px);gap:6px;padding:8px}#g div{width:96px;height:96px;background:#F1E2C8;border-radius:20px;display:grid;place-items:center}canvas{max-width:100%;height:auto}#g canvas{width:88px}</style>
+<div id="g"></div><div id="b"></div>
+<script type="module">
+const q = new URLSearchParams(location.search), v = '?' + Date.now(), file = q.get('icons') || '../js/art/icons.js';
+const t0 = performance.now(), log = window.log = [];
+try {
+  if (!q.has('set')) {
+    const m = await import(file + v); window.icons = m;
+    for (const k of ['skin','dome','pad','dent','slot']) for (const col of ['#F0307F','#F6EBD6']) { const c = m.pressMatter(k); const d = document.createElement('div'); d.style.background = col; d.style.borderRadius = k==='dome'||k==='dent' ? '50%' : k==='skin' ? '0' : '32%'; c.style.width='96px'; d.append(c); g.append(d); }
+    for (const n of [...m.ICONS, 'tweak','lockAll','loopOne','home','burst','shape0','shape3','shape6']) { const d = document.createElement('div'); d.title = n; const t = performance.now(); const c = m.pressIcon(n, +q.get('px') || 2.6); c.getContext('2d').getImageData(0, 0, 1, 1); log.push([n, +(performance.now() - t).toFixed(1)]); d.append(c); g.append(d); }
+  } else {
+    const m = await import((q.get('file') || '../js/art/backdrops.js') + v); window.sets = m;
+    for (const s of m.SCENES) if (q.get('set') === 'all' || q.get('set') === s.id) { const t = performance.now(), c = m.pressScene(s.id, +q.get('px') || 0.8); c.getContext('2d').getImageData(0, 0, 1, 1); log.push([s.id, Math.round(performance.now() - t)]); b.append(c); }
+  }
+} catch (e) { log.push(String(e.stack || e)); document.body.append(Object.assign(document.createElement('pre'), { textContent: e.stack || e, style: 'font-size:14px;color:#fff' })); }
+window.took = performance.now() - t0; window.done = true;
+</script>

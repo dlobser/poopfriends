@@ -112,7 +112,7 @@ await test('a Figma file', () => {
 });
 await test('fill and stroke, order, heights', () => {
   const r = svg('<rect x="10" y="10" width="60" height="60" fill="red" stroke="blue" stroke-width="3"/><circle cx="50" cy="50" r="4"/><path d="M0 0h50" stroke="red" stroke-width=".2"/>'); assert.deepEqual(r.items.map(i => i.type), ['outline', 'outline', 'tube']); assert.deepEqual(r.items[0].stroke, { width: 3, material: r.materials[1].id, color: null, height: 3, below: false }); assert.deepEqual(r.items.map(i => i.surface.height), [22, 4, 1]); assert.equal(r.items[2].width, 0.5); assert.deepEqual(r.stats, { shapes: 3, skipped: 0, strokes: 1, loose: 0 }); assert.deepEqual(r.notes, []);
-  const u = svg('<rect width="60" height="60" fill="red" stroke="blue" paint-order="stroke"/>').items; assert.equal(u.length, 1); assert.equal(u[0].stroke.below, true); const o = svg('<rect width="60" height="60"/>', { surface: { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 } }).items[0]; assert.deepEqual(o.surface, { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 });
+  const u = svg('<rect width="60" height="60" fill="red" stroke="blue" paint-order="stroke"/>').items; assert.equal(u.length, 1); assert.equal(u[0].stroke.below, true); const o = svg('<rect width="60" height="60"/>', { surface: { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2 } }).items[0]; assert.deepEqual(o.surface, { height: 9, bevel: 4, round: 0.5, fuse: 0, soft: 2, follow: 1 });
 });
 await test('a stroke is tied to its shape only where that is faithful', () => {
   const both = 'fill="red" stroke="blue" stroke-width="4"', ring = 'M10 10H90V90H10ZM30 30V70H70V30Z', round = 'M50 20C70 20 80 40 50 60C20 40 30 20 50 20';

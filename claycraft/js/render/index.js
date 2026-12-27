@@ -57,7 +57,7 @@ export function init(app) {
 
   /** What has to be drawn: visible layers with their items' maps. Rebuilds the maps of items whose geometry changed. */
   function makePlan(doc, paint, S, store, table, filter = {}) {
-    const layers = [], seen = new Set(), glass = new Map(doc.materials.filter(m => m.clear > 0).map(m => [m.id, m])); let top = 0, built = 0, depth = -1, some = false;
+    const layers = [], seen = new Set(), glass = new Map(doc.materials.filter(m => m.clear > 0).map(m => [m.id, m])); let top = 0, built = 0, depth = -1, some = false, beds = false;
     doc.layers.forEach(L => {
       if (!L.visible || (filter.layers && !filter.layers.includes(L.id))) return;
       let most = 0, deep = 0; const items = [], melt = Math.max(L.fuse, ...L.items.map(i => i.surface.fuse), 0), need = melt * 1.1 + 2;
@@ -76,17 +76,18 @@ export function init(app) {
           r.item = it;
         }
         const m = r.map; if (!m) continue; const s = it.surface, clear = it.op !== 'subtract' && glass.get(it.material) || null, slot = clear ? 0 : slotOf(it, table), sub = it.op === 'subtract', isPaint = it.type === 'paint', kind = sub ? 1 : isPaint ? 2 : 0, rest = it.op === 'over' && !isPaint;
-        const e = { id: it.id, rest, map: m, height: s.height, fuse: s.fuse, kind, slot, round: s.round, paint: isPaint, rev, dirty, clear, item: it, layer: L.id, add: it.op === 'add' && !isPaint, box: m.box ? [it.x + m.box[0], it.y + m.box[1], it.x + m.box[2], it.y + m.box[3]] : null, rect: [it.x + m.x0, it.y + m.y0, it.x + m.x0 + m.w, it.y + m.y0 + m.h],
-          sig: [isPaint ? m.key + m.x0 + ',' + m.y0 + ',' + m.w + ',' + m.h : m.serial, it.x, it.y, s.height, s.fuse, s.round, kind, rest, slot, L.id, L.z, L.fuse].join() };
+        const level = rest && s.follow < 1 ? s.follow : 1; if (level < 1) beds = true;
+        const e = { id: it.id, rest, follow: level, map: m, height: s.height, fuse: s.fuse, kind, slot, round: s.round, paint: isPaint, rev, dirty, clear, item: it, layer: L.id, add: it.op === 'add' && !isPaint, box: m.box ? [it.x + m.box[0], it.y + m.box[1], it.x + m.box[2], it.y + m.box[3]] : null, rect: [it.x + m.x0, it.y + m.y0, it.x + m.x0 + m.w, it.y + m.y0 + m.h],
+          sig: [isPaint ? m.key + m.x0 + ',' + m.y0 + ',' + m.w + ',' + m.h : m.serial, it.x, it.y, s.height, s.fuse, s.round, kind, rest, slot, L.id, L.z, L.fuse, ...(level < 1 || L.follow < 1 ? [level, L.follow] : [])].join() };
         if (clear) some = true; if (!e.box) e.box = e.rect;
         // how high it may reach, and how many pieces rest on each other here
         let under = 0, lvl = 0; for (const o of items) if (meet(o.rect, e.rect)) { under = Math.max(under, o.high); lvl = Math.max(lvl, o.lvl + (rest ? 1 : 0)); }
         e.lvl = lvl; e.high = sub ? 0 : rest || isPaint ? under + s.height : Math.max(under, s.height + s.fuse * .25); most = Math.max(most, e.high); deep = Math.max(deep, lvl); items.push(e);
       }
-      if (items.length) { layers.push({ id: L.id, z: L.z, fuse: L.fuse, items }); top += L.z + most; depth += 1 + deep; }
+      if (items.length) { layers.push({ id: L.id, z: L.z, fuse: L.fuse, follow: L.follow < 1 ? L.follow : 1, items }); if (L.follow < 1) beds = true; top += L.z + most; depth += 1 + deep; }
     });
     if (!filter.keep) for (const [id, r] of store) if (!seen.has(id) && !doc.layers.some(l => l.items.some(i => i.id === ownerId(id) && (i.id === id || i.stroke)))) { if (r.map) r.map.free(); store.delete(id); }
-    const plan = { layers, top: top + 4, built, depth, clear: 0, bend: 0, subs: null, level: null, buried: false }; if (some && !filter.mapsOnly) planClear(plan, table, filter.known, doc.render.depth); return plan;
+    const plan = { layers, top: top + 4, built, depth, clear: 0, bend: 0, subs: null, level: null, buried: false, beds, size: [doc.canvas.w, doc.canvas.h] }; if (some && !filter.mapsOnly) planClear(plan, table, filter.known, doc.render.depth); return plan;
   }
 
   let forced = 0; const viewScale = (w, h) => forced || (w * h * 4 <= FINE_AREA ? 2 : w * h * 2.25 <= FINE_AREA ? 1.5 : Math.min(1, Math.sqrt(VIEW_AREA / (w * h))));
@@ -156,12 +157,12 @@ export function init(app) {
     try {
       const plan = makePlan(doc, app.store.paint, S, own, table, { layers: opts.layers || null, items: opts.items || null, keep: true });
       // gx, gy: texel position on the canvas. Everything that reaches far (shadows beyond a few dozen px, bounced light) comes from
-      // one coarse picture of the whole canvas; a piece only needs a margin for occlusion and the distance field.
+      // one coarse picture of the whole canvas, and so do the levelled beds (bed.js); a piece only needs a margin for occlusion and the distance field.
       const gx = rect.x * S, gy = rect.y * S, fx = gx - Math.floor(gx), fy = gy - Math.floor(gy), margin = Math.min(640, Math.ceil((76 + plan.bend) * S / ALIGN) * ALIGN), cw = alignUp(c.w * S), ch = alignUp(c.h * S);
       const room = TILE_AREA / (1 + plan.clear * .5), side = plan.clear ? Math.max(Math.ceil(Math.sqrt(room) / ALIGN) * ALIGN, 2 * margin + 512) : 2048;   // with see-through clay a piece is several stages at once: smaller pieces, or the graphics memory runs out
       const all = cw * ch <= room && Math.max(cw, ch) <= Math.min(TILE_SIDE, G.maxTex) && rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= c.w && rect.y + rect.h <= c.h, m0 = all ? 1e6 : margin, step = all ? Math.max(w, h) : side - 2 * margin;
       const range = (a, n, end) => [Math.floor(Math.max(a - m0, Math.min(a, 0)) / ALIGN) * ALIGN, Math.ceil(Math.min(a + n + m0, Math.max(a + n, end)) / ALIGN) * ALIGN];
-      if (has('lit')) { const s1 = Math.min(S, viewScale(c.w, c.h)); whole = new Stage(G, shared, alignUp(c.w * s1), alignUp(c.h * s1), s1, 0, 0, 'export'); whole.update(doc, plan, table, { detail: opts.detail, assets: app.store.assets }); }
+      if (has('lit') || plan.beds) { const s1 = Math.min(S, viewScale(c.w, c.h)); whole = new Stage(G, shared, alignUp(c.w * s1), alignUp(c.h * s1), s1, 0, 0, 'export'); whole.update(doc, plan, table, { lit: has('lit'), detail: opts.detail, assets: app.store.assets }); }
       for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
         const n = Math.min(step, w - x), m = Math.min(step, h - y), ax = Math.floor(gx) + x, ay = Math.floor(gy) + y, [X0, X1] = range(ax, n, cw), [Y0, Y1] = range(ay, m, ch);
         const st = new Stage(G, shared, X1 - X0, Y1 - Y0, S, (X0 + fx) / S, (Y0 + fy) / S, 'export'), px = ax - X0, py = ay - Y0, buf = new Uint8Array(n * m * 4); st.base = whole;

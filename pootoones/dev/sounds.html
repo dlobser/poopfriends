@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PooToones: every sound</title>
+<style>
+:root { --ink:#3b2418; --paper:#f6ead6; --teal:#2f8f8b; --pink:#e2467f; --brown:#8a5a3a; --card:#fffaf0; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.4 system-ui,sans-serif }
+header { position:sticky; top:0; z-index:2; background:var(--paper); padding:10px 14px; border-bottom:2px solid #e0cba8; display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+main { padding:6px 14px 40px; max-width:1200px; margin:auto }
+button { font:inherit; font-weight:600; border:0; border-radius:14px; padding:12px 16px; min-height:48px; background:var(--teal); color:#fff; cursor:pointer; box-shadow:0 3px 0 #0003 }
+button:active { transform:translateY(2px); box-shadow:none }
+button.stop { background:var(--ink) } button.alt { background:var(--brown) } button.pink { background:var(--pink) }
+button.on { outline:4px solid var(--pink) }
+.family { display:grid; grid-template-columns:150px 1fr; gap:10px; padding:10px 0; border-bottom:1px solid #e0cba8 }
+.family h2 { font-size:18px; margin:4px 0 } .family small { opacity:.75 }
+.sounds { display:flex; flex-wrap:wrap; gap:8px }
+.sounds button { background:var(--card); color:var(--ink); width:215px; text-align:left; line-height:1.25; font-weight:500; padding:10px 12px }
+.sounds button b { display:block; font-size:12px; opacity:.65 } .sounds button.music { background:#dfeceb }
+.sounds button.rec::before { content:'● '; color:#d8262e; float:right; font-size:18px } .sounds button.recs { background:#ffe3dd }
+.sounds button.now { background:#ffd3e2 }
+#panel { display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100% }
+#keys { display:flex; gap:4px } #keys button { width:46px; padding:0; background:var(--card); color:var(--ink) }
+table { border-collapse:collapse; font-size:13px; width:100%; background:var(--card) } .scroll { overflow-x:auto }
+th,td { padding:4px 8px; text-align:right; border-bottom:1px solid #eadbbf; white-space:nowrap } td:first-child,th:first-child { text-align:left }
+.bad { background:#d8262e; color:#fff } .note { background:#f7dd9a } .dim { opacity:.45 }
+@media (max-width:640px) { .family { grid-template-columns:1fr } .sounds button { width:calc(50% - 4px) } }
+</style>
+<header>
+  <button class="stop" id="stop">Stop</button>
+  <button class="pink" id="tour">Play everything (about 2 minutes)</button>
+  <button id="kit">Drum kit</button>
+  <span id="demos" style="display:flex;flex-wrap:wrap;gap:8px"></span>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="old" style="width:24px;height:24px"> as it sounds in /music</label>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="norec" style="width:24px;height:24px"> recordings off</label>
+  <div id="panel">
+    <strong id="name">Tap a sound</strong>
+    <span id="keys"></span>
+    <button class="alt" id="scale">Scale</button><button class="alt" id="held">Long note</button><button class="alt" id="short">Fast notes</button><button class="alt" id="room">In a tiled room</button>
+  </div>
+</header>
+<main>
+  <p>Tap any sound; it then sits on the keys above (and on A S D F G H J K L). Blue-green ones are the few that stay musical. Tick the first box to hear the same thing as it is in /music.</p>
+  <p>A red dot: your recordings take turns with the made-up sound, so tap it a few times to hear them all (what just played is shown after its name). Pink: nothing but recordings. "Recordings off" leaves only the made-up ones.</p>
+  <h2>Your recordings by themselves (silence cut off, loudness evened)</h2>
+  <div class="sounds" id="raw"></div>
+  <div id="families"></div>
+  <h2>Measurements</h2>
+  <p id="sum">Not measured yet.</p>
+  <p><button id="measure">Measure all (about 30 seconds)</button></p>
+  <p><small>Loudness: the loudest tenth of a second, against the same sound in /music; more than 2 dB apart is red. Peak: must stay under 0 dB; yellow where it is more than 2 dB from the original's (a different shape of wave, same loudness). Pitch: how far from the note, in hundredths of a semitone, at home and at the worst rung of the ladder; more than 30 is red; grey where a sound slides or bubbles and has no steady pitch to measure (its bubbles land on notes of the scale). Ends: size of the step at the first and last sample; a step is a click. Takes: how much louder or softer one take is than another; late: how long a recording needs to get going. Clip: how far the pre-rendered note is from the live one; above -50 dB is red.</small></p>
+  <div class="scroll"><table id="table"></table></div>
+</main>
+<script type="module">
+import * as M from './sounds-measure.js';
+import * as model from '../js/core/model.js';
+import * as demos from '../js/demos/index.js';
+
+const $ = (id) => document.getElementById(id);
+const here = new URLSearchParams(location.search).get('engine') || '../js/audio/';       // ?engine= for a side copy
+const ours = await M.load(here), theirs = await M.load('../../music/b20261224/js/audio/');
+const { PRESETS, FAMILIES } = ours.presets;
+const WHO = { snare: 'wombat', kick: 'hippo', hat: 'bird', shaker: 'rabbit', bass: 'elephant', pluck: 'penguin', flute: 'goose', keytar: 'Kengo', bubble: 'soap bubble', theremin: 'monkey', bell: 'rubber duck', organ: 'cow', meow: 'sponge' };
+const ORDER = ['kick', 'snare', 'hat', 'shaker', 'bass', 'pluck', 'flute', 'theremin', 'bell', 'bubble', 'keytar', 'organ', 'meow'];
+const unchanged = (id) => JSON.stringify(PRESETS[id]) === JSON.stringify(theirs.presets.PRESETS[id]);
+
+// what each one is: the comment above it in presets.js
+const about = {};
+{
+  let said = '';
+  for (const line of (await (await fetch(new URL(here + 'presets.js', import.meta.url))).text()).split('\n')) {
+    const c = /^\/\/ (.*)/.exec(line), d = /^def\('([\w-]+)'/.exec(line);
+    if (c) said = c[1]; else if (d) { about[d[1]] = said; said = ''; } else if (!line.startsWith(' ')) said = '';
+  }
+}
+
+/* ---- playing: everything goes through the app's own mixing desk ---- */
+let ctx = null, desks = null, queue = [], timer = 0, current = 'kick-boom';
+const lib = () => ($('old').checked ? 1 : 0);
+async function ready() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    desks = await Promise.all([ours, theirs].map(async (l) => {
+      const { Mixer } = await import(new URL(l.base + 'mixer.js', import.meta.url).href);
+      const m = new Mixer(ctx, { clips: false, limits: false });
+      m.out.connect(ctx.destination);
+      await m.ready;
+      return m;
+    }));
+  }
+  if (ctx.state !== 'running') await ctx.resume();
+  await ours.rec.loadRecordings(Object.keys(ours.rec.RECORDINGS));
+}
+let raw = null;
+function halt() { if (raw) { try { raw.stop(); } catch (e) { /* over */ } raw = null; } queue = []; clearInterval(timer); timer = 0; if (desks) for (const d of desks) for (const v of [...d.voices]) v.kill(ctx.currentTime); mark(null); }
+// events: [{ at, dur, inst, pitch, step, show }]
+async function perform(events, masterFx = null) {
+  await ready(); halt();
+  const t0 = ctx.currentTime + 0.15, desk = desks[lib()];
+  queue = events.slice().sort((a, b) => a.at - b.at);
+  const pump = () => {
+    while (queue.length && t0 + queue[0].at < ctx.currentTime + 0.35) {
+      const e = queue.shift();
+      desk.setMaster(masterFx, e.step || e.dur);
+      const v = desk.playNote(e.inst, e.pitch || 0, Math.max(ctx.currentTime + 0.005, t0 + e.at), e.dur);
+      if (e.tell && v) $('name').textContent = `${about[e.inst.preset] || e.inst.preset}${v.take ? ': ' + v.take.file : PRESETS[e.inst.preset].rec && !lib() ? ': made up' : ''}`;
+      if (e.show) setTimeout(() => mark(e.inst.preset), Math.max(0, (t0 + e.at - ctx.currentTime) * 1000));
+    }
+    if (!queue.length) { clearInterval(timer); timer = 0; }
+  };
+  timer = setInterval(pump, 40); pump();
+}
+const as = (preset, fx = null) => ({ id: 'x' + preset, character: null, kind: 'synth', preset, sample: null, fx, gain: 1 });
+const mark = (id) => { for (const b of document.querySelectorAll('.sounds button')) b.classList.toggle('now', b.dataset.id === id); };
+function pick(id) {
+  current = id;
+  $('name').textContent = `${about[id] || id}`;
+  for (const b of document.querySelectorAll('.sounds button')) b.classList.toggle('on', b.dataset.id === id);
+}
+const one = (pitch = 0, dur = 0.3) => perform([{ at: 0, dur, inst: as(current), pitch, tell: true }]);
+
+/* ---- the page ---- */
+for (const fam of ORDER) {
+  const el = document.createElement('section');
+  el.className = 'family';
+  el.innerHTML = `<div><h2>${WHO[fam]}</h2><small>${fam}</small></div><div class="sounds"></div>`;
+  for (const id of FAMILIES[fam]) {
+    const b = document.createElement('button');
+    b.dataset.id = id;
+    if (unchanged(id) && id !== 'bubble-burp') b.className = 'music';
+    if (PRESETS[id].rec) b.className = PRESETS[id].rec.every(Boolean) ? 'rec recs' : 'rec';
+    b.innerHTML = '<b></b><span></span>';
+    b.firstChild.textContent = id + (id === FAMILIES[fam][0] ? ' (default)' : '');
+    b.lastChild.textContent = about[id] || 'as in /music';
+    b.onclick = () => { pick(id); one(); };
+    el.lastChild.append(b);
+  }
+  $('families').append(el);
+}
+// which sounds use a recording, and the recording by itself
+for (const [name, R] of Object.entries(ours.rec.RECORDINGS)) {
+  const b = document.createElement('button'), users = Object.values(PRESETS).filter((p) => ours.voices.recordingsOf(p).includes(name)).map((p) => p.id);
+  b.innerHTML = '<b></b><span></span>';
+  b.firstChild.textContent = `${R.seconds} s${R.hz ? `, about ${Math.round(R.hz)} Hz` : ''}. In: ${users.join(', ') || 'nothing yet'}`;
+  b.lastChild.textContent = name;
+  b.onclick = async () => {
+    await ready(); halt();
+    const x = ours.rec.recording(name);
+    if (!x) { $('name').textContent = name + ': the file did not load'; return; }
+    const buf = ctx.createBuffer(1, x.length, ours.rec.RECORDING_RATE), y = buf.getChannelData(0), g = ctx.createGain();
+    for (let i = 0; i < x.length; i++) y[i] = x[i] / 32768;
+    raw = ctx.createBufferSource(); raw.buffer = buf; g.gain.value = 0.6;
+    raw.connect(g); g.connect(ctx.destination); raw.start();
+    $('name').textContent = name + ', as it is';
+  };
+  $('raw').append(b);
+}
+$('norec').onchange = () => { halt(); ours.rec.setRecordings(!$('norec').checked); };
+const KEYS = 'asdfghjkl';
+M.LADDER.forEach((p, i) => { const b = document.createElement('button'); b.textContent = KEYS[i].toUpperCase(); b.onclick = () => one(p); $('keys').append(b); });
+addEventListener('keydown', (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey) one(M.LADDER[i]); });
+$('stop').onclick = halt;
+$('scale').onclick = () => perform([0, 1, 2, 3, 4, 3, 2, 1, 0].map((p, i) => ({ at: i * 0.3, dur: 0.3, inst: as(current), pitch: p })));
+$('held').onclick = () => one(0, 1.2);
+$('short').onclick = () => perform([0, 0, 2, 0, 3, 0, 2, 0].map((p, i) => ({ at: i * 0.11, dur: 0.11, inst: as(current), pitch: p })));
+$('room').onclick = () => perform([0, 2, 4].map((p, i) => ({ at: i * 0.3, dur: 0.3, inst: as(current, { echo: 0, reverb: 2, crunch: 0, underwater: 0, wobble: 0, pitch: 0 }), pitch: p })));
+$('kit').onclick = () => {
+  const L = { kick: 'x..x..x.x..x..x.', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.xxx.', shaker: '.x.x.x.x.x.x.x.x' }, s = 0.15, out = [];
+  // four times round: the default kit, then each family's other sounds in turn
+  for (let r = 0; r < 5; r++) for (const [fam, line] of Object.entries(L)) [...line].forEach((c, i) => { if (c === 'x') out.push({ at: (r * 16 + i) * s, dur: s, inst: as(FAMILIES[fam][r % FAMILIES[fam].length]) }); });
+  perform(out);
+};
+$('tour').onclick = () => {
+  let at = 0; const out = [];
+  for (const fam of ORDER) for (const id of FAMILIES[fam]) {
+    const drum = ['kick', 'snare', 'hat', 'shaker'].includes(fam), line = drum ? [0, 0, 0] : [0, 2, 0];
+    line.forEach((p, i) => out.push({ at: at + i * 0.33, dur: 0.33, inst: as(id), pitch: p, show: !i }));
+    at += 1.6;
+  }
+  perform(out);
+};
+const SONGS = [['stomp-clap', 'Song 1'], ['bear-walk', 'Song 2'], ['cauldron-creep', 'Song 3'], [demos.SET, 'Long song']];
+for (const [id, label] of SONGS) {
+  const b = document.createElement('button');
+  b.className = 'alt'; b.textContent = label;
+  b.onclick = () => {
+    const presets = { presetFor: (c) => FAMILIES[model.familyOf(c)]?.[0] ?? null, isPreset: (x) => x in PRESETS, presetFamily: (x) => PRESETS[x]?.family };
+    const got = demos.previewProject(model.newProject(presets), id, { model, presets }), p = got.project, out = [];
+    let t = 0;
+    for (const sid of got.mode === 'chain' ? got.chain : [got.songIds[0], got.songIds[0]]) {
+      const song = p.songs.find((s) => s.id === sid), step = 60 / song.tempo;
+      for (const st of song.steps.slice(0, song.bars * 4)) {
+        const n = st.cells.length;
+        st.cells.forEach((cell, c) => { for (const note of cell) out.push({ at: t + c * step / n, dur: step / n, step, inst: p.instruments.find((x) => x.id === note.inst), pitch: note.pitch }); });
+        t += step;
+      }
+    }
+    perform(out, p.masterFx);
+  };
+  $('demos').append(b);
+}
+pick(current);
+
+/* ---- the table ---- */
+const COLS = ['sound', 'kind', 'loudness', '± ladder', 'peak dB', 'peak ±', 'pitch', 'worst', 'length s', 'was', 'brightness Hz', 'was', 'takes ±', 'late ms', 'ends', 'clip dB'];
+async function measureAll(progress = () => {}) {
+  const rows = [];
+  for (const fam of ORDER) for (const id of FAMILIES[fam]) {
+    const r = await M.row(ours, theirs, id, { full: true });
+    r.clip = await M.clipTest(ours, id);
+    r.oldClip = r.same ? await M.clipTest(theirs, id) : null;
+    r.steady = r.cents != null && (r.engine !== 'gurgle' || r.clear > 0.6);
+    r.wrong = {
+      loud: Math.abs(r.dRms) > 2, ladder: Math.abs(r.ladderDb) > 2.05 && r.steady, peak: r.peak > -0.05,
+      pitch: r.steady && !(Math.abs(r.cents) <= 30), worst: r.steady && !(Math.abs(r.worst) <= 30),
+      takes: r.spread > 1, late: r.late > 0.012,
+      ends: r.start > 0.01 || r.stop > 0.01, clip: r.clip > -50 && !r.same, broken: r.bad > 0,
+    };
+    rows.push(r); progress(rows.length);
+  }
+  return rows;
+}
+function draw(rows) {
+  const t = $('table'), n = (x, d = 1) => (x == null || Number.isNaN(x) ? '–' : x.toFixed(d));
+  t.innerHTML = '<tr>' + COLS.map((c) => `<th>${c}</th>`).join('') + '</tr>' + rows.map((r) => {
+    const w = r.wrong, cell = (s, c = '') => `<td class="${c}">${s}</td>`, red = (b) => (b ? 'bad' : '');
+    return '<tr>' + cell(r.id, red(w.broken)) + cell(r.same ? 'as in /music' : r.recorded.length ? r.engine + ' + ' + [...new Set(r.recorded)].join(', ') : r.engine) + cell(n(r.dRms), red(w.loud)) + cell(n(r.ladderDb), red(w.ladder)) + cell(n(r.peak), red(w.peak))
+      + cell(n(r.dPeak), Math.abs(r.dPeak) > 2 ? 'note' : '') + cell(n(r.cents, 0), r.steady ? red(w.pitch) : 'dim') + cell(n(r.worst, 0), r.steady ? red(w.worst) : 'dim')
+      + cell(n(r.seconds, 2)) + cell(n(r.oldSeconds, 2)) + cell(n(r.centroid, 0)) + cell(n(r.oldCentroid, 0)) + cell(n(r.spread), red(w.takes)) + cell(r.recorded.length ? n(r.late * 1000) : '–', red(w.late)) + cell(n(100 * Math.max(r.start, r.stop), 2) + '%', red(w.ends)) + cell(n(r.clip, 0), red(w.clip)) + '</tr>';
+  }).join('');
+  const wrong = rows.filter((r) => Object.values(r.wrong).some(Boolean)).map((r) => r.id);
+  const bodily = rows.filter((r) => !r.same || r.id === 'bubble-burp').length;
+  $('sum').textContent = `${rows.length} sounds, ${bodily} of them bodily or bathroom (${Math.round(100 * bodily / rows.length)}%). ` + (wrong.length ? `Out of bounds: ${wrong.join(', ')}.` : 'Nothing out of bounds.');
+}
+$('measure').onclick = async () => { const rows = await measureAll((k) => { $('sum').textContent = `Measuring: ${k} of ${Object.keys(PRESETS).length}`; }); window.measured = rows; draw(rows); };
+window.sounds = { M, ours, theirs, measureAll, draw, perform, about, state: () => ({ queue: queue.length, voices: desks && desks.map((d) => d.voices.size), started: desks && desks.map((d) => d.started), ctx: ctx && ctx.state }) };
+</script>
+</html>

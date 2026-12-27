@@ -631,3 +631,24 @@ frames with `app.frame(dt)` and never wait on chained timeouts. Close your tab w
   before. Tests: `dev/render-texture-test.js` (`await X.all()` on `?manual&nocache&mods=render`),
   `dev/render-texture-look.js` (procedural cloth and stone: `await L.set('cloth')` gives asset ids).
 
+
+## Round 5 (2026-12-26): a piece that does not take on the relief of what it lies on
+
+The owner, looking at a character whose face, belly and body lie over buried arms, legs and joins: "claycraft's ability to
+have shapes underneath affect shapes on top is cool in many instances, but here - it's causing all kinds of crazy lumps",
+and then: "how to fix claycraft to render shapes on top of other shapes without depth carrying through as an option?"
+
+- **`item.surface.follow`**, 0..1, default 1 (in `core/doc.js`, done; old files read as 1). Only an op `'over'` item uses it.
+  1 = today, exactly: the piece rests on the clay below it in its layer and every bump of that clay shows in it.
+  0 = the piece lies on a LEVELLED BED: inside its outline no ridge, step, crease or outline of anything buried under it
+  is visible in the lit picture, in the height view or in the exported maps. The piece is still about as high as what it
+  covers (it does not sink out of sight and does not jump up as a plateau), still covers what is under it, and its rim
+  still meets the clay around it with the `fuse` fillet. Values between blend the two beds.
+- **`layer.follow`**, 0..1, default 1 (done in the core): the same, for a whole layer on the layers below it.
+- 'add' and 'subtract' items, tubes' strokes (they take their owner's value), paint and see-through pieces: `follow` is
+  ignored unless the render agent finds it natural and safe; say what was done.
+- A document where every `follow` is 1 must render byte for byte as before.
+- Interface: one slider "Follow below" (0..100 %), right under Operation in the item's surface section, shown only when
+  the operation is "On top"; multi-selection edits like the other surface sliders; one more in the Layer section. Titles
+  in plain words ("How much the clay underneath shows through this piece. 100 %: every bump. 0 %: it lies on a smooth bed").
+- Export (`io`): game bundle `meta.json` and anything else that lists `surface` or a layer's `fuse` carries `follow` too.

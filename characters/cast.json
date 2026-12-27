@@ -811,10 +811,6 @@
      "#f0b2ba"
     ],
     [
-     "tusks",
-     "#e9ddc6"
-    ],
-    [
      "eyes",
      "#2f212b"
     ],
@@ -825,6 +821,10 @@
     [
      "white (glints, teeth)",
      "#f4eee0"
+    ],
+    [
+     "tusks",
+     "#e9ddc6"
     ],
     [
      "navel",
@@ -909,12 +909,12 @@
      "#289a9c"
     ],
     [
-     "antlers",
-     "#56c8c2"
-    ],
-    [
      "face and belly",
      "#e292a0"
+    ],
+    [
+     "antlers",
+     "#56c8c2"
     ],
     [
      "toes",
@@ -1023,35 +1023,35 @@
      "#d07c84"
     ],
     [
-     "fez tassel",
-     "#fabc34"
+     "sticking plaster",
+     "#e9ddc6"
     ],
     [
      "putty skin",
      "#debe9c"
     ],
     [
+     "fez tassel",
+     "#fabc34"
+    ],
+    [
      "light putty skin",
      "#eed6b8"
-    ],
-    [
-     "sticking plaster",
-     "#e9ddc6"
-    ],
-    [
-     "fez",
-     "#6a2a64"
     ],
     [
      "white (glints, teeth)",
      "#f4eee0"
     ],
     [
-     "ink lines",
+     "eyes",
      "#2f212b"
     ],
     [
-     "eyes",
+     "fez",
+     "#6a2a64"
+    ],
+    [
+     "ink lines",
      "#2f212b"
     ],
     [

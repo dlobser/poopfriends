@@ -40,7 +40,7 @@ async function texturesOf(app) {
 }
 /** What a layer is made of, bottom first, as data: a stroke is an entry of its own (type tube, owner = its shape), as in the pictures. */
 const itemsOf = (layer, mat) => drawnItems(layer).filter(i => i.visible).map(i => ({
-  id: i.id, name: i.name, type: i.type, op: i.op, material: mat.get(i.material) ?? 0, color: i.color, x: i.x, y: i.y, rot: i.rot, scale: i.scale, height: i.surface.height,
+  id: i.id, name: i.name, type: i.type, op: i.op, material: mat.get(i.material) ?? 0, color: i.color, x: i.x, y: i.y, rot: i.rot, scale: i.scale, height: i.surface.height, ...(i.op === 'over' && i.type !== 'paint' ? { follow: i.surface.follow ?? 1 } : {}),
   ...(i.type === 'tube' ? { width: i.width } : {}), ...(i.edge && i.edge.kind !== 'none' ? { edge: { ...i.edge } } : {}), ...(i.owner ? { owner: i.owner } : {}),
   ...(i.stroke && i.op !== 'subtract' ? { stroke: { id: i.id + STROKE_ID, ...i.stroke, material: mat.get(i.stroke.material || i.material) ?? 0 } } : {}),
 }));
@@ -177,11 +177,11 @@ const game = {
     files.push({ name: 'meta.json', blob: json({
       format: 'claycraft-game/1', name: doc.name, w: W, h: H, scale: o.scale, cell: o.cell, gw, gh, heightRange: o.heightRange, highest: +(ctx.top || 0).toFixed(2),
       lights: lightsOf(doc), ambient: ambientOf(doc), materials: materialsOf(app),
-      layers: shown.map((l, index) => ({ index, id: l.id, name: l.name, z: l.z, fuse: l.fuse, items: itemsOf(l, mat) })),
+      layers: shown.map((l, index) => ({ index, id: l.id, name: l.name, z: l.z, fuse: l.fuse, follow: l.follow ?? 1, items: itemsOf(l, mat) })),
       sets, particles, missing: [...lost],
       encodings: {
         materials: MATERIAL_NOTES,
-        items: 'Bottom first, as drawn. The stroke of a shape is an entry of its own, type tube, with `owner` = the id of the shape; the shape itself tells the same settings in `stroke` (id = that entry). material: index into materials. color: its own colour, or null = its material\'s. width and the numbers of `edge` (a wavy edge: freq waves per 100 px, amp px) are in the item\'s own px: times scale for canvas px.',
+        items: 'Bottom first, as drawn. The stroke of a shape is an entry of its own, type tube, with `owner` = the id of the shape; the shape itself tells the same settings in `stroke` (id = that entry). material: index into materials. color: its own colour, or null = its material\'s. follow (only of items that lie on top; a layer has one too): how much of the relief under it shows in it, 1 = all, 0 = none; the maps have it already. width and the numbers of `edge` (a wavy edge: freq waves per 100 px, amp px) are in the item\'s own px: times scale for canvas px.',
         albedo: ENCODING.albedo, relief: ENCODING.relief, lit: ENCODING.lit + ' The ground shadow is kept as black with alpha.',
         solid: 'Uint8 per cell, gw * gh, row 0 at the top: 1 where the clay covers at least half the cell.',
         height: 'Float32 little-endian per cell: mean height of the clay in the cell, canvas px, 0 where there is none.',

@@ -8,6 +8,7 @@
 // See-through materials add: glass (what gets through every pixel, and how far it is bent) and variants of most passes behind CLEAR and UNDER. See stage.js.
 
 import { TEXTURED } from './textures.js';
+import { SPLINE } from './bed.js';
 
 /** Everything about the look that is not a setting of the document. */
 export const LOOK = {
@@ -188,6 +189,11 @@ float soft1(vec2 uv,float l){ vec2 z=vec2(textureSize(uSm,int(l))),p=uv*z-.5,i=f
 float soft(vec2 uv,float l){ float a=floor(l); return mix(soft1(uv,a),soft1(uv,a+1.),l-a); } // smooth look-up between mip levels
 // what is below, smoothed a little under the piece, so that a coil bridges a step; at the outline the piece hugs it
 float drape(float b,float d,vec2 uv){ if(d>.5){ float q=min(d*.7,DRAPE)*uS; if(q>.3)b=mix(b,soft(uv,clamp(log2(q)-.5,0.,6.)),smoothstep(.3,1.5,q)); } return b; }
+// BED (only for a piece or a layer with follow below 1): b, what it would rest on at P, d inside its outline, exchanged for the levelled bed (bed.js); right at the outline the piece still hugs what is there
+#ifdef BED
+${SPLINE}uniform sampler2D uBed; uniform vec3 uBedAt; uniform float uFollow; // document position of its corner, px per cell
+float level(float b,float d,vec2 P){ return d>0.?mix(b,spline(uBed,(P-uBedAt.xy)/(uBedAt.z*vec2(textureSize(uBed,0)))).r,(1.-uFollow)*smoothstep(0.,uBedAt.z*1.25,d)):b; }
+#endif
 // T height of the piece, Z how much of that is a straight wall at its outline, d distance inside its outline, D distance inside the clay it
 // rests on, F width of the fillet, u how far up its own profile it is here (1 = the top) -> height to add, cover. The fillet is a curve of the distance alone, tangent to what is below, that goes over
 // into the piece by distance too (by height there would be a crease: a pillow starts vertical); it narrows to nothing toward the edge of the clay below.
@@ -197,6 +203,9 @@ vec2 lay(float T,float Z,float u,float d,float D,float F){ float w=clamp(d*uS+.5
 `;
 export const STACK = `${K}
 uniform sampler2D uSm; uniform sampler2D uB0,uB1,uB2,uL0,uL1,uL2; uniform int uFirst; uniform float uS,uZ,uFuse;
+#ifdef BED
+uniform vec2 uOrg;
+#endif
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; // height, cover, distance inside the outline | slots | paint
 ${MIXSLOT}${RESTS}
 #ifdef CLEAR
@@ -209,6 +218,9 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 b=vec4(0.,0.,-1e3,0.),bg=vec4(
 #endif
   if(w<=0.){ o0=vec4(b.xy,D,1.); o1=bg; o2=bc; return; }
   float base=uFirst==0?drape(b.x,l.x,gl_FragCoord.xy/vec2(textureSize(uB0,0))):0.,add=b.y<=0.?top:w*k.x; // at the rim of a piece the cover fades, not the height
+#ifdef BED
+  base=level(base,l.x,gl_FragCoord.xy/uS+uOrg);
+#endif
   o0=vec4(base+add,b.y+(1.-b.y)*w,D,1.); o1=b.y<=0.?g:vec4(pick2(bg.rgb,g.rgb,w),mix(bg.a,g.a,w)); o2=b.y<=0.?c:mix(bc,c,w); }`;
 /** An 'over' item on the running state of its layer (same outputs as COMPOSE). uSm: heights of that state around the item, with mips; uAt: its corner in this picture. */
 export const REST = `${K}
@@ -224,11 +236,18 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(uS0,i,0),g=texelF
 #endif
   o0=s; o1=g; o2=c; if(v.x<=0.||v.y<=0.||v.x>=1.||v.y>=1.)return; vec4 m=tx(uI,v); float d=m.r,u=m.g<0.?-sqrt(-m.g):sqrt(m.g),D=s.x; if(d<-900.)return;
   if(D<-900.){ o0=vec4(d,uP.x*u,uP.y,u); o1=vec4(uP.w,uP.w,0.,0.); o2=vec4(0.);
+#ifdef BED
+    o0.y+=level(0.,d,P);
+#endif
 #ifdef CLEAR
     lie(NONE,uP.x*u,1.); o3=save();
 #endif
     return; }
-  float T=uP.x*max(u,0.),B=D>0.?max(s.y,0.):0.,base=drape(B,d,(gl_FragCoord.xy-uAt)/vec2(textureSize(uSm,0))); vec2 k=lay(T,0.,u,d,D,min(uP.y,uP.x*1.2));
+  float T=uP.x*max(u,0.),B=D>0.?max(s.y,0.):0.,base=drape(B,d,(gl_FragCoord.xy-uAt)/vec2(textureSize(uSm,0)));
+#ifdef BED
+  base=level(base,d,P);
+#endif
+  vec2 k=lay(T,0.,u,d,D,min(uP.y,uP.x*1.2));
   float w=D>0.?k.y:max(k.y,step(D,d)),h=D>0.?mix(B,base+k.x,k.y):base+T;
 #ifdef CLEAR
   lie(D>0.?veil(uP.w,g,c):NONE,D>0.?k.x:T,w); o3=save();

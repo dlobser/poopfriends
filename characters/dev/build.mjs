@@ -27,7 +27,8 @@ function paints(id, flushed) {
 /* ------------------------------------------------------------------ what comes out: simple pieces, each animal's own kind */
 const N = (x, y, w = 1) => newNode(x, y, { w });
 const line = (pts) => { let p = { closed: false, nodes: pts.map((q) => N(...q)) }; for (let i = 0; i < pts.length; i++) p = autoHandles(p, i); return p; };
-function poo(kind, x, y, floor, u, put) {        // x, y: where it leaves him; u: canvas px a unit of a rabbit-sized body
+function poo(kind, x, y, floor, u, out) {        // x, y: where it leaves him; u: canvas px a unit of a rabbit-sized body
+  const put = (o) => out({ ...o, surface: { ...o.surface, follow: 0 } });          // it lies on what is there, but nothing under it shows through
   const ball = (a, b, r, q = 1, o = {}) => put({ type: 'outline', name: 'poo', x: a, y: b, paths: [ellipsePath(r, r * q)], surface: { height: r * 0.9, fuse: 0.5 }, ...o }), drop = floor - y;
   if (kind === 'pellets') for (const [a, b, r] of [[0, 0.16, 3.4], [-4, 0.45, 3.2], [3, 0.72, 3.4], [-9, 1, 3.3], [-1, 1, 3.5], [7, 1, 3.2]]) ball(x + a * u, b === 1 ? floor - r * u * 0.8 : y + drop * b, r * u, 0.92);
   else if (kind === 'cube') { for (const [a, b, r, t] of [[0, 0.3, 11, 12], [-3, 1, 13, -4]]) put({ type: 'outline', name: 'poo', x: x + a * u, y: b === 1 ? floor - r * u * 0.5 : y + drop * b, rot: t, paths: [rectPath(r * u, r * u, 2.4 * u)], surface: { height: 6 * u, bevel: 3 * u, fuse: 2 } }); }
@@ -36,7 +37,7 @@ function poo(kind, x, y, floor, u, put) {        // x, y: where it leaves him; u
   else if (kind === 'mush') { for (const [a, b, r] of [[-7, 3.6, 7], [6, 3.4, 7.4], [-1, 8, 7.2], [1, 13, 4.6]]) ball(x + a * u, floor - b * u, r * u, 0.72); for (const [a, b, r] of [[-13, 0.25, 2.6], [13, 0.3, 2.8], [-18, 0.62, 2.1], [18, 0.6, 2]]) ball(x + a * u, y + drop * b, r * u); }
   else if (kind === 'jet') put({ type: 'tube', name: 'poo jet', x, y, width: 8 * u, paths: [line([[0, 0, 0.55], [12 * u, drop * 0.18, 0.7], [22 * u, drop * 0.55, 0.85], [27 * u, drop - 3 * u, 1.15]])], surface: { height: 5 * u, fuse: 3 } }), ball(x + 28 * u, floor - 2 * u, 11 * u, 0.24);
   else if (kind === 'log') { put({ type: 'tube', name: 'poo', x, y: floor - 3.4 * u, width: 6.6 * u, paths: [line([[-9 * u, 0, 0.55], [-3 * u, -0.6 * u, 1], [4 * u, 0.4 * u, 1], [10 * u, -0.4 * u, 0.5]])], surface: { height: 6 * u, fuse: 2 } }); put({ type: 'tube', name: 'poo', x, y, width: 6 * u, paths: [line([[0, 0, 0.9], [u, drop * 0.16, 1], [-u, drop * 0.32, 0.45]])], surface: { height: 5 * u, fuse: 2 } }); }
-  else if (kind === 'boulder') { ball(x, floor - 17 * u, 19 * u, 0.92); for (const [a, b, r] of [[-12, 25, 7], [10, 26, 7.5], [-14, 10, 7], [13, 10, 7.5], [0, 15, 8]]) ball(x + a * u, floor - b * u, r * u, 0.9, { surface: { height: 3 * u, fuse: 6 } }); }
+  else if (kind === 'boulder') { ball(x, floor - 17 * u, 19 * u, 0.92); for (const [a, b, r] of [[-12, 25, 7], [10, 26, 7.5], [-14, 10, 7], [13, 10, 7.5], [0, 15, 8]]) ball(x + a * u, floor - b * u, r * u, 0.9, { op: 'add', surface: { height: 21 * u, fuse: 4 } }); }
   else { put({ type: 'tube', name: 'poo', x, y: floor - 4 * u, width: 9 * u, paths: [line([[-13 * u, 0, 0.7], [0, 0.6 * u, 1.1], [13 * u, 0, 0.7]])], surface: { height: 7 * u, fuse: 3 } }); put({ type: 'tube', name: 'poo', x, y: floor - 10.5 * u, width: 8 * u, paths: [line([[-7 * u, 0, 0.8], [0, 0.5 * u, 1.1], [7 * u, -0.4 * u, 0.7]])], surface: { height: 6 * u, fuse: 3 } }); put({ type: 'tube', name: 'poo', x, y: floor - 16 * u, width: 6.4 * u, paths: [line([[-3 * u, 0, 1], [2 * u, -1.6 * u, 0.8], [3.4 * u, -5 * u, 0.3]])], surface: { height: 5 * u, fuse: 3 } }); }
 }
 

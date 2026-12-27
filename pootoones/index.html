@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#22707A">
+<title>PooToones</title>
+<link rel="icon" href="data:,">
+<!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
+     machine, where files change by the minute. ?stamp forces it on there, ?fresh turns it off anywhere. -->
+<script>
+window.__stamp = /*stamp*/{"css/app.css":"96995b3106","css/chain.css":"62d9ee7a5e","css/stage.css":"775e31f0b4","css/studio.css":"9c7e5936b7","css/tools.css":"8315f8b248","js/art/backdrops.js":"0e9ff709b3","js/art/icons.js":"3bc1588490","js/art/index.js":"4b475d09ba","js/art/kit.js":"6b4744bbc6","js/audio/clips.js":"d30ac8d0c1","js/audio/engine.js":"165610f145","js/audio/fx.js":"c87853f426","js/audio/index.js":"4f7e16e52f","js/audio/links.js":"34c473bd1d","js/audio/mix.js":"e7a5698a78","js/audio/mixer.js":"1477e56878","js/audio/notes.js":"c080addab6","js/audio/offline.js":"45cff2e062","js/audio/presets.js":"361e16fe14","js/audio/recordings.js":"3dbb95b3a4","js/audio/voices.js":"c263e72318","js/band/face.js":"cb9e24c129","js/band/figure.js":"e2a4896768","js/band/flat.js":"3a0499a703","js/band/gpu.js":"137db2fd05","js/band/index.js":"6aa7501ea3","js/band/look.js":"98e0e580de","js/band/lumps.js":"452a45a9e6","js/band/moves.js":"40c6c6ad09","js/band/props.js":"95d617f16e","js/band/shaders.js":"9df992f9d3","js/band/stills.js":"6b62699703","js/chain/bubble.js":"3dd606e6a5","js/chain/connector.js":"7f1c5bd043","js/chain/files.js":"b022a2be0b","js/chain/index.js":"a4e953eec2","js/chain/shelf.js":"5e7551b6ab","js/chain/songs.js":"52087fdc39","js/chain/strip.js":"89d756415c","js/core/blobs.js":"1a6adeb245","js/core/bus.js":"9e397a91bb","js/core/cast.js":"2055b0e640","js/core/gc.js":"c54f3e93cd","js/core/model.js":"d36ac7f790","js/core/store.js":"a11c49beda","js/demos/audition.js":"546a34ab1c","js/demos/index.js":"21fee9b1bb","js/deps.js":"5e68d778c1","js/export/mp3.js":"aa6bd5b2f9","js/export/sheet.js":"1d6357ebde","js/export/video.js":"f859743f0d","js/export/wav.js":"193bf7e627","js/io/actions.js":"11f7c0ac01","js/io/index.js":"c735c2273f","js/library/index.js":"3f41e37797","js/main.js":"21423505a1","js/record/camera.js":"46f9d0fcea","js/record/recorder.js":"d4f98f7654","js/record/studio.js":"e2419bbc8d","js/record/trim.js":"091e523e46","js/record/voice-capture.js":"d1d1ff5f70","js/stage/clock.js":"c59f97b94e","js/stage/dance.js":"fae70e9cbe","js/stage/director.js":"6e15ca807f","js/stage/index.js":"0631950a96","js/stage/lights.js":"619e83042b","js/stage/movie.js":"e6c39f232a","js/stage/particles.js":"d61b5013cb","js/stage/poo.js":"6396de1c56","js/stage/props.js":"aa34ea23ee","js/stage/quality.js":"0cea0be913","js/stage/rare.js":"e0658a8d1c","js/stage/set.js":"0d5f53e454","js/stage/show.js":"e87f13dedd","js/stage/theatre.js":"4073625822","js/stubs/art.js":"3fd8ddad4a","js/stubs/audio.js":"2ef842b29f","js/tools/actions.js":"b2fad3dbb0","js/tools/card.js":"a78f56fa79","js/tools/glyphs.js":"24861d00d5","js/tools/index.js":"22d3c06af8","js/tools/notepanel.js":"f965108e19","js/ui/dom.js":"cc01161ffd","js/ui/drag.js":"65b81f6402","js/ui/picker.js":"31a89b1918","js/ui/pitchline.js":"12b8738c63","js/ui/raster.js":"0dbdd43d0f","js/ui/sequencer.js":"22037f2eb0","js/ui/shell.js":"47c141c269","js/ui/sticker.js":"5d8c4994ea","js/ui/transport.js":"4c4186fef5","js/ui/tray.js":"d477ce4f59","sounds/index.js":"7a04a0e7aa"}/*stamp*/;
+if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
+if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
+  const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
+for (const f of ['app', 'stage', 'tools', 'studio', 'chain']) document.write('<link rel="stylesheet" href="css/' + f + '.css' + (__stamp ? '?v=' + __stamp['css/' + f + '.css'] : '') + '">');
+</script>
+</head>
+<body>
+
+<!-- Wobbly ink edge for sticker chrome. Only ever applied to still backgrounds that sit on their
+     own layer (see "wob" in app.css); never to anything that animates. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="wobUI" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5"/>
+      <feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- Mount points (app.els in js/main.js). No words anywhere a kid can see: aria-labels only. -->
+<div id="app">
+  <!-- els.stage: owned by js/stage -->
+  <section id="stage" class="stage" aria-label="Stage"></section>
+
+  <div class="mid">
+    <!-- els.chainView: owned by js/chain. The part strip: one row above the sequencer while the song lock is open. -->
+    <div id="chainView" class="chain-view" aria-label="Parts" hidden></div>
+    <!-- the sequencer, with the grid tool belt (js/tools) beside it while the grid lock is open -->
+    <div class="board">
+      <!-- els.seq: owned by js/ui/sequencer.js -->
+      <main id="seq" class="seq" aria-label="Sequencer"></main>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="tray" aria-label="Sticker library">
+      <div class="bg wob"></div>
+      <!-- els.tray: owned by js/ui/tray.js -->
+      <div id="tray" class="tray-scroll"></div>
+    </div>
+    <!-- els.toolsDrawer: owned by js/tools. Collapses to nothing while empty. -->
+    <div id="toolsDrawer" class="tools-drawer" aria-label="Power tools"></div>
+    <!-- els.lockShelf: owned by js/tools. The row of padlocks: three groups and lock everything. -->
+    <div id="lockShelf" class="lock-shelf" aria-label="Locks"></div>
+    <!-- els.transport and its four buttons: icons are filled in by js/ui/transport.js (btnStudio: js/record/studio.js) -->
+    <div id="transport" class="transport">
+      <button id="btnStudio" class="btn studio" aria-label="My animals: make your own, or change one" style="--c:var(--sky);--r:-3deg"></button>
+      <button id="btnPlay" class="btn play" aria-label="Play or stop" style="--c:var(--yel);--r:-2deg"></button>
+      <button id="btnMovie" class="btn movie" aria-label="Music video" style="--c:var(--lil);--r:3deg"></button>
+      <button id="btnLock" class="btn lock" aria-label="Lock or unlock power tools" style="--c:var(--pink);--r:-2deg"></button>
+    </div>
+  </div>
+</div>
+
+<!-- els.overlay: full-screen layer for feature pop-ups (the my-animals studio, instrument card).
+     It ignores taps and takes no space while empty; whatever a feature appends gets pointer events. -->
+<div id="overlay" class="overlay"></div>
+
+<script type="module">import('./js/main.js');</script>
+</body>
+</html>

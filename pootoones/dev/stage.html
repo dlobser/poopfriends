@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- The app itself, for working on the stage. ?band=stand-in: lumps in place of the clay figures. ?band=clay: js/band straight, past the art module. ?band=none: the three
+     bitmaps, as in /music. Otherwise the real thing. Adds window.sim (dev/stage-sim.js): plays songs by hand, frame by frame. -->
+<meta charset="utf-8">
+<script>
+(async () => {
+  const kind = new URLSearchParams(location.search).get('band');
+  let html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+  html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + new URL('../', location.href).href + '">');
+  const first = kind === 'stand-in' ? '<script type="module" src="dev/stage-band.js"><\/script>' : kind === 'clay' ? '<script type="module">import { band, ready } from "./js/band/index.js"; window.__stageBand = band; await ready;<\/script>' : kind === 'none' ? '<script>window.__stageBand = { ok: false }<\/script>' : '';
+  // (nothing of this page is saved: the real band on this device stays as it is)
+  const mute = '<script>Storage.prototype.setItem = () => {}; Storage.prototype.getItem = () => null;<\/script>';
+  html = html.replace(/<script/i, mute + first + '<script').replace(/<\/body>/i, '<script type="module" src="dev/stage-sim.js"><\/script></body>');
+  document.open(); document.write(html); document.close();
+})();
+</script>

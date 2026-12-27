@@ -84,7 +84,7 @@ function normalizePath(p, closedDefault) {
   return { closed: bool(p.closed, closedDefault), nodes };
 }
 
-export const DEFAULT_SURFACE = { height: 22, bevel: null, round: 1, fuse: 6, soft: 0 };
+export const DEFAULT_SURFACE = { height: 22, bevel: null, round: 1, fuse: 6, soft: 0, follow: 1 };
 // The edge of a shape or a line, made wavy (CONTRACT.md, "Round 4", Edges). The path itself stays clean: only what it covers changes.
 //   kind   'none' | 'sine' | 'noise'
 //   freq   waves per 100 px along the edge (item-local px)
@@ -171,6 +171,7 @@ function normalizeItem(it) {
       bevel: s.bevel == null ? null : num(s.bevel, 12, 0, 400),      // width of the rising edge; null = automatic (a full pillow)
       round: num(s.round, 1, 0, 1),                                  // edge profile: 0 = straight chamfer, 1 = quarter circle
       fuse: num(s.fuse, DEFAULT_SURFACE.fuse, 0, 120),               // how widely it melts into neighbours in the same layer
+      follow: num(s.follow, DEFAULT_SURFACE.follow, 0, 1),             // op 'over' only: 1 = every bump of the clay below shows in it (the default); 0 = it lies on a levelled bed, nothing prints through
       soft: num(s.soft, 0, 0, 60),                                   // blur of the outline itself
     },
   };
@@ -235,6 +236,7 @@ function normalizeLayer(l) {
     id: str(l.id, uid('y')), name: str(l.name, 'Layer'), visible: bool(l.visible, true), locked: bool(l.locked, false),
     z: num(l.z, 0, 0, 400),                // lift: extra thickness under everything in this layer (a straight wall at its edges)
     fuse: num(l.fuse, 0, 0, 120),          // 0 = sits on the layers below with a crisp edge; more = a fillet this wide where it meets them
+    follow: num(l.follow, 1, 0, 1),        // as surface.follow, for the whole layer on the layers below
     items: (Array.isArray(l.items) ? l.items : []).map(normalizeItem),   // index 0 = bottom
   };
 }

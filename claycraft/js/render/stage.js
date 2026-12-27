@@ -5,9 +5,12 @@
 // same document with less in it: under[0] holds what lies on no clear piece, under[1] that and the clear pieces resting on it, and so on (plan.subs, made in index.js).
 // The light pass of a clear piece looks into one of them, by its level. They are ordinary stages: each redoes only what changed in it, so dragging a
 // piece of glass costs them nothing. Without clear clay there are none, and every pass is the one from before this existed.
+//
+// Pieces and layers with `follow` below 1 lie on a levelled bed (bed.js). Without them no bed is made and every pass is the one from before.
 import * as SH from './shaders.js';
 import { rgb } from './gl.js';
 import { createPictures, describe } from './textures.js';
+import { makeBed } from './bed.js';
 
 const { MAXL, BATCH, TILE, LOOK } = SH;
 const join = (a, b) => !a ? b && b.slice() : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
@@ -55,9 +58,10 @@ export class Stage {
     this.under = []; this.clear = this.buried = false; this.E = this.T = this.R = this.K = this.Va = null; this.done = null; this.palA = this.palT = this.txp = this.Bp = null;   // Bp: how the materials' pictures tilt the surface, txp: what the shaders must know about them (only while there are any)
     this.pal = G.texture(256, 5, 'rgba32f', { nearest: true });
     this.all = [0, 0, w, h]; this.dirty = { build: this.all, detail: this.all, ao: this.all, shadow: this.all, light: this.all, dist: true, mode: '' };
+    this.beds = new Map(); this.stale = new Set(); this.made = 0;   // levelled beds by item id, or 'layer:' + layer id: { tex, at }; and which of them must be made again
     this.prev = new Map(); this.order = []; this.sig = {}; this.mipsStale = true; this.jobs = []; this.base = null;   // a stage of the whole canvas: gives far shadows and bounced light
   }
-  free(keep = []) { for (const t of [...this.F, this.M, this.H, this.A, this.Mt, this.N, this.Ao, ...this.V, this.bg, this.B, this.top, this.U, this.C, this.Bk, this.pal, this.D, this.T, this.R, this.K, this.Va, this.txp, this.Bp]) if (!keep.includes(t)) this.G.drop(t); for (const u of this.under) u.free(); }
+  free(keep = []) { for (const t of [...this.F, this.M, this.H, this.A, this.Mt, this.N, this.Ao, ...this.V, this.bg, this.B, this.top, this.U, this.C, this.Bk, this.pal, this.D, this.T, this.R, this.K, this.Va, this.txp, this.Bp]) if (!keep.includes(t)) this.G.drop(t); for (const b of this.beds.values()) this.G.give(b.tex); this.beds.clear(); for (const u of this.under) u.free(); }
   defs() { return '#define CLEAR\n' + (this.buried ? '#define BURIED\n' : '') + (this.G.full ? '#define WHOLE\n' : ''); }
   /** Get ready for see-through clay, or go back. */
   setClear(on, buried = false) {
@@ -71,17 +75,35 @@ export class Stage {
 
   /** Compare a plan (see index.js) with what this stage shows and mark what must be redone. */
   diff(plan) {
-    let d = null; const now = new Map(), order = [];
+    let d = null; const now = new Map(), order = [], ch = plan.beds ? [] : null;   // ch: what changed, where in the order, in which layer (null = any)
     for (const L of plan.layers) for (const e of L.items) { now.set(e.id, e); order.push(e.id); }
     for (const e of now.values()) {
       const o = this.prev.get(e.id);
+      if (ch && (!o || o.sig !== e.sig || e.rev !== o.rev)) { const at = order.indexOf(e.id); if (o && o.layer !== e.layer) ch.push({ at: -1, rect: o.rect, layer: null }); else if (o) ch.push({ at, rect: o.rect, layer: e.layer }); ch.push({ at, rect: e.rect, layer: e.layer }); }
       if (!o) d = join(d, e.rect); else if (o.sig !== e.sig) d = join(join(d, o.rect), e.rect); else if (e.rev !== o.rev) d = join(d, e.dirty || e.rect);
     }
-    for (const [id, o] of this.prev) if (!now.has(id)) d = join(d, o.rect);
-    const a = order.filter(id => this.prev.has(id)), b = this.order.filter(id => now.has(id)); a.forEach((id, i) => { if (id !== b[i]) d = join(d, now.get(id).rect); });
+    for (const [id, o] of this.prev) if (!now.has(id)) { d = join(d, o.rect); if (ch) ch.push({ at: -1, rect: o.rect, layer: null }); }
+    const a = order.filter(id => this.prev.has(id)), b = this.order.filter(id => now.has(id)); a.forEach((id, i) => { if (id !== b[i]) { d = join(d, now.get(id).rect); if (ch) ch.push({ at: -1, rect: now.get(id).rect, layer: null }); } });
+    if (ch || this.beds.size) d = this.unmake(plan, ch || [], d);
     this.prev = now; this.order = order;
     const deep = Math.max(plan.depth, this.depth || 0); this.depth = plan.depth;
     if (d) { const r = this.texels(d); if (r) this.mark('build', deep ? this.grow(r, LOOK.DRAPE * 1.5) : r); } // the smoothing under a resting piece reaches past what changed
+  }
+
+  /** A bed depends on everything under its piece. Finds the beds that what changed (ch) reaches, and returns the dirty rectangle d with all of those pieces in it: a bed can only be made where the whole of what is under it is drawn anew.
+   *  What lies above a piece never costs its bed. */
+  unmake(plan, ch, d) {
+    const keep = new Set(), m = LOOK.DRAPE * 1.5 * Math.min(4, Math.max(1, plan.depth)), near = (c, r) => meet([c.rect[0] - m, c.rect[1] - m, c.rect[2] + m, c.rect[3] + m], r); let at = -1;
+    const look = (key, rect, layer) => { keep.add(key); if (!ch.some(c => c.at <= at && (!layer || !c.layer || c.layer === layer) && near(c, rect))) return; this.stale.add(key); d = join(d, rect); ch.push({ at, rect, layer: layer || null }); };
+    for (const L of plan.layers) { for (const e of L.items) { at++; if (e.follow < 1) look(e.id, e.rect, L.id); } if (L.follow < 1) look('layer:' + L.id, L.items.reduce((a, e) => join(a, e.rect), null), null); }
+    for (const [key, b] of this.beds) if (!keep.has(key)) { this.G.give(b.tex); this.beds.delete(key); }
+    return d;
+  }
+  /** The bed under `key`, made now if need be (o: see makeBed). A stage that is only a piece of the canvas asks the one that has all of it. */
+  bed(key, plan, o) {
+    if (this.base) return this.base.beds.get(key) || null; const old = this.beds.get(key); if (old && !this.stale.has(key)) return old;
+    if (old) this.G.give(old.tex); this.beds.delete(key); this.stale.delete(key); if (!o) return null;
+    const r = o.over, b = makeBed(this.G, { ...o, box: [Math.max(0, r[0]), Math.max(0, r[1]), Math.min(plan.size[0], r[2]), Math.min(plan.size[1], r[3])], org: this.org, S: this.S }); if (b) this.beds.set(key, b); this.made++; return b;
   }
 
   build(plan, rect) {
@@ -94,26 +116,31 @@ export class Stage {
     if (!list.length) G.clear(this.F, undefined, final);
     list.forEach(({ L, items }, li) => {
       let cur = null;
-      let part = []; const flush = () => {
-        if (!part.length) return; if (!La) temps.push(La = t()); if (cur && !Lb) temps.push(Lb = t());
+      let part = []; const flush = (empty = false) => {   // empty: an empty layer to start from
+        if (!part.length && !empty) return; if (!La) temps.push(La = t()); if (cur && !Lb) temps.push(Lb = t());
         const out = cur === La ? Lb : La, R = new Float32Array(BATCH * 4), P = new Float32Array(BATCH * 4), Q = new Float32Array(BATCH * 4), v = { uFirst: cur ? 0 : 1, uN: part.length, uOrg: this.org, uS: S, uS0: cur ? cur[0] : k, uS1: cur ? cur[1] : k, uS2: cur ? cur[2] : k, ...s3('S', cur) };
         for (let j = 0; j < BATCH; j++) { const e = part[j]; v['uI' + j] = e ? e.map.tex : k; v['uC' + j] = e && e.map.col || k; if (e) { R.set([e.rect[0], e.rect[1], 1 / e.map.w, 1 / e.map.h], j * 4); P.set([e.height, e.fuse, e.kind, e.slot / 255], j * 4); Q.set([e.round, e.paint ? 1 : 0, 0, 0], j * 4); } }
         G.pass(comp, out, { ...v, uR: R, uP: P, uQ: Q }, { rect }); cur = out; part = [];
       };
       // an 'over' item with clay under it: only its own rectangle is touched (drawn into the other set of pictures, then copied back)
-      const rest = e => {
+      const rest = (e, bed) => {
         const q = this.texels(e.rect), r = q && [Math.max(q[0], rect[0]), Math.max(q[1], rect[1]), Math.min(q[2], rect[2]), Math.min(q[3], rect[3])]; if (!r || r[2] <= r[0] || r[3] <= r[1]) return;
         if (!Lb) temps.push(Lb = t()); const out = cur === La ? Lb : La, g = this.grow(r, LOOK.DRAPE * 2.9), x = Math.floor(g[0] / ALIGN) * ALIGN, y = Math.floor(g[1] / ALIGN) * ALIGN, at = [x, y];
         const m = G.take(alignUp(g[2] - x), alignUp(g[3] - y), 'soft2', { mips: true }); G.pass(G.program('patch', SH.PATCH), [m], { uT: cur[0], uAt: at, uS: S }); G.mipmap(m);
-        G.pass(P('rest', SH.REST), out, { ...s3('S', cur), uS0: cur[0], uS1: cur[1], uS2: cur[2], uI: e.map.tex, uSm: m, uAt: at, uR: [e.rect[0], e.rect[1], 1 / e.map.w, 1 / e.map.h], uP: [e.height, e.fuse, 0, e.slot / 255], uOrg: this.org, uS: S }, { rect: r });
+        const over = bed ? { uBed: bed.tex, uBedAt: bed.at, uFollow: e.follow } : null;
+        G.pass(bed ? P('restBed', '#define BED\n' + SH.REST) : P('rest', SH.REST), out, { ...over, ...s3('S', cur), uS0: cur[0], uS1: cur[1], uS2: cur[2], uI: e.map.tex, uSm: m, uAt: at, uR: [e.rect[0], e.rect[1], 1 / e.map.w, 1 / e.map.h], uP: [e.height, e.fuse, 0, e.slot / 255], uOrg: this.org, uS: S }, { rect: r });
         G.pass(P('copy3', SH.COPY3), cur, { ...s3('S', out), uS0: out[0], uS1: out[1], uS2: out[2] }, { rect: r }); G.give(m);
       };
-      items.forEach((e, i) => { if (e.rest && items.some((o, j) => j < i && meet(o.rect, e.rect))) { flush(); rest(e); } else { part.push(e); if (part.length === BATCH) flush(); } }); flush();
+      items.forEach((e, i) => { const on = e.rest && items.some((o, j) => j < i && meet(o.rect, e.rect)); let bed = null;
+        if (e.follow < 1) { if (on) flush(); bed = this.bed(e.id, plan, on ? { state: cur[0], map: e.map.tex, rect: [e.rect[0], e.rect[1], 1 / e.map.w, 1 / e.map.h], over: e.rect } : null); }   // there may be a bed and nothing under this part of it
+        if (on || bed) { flush(!cur && !part.length); rest(e, bed); } else { part.push(e); if (part.length === BATCH) flush(); } }); flush();
       const last = li === list.length - 1; let out = this.F; if (!last) { if (below === Sa || !Sa) { if (!Sa) { temps.push(Sa = two()); out = Sa; } else { if (!Sb) temps.push(Sb = two()); out = Sb; } } else out = Sa; }
       if (below) { if (!this.U) this.U = G.texture(w, h, 'soft2', { mips: true }); G.pass(G.program('copy', SH.COPY), [this.U], { uT: below[0] }, { rect }); G.mipmap(this.U); }
-      G.pass(stack, out, { ...s3('B', below), ...s3('L', cur), uFirst: below ? 0 : 1, uB0: below ? below[0] : k, uB1: below ? below[1] : k, uB2: below ? below[2] : k, uL0: cur[0], uL1: cur[1], uL2: cur[2], uS: S, uSm: this.U || k, uZ: L.z, uFuse: L.fuse }, { rect: last ? final : rect }); below = out;
+      let bed = null; if (L.follow < 1) bed = this.bed('layer:' + L.id, plan, below ? { state: below[0], map: cur[0], layer: true, over: L.items.reduce((a, e) => join(a, e.rect), null) } : null);
+      const lies = bed ? { uBed: bed.tex, uBedAt: bed.at, uFollow: L.follow, uOrg: this.org } : null;
+      G.pass(bed ? P('stackBed', '#define BED\n' + SH.STACK) : stack, out, { ...lies, ...s3('B', below), ...s3('L', cur), uFirst: below ? 0 : 1, uB0: below ? below[0] : k, uB1: below ? below[1] : k, uB2: below ? below[2] : k, uL0: cur[0], uL1: cur[1], uL2: cur[2], uS: S, uSm: this.U || k, uZ: L.z, uFuse: L.fuse }, { rect: last ? final : rect }); below = out;
     });
-    for (const x of temps) x.forEach(G.give);
+    for (const x of temps) x.forEach(G.give); this.stale.clear();
     G.pass(G.program('copy', SH.COPY), [this.M], { uT: this.F[0] }, { rect: final }); G.mipmap(this.M);
     let m = this.M; const tmp = []; while (m.w > 1 || m.h > 1) { const x = G.take(Math.ceil(m.w / 4), Math.ceil(m.h / 4), 'r16f'); tmp.push(x); G.pass(G.program('top', SH.TOP), [x], { uT: m }); m = x; } G.pass(G.program('copy', SH.COPY), [this.top], { uT: m }); tmp.forEach(G.give);
   }

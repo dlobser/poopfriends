@@ -4,6 +4,12 @@ The pictures are in `index.html`; every character is a clayCraft file here (`<id
 
 The figures were not redrawn: `dev/make.mjs` poses the games' own models and turns each lump of clay into a clayCraft shape or line. `node characters/dev/make.mjs` rebuilds the files, and leaves alone any file you have edited (`--force` replaces it). `node characters/dev/shoot.mjs --scale 0.75` redraws the pictures and needs the dev server.
 
+How the pieces lie on each other, if you want to change one:
+
+- Hood, body, limbs, feet and ears are set to **Merge**, so they run together into one smooth lump. Where two big ones cross, each is cut away under the other. If you move a hood or a body, a bite may show where it was.
+- Hands, feet and limbs that lie across a seam are set to **Over** with **Follow below** at 0, so what is under them does not show through.
+- Face, belly, patches and inner ears are thin coloured shapes that follow the lump they are on. Move them together with it.
+
 ## What they all share
 
 - An animal suit with the face showing through a round hole. The hood does most of the work of being an animal.

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>tile</title><body><pre id="out">WAIT</pre>
+<script type="module">
+// The main menu's PooToones tile: six frames of two figures dancing, as one strip. node pootoones/dev/tile.mjs saves it to menu/pootoones-dance.png.
+const out = document.getElementById('out');
+try {
+  const art = await import('../js/art/index.js'); await art.ready; const band = art.band; if (!band || !band.ok) throw new Error('no clay band here');
+  const q = new URLSearchParams(location.search), W = 360, H = 340, N = 6, px = 250, who = (q.get('who') || 'trike,frog').split(','), moves = (q.get('moves') || 'twerk,bounce').split(',');
+  const c = document.createElement('canvas'); c.width = W * N; c.height = H; const x = c.getContext('2d'), actors = who.map((character) => band.actor({ character }));
+  const cell = document.createElement('canvas'); cell.width = W; cell.height = H; const cx = cell.getContext('2d');
+  for (let pass = 0; pass < 2; pass++) for (let f = 0; f < N; f++) {                    // the first pass warms the springs up
+    for (let s = 0; s < 10; s++) { const ph = (f + (s + 1) / 10 - 1 + N) % N / N; actors.forEach((a, i) => a.set({ move: moves[i] || 'bounce', phase: ph, energy: 1, face: i ? -1 : 1 })); band.render(actors, { time: pass * 3 + (f + s / 10) / N * 0.9, dt: 0.9 / N / 10, px: px * 2, quality: 2 }); }
+    cx.clearRect(0, 0, W, H); actors.forEach((a, i) => a.draw(cx, W * (i ? 0.72 : 0.33), H - 22, px / band.TALL * (i ? 0.8 : 1)));
+    if (pass) x.drawImage(cell, f * W, 0);
+  }
+  out.textContent = 'PIC pootoones dance ' + c.toDataURL('image/png').split(',')[1];
+} catch (e) { out.textContent = 'ERR ' + (e && e.message); }
+</script>
