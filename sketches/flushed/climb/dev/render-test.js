@@ -79,6 +79,8 @@ export function run(app) {
   // no light runs away
   { const w = still(app, 1500), p = shot(app, w, 20), q = shot(app, w, 120); ok('the bounce settles', diff(p, q) < 1, diff(p, q).toFixed(2)); }
   { const q0 = app.renderer.stats.quality; for (const q of [0, 2, 1]) { app.renderer.setQuality(q); const m = mean(shot(app, still(app, H - VH), 16)); ok('quality ' + q, m[0] > 20, m + '   ' + app.renderer.stats.gpuMB + ' MB'); } app.renderer.setQuality(q0); }
+  // a phone may allow as few as 13 textures in a shader: 8 leaves room
+  { const T = [gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY], n = Object.entries(app.renderer.programs).map(([k, p]) => { let s = 0; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const u = gl.getActiveUniform(p, i); if (T.includes(u.type)) s += u.size; } return [k, s]; }).sort((a, b) => b[1] - a[1]); ok('no program reads more than 8 textures', n[0][1] <= 8, n.slice(0, 4).map(v => v.join(' ')).join(', ')); }
   const e = gl.getError(); ok('no GL errors', e === 0, e); if (app.step) app.step(1);
   return out.join('\n');
 }

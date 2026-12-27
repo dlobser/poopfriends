@@ -46,6 +46,7 @@ export const ICON = {
   left: I('<path d="M29 10 15 24l14 14"/>'),
   right: I('<path d="M19 10l14 14-14 14"/>'),
   lock: I('<path d="M15 22v-6a9 9 0 0 1 18 0v6"/><rect x="11" y="22" width="26" height="18" rx="5" fill="currentColor"/>'),
+  look: I('<path d="M5 24q19-26 38 0-19 26-38 0z" stroke-width="5"/><circle cx="24" cy="24" r="6.500" fill="currentColor"/>'),
   full: I('<path d="M10 18v-8h8M38 18v-8h-8M10 30v8h8M38 30v8h-8"/>'),
   sound: I('<path d="M8 19v10h6l9 7V12l-9 7z" fill="currentColor"/><path d="M31 18a8 8 0 0 1 0 12M36 12a16 16 0 0 1 0 24"/>'),
   mute: I('<path d="M8 19v10h6l9 7V12l-9 7z" fill="currentColor"/><path d="M31 19l10 10M41 19 31 29"/>'),

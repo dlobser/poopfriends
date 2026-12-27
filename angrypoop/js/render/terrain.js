@@ -3,7 +3,8 @@
 import { FIELD_FS, EARTH_H, EARTH_FS, GRAIN_FS } from './shaders.js';
 
 const TILE = 512, REACH = 23;               // texels of the surface modelled at a time; cells the widest blur reaches
-const BUDGET = 6.6e6;                       // texels of surface, at most
+const BUDGET = 7.6e6;                       // texels of surface, at most
+const UNDER = 820;                          // units of solid ground modelled below the level: a phone held upright shows them
 
 export function createEarth(H) {
   const { gl } = H, T2 = gl.TEXTURE_2D;
@@ -29,7 +30,7 @@ export function createEarth(H) {
   function set(t, colours) {
     drop(); if (!good(t)) return;
     ({ dirt, crust } = colours); gw = t.w | 0; gh = t.h | 0; cell = t.cell || 6;
-    me.fw = gw * cell; me.fh = gh * cell; me.W = me.fw; me.H = me.fh;
+    me.fw = gw * cell; me.fh = gh * cell; me.W = me.fw; me.H = me.fh + UNDER;
     if (gw > max || gh > max) return;
     grid = H.tex(gw, gh, gl.R8, { filter: gl.NEAREST }); was = H.tex(gw, gh, gl.R8, { filter: gl.NEAREST });
     for (const g of [grid, was]) { gl.bindTexture(T2, g); gl.texSubImage2D(T2, 0, 0, 0, gw, gh, gl.RED, gl.UNSIGNED_BYTE, t.data, 0); }
@@ -39,7 +40,7 @@ export function createEarth(H) {
     if (!surf.ok || !fa.ok) { drop(); return; }
     me.field = fb.t; me.t0 = surf.texs[0]; me.t1 = surf.texs[1]; src = t.data; version = t.version; me.ok = true;
     let k = 0; const n = gw * gh; while (k < n && t.data[k] < 100) k++; me.top = Math.floor(k / gw) * cell - 24;
-    model(0, 0, gw, gh); t.dirty = null;
+    model(0, 0, gw, gh, true); t.dirty = null;
   }
 
   /** every frame: the world's changes since the last one */
@@ -57,14 +58,14 @@ export function createEarth(H) {
     model(x0, y0, x1, y1);
   }
 
-  function model(x0, y0, x1, y1) { // cells
+  function model(x0, y0, x1, y1, all) { // cells; all: and the ground under the level
     const X0 = Math.max(0, x0 - REACH), X1 = Math.min(gw, x1 + REACH), Y0 = Math.max(0, y0 - REACH), Y1 = Math.min(gh, y1 + REACH);
     gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
     pField.use().tex('uT', grid).tex('uWas', was).i1('uFirst', 1); gl.uniform2i(pField.u.uDir, 1, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fa.fbo); gl.viewport(0, 0, gw, gh); gl.scissor(X0, y0, X1 - X0, y1 - y0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     pField.tex('uT', fa.t).i1('uFirst', 0); gl.uniform2i(pField.u.uDir, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb.fbo); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const s = me.scale, tx0 = Math.max(0, Math.floor(X0 * cell * s)), ty0 = Math.max(0, Math.floor(Y0 * cell * s)), tx1 = Math.min(surf.w, Math.ceil(X1 * cell * s)), ty1 = Math.min(surf.h, Math.ceil(Y1 * cell * s));
+    const s = me.scale, tx0 = Math.max(0, Math.floor(X0 * cell * s)), ty0 = Math.max(0, Math.floor(Y0 * cell * s)), tx1 = Math.min(surf.w, Math.ceil(X1 * cell * s)), ty1 = all ? surf.h : Math.min(surf.h, Math.ceil((Y1 * cell + (Y1 >= gh ? 60 : 0)) * s));
     for (let y = ty0; y < ty1; y += TILE) for (let x = tx0; x < tx1; x += TILE) {
       const w = Math.min(TILE, tx1 - x), h = Math.min(TILE, ty1 - y);
       pH.use().tex('uField', fb.t).f2('uGrid', gw, gh).f2('uO', x / s, y / s).f1('uS', s);

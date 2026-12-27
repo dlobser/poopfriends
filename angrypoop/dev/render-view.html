@@ -4,11 +4,12 @@
 <div id="bar"><select id="theme"></select> <select id="art"><option value="stand">stand-in art</option><option value="real">real art</option></select> <select id="q"><option>0</option><option selected>1</option><option>2</option></select> <button id="dig">Dig</button> <button id="run">Run</button> <button id="bench">Bench</button> <span id="s"></span></div>
 <script type="module">
 // ?theme= &art=real &q= &heavy &run . In the console: view.step(n), view.look(x, y, zoom), view.dig(x, y, r), view.bench()
-import { createRenderer } from '../js/render/index.js';
 import { standInArt, madeUpWorld, backdrop } from './render-standin.js';
-import { THEME_IDS } from '../js/core/catalog.js';
+import { THEME_IDS, VIEW } from '../js/core/catalog.js';
+const { createRenderer } = await import(new URLSearchParams(location.search).has('next') ? '../js/render/next/index.js' : '../js/render/index.js');   // ?next: a side copy being worked on. ?up: the sheet of a phone held upright
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search);
 for (const t of THEME_IDS) $('theme').add(new Option(t)); $('theme').value = Q.get('theme') || 'bathroom'; $('art').value = Q.get('art') || 'stand'; $('q').value = Q.get('q') || '1';
+if (Q.has('up')) { VIEW.w = 900; VIEW.h = 1948; $('c').width = 720; $('c').height = 1558; $('c').style.cssText = 'width:auto;height:100vh'; }
 let art = null; if ($('art').value === 'real') try { art = await (await import('../js/art/index.js')).bakeArt({ progress: (f, l) => { $('s').textContent = `${(f * 100) | 0}% ${l}`; } }); } catch (e) { console.warn('no real art:', e); $('s').textContent = 'no real art: ' + e.message; }
 art = art || standInArt();
 let figures = null; if (Q.has('figures')) try { figures = (await import('../js/figure/index.js')).createFigures; } catch (e) { console.warn('no figures:', e); }

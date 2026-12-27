@@ -49,7 +49,7 @@ export class War extends World {
     this.setSling(this.state.turn); this.pouch.x += this.sling.x - x;
   }
   nextShooter() {
-    const st = this.state, sim = this.sim, m = this.man; st.shooter = this.animals[st.turn]; st.fed = []; st.shot++; this.loaded = false; this.sat = false; this.hurry = false; this.pull = null; this.user = null;
+    const st = this.state, sim = this.sim, m = this.man; st.shooter = this.animals[st.turn]; st.fed = []; st.shot++; this.loaded = false; this.sat = false; this.hurry = false; this.pull = null; this.freeCam();
     for (const w of sim.wet) w.left--; sim.wet = sim.wet.filter((w) => w.left > 0); m.walkLeft = WARS.walk; this.setSling(st.turn); this.fig = this.figs[st.turn];
     const s = this.sling, k = sim.rng.range(-1, 1); sim.wind = Math.round(k * Math.abs(k) ** 0.4 * WARS.windMax);        // calm more often than a gale
     this.pouch.x = s.x; this.pouch.y = s.y; this.pouch.vx = this.pouch.vy = 0;
@@ -72,7 +72,7 @@ export class War extends World {
   }
   roundOver() {
     const st = this.state, M = this.sim.men, a = M[0].hp > 0, b = M[1].hp > 0, w = a === b ? -1 : a ? 0 : 1; if (w >= 0) st.rounds[w]++; this.sim.endShot(); this.go('settle'); this.between = PAUSE; this.lastWin = w; this.loaded = false;
-    this.figs.forEach((f, i) => { this.act(f, w === i ? 'cheer' : 'lose', 99); }); const m = M[w >= 0 ? 1 - w : st.turn]; this.follow = { x: m.x, y: Math.min(m.y, this.H) - 120, hold: 9, z: 0.8 }; this.user = null;
+    this.figs.forEach((f, i) => { this.act(f, w === i ? 'cheer' : 'lose', 99); }); const m = M[w >= 0 ? 1 - w : st.turn]; this.follow = { x: m.x, y: Math.min(m.y, this.H) - 120, hold: 9, z: 0.8 }; this.freeCam();
     this.emit('roundover', m.x, m.y - 100, { winner: w });
   }
   /** The dirt is filled in, the blocks stand again, both are well; what they learned stays. */
@@ -113,13 +113,11 @@ export class War extends World {
       f.lookY = fly ? clamp((m.y - 118 - p.b.y) / Math.max(200, Math.abs(p.b.x - m.x)), -1, 1) : 0.15; this.figures.push(f);
     });
   }
-  introCam(u) {                     // from the other one back to whoever begins
-    const o = this.sim.men[1 - this.state.turn], a = this.clampCam({ x: o.x + o.face * 250, y: o.y - 220, zoom: 0.85 }), b = this.aimCam(), t = clamp((u - 0.22) / 0.78, 0, 1), k = t * t * (3 - 2 * t); this.want = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), zoom: lerp(a.zoom, b.zoom, k) };
-  }
-  /** Both of them in view, with room behind the shooter to pull, and above for the arc. Too far apart for that: the target stays in, the shooter goes to the edge. */
+  introFrom() { const o = this.sim.men[1 - this.state.turn]; return { x: o.x + o.face * 250, y: o.y - 220, zoom: 0.85 }; }      // from the other one back to whoever begins
+  /** Both of them in view, with room behind the shooter to pull, and above for the arc. Too far apart for that: the target stays in, the shooter goes to the edge. Too small then (or the sheet is upright): only the shooter, as at any sling. */
   aimCam() {
     const [a, b] = this.sim.men, me = this.man, o = a === me ? b : a, BACK = 290, FRONT = 200, tall = Math.abs(a.y - b.y) + 200, H0 = VIEW.h, gap = Math.abs(o.x - me.x);
-    const z = clamp(Math.min(VIEW.w / (gap + BACK + FRONT), H0 * 0.58 / tall), this.minZoom(), 1), w = VIEW.w / z, h = H0 / z, dir = Math.sign(o.x - me.x) || me.face, spare = Math.max(0, w - gap - BACK - FRONT);
+    const z = clamp(Math.min(VIEW.w / (gap + BACK + FRONT), H0 * 0.58 / tall), this.minZoom(), 1); if (VIEW.h > VIEW.w || z < 0.5) return this.slingCam(); const w = VIEW.w / z, h = H0 / z, dir = Math.sign(o.x - me.x) || me.face, spare = Math.max(0, w - gap - BACK - FRONT);
     return this.clampCam({ x: o.x + dir * (FRONT + spare / 2 - w / 2), y: Math.min(Math.max(a.y, b.y), this.H) + h * 0.2 - h / 2, zoom: z });
   }
   drawSling(s, q, mine) { super.drawSling(s, q, mine); const o = this.slings[1 - this.state.turn]; super.drawSling(o, o, false); }

@@ -2,27 +2,31 @@
 // buttons do, what the keys mean there. main owns the game: ui calls app.start / retry / next / menu / pause.
 //
 //   title -> levels -> play -> result -> next / again / levels        'how' and 'settings' open from title or pause
+//   title -> secret (seven quick taps on the logo, or typing "poop"; afterwards also from settings)
 //   title -> setup  -> play -> result -> rematch / setup / title       and go back to where they came from
 import { el, num, safely, coarse, onCoarse, ICON } from './dom.js';
 import { useApp, stalePics, fillPics } from './art.js';
 import { createHud } from './hud.js';
-import { createBackdrop, createLoading, createTitle, createPause, createHow, createSettings } from './screens.js';
+import { createBackdrop, createLoading, createTitle, createPause, createHow, createSettings, createSecret } from './screens.js';
 import { createLevels } from './levels.js';
 import { createSetup } from './setup.js';
 import { createResult } from './result.js';
 
-const MENUS = ['title', 'levels', 'setup'], screen_ = window.screen;
-const SMALL = 0.625, ROOM = 1600 / 1.5;       // under this many CSS px per sheet unit the phone layout takes over (.is-small): 1067 x 600 bigger units instead of 1600 x 900
+const MENUS = ['title', 'levels', 'setup'], SIDE = ['how', 'settings', 'secret'];
+/* --u, the unit of ui.css, is one sheet unit; except:
+   - under SMALL CSS px per sheet unit the phone layout takes over (.is-small): a screen lying down is 1067 x 600 bigger units instead of 1600 x 900;
+   - upright (.is-small.is-upright) a screen is 580 (phone) to 760 (tablet) units wide and never less than 860 high; .is-squat under 1100 high, .is-tiny under 940. */
+const SMALL = 0.625, ROOM = 1.5;
 
 export function createUI(app) {
   useApp(app);
   const root = document.getElementById('ui') || document.body.appendChild(el('<div id="ui"></div>'));
-  let screen = '', from = 'title', playData = null, wasVol = null, busy = false;
+  let screen = '', from = 'title', playData = null, wasVol = null, busy = false, inside = false;
 
   const hud = createHud(app, (what) => act(what));
   const screens = {
     loading: createLoading(), title: createTitle(app), levels: createLevels(app, (...a) => act(...a)), setup: createSetup(app),
-    pause: createPause(), result: createResult(app), how: createHow(), settings: createSettings(app),
+    pause: createPause(), result: createResult(app), how: createHow(), settings: createSettings(app), secret: createSecret(app),
   };
   const back = createBackdrop();
   root.append(hud.node, back);
@@ -47,14 +51,18 @@ export function createUI(app) {
   /* Full screen, where a browser offers it to a finger (not on an iPhone: there, Add to Home Screen does it). */
   const doc = document, page = doc.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, isFull = () => doc.fullscreenElement || doc.webkitFullscreenElement;
   const canFull = !!goFull && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) !== false;
-  const flat = () => { try { const p = screen_.orientation && screen_.orientation.lock && screen_.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch { /* it may not */ } };
-  const full = () => { try { if (isFull()) (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); else { const p = goFull.call(page); if (p && p.then) p.then(flat, () => {}); } } catch { /* no harm done */ } };
+  const full = () => { try { if (isFull()) (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); else { const p = goFull.call(page); if (p && p.catch) p.catch(() => {}); } } catch { /* no harm done */ } };
   function paintFingers() { root.classList.toggle('is-touch', coarse()); for (const n of root.querySelectorAll('.ap-full')) n.hidden = !(canFull && coarse()); }
   onCoarse(paintFingers); paintFingers();
 
-  /* Held upright: index.html has the screen for it. Its button lays the whole game on its side. */
-  const turn = document.getElementById('turnbtn');
-  if (turn) turn.addEventListener('click', () => { if (canFull && coarse() && !isFull()) full(); if (app.setSideways) app.setSideways(true); });
+  /* The way into the secret menu. */
+  let taps = 0, tapT = 0, typed = '';
+  const logo = root.querySelector('.ap-logo-slot');
+  logo.addEventListener('pointerup', (e) => {
+    const t = performance.now(); taps = t - tapT < 700 ? taps + 1 : 1; tapT = t;
+    if (logo.animate && taps > 1) logo.animate([{ transform: 'none' }, { transform: `scale(${1 - 0.012 * taps}) rotate(${taps % 2 ? 1.5 : -1.5}deg)` }, { transform: 'none' }], 160);
+    if (taps >= 7) { taps = 0; if (e.pointerType !== 'mouse') ate = t; act('secret'); }       // the click that follows must not press what is there now
+  });
 
   const muted = () => { const v = (app.save && app.save.vol) || {}; return num(v.music, 0.6) === 0 && num(v.fx, 0.8) === 0; };
   function paintSound() {
@@ -67,7 +75,8 @@ export function createUI(app) {
     if (!screens[name] && name !== 'play') { console.warn('ui: no screen', name); name = 'title'; }
     const old = screens[screen];
     if (old && old.leave) old.leave();
-    if ((name === 'how' || name === 'settings') && screen !== 'how' && screen !== 'settings') from = screen || 'title';
+    if (SIDE.includes(name) && !SIDE.includes(screen)) from = screen || 'title';
+    if (name === 'secret') inside = screen === 'settings';
     if (name === 'play') { if (data) playData = data; hud.setPlay(playData); }
     if (name === 'pause' && data) playData = data;
     if (name !== 'play') hud.letGo();
@@ -76,7 +85,7 @@ export function createUI(app) {
     root.dataset.screen = name;
     for (const k in screens) screens[k].node.hidden = k !== name;
     if (screens[name]) safely(() => screens[name].enter && screens[name].enter(data));
-    const overGame = name === 'pause' || name === 'result' || ((name === 'how' || name === 'settings') && from === 'pause');
+    const overGame = name === 'pause' || name === 'result' || (SIDE.includes(name) && from === 'pause');
     back.hidden = name === 'play' || overGame;
     hud.node.hidden = !(name === 'play' || overGame && name !== 'result');
     root.classList.toggle('is-over-game', overGame);
@@ -96,8 +105,8 @@ export function createUI(app) {
       case 'levels': case 'title': case 'setup':
         if (app.world && app.menu) app.menu(what); if (screen !== what || !app.menu) show(what, what === 'setup' ? playData : undefined); break;
       case 'turns': case 'wars': show('setup', { mode: what }); break;
-      case 'how': case 'settings': show(what); break;
-      case 'back': show(from === 'play' ? 'title' : from, playData); break;
+      case 'how': case 'settings': case 'secret': show(what); break;
+      case 'back': if (screen === 'secret' && inside) show('settings'); else show(from === 'play' ? 'title' : from, playData); break;
       case 'level': start(() => app.start({ mode: 'solo', index: arg })); break;
       case 'go': { const o = screens.setup.options(); start(() => app.start(o)); break; }
       case 'retry': if (busy) break; app.retry(); break;
@@ -121,9 +130,11 @@ export function createUI(app) {
     show,
     /** main has laid out the page again. */
     resize() {
-      const k = app.view.scale, small = k < SMALL;
-      app.uiBig = small ? 1.3 : 1; root.style.setProperty('--u', (small ? app.view.width / ROOM : k) + 'px'); root.classList.toggle('is-small', small); hud.moved();
-      if (document.documentElement.classList.contains('is-tall') && screen === 'play' && !app.paused) app.pause(true);
+      const v = app.view, k = v.scale, tall = !!v.upright, small = tall || k < SMALL;
+      const u = tall ? Math.min(v.width / Math.min(760, Math.max(580, v.width / 0.9)), v.height / 860) : small ? k * ROOM : k, high = v.height / u;
+      app.uiBig = k < SMALL ? 1.3 : 1; root.style.setProperty('--u', u + 'px'); root.style.setProperty('--h', high.toFixed(1));
+      root.classList.toggle('is-small', small); root.classList.toggle('is-upright', tall); root.classList.toggle('is-squat', tall && high < 1100); root.classList.toggle('is-tiny', tall && high < 940);
+      hud.moved();
     },
     update(world, dt) { if (world && !hud.node.hidden) hud.update(world, screen === 'play' ? dt : 0); },
     overlay(ctx, world) { if (world && screen === 'play') hud.overlay(ctx, world); },
@@ -134,10 +145,11 @@ export function createUI(app) {
       const c = e.code;
       if (screen === 'play') {
         if (hud.cards && /^Digit[1-3]$/.test(c)) { if (!e.repeat) hud.choose(+c[5] - 1); return true; }
-        return false;
+        return hud.meetKey(e);
       }
       const s = screens[screen];
       if (!s) return false;
+      if ((screen === 'title' || screen === 'levels') && /^[a-z]$/i.test(e.key || '') && !e.ctrlKey && !e.metaKey && !e.repeat) { typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'poop') { typed = ''; act('secret'); return true; } }
       if (c === 'Escape' || (c === 'KeyP' && screen === 'pause')) { if (!e.repeat && s.back) act(s.back); return true; }
       if (c === 'Enter' || c === 'Space') {
         if (document.activeElement && document.activeElement !== document.body && root.contains(document.activeElement)) return false;     // the button that has the focus is pressed by the browser

@@ -1,6 +1,6 @@
 // The HUD. update() runs every frame, compares with what it last wrote and touches the DOM only on a change (the same
 // habit as poofighter/js/ui/hud.js). Nothing in here takes the pointer except its own buttons: the player drags on the canvas.
-import { ANIMALS, FOOD, WARS, THEMES } from '../core/catalog.js';
+import { ANIMALS, FOOD, WARS, THEMES, VIEW } from '../core/catalog.js';
 import { el, num, clamp01, fmt, esc, any, coarse, words, setText, setOn, setHidden, safely, ICON } from './dom.js';
 import { setPic, foodName, animalName, picTag } from './art.js';
 import { hintFor } from './hints.js';
@@ -37,6 +37,7 @@ const panel = (i) => `<div class="ap-panel ap-p${i}">
     <div class="ap-rank"></div><div class="ap-perks"></div>
   </div></div>`;
 
+const FOOD_ANY = (s) => Object.keys(FOOD).some((id) => s[id]);
 export function createHud(app, act) {
   const node = el(`<div class="ap-hud" hidden>
     ${panel(0)}${panel(1)}
@@ -47,13 +48,16 @@ export function createHud(app, act) {
     <div class="ap-tools">
       <button type="button" tabindex="-1" class="ap-round" data-act="pause" aria-label="Pause">${ICON.pause}</button>
       <button type="button" tabindex="-1" class="ap-round" data-act="retry" aria-label="Start again">${ICON.retry}</button>
+      <button type="button" tabindex="-1" class="ap-round" data-look aria-label="See the whole level">${ICON.look}</button>
       <button type="button" tabindex="-1" class="ap-round" data-zoom="-1" aria-label="Zoom in">${ICON.plus}</button>
       <button type="button" tabindex="-1" class="ap-round" data-zoom="1" aria-label="Zoom out">${ICON.minus}</button></div>
     <div class="ap-walk" hidden><button type="button" tabindex="-1" class="ap-round is-big" data-walk="KeyA" aria-label="Shuffle left">${ICON.left}</button><span><b>Shuffle</b><u><i></i></u></span><button type="button" tabindex="-1" class="ap-round is-big" data-walk="KeyD" aria-label="Shuffle right">${ICON.right}</button></div>
-    <div class="ap-tray">${Array.from({ length: SLOTS }, (_, k) => `<button type="button" tabindex="-1" class="ap-slot" data-slot="${k}"><kbd>${k + 1}</kbd><i class="ap-pic"></i><b></b><small></small></button>`).join('')}</div>
+    <div class="ap-tray"><p class="ap-tray-tag"></p>${Array.from({ length: SLOTS }, (_, k) => `<button type="button" tabindex="-1" class="ap-slot" data-slot="${k}"><kbd>${k + 1}</kbd><i class="ap-pic"></i><b></b><small></small></button>`).join('')}</div>
     <div class="ap-toast" hidden><i class="ap-pic"></i><span><b></b><small></small></span></div>
     <div class="ap-hint"><b></b><small></small></div>
     <div class="ap-banner" hidden><b></b><span></span></div>
+    <div class="ap-meet" hidden><i class="ap-meet-arrow"><svg viewBox="0 0 60 80" aria-hidden="true"><path d="M20 6h20v34h15L30 74 5 40h15z" fill="#fabc34" stroke="#2a1026" stroke-width="7" stroke-linejoin="round"/></svg></i>
+      <div class="ap-meet-box"><em></em><div><i class="ap-pic"></i><span><b></b><small></small></span></div><p></p><div class="ap-meet-do"><button type="button" tabindex="-1" class="ap-btn is-pink" data-meet="eat">Eat it now</button><button type="button" tabindex="-1" class="ap-btn is-ghost" data-meet="later">Save it</button></div></div></div>
     <div class="ap-cards" hidden><h2></h2><p>It stays with you for the rest of the match.</p><div></div></div>
   </div>`);
   const q = (s) => node.querySelector(s), qa = (s) => [...node.querySelectorAll(s)];
@@ -62,12 +66,14 @@ export function createHud(app, act) {
   const nowEl = q('.ap-now'), nowPic = q('.ap-now .ap-pic'), nowName = q('.ap-now b'), nowTrick = q('.ap-now small'), nextEl = q('.ap-next'), queueEl = q('.ap-queue');
   const toilets = q('.ap-toilets'), wind = q('.ap-wind'), windArrow = q('.ap-wind g'), windName = q('.ap-wind b'), windTop = q('.ap-wind small'), combo = q('.ap-combo');
   const walk = q('.ap-walk'), walkBar = q('.ap-walk u i'), tray = q('.ap-tray'), slots = qa('.ap-slot').map((n) => ({ n, pic: n.querySelector('.ap-pic'), name: n.querySelector('b'), does: n.querySelector('small') }));
+  const look = q('[data-look]'), tag = q('.ap-tray-tag'), meet = q('.ap-meet'), meetBox = q('.ap-meet-box'), meetArrow = q('.ap-meet-arrow');
   const toast = q('.ap-toast'), hint = q('.ap-hint'), hintB = q('.ap-hint b'), hintS = q('.ap-hint small'), banner = q('.ap-banner'), cards = q('.ap-cards'), cardRow = q('.ap-cards>div');
   for (let k = 0; k < FACES; k++) nextEl.append(el('<i class="ap-pic" hidden></i>'));
   const faces = [...nextEl.children];
   const over = createOverlay(app);
 
   let world = null, info = {}, players = [], fired = 0, lastPhase = '', turnSeen = -1, turns = 0, held = [[], []], fedN = 0, queueKey = '', toiletKey = '', cardKey = '', fell = -1, fresh1 = 0, comboN = 0;
+  let met = -1, popping = null, popId = '', landAt = null;               // the slot that is being introduced (-1: none); the snack that has just landed
   let walkId = null, zoomId = null, covered = null;
   let aimT = 0, bannerT = 0, waiting = [], toastT = 0, idle = 0, walking = '', zooming = 0, frame = 0, pullNow = 0, lastDt = 0;
   const two = () => !!world && world.mode !== 'solo';
@@ -103,13 +109,65 @@ export function createHud(app, act) {
     if (!p || !node.animate) return;
     const n = el('<i class="ap-pic ap-flying"></i>');
     setPic(n, 'food.' + id); node.append(n);
-    const s0 = slots[slot].n, k0 = 1600 / (node.offsetWidth || 1600), x0 = (tray.offsetLeft + s0.offsetLeft + s0.offsetWidth / 2) * k0, y0 = (tray.offsetTop + s0.offsetTop + s0.offsetHeight / 2) * k0, half = n.offsetWidth / 2, X = (v) => `${(v / k0 - half).toFixed(1)}px`;
+    const s0 = slots[slot].n, k0 = VIEW.w / (node.offsetWidth || VIEW.w), x0 = (tray.offsetLeft + s0.offsetLeft + s0.offsetWidth / 2) * k0, y0 = (tray.offsetTop + s0.offsetTop + s0.offsetHeight / 2) * k0, half = n.offsetWidth / 2, X = (v) => `${(v / k0 - half).toFixed(1)}px`;
     const at = (x, y, k) => ({ transform: `translate(${X(x)},${X(y)}) scale(${k})` });
     const mid = [(x0 + p[0]) / 2, Math.min(y0, p[1]) - 190];
     const a = n.animate([at(x0, y0, 1), { ...at(mid[0], mid[1], 1.3), offset: 0.5 }, at(p[0], p[1], 0.35)], { duration: 620, easing: 'ease-in-out' });
     a.onfinish = a.oncancel = () => n.remove();
     setTimeout(() => n.remove(), 1500);          // a hidden tab may never finish it
   }
+  /** ... and one that has just been won flies from where it was hit into its slot, which jumps. */
+  const lastSlot = (id) => slots.filter((x) => x.id === id).pop();
+  function pop(id) {
+    const s = lastSlot(id);
+    if (!s || tray.hidden || !s.n.animate) return false;
+    s.n.animate([{ transform: 'scale(.2) rotate(-30deg)', filter: 'brightness(2)' }, { transform: 'scale(1.45) rotate(9deg)', filter: 'brightness(1.5)', offset: 0.45 }, { transform: 'scale(.9) rotate(-4deg)', offset: 0.7 }, { transform: 'none', filter: 'none' }], { duration: 620, easing: 'ease-out' });
+    s.n.classList.remove('is-new'); void s.n.offsetWidth; s.n.classList.add('is-new'); setTimeout(() => s.n.classList.remove('is-new'), 1100);
+    return true;
+  }
+  function land(id, x, y) {
+    const W = node.offsetWidth, s = lastSlot(id); popId = '';
+    if (!s || tray.hidden || !node.animate || x == null) { if (!pop(id)) popId = id; return; }
+    const R = node.getBoundingClientRect(), r = s.n.getBoundingClientRect(), f = W / VIEW.w, [a, b] = app.toScreen(x, y), n = el('<i class="ap-pic ap-flying"></i>');
+    setPic(n, 'food.' + id); node.append(n);
+    const h = n.offsetWidth / 2, x0 = a * f - h, y0 = b * f - h, x1 = r.left - R.left + r.width / 2 - h, y1 = r.top - R.top + r.height / 2 - h, at = (p, q_, k) => `translate(${p.toFixed(1)}px,${q_.toFixed(1)}px) scale(${k})`;
+    const go = n.animate([{ transform: at(x0, y0, 0.7) }, { transform: at((x0 + x1) / 2, Math.min(y0, y1) - h * 2, 1.7), offset: 0.55 }, { transform: at(x1, y1, 0.9) }], { duration: 560, easing: 'ease-in-out' });
+    go.onfinish = go.oncancel = () => { n.remove(); pop(id); };
+    setTimeout(() => n.remove(), 1500);
+  }
+
+  /* ---- a snack nobody has seen before: everything stops, and an arrow points at the very slot ---- */
+  const seen = () => (app.save && (app.save.seen || (app.save.seen = {}))) || {};
+  function meetNew(mine) {
+    const s = seen(), k = mine.findIndex((id) => !s[id]);
+    if (k < 0 || (app.save.cheat && app.save.cheat.foods && FOOD_ANY(s))) return;            // a full tray on every level is for somebody who knows
+    const id = mine[k], first = !FOOD_ANY(s), human2 = two() && !cpuAt(1);
+    met = k; s[id] = 1; if (app.saveNow) app.saveNow();
+    waiting = []; bannerT = 0; setHidden(banner, true); toastT = 0; setHidden(toast, true);
+    setPic(meetBox.querySelector('.ap-pic'), 'food.' + id);
+    setText(meetBox.querySelector('em'), first ? 'You won a snack. Eat it!' : 'A new snack. Eat it!');
+    setText(meetBox.querySelector('b'), foodName(id)); setText(meetBox.querySelector('small'), about(id));
+    setText(meetBox.querySelector('p'), words(`${human2 ? nameOf(num(world.state.turn)) + ': tap' : 'Tap'} it, down it goes, and your next poo has it.`) + (first ? ' One shot each, so save it if you like.' : ''));
+    slots.forEach((x, i) => x.n.classList.toggle('is-met', i === k));
+    node.classList.add('is-meeting'); meet.hidden = false; placeMeet();
+    meetBox.style.animation = 'none'; void meetBox.offsetWidth; meetBox.style.animation = '';
+  }
+  function placeMeet() {
+    if (met < 0) return;
+    const s = slots[met].n, R = node.getBoundingClientRect(), r = s.getBoundingClientRect(), u = parseFloat(getComputedStyle(node).getPropertyValue('--u')) || 1, m = 14 * u, L = 84 * u;
+    const cx = r.left - R.left + r.width / 2, cy = r.top - R.top + r.height / 2, bw = meetBox.offsetWidth, bh = meetBox.offsetHeight, keep = (v, a, b) => Math.max(a, Math.min(b, v));
+    const way = app.view.upright ? 'down' : world.mode === 'wars' ? 'up' : 'left';
+    meet.dataset.way = way;
+    const put = (n, x, y) => { n.style.left = x.toFixed(1) + 'px'; n.style.top = y.toFixed(1) + 'px'; };
+    if (way === 'left') { const x = r.right - R.left + m * 1.6; put(meetArrow, x + L / 2, cy); put(meetBox, x + L + m, keep(cy - bh / 2, m, R.height - bh - m)); }
+    else { const x = keep(cx - bw / 2, m, R.width - bw - m); if (way === 'down') { const y = r.top - R.top - m * 2; put(meetArrow, cx, y - L / 2); put(meetBox, x, Math.max(m, y - L - m - bh)); } else { const y = r.bottom - R.top + m * 2; put(meetArrow, cx, y + L / 2); put(meetBox, keep(cx < R.width / 2 ? cx + L / 2 + m : cx - L / 2 - m - bw, m, R.width - bw - m), keep(y, m, R.height - bh - m)); } }
+  }
+  function meetEnd(eat) {
+    if (met < 0) return;
+    const k = met; met = -1; meet.hidden = true; node.classList.remove('is-meeting'); for (const s of slots) s.n.classList.remove('is-met');
+    covered = null; if (eat && world) safely(() => world.useFood(k));
+  }
+
   function slingAt() {
     const f = (world.figures || []).find((x) => num(x.player) === num(world.state.turn));
     if (world.mode === 'wars') return world.sling ? { x: num(world.sling.x), y: num(world.sling.y), face: f ? f.face : 1 } : null;
@@ -119,10 +177,12 @@ export function createHud(app, act) {
 
   /* ---- its own buttons ---- */
   node.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act],[data-slot],[data-card]');
+    const b = e.target.closest('[data-act],[data-slot],[data-card],[data-look],[data-meet]');
     if (!b || !world) return;
     if (b.dataset.act) act(b.dataset.act);
-    else if (b.dataset.slot) safely(() => world.useFood(+b.dataset.slot));
+    else if (b.dataset.meet) meetEnd(b.dataset.meet === 'eat');
+    else if (b.dataset.look != null) safely(() => world.look());
+    else if (b.dataset.slot) { if (met >= 0) meetEnd(+b.dataset.slot === met); else safely(() => world.useFood(+b.dataset.slot)); }
     else choose(+b.dataset.card);
   });
   function choose(i) {
@@ -183,7 +243,8 @@ export function createHud(app, act) {
     world = w;
     over.reset(); fired = 0; lastPhase = ''; turnSeen = -1; turns = 0; held = [[], []]; fedN = 0; queueKey = toiletKey = cardKey = '\0'; comboN = 0; idle = 0; frame = 0; pullNow = 0; fell = -1; fresh1 = 0;
     waiting = []; bannerT = 0; toastT = 0; walking = ''; zooming = 0;
-    banner.hidden = toast.hidden = cards.hidden = combo.hidden = true;
+    banner.hidden = toast.hidden = cards.hidden = combo.hidden = true; meetEnd(false); popId = ''; popping = null; walk.hidden = true; setOn(hint, 'is-beside', false);
+    setHidden(look, typeof w.look !== 'function');
     players = info.players || w.players || [];
     node.dataset.mode = w.mode || 'solo';
     for (let i = 0; i < 2; i++) {
@@ -218,10 +279,10 @@ export function createHud(app, act) {
   const solid = [...panels.map((p) => p.n), queueEl, q('.ap-mid'), q('.ap-tools'), walk, tray, toast, hint, banner];
   function boxes() {
     if (covered) return covered;                     // measuring makes the browser lay out: only after something has moved
-    const k = 1600 / (node.offsetWidth || 1600), out = [];
+    const k = VIEW.w / (node.offsetWidth || VIEW.w), flat = app.uiBig > 1 && !app.view.upright, out = [];
     for (const n of solid) {
       const w = n.offsetWidth * k, h = n.offsetHeight * k; if (!w || !h) continue;
-      const x = n.offsetLeft * k - ((n === hint && !(n['_is-beside'] && app.uiBig > 1)) || n === banner ? w / 2 : 0), y = n.offsetTop * k; out.push([x - 6, y - 6, x + w + 6, y + h + 6]);
+      const x = n.offsetLeft * k - ((n === hint && !(n['_is-beside'] && flat)) || n === banner ? w / 2 : 0), y = n.offsetTop * k; out.push([x - 6, y - 6, x + w + 6, y + h + 6]);
     }
     return (covered = out);
   }
@@ -294,6 +355,7 @@ export function createHud(app, act) {
       const h = (st.held && st.held[i]) || [];
       if (h.join() === held[i].join()) continue;
       const fresh = h.length > held[i].length ? h[h.length - 1] : null;
+      if (fresh && !cpuAt(i)) popping = [fresh, landAt && landAt.id === fresh ? landAt : null];
       if (fresh && frame > 2 && !cpuAt(i)) say('food.' + fresh, `Got: ${foodName(fresh)}`, about(fresh));
       if (i === turn && fed.length > fedN) { const id = fed[fed.length - 1], at = held[i].indexOf(id); flyFood(id, at < 0 ? 0 : at); if (human) say('food.' + id, `Gulp! ${foodName(id)}`, about(id)); }
       held[i] = h.slice();
@@ -302,12 +364,19 @@ export function createHud(app, act) {
     const mine = (st.held && st.held[turn]) || [], canFeed = human && ph === 'aim' && fed.length < 2;
     setHidden(tray, !human || !mine.length || (w.mode === 'wars' && ph !== 'aim' && ph !== 'walk'));       // in a duel the camera brings people under it once the poo flies
     if (tray._turn !== turn) { tray._turn = turn; tray.className = `ap-tray ap-p${turn}`; tray._o = undefined; tray['_is-open'] = undefined; }
-    setOn(tray, 'is-open', canFeed && mine.length > 0);
+    const open = canFeed && mine.length > 0; setOn(tray, 'is-open', open); setHidden(tag, !open); setOn(node, 'has-tray', !tray.hidden);
+    if (open) setText(tag, fed.length ? 'One more?' : coarse() ? 'Tap to eat!' : 'Click to eat!');
+    setOn(look, 'is-on', !!st.look);
     slots.forEach((s, k) => {
       const id = mine[k] || '';
       if (s.id !== id) { s.id = id; setPic(s.pic, id ? 'food.' + id : ''); setText(s.name, id ? foodName(id) : ''); setText(s.does, id ? (FOOD[id] || {}).does || '' : ''); setOn(s.n, 'is-full', !!id); }
       const off = !id || !canFeed; if (s.off !== off) { s.off = off; s.n.disabled = off; }
     });
+
+    if (popping) { const [id, at] = popping; popping = null; land(id, at && at.x, at && at.y); }
+    else if (popId && !tray.hidden) { const id = popId; popId = ''; pop(id); }
+    if (met >= 0 && (ph !== 'aim' || !human || !mine[met])) meetEnd(false);
+    if (met < 0 && open && dt > 0 && !st.look) meetNew(mine);
 
     // the cards
     const showCards = ph === 'cards' && human && Array.isArray(st.cards) && st.cards.length > 0;
@@ -317,9 +386,9 @@ export function createHud(app, act) {
     // what to do now
     const f = (w.figures || []).find((x) => num(x.player) === turn) || (w.figures || [])[0];
     pullNow = ph === 'pull' && f ? num(f.pull) : 0;
-    const h = hintFor(w, { players, touch: coarse(), first: info.index === 0 && w.mode === 'solo', fired, pull: pullNow });
+    const h = hintFor(w, { players, touch: coarse(), upright: app.view.upright, first: info.index === 0 && w.mode === 'solo', fired, pull: pullNow });
     setText(hintB, h.text); setText(hintS, h.sub); setHidden(hintS, !h.sub);
-    setOn(hint, 'is-act', h.kind === 'act'); setOn(hint, 'is-now', h.kind === 'now'); setHidden(hint, !h.text || showCards);
+    setOn(hint, 'is-act', h.kind === 'act'); setOn(hint, 'is-now', h.kind === 'now'); setHidden(hint, !h.text || showCards || met >= 0);
     const sh = shape(); if (sh !== shaped) { shaped = sh; covered = null; }
   }
 
@@ -331,20 +400,28 @@ export function createHud(app, act) {
       over.handle(events, world);
       for (const e of events) {
         if (e.type === 'roundover' && world) { const w = e.winner; waiting = []; bannerT = 0; shout(w === 0 || w === 1 ? (cpuAt(1) && w === 0 ? 'You win the round!' : cpuAt(w) ? 'The computer wins the round.' : `Round to ${nameOf(w)}!`) : 'Nobody wins that one.', w === 0 || w === 1 ? (fell === 1 - w ? 'Straight down the drain.' : any(['Fetch a mop.', 'A stinker of a round.', 'Somebody get a hose.'])) : 'You are both disgusting.', `is-turn ${w === 0 || w === 1 ? 'ap-p' + w : ''}`, 2.6); turnSeen = -1; fell = -1; }
+        else if (e.type === 'food') landAt = { id: e.id, x: num(e.x), y: num(e.y) };
         else if (e.type === 'fall') fell = num(e.player);
         else if (e.type === 'newround') fresh1 = num(e.round, 1);
         else if (e.type === 'levelup' && world && cpuAt(num(e.player))) shout('The computer levelled up.', 'It looks smug.', `is-turn ap-p${num(e.player)}`, 1.5);
       }
     },
     overlay(g, w) {
-      const st = w.state || {}, human = !cpuAt(st.turn === 1 ? 1 : 0), aiming = human && st.phase === 'aim' && bannerT <= 0;
+      const st = w.state || {}, human = !cpuAt(st.turn === 1 ? 1 : 0), aiming = human && st.phase === 'aim' && bannerT <= 0 && met < 0;
       const teach = info.index === 0 && w.mode === 'solo' && fired === 0;
       over.draw(g, w, { dt: lastDt, two: two(), trick: human && st.phase === 'flight' && !!(st.trick && st.trick.ready), hand: aiming && (teach || idle > 9), sling: world ? slingAt() : null, boxes });
     },
     choose,
+    /** Keys while a new snack is being introduced: its number, Enter or Space eat it, Escape keeps it. Pause and start again still work. */
+    meetKey(e) {
+      if (met < 0 || /^Key[PR]$/.test(e.code)) return false;
+      if (e.repeat) return true;
+      if (e.code === 'Digit' + (met + 1) || e.code === 'Enter' || e.code === 'Space') meetEnd(true); else if (e.code === 'Escape') meetEnd(false);
+      return true;
+    },
     get cards() { return !cards.hidden; },
     letGo() { stopWalk(); stopZoom(); },
-    moved() { covered = null; },
+    moved() { covered = null; placeMeet(); },
     refresh() { world = null; for (const n of node.querySelectorAll('.ap-pic')) n._pic = undefined; for (const s of slots) s.id = undefined; },
   };
 }

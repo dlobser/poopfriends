@@ -106,6 +106,10 @@
   #boss i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7ab8, #e0267c); border-radius: 1cqw; transition: width .18s ease-out; }
   #boss[data-phase="1"] i { background: linear-gradient(#ffb45e, #f0701e); } #boss[data-phase="2"] i { background: linear-gradient(#ff6a5e, #d21f1f); }
   #auto { position: absolute; left: 2.6cqw; top: 15.5%; font-size: 1.05cqw; font-weight: 700; letter-spacing: .08em; color: #1b1710; background: #ffd84d; border-radius: 1cqw; padding: .2cqw .8cqw; pointer-events: none; }
+  /* the game cannot go on: sizes in px, so that it can be read on an upright phone too */
+  #sorry { background: rgba(19, 17, 20, .96); z-index: 20; border-radius: 0; font-size: 16px; } #sorry .card { max-width: 32em; padding: 0 24px; }
+  #sorry .what { font-size: 26px; font-weight: 900; line-height: 1.2; color: var(--bone); margin: 0; } #sorry button { font-size: 17px; padding: 10px 24px; }
+  #sorry small { display: block; margin-top: 22px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="touch.css">
 </head>

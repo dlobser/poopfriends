@@ -3,7 +3,7 @@
 //   ?manual        no animation loop: call app.step(n) yourself (tests; a hidden tab throttles rAF)
 //   ?start=<n>     straight into campaign level n          ?dev=<n>   one of the world's own dev levels
 //   ?mode=turns|wars   with ?start / ?dev                   ?cpu=<0..3> the second player in Poo Wars
-//   ?unlock        every level open (the UI reads it)       ?seed=<n>
+//   ?unlock        every level open (the UI reads it; so does the secret menu: app.save.cheat)       ?seed=<n>
 //   ?mute          no sound                                 ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
@@ -24,8 +24,8 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 
 /* ------------------------------------------------------------------ saved progress */
 function readSave() {
-  const s = { levels: {}, vol: { music: 0.6, fx: 0.8 }, quality: 1 };
-  try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (v && typeof v === 'object') { if (v.levels && typeof v.levels === 'object') s.levels = v.levels; if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); } } catch { /* private mode */ }
+  const s = { levels: {}, vol: { music: 0.6, fx: 0.8 }, quality: 1, cheat: { unlock: false, foods: false }, seen: {} };
+  try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (v && typeof v === 'object') { if (v.levels && typeof v.levels === 'object') s.levels = v.levels; if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.cheat && typeof v.cheat === 'object') { s.cheat.unlock = !!v.cheat.unlock; s.cheat.foods = !!v.cheat.foods; } if (v.seen && typeof v.seen === 'object') s.seen = v.seen; } } catch { /* private mode */ }
   return s;
 }
 
@@ -101,34 +101,35 @@ async function boot() {
   const app = {
     catalog, params, save, debug: DEBUG, manual: MANUAL,
     world: null, renderer: null, audio: null, ui: null, art: null, figures: null, levels: [], mods: {},
-    screen: 'loading', paused: false, play: null, time: 0, sideways: false,
-    view: { left: 0, top: 0, width: 0, height: 0, scale: 1, dpr: 1, flip: false },     // the sheet in CSS px; scale = CSS px per world unit of the sheet
+    screen: 'loading', paused: false, play: null, time: 0,
+    view: { left: 0, top: 0, width: 0, height: 0, scale: 1, dpr: 1, upright: false },     // the sheet in CSS px; scale = CSS px per sheet unit; upright: the sheet is 900 wide and taller than that
   };
   window.app = app;
   app.saveNow = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
 
-  const setGLSize = () => { const pw = [960, 1280, 1600][save.quality] || 1280, ph = Math.round(pw * VIEW.h / VIEW.w); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
+  const setGLSize = () => { const k = [0.6, 0.8, 1][save.quality] || 0.8, pw = Math.round(VIEW.w * k), ph = Math.round(VIEW.h * k); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
   setGLSize();
   function layout() {
-    // a phone held upright shows #turn ("turn me sideways"); its button sets app.sideways: the field is then drawn turned by a quarter, for phones that will not turn by themselves
-    const W0 = window.innerWidth, H0 = window.innerHeight, tall = W0 < H0 && W0 < 600, flip = tall && app.sideways, v = app.view, e = getComputedStyle($('safe'));
-    document.documentElement.classList.toggle('is-tall', tall && !flip);
+    // The sheet takes the window's shape: 1600 x 900 lying down (fitted, with bars if the window is another shape), 900 wide and as tall as the window when it stands upright
+    const W0 = window.innerWidth, H0 = window.innerHeight, v = app.view, e = getComputedStyle($('safe'));
     const ins = [e.paddingTop, e.paddingRight, e.paddingBottom, e.paddingLeft].map((q) => parseFloat(q) || 0);       // notch and home bar: the field stays out of them
-    const X0 = ins[3], Y0 = ins[0], W1 = W0 - ins[1] - ins[3], H1 = H0 - ins[0] - ins[2], W = flip ? H1 : W1, H = flip ? W1 : H1;
-    const s = Math.min(W / VIEW.w, H / VIEW.h), w = Math.floor(VIEW.w * s), h = Math.floor(VIEW.h * s);
-    v.flip = flip; v.left = Math.floor(X0 + (flip ? (W1 + h) / 2 : (W1 - w) / 2)); v.top = Math.floor(Y0 + (H1 - (flip ? w : h)) / 2); sheet.style.transform = flip ? 'rotate(90deg)' : ''; v.width = w; v.height = h; v.scale = w / VIEW.w; v.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const X0 = ins[3], Y0 = ins[0], W = Math.max(1, W0 - ins[1] - ins[3]), H = Math.max(1, H0 - ins[0] - ins[2]);
+    const upright = H > W * 1.15, vw = upright ? 900 : 1600, vh = upright ? clamp(Math.round(900 * H / W), 1035, 2000) : 900, changed = VIEW.w !== vw || VIEW.h !== vh;
+    VIEW.w = vw; VIEW.h = vh; v.upright = upright; document.documentElement.classList.toggle('is-upright', upright);
+    const s = Math.min(W / vw, H / vh), w = Math.floor(vw * s), h = Math.floor(vh * s);
+    v.left = Math.floor(X0 + (W - w) / 2); v.top = Math.floor(Y0 + (H - h) / 2); v.width = w; v.height = h; v.scale = w / vw; v.dpr = Math.min(2, window.devicePixelRatio || 1);
     sheet.style.left = v.left + 'px'; sheet.style.top = v.top + 'px'; sheet.style.width = w + 'px'; sheet.style.height = h + 'px'; sheet.style.setProperty('--u', v.scale + 'px');
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
+    if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.world && app.world.resize) safe(() => app.world.resize(), 'world.resize'); }
     if (app.ui && app.ui.resize) app.ui.resize();
     if (MANUAL && app.world) draw(0);
   }
   window.addEventListener('resize', layout); layout();
-  app.setSideways = (on) => { app.sideways = !!on; layout(); };
 
   /* where things are: sheet units (0..1600, 0..900) <-> world units, through the world's camera */
   app.toScreen = (x, y) => { const c = app.world ? app.world.cam : { x: VIEW.w / 2, y: VIEW.h / 2, zoom: 1 }; return [VIEW.w / 2 + (x - c.x) * c.zoom, VIEW.h / 2 + (y - c.y) * c.zoom]; };
   app.toWorld = (sx, sy) => { const c = app.world ? app.world.cam : { x: VIEW.w / 2, y: VIEW.h / 2, zoom: 1 }; return [c.x + (sx - VIEW.w / 2) / c.zoom, c.y + (sy - VIEW.h / 2) / c.zoom]; };
-  const sheetXY = (e) => app.view.flip ? [(e.clientY - app.view.top) / app.view.scale, (app.view.left - e.clientX) / app.view.scale] : [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];
+  const sheetXY = (e) => [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];
 
   /* loading line */
   const veilLine = $('veilline'), veilBar = $('veilbar');
@@ -184,8 +185,10 @@ async function boot() {
     if (!level) { index = clamp(index < 0 ? 0 : index, 0, Math.max(0, app.levels.length - 1)); level = app.levels[index]; }
     if (!level) { fatal('Angry Poop has no levels yet.'); return null; }
     const players = opts.players && opts.players.length ? opts.players : mode === 'solo' ? [{ name: 'Player 1', animal: null, cpu: 0 }] : [{ name: 'Player 1', animal: 'rabbit', cpu: 0 }, { name: 'Player 2', animal: 'penguin', cpu: mode === 'wars' ? Number(params.get('cpu')) || 0 : 0 }];
+    let held = opts.held || [];
+    if (!opts.held && save.cheat.foods && mode !== 'wars') { const ids = catalog.FOOD_IDS.slice(); held = []; let r = seed >>> 0; while (held.length < 3 && ids.length) { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; held.push(ids.splice(r % ids.length, 1)[0]); } }      // the secret menu: a full tray on every level
     let world;
-    try { world = gameM.createWorld({ level, mode, players, seed, held: opts.held || [] }); } catch (err) { console.error('[angrypoop] the level did not start', err); fatal('That level would not start. Reload to try again.'); return null; }
+    try { world = gameM.createWorld({ level, mode, players, seed, held }); } catch (err) { console.error('[angrypoop] the level did not start', err); fatal('That level would not start. Reload to try again.'); return null; }
     let backdrop = null; try { backdrop = await app.art.backdrop(level.theme); } catch (err) { console.error('[angrypoop] no backdrop', err); }
     if (my !== gen) return null;
     app.world = world; app.play = { mode, index, level, players, seed, theme: level.theme }; app.paused = false; ended = 0; endT = 0;
@@ -238,7 +241,7 @@ async function boot() {
     const st = w.state || {}; octx.save(); octx.font = '600 22px system-ui'; octx.fillStyle = '#fff'; octx.textAlign = 'left';
     octx.fillText(`${st.phase}   score ${(st.score || []).join(' : ')}   toilets ${st.toilets ? st.toilets.used + '/' + st.toilets.total : ''}   ${st.shooter || ''}   held ${(st.held && st.held[st.turn || 0] || []).join(',')}`, 20, 34);
     octx.textAlign = 'center'; for (const t of (w.fx && w.fx.texts) || []) { const [x, y] = app.toScreen(t.x, t.y); octx.globalAlpha = 1 - (t.t || 0); octx.fillText(t.text, x, y - 30 * (t.t || 0)); }
-    if (app.screen === 'result') { octx.globalAlpha = 1; octx.font = '900 60px system-ui'; octx.fillText(`${st.phase.toUpperCase()}  (R again, N next)`, 800, 450); }
+    if (app.screen === 'result') { octx.globalAlpha = 1; octx.font = '900 60px system-ui'; octx.fillText(`${st.phase.toUpperCase()}  (R again, N next)`, VIEW.w / 2, VIEW.h / 2); }
     octx.restore();
   }
 
@@ -254,31 +257,41 @@ async function boot() {
   app.step = (n = 1) => { for (let i = 0; i < n; i++) { app.time += STEP; logic(); } draw(STEP * n); return app.world ? app.world.state.phase : app.screen; };
   app.bench = (n = 120) => { let a = 0, b = 0, worst = 0; for (let i = 0; i < n; i++) { const t0 = now(); app.time += STEP; logic(); const t1 = now(); draw(STEP); if (app.renderer.gl) app.renderer.gl.finish(); const t2 = now(); a += t1 - t0; b += t2 - t1; worst = Math.max(worst, t2 - t1); } return { frames: n, simMs: +(a / n).toFixed(3), drawMs: +(b / n).toFixed(3), worstDrawMs: +worst.toFixed(1) }; };
 
-  /* ---- input: the pointer in world units, straight to the world ---- */
-  const touches = new Map(); let pinch = 0, lead = null;
-  const touchy = (e) => e.pointerType !== 'mouse', info = (e) => ({ id: e.pointerId, button: e.button, touch: touchy(e), px: app.view.scale });
+  /* ---- input: the pointer in world units, straight to the world. info also says where it is on the sheet (sx, sy: sheet units), which does not
+     move when the camera does: the world pulls the sling by that. Two fingers look around: they pinch to zoom and slide to pan (world.pan) ---- */
+  const touches = new Map(); let pinch = 0, mid = null, lead = null;
+  const touchy = (e) => e.pointerType !== 'mouse', info = (e) => { const [sx, sy] = sheetXY(e); return { id: e.pointerId, button: e.button, touch: touchy(e), px: app.view.scale, sx, sy }; };
   const toW = (e) => { const [sx, sy] = sheetXY(e); return app.toWorld(sx, sy); };
   const live = () => app.world && app.screen === 'play' && !app.paused;
+  const two = () => { const p = [...touches.values()]; return [Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) || 1, (p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2]; };
   glCanvas.addEventListener('pointerdown', (e) => {
     if (!live()) return; e.preventDefault(); try { glCanvas.setPointerCapture(e.pointerId); } catch { /* gone */ }
-    const touch = e.pointerType === 'touch'; if (touch && app.world.pull && lead != null && lead !== e.pointerId) return;      // another finger lands while one is pulling: it is not there
+    const touch = e.pointerType === 'touch', pull = app.world.pull;
+    if (touch && pull && lead != null && lead !== e.pointerId && (pull.len || 0) > 14) return;      // another finger lands while one is really pulling: it is not there
     if (touch) touches.set(e.pointerId, sheetXY(e));
-    if (touch && touches.size === 2) { if (lead != null) { const [x, y] = toW(e); safe(() => app.world.pointer('cancel', x, y, { ...info(e), id: lead }), 'world.pointer'); lead = null; } const p = [...touches.values()]; pinch = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) || 1; return; }
+    if (touch && touches.size === 2) { if (lead != null) { const [x, y] = toW(e); safe(() => app.world.pointer('cancel', x, y, { ...info(e), id: lead }), 'world.pointer'); lead = null; } const t = two(); pinch = t[0]; mid = [t[1], t[2]]; return; }      // a pull that had barely begun gives way to looking around
     if (touches.size > 2) return;
     lead = e.pointerId; const [x, y] = toW(e); safe(() => app.world.pointer('down', x, y, info(e)), 'world.pointer');
   });
   glCanvas.addEventListener('pointermove', (e) => {
     if (!live()) return; const touch = e.pointerType === 'touch';
-    if (touch && touches.has(e.pointerId)) { touches.set(e.pointerId, sheetXY(e)); if (touches.size === 2) { const p = [...touches.values()], d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) || 1, [x, y] = app.toWorld((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2); safe(() => app.world.wheel(-Math.log(d / pinch) * 600, x, y), 'world.wheel'); pinch = d; return; } }
+    if (touch && touches.has(e.pointerId)) {
+      touches.set(e.pointerId, sheetXY(e));
+      if (touches.size === 2) {
+        const [d, mx, my] = two(), w = app.world, z = (w.cam && w.cam.zoom) || 1;
+        if (mid && w.pan) safe(() => w.pan((mid[0] - mx) / z, (mid[1] - my) / z), 'world.pan');
+        const [x, y] = app.toWorld(mx, my); safe(() => w.wheel(-Math.log(d / pinch) * 600, x, y), 'world.wheel'); pinch = d; mid = [mx, my]; return;
+      }
+    }
     if (lead !== e.pointerId && e.pointerType !== 'mouse') return;
     const [x, y] = toW(e); safe(() => app.world.pointer('move', x, y, info(e)), 'world.pointer');
   });
   const up = (kind) => (e) => {
-    touches.delete(e.pointerId); if (!app.world) return; if (lead !== e.pointerId) return; lead = null;
+    touches.delete(e.pointerId); mid = null; if (!app.world) return; if (lead !== e.pointerId) return; lead = null;
     const [x, y] = toW(e); safe(() => app.world.pointer(app.paused ? 'cancel' : kind, x, y, info(e)), 'world.pointer');
   };
   glCanvas.addEventListener('pointerup', up('up')); glCanvas.addEventListener('pointercancel', up('cancel'));
-  const letGo = () => { touches.clear(); if (lead == null) return; const id = lead; lead = null; if (app.world) safe(() => app.world.pointer('cancel', 0, 0, { id, button: 0 }), 'world.pointer'); };
+  const letGo = () => { touches.clear(); mid = null; if (lead == null) return; const id = lead; lead = null; if (app.world) safe(() => app.world.pointer('cancel', 0, 0, { id, button: 0 }), 'world.pointer'); };
   glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the page itself holds still: no menu on a long press, no page zoom (Safari has its own events for that), no pull-to-refresh. A slider still slides
   let finger = false; window.addEventListener('pointerdown', (e) => { finger = e.pointerType !== 'mouse'; }, true);
@@ -294,7 +307,7 @@ async function boot() {
       if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) { app.retry(); e.preventDefault(); return; }
     }
     if (app.screen === 'result' && !app.ui) { if (e.code === 'KeyR') app.retry(); if (e.code === 'KeyN' || e.code === 'Enter') app.next(); return; }
-    if (live()) { if (/^(Space|Arrow|Digit[1-3]$|Equal|Minus)/.test(e.code)) e.preventDefault(); safe(() => app.world.key(e.code, true), 'world.key'); }
+    if (live()) { if (/^(Space|Arrow|Digit[1-3]$|Equal|Minus|KeyV$)/.test(e.code)) e.preventDefault(); safe(() => app.world.key(e.code, true), 'world.key'); }
   });
   window.addEventListener('keyup', (e) => { if (app.world) safe(() => app.world.key(e.code, false), 'world.key'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); if (app.screen === 'play' && !MANUAL) app.pause(true); });

@@ -78,7 +78,7 @@ const FORK = (x) => `<path d="M${x} 142V98M${x} 100q-17-6-17-32M${x} 100q17-6 17
 const HAND = (x, y) => `<g transform="translate(${x} ${y}) rotate(-20) scale(.62)"><path d="M-9 4q9-14 18 0l2 30q23-4 31 8l-2 36q-26 20-54 2l-18-28q2-14 18-4z" fill="#fbf5e8" stroke="#2a1026" stroke-width="7" stroke-linejoin="round"/></g>`;
 const DOTS = (d) => `<path d="${d}" stroke="#fffaf0" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 14" fill="none"/>`;
 const PADS = [
-  ['Pull and let go', 'Drag the poo back. The dots show where it goes. Further back, further away.',
+  ['Pull and let go', 'Drag back from anywhere. The dots show where it goes. Further back, further away.',
     S(`${GROUND}${DOTS('M150 62Q225 6 300 84')}${FORK(140)}<path d="M125 70 62 112M156 70 62 112" stroke="#ee4290" stroke-width="7" stroke-linecap="round"/>${put(pooSVG('cow'), 38, 84, 50)}${HAND(76, 120)}`)],
   ['Tap for the trick', 'Tap anywhere while it flies. Every animal has its own trick.',
     S(`${DOTS('M10 140Q60 60 140 60')}<circle cx="160" cy="66" r="42" fill="none" stroke="#fabc34" stroke-width="7"/>${put(pooSVG('rabbit'), 130, 36, 60)}${[[236, 30], [252, 60], [250, 92], [232, 122]].map(([x, y]) => put(pooSVG('rabbit'), x, y, 26)).join('')}${HAND(176, 96)}`)],
@@ -86,7 +86,7 @@ const PADS = [
     S(`${GROUND}${DOTS('M10 120Q90-30 186 44')}${put(TOILET, 172, 44, 100)}${put(pooSVG('penguin'), 190, 26, 42)}<g fill="#5fd6d0"><circle cx="240" cy="34" r="6"/><circle cx="258" cy="46" r="5"/><circle cx="262" cy="22" r="4"/></g>`)],
   ['Bounce it in', 'Walls, pads and pipes multiply the toilet: x2, x3, up to x6. Moving things do not.',
     S(`${GROUND}<rect x="80" y="124" width="82" height="18" rx="9" fill="#ee4290"/>${DOTS('M14 20Q90 40 118 112Q160-6 236 58')}${put(TOILET, 214, 52, 90)}<text x="164" y="42" font-size="40" font-weight="900" font-family="Trebuchet MS, system-ui" fill="#fabc34" stroke="#2a1026" stroke-width="9" paint-order="stroke" stroke-linejoin="round">x2</text>`)],
-  ['Feed a supercharge', 'Hit bubbles to collect food. Feed it before you pull: explosions, bounce, homing...',
+  ['Eat the snacks', 'Hit bubbles to win them. Tap one before you shoot: explosions, bounce, homing...',
     S(`${put(pooSVG('hippo'), 206, 48, 88)}<path d="M108 84h74m-22-22 24 22-24 22" stroke="#fffaf0" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${put(foodSVG('chili'), 16, 14, 62)}${put(foodSVG('magnet'), 34, 90, 62)}<circle cx="47" cy="45" r="42" fill="#d6f2f0" opacity=".28"/><circle cx="47" cy="45" r="42" fill="none" stroke="#d6f2f0" stroke-width="4"/>`)],
   ['Poo Wars', 'Fling it at each other. Mind the wind. Hits earn upgrades. Win two rounds.',
     S(`<path d="M-100 118h104v54h-104zM316 114h110v58H316z" fill="#8c5636"/><path d="M-100 118h104v10h-104zM316 114h110v10H316z" fill="#78b04a"/><path d="M0 118q50-14 96 2 60 44 126 6 50-20 98-10v54H0z" fill="#8c5636"/><path d="M0 118q50-14 96 2 60 44 126 6 50-20 98-10v10q-50-8-98 10-66 38-126-6Q50 114 0 128z" fill="#78b04a"/>${DOTS('M78 60Q160-30 246 60')}${put(pooSVG('goose'), 142, 2, 40)}<g>${'%A'}${'%B'}</g>`)],
@@ -98,7 +98,7 @@ export function createHow() {
   const heads = [...node.querySelectorAll('h3')].map((n) => n.lastChild), texts = [...node.querySelectorAll('article p')];
   const paint = () => {
     PADS.forEach(([t, s], i) => { heads[i].textContent = words(t); setText(texts[i], words(s)); });
-    setText(node.querySelector('.ap-keys'), coarse() ? 'Drag the ground to look around. Pinch to zoom.' : 'Drag the ground to look around, wheel to zoom. Keys if you like: Space trick, 1 2 3 feed, R again, P pause.');
+    setText(node.querySelector('.ap-keys'), coarse() ? 'Slide two fingers to look around, pinch to zoom. The eye button shows the whole level.' : 'Right drag to look around, wheel to zoom, V for the whole level. Space trick, 1 2 3 eat, R again, P pause.');
   };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { fillPics(node); paint(); } };
@@ -111,7 +111,7 @@ export function createSettings(app) {
     ${row('music', 'Music')}${row('fx', 'Rude noises')}
     <div class="ap-set"><b>Picture</b><div class="ap-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <p class="ap-line">If it judders, go for Quick. The poo does not mind.</p>
-    <div class="ap-col">${btn('back', 'Done', 'pink')}</div></div></section>`);
+    <div class="ap-col">${btn('back', 'Done', 'pink')}${btn('secret', 'Staff only', 'ghost', 'hidden')}</div></div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7);
   const paint = () => {
     for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.ap-set').querySelector('output').textContent = v || 'off'; }
@@ -126,5 +126,27 @@ export function createSettings(app) {
     if (v) { const [k, d] = v.dataset.vol.split(' '); set(k, Math.round(vol(k) * 10 + +d) / 10); }
     if (b && app.setQuality) { app.setQuality(+b.dataset.q); paint(); }
   });
-  return { node, primary: 'back', back: 'back', enter: paint };
+  return { node, primary: 'back', back: 'back', enter() { node.querySelector('[data-act=secret]').hidden = !(app.save && app.save.seen && app.save.seen.secret); paint(); } };
+}
+
+/* ------------------------------------------------------------------ the secret menu: seven quick taps on the logo, or typing "poop" (index.js) */
+export function createSecret(app) {
+  const row = (k, name, note) => `<button type="button" class="ap-switch" data-cheat="${k}" role="switch"><span><b>${name}</b><small>${note}</small></span><i></i></button>`;
+  const node = el(`<section class="ap-screen ap-secret"><div class="ap-box"><h1>Staff only</h1><p class="ap-line">You found the cleaners' cupboard. Touch anything you like.</p>
+    ${row('unlock', 'All levels open', 'Go anywhere on the map')}${row('foods', 'Full tray on every level', 'Three snacks to start with. Not in Poo Wars')}
+    <div class="ap-forget"><button type="button" class="ap-btn is-ghost" data-forget="ask">Forget my progress</button>
+      <div hidden><p class="ap-line">All rolls and best scores go down the drain. There is no getting them back.</p><div class="ap-pair"><button type="button" class="ap-btn is-ghost" data-forget="no">Keep them</button><button type="button" class="ap-btn is-pink" data-forget="yes">Flush it all</button></div></div><p class="ap-line ap-forgot" hidden>Gone. Fresh as a new bowl.</p></div>
+    <div class="ap-col">${btn('back', 'Done', 'pink')}</div></div></section>`);
+  const ask = node.querySelector('[data-forget=ask]'), sure = node.querySelector('.ap-forget>div'), gone = node.querySelector('.ap-forgot');
+  const step = (n) => { ask.hidden = n !== 0; sure.hidden = n !== 1; gone.hidden = n !== 2; };
+  const paint = () => { for (const b of node.querySelectorAll('[data-cheat]')) { const on = !!app.save.cheat[b.dataset.cheat]; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); } };
+  node.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-cheat]'), f = e.target.closest('[data-forget]');
+    if (c) { const k = c.dataset.cheat; app.save.cheat[k] = !app.save.cheat[k]; app.saveNow(); paint(); }
+    if (f) { const a = f.dataset.forget; if (a === 'yes') { app.save.levels = {}; app.save.seen = { secret: 1 }; app.saveNow(); } step(a === 'ask' ? 1 : a === 'yes' ? 2 : 0); }
+  });
+  return {
+    node, primary: 'back', back: 'back',
+    enter() { if (!app.save.cheat) app.save.cheat = { unlock: false, foods: false }; if (!app.save.seen) app.save.seen = {}; if (!app.save.seen.secret) { app.save.seen.secret = 1; app.saveNow(); } step(0); paint(); },
+  };
 }

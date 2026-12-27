@@ -8,13 +8,16 @@ const WAIT_FLY = ['Nothing to do now but watch.', 'Fly, you horrible thing.', 'S
 const WAIT_SETTLE = ['Waiting for things to stop wobbling...', 'Let the dust settle. It is not all dust.', 'Hold your nose a second...'];
 const CPU_AIM = ['The computer is aiming. Try to look small.', 'The computer is doing sums about your face.', 'The computer is squinting at you.'];
 
-/** ctx: { players, touch, first (the first level: teach), fired (shots seen in this game), pull (0..1) } -> { text, sub, kind: '' | 'act' | 'now' } */
+/** The pull starts anywhere; the picture follows how far the pointer went. */
+const PULL = 'Drag back from anywhere, then let go';
+/** ctx: { players, touch, upright (the tray is below, not on the left), first (the first level: teach), fired (shots seen in this game), pull (0..1) } -> { text, sub, kind: '' | 'act' | 'now' } */
 export function hintFor(world, ctx) {
   const st = world.state || {}, turn = st.turn === 1 ? 1 : 0, ph = st.phase, id = st.shooter || (ctx.players && ctx.players[turn] && ctx.players[turn].animal), who = animalName(id), A = ANIMALS[id];
   const tap = ctx.touch ? 'Tap' : 'Click', shot = num(st.shot), wars = world.mode === 'wars';
   const cpu = !!(ctx.players && ctx.players[turn] && ctx.players[turn].cpu > 0);
   const held = (st.held && st.held[turn]) || [], fed = st.fed || [];
   const line = (text, kind = '', sub = '') => ({ text, kind, sub });
+  const around = `${ctx.touch ? 'Two fingers' : 'Right drag'} or the eye button to look around.`;
   switch (ph) {
     case 'intro': return line(`Have a look round. ${tap} to get on with it.`);
     case 'walk':
@@ -23,12 +26,13 @@ export function hintFor(world, ctx) {
     case 'cards': return cpu ? line('The computer is choosing an upgrade. It looks smug.') : line('Pick a card. You keep it for the whole match.', 'act');
     case 'aim': {
       if (cpu) return line(pick(CPU_AIM, shot));
-      if (fed.length && held.length && fed.length < 2) return line(`${foodName(fed[fed.length - 1])} is in. Feed another, or pull`, 'act');
-      if (fed.length) return line(`Loaded with ${fed.map(foodName).join(' and ')}. Pull back and let go`, 'act');
-      if (held.length) return line(`Feed ${who} a supercharge, or pull`, 'act', ctx.first ? `${ctx.touch ? 'Tap' : 'Click'} one of the snacks on the left.` : '');
-      if (wars) return num(st.walkLeft) > 1 ? line('Shuffle if you like, then drag the poo back and let go', 'act', Math.abs(num(st.wind)) > WARS.windMax * 0.3 ? `Mind the wind: it blows ${st.wind > 0 ? 'right' : 'left'}.` : '') : line('Drag the poo back and let go', 'act');
-      if (ctx.first) return ctx.fired === 0 ? line('Drag the poo back and let go', 'act', num(st.toilets && st.toilets.total) === 1 ? 'Aim for the toilet. It is the only one here.' : 'Aim for a toilet. Any toilet.') : line('Drag the poo back and let go', 'act', A ? `Then ${tap.toLowerCase()} while it flies: ${A.trickName}!` : '');
-      return line('Drag the poo back and let go', 'act', ctx.fired === 0 && world.level && world.level.hint ? words(world.level.hint) : '');
+      if (st.look) return line('This is the whole place', 'act', 'Drag to pull, or tap the eye again, and you are back at the sling.'.replace('tap', tap.toLowerCase()));
+      if (fed.length && held.length && fed.length < 2) return line(`${foodName(fed[fed.length - 1])} is in. Eat another, or drag to shoot`, 'act');
+      if (fed.length) return line(`Loaded with ${fed.map(foodName).join(' and ')}. Drag back and let go`, 'act');
+      if (held.length) return line(`${tap} a snack to eat it, or drag to shoot`, 'act', wars ? '' : 'It goes into the poo, for this shot.');
+      if (wars) return num(st.walkLeft) > 1 ? line('Shuffle if you like, then drag back and let go', 'act', Math.abs(num(st.wind)) > WARS.windMax * 0.3 ? `Mind the wind: it blows ${st.wind > 0 ? 'right' : 'left'}.` : '') : line(PULL, 'act');
+      if (ctx.first) return ctx.fired === 0 ? line(PULL, 'act', `The toilet is further on. ${around}`) : line(PULL, 'act', A ? `Then ${tap.toLowerCase()} while it flies: ${A.trickName}!` : '');
+      return line(PULL, 'act', ctx.fired > 0 ? (ctx.fired === 1 ? around : '') : world.level && world.level.hint ? words(world.level.hint) : around);
     }
     case 'pull': {
       if (cpu) return line('Here it comes...');

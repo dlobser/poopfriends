@@ -9,7 +9,11 @@ import { PHYS } from '../core/catalog.js';
 import { LAUNCH, speedOf, powerOf, clamp, lerp, angDiff } from './rules.js';
 
 export const SQUAT = 1.15;
-const REACH = 110, WALK_T = 1.05, SQUAT_T = 1.15, LOAD_AT = 0.68, SNAP_T = 0.055;
+export const INTRO = 2.8;                // seconds: a look at the goals, then back to the sling
+const WALK_T = 1.05, SQUAT_T = 1.15, LOAD_AT = 0.68, SNAP_T = 0.055;
+const CLOSE = 1300, CLOSE_UP = 1080;    // world units across while somebody aims, lying down and upright: near enough that the far toilets are out of view
+const PULL = 240;                       // a full pull, in sheet units of pointer movement (and 75 CSS px at least)
+const GROUND = 0.7, SKY = 2500, UNDER = 800;      // upright: the ground line is this far down the sheet; and this much is painted above the level and below it
 export const STAND = { x: 62, y: 118 };          // his feet from the pouch: behind it, and below
 const STEP_BACK = 186;                  // the step behind the sling reaches this far behind his feet: at full pull they are dragged back 150
 const FORK = { below: 179, back: [21, -13], front: [-21, -6] };       // the sling's sprites (art/things.js): the origin is where the pouch rests, the foot is `below` it, the bands leave the two tips
@@ -29,7 +33,7 @@ export class World {
     const queues = mode === 'wars' ? [[], []] : [q.slice(), two ? q.slice() : []];
     this.state = {
       phase: 'intro', turn: 0, shot: 0, time: 0, queue: queues, shooter: null, score: [0, 0], combo: 0, held: this.sim.held, fed: [], toilets: { total: 0, used: 0 }, stars: 0, best: L.best || 0,
-      trick: { ready: false, left: 0 }, canSkip: true, winner: null, done: false, hp: [WARS.hp, WARS.hp], xp: [0, 0], rank: [0, 0], perks: [{}, {}], cards: null, wind: 0, round: 1, rounds: [0, 0], walkLeft: 0,
+      trick: { ready: false, left: 0 }, canSkip: true, look: false, winner: null, done: false, hp: [WARS.hp, WARS.hp], xp: [0, 0], rank: [0, 0], perks: [{}, {}], cards: null, wind: 0, round: 1, rounds: [0, 0], walkLeft: 0,
     };
     this.sling = { x: 0, y: 0, ground: 0, step: 0 }; this.setSling(0);
     this.pouch.x = this.sling.x; this.pouch.y = this.sling.y;
@@ -64,7 +68,7 @@ export class World {
   flow(dt) {
     const st = this.state;
     switch (st.phase) {
-      case 'intro': if (this.phaseT >= 2) this.nextShooter(); break;
+      case 'intro': if (this.phaseT >= INTRO) this.nextShooter(); break;
       case 'walk': {
         if (this.phaseT >= WALK_T && !this.sat) { this.sat = true; this.emit('squat', this.sling.x, this.sling.y); }
         if (this.phaseT >= WALK_T + SQUAT_T * LOAD_AT && !this.loaded) this.load();
@@ -89,7 +93,7 @@ export class World {
     st.shooter = id; st.fed = []; st.shot++; this.loaded = false; this.sat = false; this.hurry = false;
     const s = this.sling, face = s.face || 1; this.fig = { id, x: 0, y: 0, face, pose: 'walk', poseT: 0, poseD: SQUAT_T, pull: 0, aim: 0, mood: 'angry', scale: 1, player: st.turn, grip: null, near: true, away: false, lookY: 0 };
     this.fig.x0 = s.x - face * 330; this.fig.x1 = s.x - face * STAND.x; this.fig.x = this.fig.x0; this.fig.y = this.terrain.floor(this.fig.x, s.y);
-    this.pouch.x = s.x; this.pouch.y = s.y; this.pouch.vx = this.pouch.vy = 0; this.pull = null; this.user = null;
+    this.pouch.x = s.x; this.pouch.y = s.y; this.pouch.vx = this.pouch.vy = 0; this.pull = null; this.freeCam();
     if (this.mode !== 'solo') this.emit('turn', s.x, s.y, { player: st.turn });
     this.emit('walk', this.fig.x, this.fig.y); this.go('walk');
   }
@@ -109,7 +113,7 @@ export class World {
   launch(angle, power, { trickAt = -1, trickX, trickY, trickAt2 = -1 } = {}) {
     const st = this.state, s = this.sling; this.sim.load(this.sim.save()); st.held = this.sim.held;
     this.sim.fire({ angle, power, animal: st.shooter, fed: st.fed.slice(), x: s.x, y: s.y, player: st.turn, trickAt, trickX, trickY, trickAt2 });
-    this.fig.pose = 'fire'; this.fig.poseT = 0; this.fig.pull = power; this.fig.aim = angle; this.loaded = false; this.user = null; this.follow = { x: s.x, y: s.y, hold: 0 };
+    this.fig.pose = 'fire'; this.fig.poseT = 0; this.fig.pull = power; this.fig.aim = angle; this.loaded = false; this.freeCam(); this.follow = { x: s.x, y: s.y, hold: 0 };
     this.scoreAt = this.sim.score[st.turn]; this.pouch.vx = Math.cos(angle) * 900; this.pouch.vy = Math.sin(angle) * 900;
     this.emit('fire', s.x, s.y, { power, animal: st.shooter }); if (st.phase !== 'flight') this.go('flight');
   }
@@ -154,15 +158,17 @@ export class World {
   }
 
   /* ================================================================ the slingshot */
-  /** px: CSS px per sheet unit. A finger is as wide on a small screen as on a big one, so its reach is 48 of those at least. */
-  slingNear(x, y, touch, px) { const s = this.sling, d = Math.hypot(x - s.x, y - s.y); return d < Math.max(REACH, (touch ? Math.max(80, px > 0 ? 48 / px : 0) : 50) / this.cam.zoom); }
-  /** With a finger (px given) the poo follows how far the finger has moved, not where it is: it never jumps under the thumb, and on a small screen a full pull still takes 75 CSS px, so one can aim. */
-  startPull(x, y, id, px) { const s = this.sling; this.pull = { id, x, y, gain: px > 0 ? clamp(LAUNCH.pull * this.cam.zoom * px / 75, 0.5, 1) : 0, ox: x - s.x, oy: y - s.y, moved: 0, dx: 0, dy: 0, len: 0, power: 0, angle: 0, shown: -1 }; this.go('pull'); }
-  aimPull(x, y) {
-    const p = this.pull, s = this.sling; p.moved = Math.max(p.moved, Math.hypot(x - p.x, y - p.y));
-    const k = 1 - Math.min(1, p.moved / 130), dx = p.gain ? (x - p.x) * p.gain : x - s.x - p.ox * k, dy = p.gain ? (y - p.y) * p.gain : y - s.y - p.oy * k, raw = Math.hypot(dx, dy); p.px = x; p.py = y;
+  /** A pull may begin anywhere: the poo follows how far the pointer has moved since then, never where it is. at: { sx, sy, px }: the pointer on the sheet, in sheet units, and CSS px per sheet unit; without it (tests, the computer) the movement is taken in world units, one to one. */
+  startPull(x, y, id, at = null) {
+    const sheet = !!at && isFinite(at.sx) && isFinite(at.sy), px = sheet && at.px > 0 ? at.px : 1;
+    this.pull = { id, sheet, x: sheet ? at.sx : x, y: sheet ? at.sy : y, gain: sheet ? LAUNCH.pull / clamp(75 / px, PULL, 400) : 1, slop: sheet && at.touch ? 12 / px : 0, on: id === 'cpu', moved: 0, dx: 0, dy: 0, len: 0, power: 0, angle: 0 }; this.go('pull');
+  }
+  aimPull(x, y, at = null) {
+    const p = this.pull; if (p.sheet) { if (!at || !isFinite(at.sx) || !isFinite(at.sy)) return; x = at.sx; y = at.sy; }
+    const mx = x - p.x, my = y - p.y, dx = mx * p.gain, dy = my * p.gain, raw = Math.hypot(dx, dy); p.moved = Math.max(p.moved, Math.hypot(mx, my));
     p.len = Math.min(raw, LAUNCH.pull); const c = raw > 0.01 ? p.len / raw : 0, over = raw > LAUNCH.pull ? 7 * (1 - Math.exp(-(raw - LAUNCH.pull) / 120)) / raw : 0;
     p.dx = dx * (c + over); p.dy = dy * (c + over); p.power = powerOf(p.len); if (raw > 1) p.angle = Math.atan2(-dy, -dx);
+    if (!p.on && p.len > 14 && p.moved >= p.slop) { p.on = true; if (p.id !== 'cpu') this.freeCam(); }          // now it is a pull and not a tap: the view comes back to the sling
   }
   stretch(dt) {
     // the pouch is on a stiff spring behind the finger: quick enough to feel exact, soft enough to feel like rubber
@@ -171,7 +177,7 @@ export class World {
   }
   spring(q, x, y, w, z, dt) { const n = 4, h = dt / n; for (let i = 0; i < n; i++) { q.vx += ((x - q.x) * w * w - 2 * z * w * q.vx) * h; q.vy += ((y - q.y) * w * w - 2 * z * w * q.vy) * h; q.x += q.vx * h; q.y += q.vy * h; } }
   letGo() {
-    const p = this.pull; this.pull = null; if (p.len < LAUNCH.dead) { this.go('aim'); return; }
+    const p = this.pull; this.pull = null; if (!p.on || p.len < LAUNCH.dead) { this.go('aim'); return; }
     this.snap = { t: 0, x: this.pouch.x, y: this.pouch.y, angle: p.angle, power: p.power }; this.fig.pose = 'fire'; this.fig.poseT = 0; this.fig.pull = p.power; this.fig.aim = p.angle; this.go('flight');
   }
   /** How the poo that is loaded will fly: [times the speed, times the weight]. */
@@ -190,36 +196,58 @@ export class World {
 
   /* ================================================================ input */
   pointer(kind, x, y, info = {}) {
-    const st = this.state, id = info.id ?? 0, px = info.touch ? info.px : 0, slop = px > 0 ? Math.max(8, 12 / px) : 8;      // a finger trembles: 12 CSS px are still a tap
+    const st = this.state, id = info.id ?? 0, left = !info.button, sheet = isFinite(info.sx) && isFinite(info.sy), px = info.touch ? info.px : 0, slop = px > 0 ? Math.max(8, 12 / px) : 8;      // a finger trembles: 12 CSS px are still a tap
     if (!isFinite(x) || !isFinite(y)) return;
     if (kind === 'down') {
       if (this.pull || this.drag) return;
-      if (this.isCpu()) { this.drag = { id, x, y, moved: 0, slop }; return; }
-      if (st.phase === 'aim' && this.slingNear(x, y, info.touch, px)) { this.startPull(x, y, id, px); return; }
-      if (st.phase === 'flight' && !this.snap && this.sim.trick(x, y)) return;
-      this.drag = { id, x, y, moved: 0, slop };
+      if (left && !this.isCpu()) {
+        if (st.phase === 'aim') { this.startPull(x, y, id, info); return; }
+        if (st.phase === 'flight' && !this.snap && this.sim.trick(x, y)) return;
+      }
+      this.drag = { id, x, y, sx: info.sx, sy: info.sy, moved: 0, slop, left };
     } else if (kind === 'move') {
-      if (this.pull && this.pull.id === id) { this.aimPull(x, y); return; }
-      const d = this.drag; if (!d || d.id !== id) return; const dx = d.x - x, dy = d.y - y; d.moved += Math.hypot(dx, dy) * this.cam.zoom;
-      if (d.moved > d.slop && st.phase !== 'intro') { const cx = this.cam.x, cy = this.cam.y; this.takeCam(); this.user.x += dx; this.user.y += dy; this.clampCam(this.user); this.cam.x = this.user.x; this.cam.y = this.user.y; d.x = x + this.cam.x - cx; d.y = y + this.cam.y - cy; }      // the same spot under the finger, now that the view has moved
+      if (this.pull && this.pull.id === id) { this.aimPull(x, y, info); return; }
+      const d = this.drag; if (!d || d.id !== id) return; const z = this.cam.zoom, dx = sheet ? (d.sx - info.sx) / z : d.x - x, dy = sheet ? (d.sy - info.sy) / z : d.y - y; d.moved += Math.hypot(dx, dy) * z; d.sx = info.sx; d.sy = info.sy; d.x = x; d.y = y;
+      if (d.moved > d.slop) { const cx = this.cam.x, cy = this.cam.y; this.pan(dx, dy); d.x += this.cam.x - cx; d.y += this.cam.y - cy; }      // the same spot under the finger, now that the view has moved
     } else {
-      if (this.pull && this.pull.id === id) { if (kind === 'cancel') { this.pull = null; this.go('aim'); } else { this.aimPull(x, y); this.letGo(); } return; }
-      const d = this.drag; if (d && d.id === id) { this.drag = null; if (kind === 'up' && d.moved <= d.slop) this.skip(); }
+      if (this.pull && this.pull.id === id) { if (kind === 'cancel') { this.pull = null; this.go('aim'); } else { this.aimPull(x, y, info); this.letGo(); } return; }
+      const d = this.drag; if (d && d.id === id) { this.drag = null; if (kind === 'up' && d.left && d.moved <= d.slop) this.skip(); }
     }
   }
   skip() {
     const st = this.state; if (st.phase === 'intro') this.nextShooter(); else if (st.phase === 'walk') { if (this.phaseT > 0.15) this.toAim(); } else if (st.phase === 'settle' && st.canSkip) this.hurry = true; else return false; return true;
   }
+  /** Is somebody really pulling? Then the view is not theirs to move. */
+  busy() { const p = this.pull; return !!p && p.on && p.id !== 'cpu'; }
   takeCam() { if (!this.user) this.user = { x: this.cam.x, y: this.cam.y, zoom: this.cam.zoom }; }
-  wheel(deltaY, x, y) { if (this.state.phase === 'pull' || !isFinite(deltaY)) return; if (this.state.phase === 'intro') return; this.zoomBy(Math.exp(-clamp(deltaY, -400, 400) * 0.0014), x, y); }
+  /** The view is the game's again. */
+  freeCam() { this.user = null; this.state.look = false; }
+  /** Move the view by hand (world units). It stays there until the next pull or shot. */
+  pan(dx, dy) {
+    if (this.busy() || this.state.phase === 'intro' || !isFinite(dx + dy)) return; this.takeCam(); const u = this.user, c = this.cam; if (this.state.look) { u.x = c.x; u.y = c.y; }
+    u.x += dx; u.y += dy; this.clampCam(u); c.x = u.x; c.y = u.y; this.camV.x = this.camV.y = 0; if (!this.state.look) this.camV.z = 0;
+  }
+  /** The whole level in view, or back to the game's own view. */
+  look(on = !this.state.look) {
+    const st = this.state; if (this.busy()) return st.look; if (on && st.phase === 'intro') this.nextShooter();
+    if (!on) { if (st.look) this.freeCam(); } else { st.look = true; this.user = this.overview(); } return st.look;
+  }
+  overview() { const z = this.minZoom(), h = VIEW.h / z; return this.clampCam({ x: this.W / 2, y: this.H + (tall() ? h * (1 - GROUND) : 0) - h / 2, zoom: z }); }
+  /** The sheet has another shape (somebody turned the phone): what was being pulled or dragged is off, and the view is where it belongs at once. */
+  resize() {
+    if (this.pull && this.pull.id !== 'cpu') { this.pull = null; this.go('aim'); } this.drag = null; const st = this.state, c = this.cam;
+    if (st.look) this.user = this.overview(); if (this.user) Object.assign(c, this.clampCam(this.user)); else if (st.phase === 'intro') { this.introCam(this.phaseT / INTRO); Object.assign(c, this.want); } else if (st.phase === 'flight' || st.phase === 'settle') this.clampCam(c); else Object.assign(c, this.aimCam());
+    this.camV.x = this.camV.y = this.camV.z = 0;
+  }
+  wheel(deltaY, x, y) { if (this.busy() || !isFinite(deltaY)) return; if (this.state.phase === 'intro') return; this.zoomBy(Math.exp(-clamp(deltaY, -400, 400) * 0.0014), x, y); }
   zoomBy(k, x = this.cam.x, y = this.cam.y) {
-    this.takeCam(); const u = this.user, z0 = this.cam.zoom, z = clamp(u.zoom * k, this.minZoom(), 1.6); u.x = x + (this.cam.x - x) * z0 / z; u.y = y + (this.cam.y - y) * z0 / z; u.zoom = z; this.clampCam(u);
+    this.takeCam(); const u = this.user, z0 = this.cam.zoom, z = clamp((this.state.look ? z0 : u.zoom) * k, this.minZoom(), 1.6); if (z > this.minZoom() * 1.25) this.state.look = false; u.x = x + (this.cam.x - x) * z0 / z; u.y = y + (this.cam.y - y) * z0 / z; u.zoom = z; this.clampCam(u);
     this.cam.x = u.x; this.cam.y = u.y; this.cam.zoom = z; this.camV.x = this.camV.y = this.camV.z = 0;
   }
   key(code, down) {
     if (!down) { this.keys[code] = false; return; } const again = this.keys[code]; this.keys[code] = true; if (again) return;
     const st = this.state;
-    if (code === 'Space') { if (st.phase === 'flight' && !this.isCpu()) { const p = this.sim.shot && this.sim.shot.main; if (!this.snap) this.sim.trick(p && !p.gone ? p.b.x + p.b.vx : undefined, p && !p.gone ? p.b.y + p.b.vy * 0.3 + 60 : undefined); } else this.skip(); } else if (/^Digit[1-3]$/.test(code)) this.useFood(+code[5] - 1);
+    if (code === 'Space') { if (st.phase === 'flight' && !this.isCpu()) { const p = this.sim.shot && this.sim.shot.main; if (!this.snap) this.sim.trick(p && !p.gone ? p.b.x + p.b.vx : undefined, p && !p.gone ? p.b.y + p.b.vy * 0.3 + 60 : undefined); } else this.skip(); } else if (/^Digit[1-3]$/.test(code)) this.useFood(+code[5] - 1); else if (code === 'KeyV') this.look();
   }
   isCpu() { const p = this.players[this.state.turn]; return this.mode === 'wars' && !!p && p.cpu > 0; }
   useFood(slot) {
@@ -257,27 +285,38 @@ export class World {
   queueX(i) { const s = this.sling, face = s.face || 1, n = this.state.queue[this.state.turn].length, room = face > 0 ? s.x - 200 : this.W - s.x - 200; return s.x - face * (190 + i * Math.min(92, Math.max(26, (room - 30) / Math.max(1, n - 1)))); }
 
   /* ================================================================ the camera */
-  minZoom() { return Math.min(1, VIEW.w / this.W, VIEW.h / this.H); }
+  minZoom() { return Math.min(1, VIEW.w / this.W, tall() ? 1 : VIEW.h / this.H); }
+  /** Sideways it stays in the level. Lying down it never shows what is below the level; upright (a view much taller than the level) the ground is well above the bottom, and there is sky over the top. */
   clampCam(c) {
     c.zoom = clamp(c.zoom, this.minZoom(), 1.6); const w = VIEW.w / 2 / c.zoom, h = VIEW.h / 2 / c.zoom;
-    c.x = this.W <= w * 2 ? this.W / 2 : clamp(c.x, w, this.W - w); const lo = Math.min(this.H - h, h - 700), hi = this.H - h; c.y = clamp(c.y, lo, hi); return c;
+    c.x = this.W <= w * 2 ? this.W / 2 : clamp(c.x, w, this.W - w);
+    if (tall()) { const under = h * 2 * (1 - GROUND), hi = this.H + (h * 2 > this.H + SKY + UNDER ? under : Math.min(under, UNDER)) - h; c.y = clamp(c.y, Math.min(hi, h - SKY), hi); } else { const hi = this.H - h; c.y = clamp(c.y, Math.min(hi, h - 700), hi); }
+    return c;
   }
-  aimCam() { const s = this.sling, z = clamp(VIEW.w / Math.min(this.W, 2500), 0.6, 1), w = VIEW.w / 2 / z, h = VIEW.h / 2 / z; return this.clampCam({ x: s.x + (s.face || 1) * (w - 400), y: Math.min(s.ground + 150 - h, s.y + 60), zoom: z }); }
+  /** Close on whoever is at the sling. */
+  slingCam() {
+    const s = this.sling, up = tall(), z = VIEW.w / (up ? CLOSE_UP : CLOSE), w = VIEW.w / z, h = VIEW.h / z;
+    return this.clampCam({ x: s.x + (s.face || 1) * w * (up ? 0.15 : 0.2), y: up ? s.ground + h * (0.5 - GROUND) : Math.min(s.ground + 150 - h / 2, s.y + 60), zoom: z });
+  }
+  aimCam() { return this.slingCam(); }
+  introFrom() {                     // all the goals if they go in, or else the far ones
+    let a = 1e9, b = -1e9, y = 0, n = 0; for (const T of this.sim.toilets) if (T.goal) { a = Math.min(a, T.x); b = Math.max(b, T.x); y += T.y; n++; } if (!n) { a = b = this.W; y = this.H * 0.6; n = 1; }
+    const z = clamp(VIEW.w / (b - a + 600), tall() ? 0.45 : 0.6, 0.85), w = VIEW.w / z; return { x: Math.max((a + b) / 2, b + 300 - w / 2), y: y / n - 60, zoom: z };
+  }
   introCam(u) {                     // from the far toilets back to the sling
-    let x = this.W, y = this.H * 0.6; let n = 0; for (const T of this.sim.toilets) if (T.goal) { if (!n || T.x > x) { x = T.x; y = T.y; } n++; }
-    const a = this.clampCam({ x, y: y - 60, zoom: 0.85 }), b = this.aimCam(), k = smooth(clamp((u - 0.22) / 0.78, 0, 1)); this.want = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), zoom: lerp(a.zoom, b.zoom, k) };
+    const a = this.clampCam(this.introFrom()), b = this.aimCam(), k = smooth(clamp((u - 0.35) / 0.65, 0, 1)); this.want = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), zoom: lerp(a.zoom, b.zoom, k) };
   }
   camera(dt) {
     const st = this.state, c = this.cam; let w = 5.5, t;
-    if (st.phase === 'intro') { this.introCam(this.phaseT / 2); Object.assign(c, this.want); return; }
-    if (st.phase === 'pull') { this.camV.x = this.camV.y = this.camV.z = 0; return; }          // the view must not slide under the finger
+    if (st.phase === 'intro') { this.introCam(this.phaseT / INTRO); Object.assign(c, this.want); return; }
+    const busy = this.busy();
     const pan = 1100 * dt / c.zoom, kx = (this.keys.ArrowRight ? 1 : 0) - (this.keys.ArrowLeft ? 1 : 0), ky = (this.keys.ArrowDown ? 1 : 0) - (this.keys.ArrowUp ? 1 : 0), kz = (this.keys.Equal ? 1 : 0) - (this.keys.Minus ? 1 : 0);
-    if (kx || ky) { this.takeCam(); this.user.x += kx * pan; this.user.y += ky * pan; this.clampCam(this.user); } if (kz) this.zoomBy(Math.exp(kz * dt * 1.6));
-    if (this.user) { t = this.user; w = 14; } else if (st.phase === 'flight' || st.phase === 'settle') {
+    if (kx || ky) this.pan(kx * pan, ky * pan); if (kz && !busy) this.zoomBy(Math.exp(kz * dt * 1.6));
+    if (this.user) { t = this.user; w = st.look ? 7 : 14; } else if (st.phase === 'flight' || st.phase === 'settle') {
       const F = this.follow || { x: this.sling.x, y: this.sling.y, hold: 0 }; let p = this.sim.shot && this.sim.shot.main; if (p && (p.gone || p.hidden)) p = null; if (!p) for (const q of this.sim.poos) if (!q.gone && !q.hidden && (!p || (q.main && !p.main))) p = q;
       let z = F.z || c.zoom; if (F.hold > 0) F.hold -= dt; else if (p) { const v = Math.hypot(p.b.vx, p.b.vy); F.x = clamp(p.b.x + clamp(p.b.vx * 0.22, -330, 330), -50, this.W + 50); F.y = p.b.y + clamp(p.b.vy * 0.12, -120, 200); z = clamp(0.95 - v / 5200, 0.52, 0.86); } else z = Math.min(0.86, z + dt * 0.05);
       F.z = z; this.follow = F; w = 6.5; t = this.clampCam({ x: F.x, y: F.y + 40, zoom: z });
-    } else t = this.aimCam();
+    } else { t = this.aimCam(); if (busy && t.zoom > 0.7) { const s = this.sling, k = 1 - 0.08 * this.pull.power; t.x = s.x + (t.x - s.x) / k; t.y = s.ground + (t.y - s.ground) / k; t.zoom *= k; this.clampCam(t); } }      // a strong pull: a little more to see
     const V = this.camV, n = 2, h = dt / n;
     for (let i = 0; i < n; i++) { V.x += ((t.x - c.x) * w * w - 2 * w * V.x) * h; V.y += ((t.y - c.y) * w * w - 2 * w * V.y) * h; V.z += ((t.zoom - c.zoom) * w * w * 0.4 - 2 * w * 0.632 * V.z) * h; c.x += V.x * h; c.y += V.y * h; c.zoom += V.z * h; }
     this.clampCam(c); if (this.fxs.shake) { c.x += Math.sin(this.time * 91) * this.fxs.shake * 0.7; c.y += Math.sin(this.time * 113) * this.fxs.shake; }
@@ -334,5 +373,6 @@ export class World {
     return { plops: g.plops.slice(), score: g.score[turn] - was, hits: g.hits, end: { x: ex, y: ey }, time: g.t - t0, damage: g.dealt ? g.dealt.slice() : g.damage };
   }
 }
+const tall = () => VIEW.h > VIEW.w;      // the sheet stands upright
 const smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 

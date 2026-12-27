@@ -13,12 +13,18 @@ import { helpers } from './gl.js';
 import { BACK_FS, SPR_VS, SPR_FS, MASK_FS, BLUR_FS, LAND_VS, LAND_FS } from './shaders.js';
 import { createEarth } from './terrain.js';
 
-const VW = 1600, VH = 900, WORDS = 18, EXT = 1.14;           // EXT: how much more than the screen the shadow mask covers
+const VIEW = CAT.VIEW;                                       // LIVE: { w, h } of the sheet, 1600 x 900 lying down, 900 x 1035..2000 upright. Never keep a copy
+const WORDS = 18, EXT = 1.14;                                // EXT: how much more than the screen the shadow mask covers
 const QUALITY = [
-  { h: 540, mask: 256, relief: 0 },
-  { h: 720, mask: 384, relief: 2 },
-  { h: 1080, mask: 480, relief: 3 },
+  { px: 0.6, mask: 0.16, relief: 0 },                        // px: at most so many pixels to a unit of the sheet, mask: and in the shadow mask
+  { px: 0.8, mask: 0.24, relief: 2 },
+  { px: 1.2, mask: 0.3, relief: 3 },
 ];
+/* How each place's wall goes on above its picture. from, rows: units from the picture's top: these rows come again and again (whole courses of tiles,
+   nothing hanging in them); shift: units along, each time. fade: the picture was baked with a top that fades. A layer may bring its own `up`. */
+const UP = {
+  bathroom: { from: 70, rows: 160, shift: 0, fade: 262 }, kitchen: { from: 110, rows: 120, shift: 0, fade: 262 }, sewer: { from: 156, rows: 112, shift: 0, fade: 262 }, garden: { from: 0, rows: 660, shift: 930, fade: -1e6 },
+};
 const lin = (v) => { const c = v / 255; return c * (c * (c * 0.3053 + 0.6822) + 0.0125); };
 const num = (v, d) => (v === undefined || v !== v || v === null ? d : +v);
 
@@ -198,21 +204,21 @@ export function createRenderer(canvas, opts = {}) {
     for (const l of layers) gl.deleteTexture(l.t); layers = [];
     const list = ((backdrop && backdrop.layers) || []).filter((l) => l && l.canvas && l.canvas.width > 0).sort((a, b) => num(a.depth, 0) - num(b.depth, 0)).slice(0, 4);
     for (const l of list) {
-      const cv = l.canvas, solid = !clearTop(cv);
+      const up = l.up || (l === list[0] && UP[w && w.theme]) || null, cv = l.canvas, solid = !clearTop(cv);
       const t = H.tex(cv.width, cv.height, gl.RGBA8, { levels: 1 + Math.floor(Math.log2(Math.min(cv.width, cv.height, 16))), wrapS: l.tile === false ? gl.CLAMP_TO_EDGE : gl.REPEAT, wrapT: solid ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE });
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(T2, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(T2);
-      layers.push({ t, w: cv.width * num(l.s, 1), h: cv.height * num(l.s, 1), pw: cv.width, d: Math.max(0, Math.min(1, num(l.depth, 0))), y: num(l.y, 0) });
+      layers.push({ t, w: cv.width * num(l.s, 1), h: cv.height * num(l.s, 1), pw: cv.width, d: Math.max(0, Math.min(1, num(l.depth, 0))), y: num(l.y, 0), up });
     }
     tellFigures(); earth.set(w && w.terrain, cols); stats.bakes = earth.bakes;
   }
   function clearTop(cv) { try { const x = cv.getContext('2d'); if (!x) return true; const d = x.getImageData(0, 0, cv.width, 1).data; for (let i = 3; i < d.length; i += 64) if (d[i] < 250) return true; return false; } catch { return true; } }
 
   /* ---------------------------------------------------------------- a frame */
-  const at = new Float32Array(16), lk = new Float32Array(16);
+  const at = new Float32Array(16), lk = new Float32Array(16), upw = new Float32Array(16);
   function sizes() {
-    const q = QUALITY[quality], cw = Math.max(1, canvas.width), ch = Math.max(1, canvas.height), k = Math.min(1, q.h / ch, (q.h * 16 / 9) / cw), w = Math.round(cw * k), h = Math.round(ch * k);
+    const q = QUALITY[quality], cw = Math.max(1, canvas.width), ch = Math.max(1, canvas.height), k = Math.min(1, q.px * VIEW.w / cw, q.px * VIEW.h / ch), w = Math.round(cw * k), h = Math.round(ch * k);
     if (!screen || screen.w !== w || screen.h !== h || screen.direct !== (k === 1)) { if (screen && screen.free) screen.free(); screen = k === 1 ? { w, h, fbo: null } : H.target(w, h, [gl.RGBA8]); screen.direct = k === 1; }
-    const mw = q.mask, mh = Math.round(mw * 9 / 16); if (!mask || mask.w !== mw) { if (mask) { mask.free(); mask2.free(); } mask = H.target(mw, mh, [gl.RGBA8]); mask2 = H.target(mw, mh, [gl.RGBA8]); }
+    const mw = Math.round(q.mask * VIEW.w), mh = Math.round(q.mask * VIEW.h); if (!mask || mask.w !== mw || mask.h !== mh) { if (mask) { mask.free(); mask2.free(); } mask = H.target(mw, mh, [gl.RGBA8]); mask2 = H.target(mw, mh, [gl.RGBA8]); }
   }
   const light = (p) => p.v3('uKey', cols.key).v3('uSky', cols.sky).v3('uGnd', cols.gnd);
 
@@ -221,13 +227,13 @@ export function createRenderer(canvas, opts = {}) {
     const t0 = performance.now(); if (w !== world) setLevel(w, back);
     stats.draws = 0; stats.sprites = 0; poll();
     if (figures && figFails < 3 && figures.ok !== false && figures.update) {
-      const a = performance.now(); try { figures.update(w.figures || [], time, dt, num(w.cam && w.cam.zoom, 1) * Math.min(canvas.width / VW, QUALITY[quality].h / VH)); } catch (e) { if (++figFails === 3) console.warn('[render] figures stopped:', e); } stats.figureMs = performance.now() - a;
+      const a = performance.now(); try { figures.update(w.figures || [], time, dt, num(w.cam && w.cam.zoom, 1) * Math.min(canvas.width / VIEW.w, QUALITY[quality].px)); } catch (e) { if (++figFails === 3) console.warn('[render] figures stopped:', e); } stats.figureMs = performance.now() - a;
     }
     H.tidy();
     if (timer && !running && queries.length < 4) { running = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, running); }
     earth.sync(w.terrain, cols); stats.bakes = earth.bakes; sizes();
 
-    const cam = w.cam || {}, z = Math.max(0.05, num(cam.zoom, 1)), cx = num(cam.x, VW / 2), cy = num(cam.y, VH / 2), vw = VW / z, vh = VH / z, px = screen.w / vw;
+    const cam = w.cam || {}, z = Math.max(0.05, num(cam.zoom, 1)), cx = num(cam.x, VIEW.w / 2), cy = num(cam.y, VIEW.h / 2), vw = VIEW.w / z, vh = VIEW.h / z, px = screen.w / vw;
     vx0 = cx - vw * 0.57; vx1 = cx + vw * 0.57; vy0 = cy - vh * 0.6; vy1 = cy + vh * 0.6;
     stream(w); stats.records = n;
     if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, cap * WORDS * 4, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, F32, 0, n * WORDS); }
@@ -244,17 +250,19 @@ export function createRenderer(canvas, opts = {}) {
       P.blur.tex('uT', mask2.t).f4('uD', 0, a, 0, b); gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fbo); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws += 2;
     }
 
-    // sky and backdrop. A layer moves by f of what the camera moves, and grows by as much of its zoom
+    // sky and backdrop. A layer moves by f of what the camera moves, and grows by as much of its zoom. Where the camera looks below the level (`low`
+    // units) the layers stay where the level's bottom is on the screen: a room does not sink into its own floor
     gl.bindFramebuffer(gl.FRAMEBUFFER, screen.fbo); gl.viewport(0, 0, screen.w, screen.h);
-    const Hh = num(w.H, VH), Ww = num(w.W, VW); lk.fill(0); P.back.use();
+    const Hh = num(w.H, VIEW.h), Ww = num(w.W, VIEW.w), low = Math.max(0, cy + vh / 2 - Hh), hy = cy - low; lk.fill(0); upw.fill(0); P.back.use();
     for (let i = 0; i < 4; i++) {
       const l = layers[i]; P.back.tex('uLy', l ? l.t : blank, i); if (!l) continue;
-      const f = 0.18 + 0.72 * l.d, zl = Math.pow(z, f), lw = VW / zl, lh = VH / zl, X = Ww / 2 + (cx - Ww / 2) * f - lw / 2, Y = Hh - 450 / zl + (cy - (Hh - 450 / z)) * f - lh / 2; // where the screen's corner is on the layer
+      const f = 0.18 + 0.72 * l.d, zl = Math.pow(z, f), lw = VIEW.w / zl, lh = VIEW.h / zl, X = Ww / 2 + (cx - Ww / 2) * f - lw / 2, Y = Hh - lh + (hy - (Hh - vh / 2)) * f + low * z / zl; // where the screen's corner is on the layer
       at[i * 4] = X / l.w; at[i * 4 + 1] = (Y - (Hh - l.y - l.h)) / l.h; at[i * 4 + 2] = lw / l.w; at[i * 4 + 3] = lh / l.h;
       lk[i * 4] = Math.max(0, Math.log2((l.pw * lw) / l.w / screen.w)) + 1.1 - 0.5 * l.d; // out of focus, the far ones more
-      lk[i * 4 + 1] = 1; lk[i * 4 + 2] = 1;
+      lk[i * 4 + 1] = 1; lk[i * 4 + 2] = 1; const k = l.up; upw[i * 4 + 3] = -1e6;
+      if (k) { upw[i * 4] = k.from / l.h; upw[i * 4 + 1] = k.rows / l.h; upw[i * 4 + 2] = k.shift / l.w; upw[i * 4 + 3] = k.fade / l.h; }
     }
-    P.back.v4('uAt', at).v4('uLk', lk).tex('uMask', mask.t).tex('uField', earth.field).f2('uRes', screen.w, screen.h).v3('uSky0', cols.s0).v3('uSky1', cols.s1).f4('uCam', cx, cy, vw, vh).f4('uMk', cx, cy, mx, my).f4('uFs', earth.fw, earth.fh, earth.W, earth.H).f1('uWall', cols.wall);
+    P.back.v4('uAt', at).v4('uLk', lk).v4('uUp', upw).tex('uMask', mask.t).tex('uField', earth.field).f2('uRes', screen.w, screen.h).v3('uSky0', cols.s0).v3('uSky1', cols.s1).f4('uCam', cx, cy, vw, vh).f4('uMk', cx, cy, mx, my).f4('uFs', earth.fw, earth.fh, earth.W, earth.H).f1('uWall', cols.wall);
     gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -289,6 +297,7 @@ export function createRenderer(canvas, opts = {}) {
   init();
   return {
     draw, setLevel, stats, gl, missing,
+    resize() {},                                             // nothing to do: every frame looks at the canvas and at VIEW
     setStills(s) { stills = s || null; if (!gl.isContextLost()) { H.tidy(); putStills(); } },
     setQuality(q) { quality = Math.max(0, Math.min(2, q | 0)); if (!gl.isContextLost()) { sprite(); tellFigures(); } },
     get quality() { return quality; }, get figures() { return figures; },

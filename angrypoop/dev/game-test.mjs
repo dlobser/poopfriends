@@ -1,7 +1,7 @@
 // node angrypoop/dev/game-test.mjs [word ...]: plays real shots through debug.fire and checks what comes of them.
 import { createWorld } from '../js/game/index.js';
 import { DEVLEVELS } from '../js/game/devlevels.js';
-import { ANIMALS, TOILETS, SCORE, CRITTERS, SHAPES, GADGETS, WARS, THEME_IDS } from '../js/core/catalog.js';
+import { ANIMALS, TOILETS, VIEW, SCORE, CRITTERS, SHAPES, GADGETS, WARS, THEME_IDS } from '../js/core/catalog.js';
 import { LEVELS, warsMap } from '../js/levels/index.js';
 import { Terrain } from '../js/game/terrain.js';
 
@@ -124,7 +124,57 @@ test('Take Turns: alternates, keeps two scores, flags, names a winner', (ok) => 
 test('pointer: pull, cancel, release, pan, zoom', (ok) => {
   const w = world({ toilets: [T('toilet', 2900)] }); w.debug.skip(); const s = w.sling; w.pointer('down', s.x, s.y, { id: 1 }); ok(w.state.phase === 'pull', w.state.phase); w.pointer('move', s.x - 10, s.y, { id: 1 }); w.pointer('up', s.x - 10, s.y, { id: 1 }); ok(w.state.phase === 'aim', 'short pull should cancel');
   w.pointer('down', s.x, s.y, { id: 1 }); for (let i = 1; i <= 20; i++) { w.pointer('move', s.x - i * 8, s.y + i * 6, { id: 1 }); w.step(1 / 60); } ok(w.fx.dots.n > 10, 'dots ' + w.fx.dots.n); ok(w.figures[0].pose === 'pull' && w.figures[0].pull > 0.6, 'figure'); w.pointer('up', s.x - 160, s.y + 120, { id: 1 }); for (let i = 0; i < 8; i++) w.step(1 / 60); const b = w.debug.sim().poos[0].b; ok(b.vx > 1000 && b.vy < -900, 'flew ' + b.vx + ' ' + b.vy); w.debug.run(); w.debug.skip(); wait(w, 1);
-  const c = { ...w.cam }; w.pointer('down', 1500, 500, { id: 1 }); w.pointer('move', 1300, 500, { id: 1 }); w.pointer('up', 1300, 500, { id: 1 }); ok(w.cam.x > c.x + 50, 'pan'); w.wheel(400, 1500, 500); ok(w.cam.zoom < c.zoom, 'zoom'); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); ok(w.cam.zoom <= 1.6, 'limit');
+  const c = { ...w.cam }; w.pointer('down', 1500, 500, { id: 1, button: 2 }); w.pointer('move', 1300, 500, { id: 1 }); w.pointer('up', 1300, 500, { id: 1 }); ok(w.cam.x > c.x + 50, 'pan'); w.wheel(400, 1500, 500); ok(w.cam.zoom < c.zoom, 'zoom'); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); w.wheel(-4000, 1500, 500); ok(w.cam.zoom <= 1.6, 'limit');
+});
+/* ---- round 2: pull from anywhere, a close camera, an upright sheet */
+const sheet = (w, h, f) => { const o = { ...VIEW }; VIEW.w = w; VIEW.h = h; try { return f(); } finally { VIEW.w = o.w; VIEW.h = o.h; } };
+/** What main sends for a pointer at (sx, sy) on the sheet. */
+const at = (w, kind, sx, sy, o = {}) => { const c = w.cam; w.pointer(kind, c.x + (sx - VIEW.w / 2) / c.zoom, c.y + (sy - VIEW.h / 2) / c.zoom, { id: 1, button: 0, touch: false, px: 0.8, sx, sy, ...o }); };
+const box = (w) => { const c = w.cam, a = VIEW.w / 2 / c.zoom, b = VIEW.h / 2 / c.zoom; return { l: c.x - a, r: c.x + a, t: c.y - b, b: c.y + b }; };
+const SHEETS = [[1600, 900, 0.8, false], [900, 1950, 0.433, true], [900, 1035, 0.6, true]];
+test('pointer: a pull from anywhere is the same pull, whatever the camera does', (ok, note) => {
+  for (const [vw, vh, px, touch] of SHEETS) sheet(vw, vh, () => {
+    const got = new Set(), o = { px, touch }; let full = 0;
+    for (const [fx, fy] of [[0.27, 0.6], [0.95, 0.05], [0.02, 0.97], [0.6, 0.3]]) for (const view of ['', 'pan', 'look']) {
+      const w = createWorld({ level: LEVELS[5], seed: 4 }); w.debug.skip(); wait(w, 0.5); if (view === 'pan') { w.pan(1400, -100); wait(w, 0.3); } if (view === 'look') { w.look(); wait(w, 0.4); }
+      const x = vw * fx, y = vh * fy; at(w, 'down', x, y, o); ok(w.state.phase === 'pull' && w.pull.len === 0, 'the poo jumped'); w.step(1 / 60); ok(Math.hypot(w.pouch.x - w.sling.x, w.pouch.y - w.sling.y) < 12, 'jumped to the pointer');
+      for (let i = 1; i <= 20; i++) { at(w, 'move', x - 6 * i, y + 5 * i, o); w.step(1 / 60); } got.add([w.pull.power, w.pull.angle, w.pull.len].map((v) => v.toFixed(9)).join());
+      ok(!w.user && !w.state.look, 'the view is still away'); wait(w, 1.6); const b = box(w); ok(w.sling.x > b.l && w.sling.x < b.r && w.sling.y > b.t && w.sling.y < b.b, `${view}: the sling is not in view during the pull`);
+      const p = w.pull, sim = w.debug.simulate(p.angle, p.power); ok(Math.abs(w.debug.pullFor(p.power) - p.len) < 1e-9, 'pullFor'); at(w, 'up', x - 120, y + 100, o); ok(w.state.phase === 'flight', w.state.phase); w.debug.run(26); ok(w.state.score[0] === sim.score, `flew another way: ${w.state.score[0]} for ${sim.score}`);
+    }
+    ok(got.size === 1, `${vw}x${vh}: ${[...got].join(' | ')}`);
+    const w = createWorld({ level: LEVELS[0], seed: 4 }); w.debug.skip(); at(w, 'down', vw / 2, vh / 2, o); for (full = 0; w.pull.power < 1 && full < 900; full++) at(w, 'move', vw / 2 - full, vh / 2, o); note(`${vw}x${vh}: a full pull is ${full - 1} on the sheet, ${Math.round((full - 1) * px)} CSS px; power ${[...got][0].split(',')[0]}`); ok(full <= 302 && full * px >= 75, 'length ' + full);
+  });
+});
+test('pointer: a tap or a second finger is not a shot, and leaves the view alone', (ok) => {
+  for (const [vw, vh, px, touch] of SHEETS) sheet(vw, vh, () => {
+    const w = createWorld({ level: LEVELS[5], seed: 4 }), o = { px, touch }; w.debug.skip(); wait(w, 1); w.pan(900, 0); wait(w, 1); const c = { ...w.cam }, still = () => Math.hypot(w.cam.x - c.x, w.cam.y - c.y) < 0.01 && w.cam.zoom === c.zoom;
+    at(w, 'down', 700, 500, o); w.step(1 / 60); at(w, 'move', 700 - 4 / px, 500, o); w.step(1 / 60); at(w, 'up', 700 - 4 / px, 500, o); ok(w.state.phase === 'aim' && still(), 'a tap');
+    at(w, 'down', 700, 500, o); at(w, 'move', 690, 505, o); w.step(1 / 60); ok(w.pull.len < 14, 'main would not cancel'); at(w, 'cancel', 300, 300, o); ok(w.state.phase === 'aim' && !w.pull && still(), 'a second finger'); w.pan(-100, 0); ok(w.cam.x < c.x - 90, 'pan');
+    at(w, 'down', 700, 500, o); at(w, 'move', 500, 600, o); ok(w.pull.on && w.pull.len > 14, 'pull'); const x = w.cam.x; w.pan(500, 0); w.wheel(300, 0, 0); w.look(true); ok(w.cam.x === x && !w.user && !w.state.look, 'moved the view in the middle of a pull'); at(w, 'cancel', 0, 0, { id: 1 }); ok(w.state.phase === 'aim', 'cancel');
+  });
+});
+test('camera: close on the sling, the goals out of view; the ground low on an upright sheet', (ok, note) => {
+  for (const [vw, vh] of SHEETS) sheet(vw, vh, () => {
+    const seen = [], wide = new Set(); let g0 = 9, g1 = 0;
+    for (const L of LEVELS) { const w = createWorld({ level: L, seed: 1 }), b0 = box(w), T = L.toilets.filter((t) => t.goal), first = T.filter((t) => t.x > b0.l && t.x < b0.r && t.y > b0.t && t.y < b0.b); ok(first.length > 0, L.id + ': the intro opens on no goal'); let n = 0; for (; w.state.phase === 'intro' && n < 400; n++) w.step(1 / 60); ok(n > 120, 'a short intro'); w.debug.skip(); wait(w, 2.5);
+      const b = box(w), u = (w.sling.x - b.l) / (b.r - b.l), g = (w.sling.ground - b.t) / (b.b - b.t); wide.add(Math.round(b.r - b.l)); ok(u > 0.2 && u < 0.4, `${L.id}: sling at ${u}`); ok(b.l >= -0.01 && b.r <= w.W + 0.01, 'sideways'); if (vh < vw) ok(b.b <= w.H + 0.01, 'below the level'); else { g0 = Math.min(g0, g); g1 = Math.max(g1, g); ok(g > 0.62 && g < 0.78, `${L.id}: ground at ${g.toFixed(2)}`); }
+      ok(w.sling.y - b.t > 250 && b.b - w.sling.y > 190, L.id + ': no room around the sling'); for (const t of T) if (t.x - TOILETS[t.t].w / 2 < b.r - 20) seen.push(L.id + ' ' + t.x);
+      w.look(); wait(w, 2); const o = box(w); ok(w.state.look && o.l <= 10 && o.r >= w.W - 10 && o.t <= 5 && o.b >= w.H - 5, `${L.id}: overview ${JSON.stringify(o)}`); w.key('KeyV', true); wait(w, 2); ok(!w.state.look && Math.abs(w.cam.x - (b.l + b.r) / 2) < 3, 'back from the overview'); }
+    note(`${vw}x${vh}: ${[...wide].join()} units across${vh > vw ? `, ground at ${g0.toFixed(2)} to ${g1.toFixed(2)}` : ''}; goals near enough to be in view: ${seen.join(', ') || 'none'}`); ok(seen.length <= 4, 'too many goals in view');
+  });
+});
+test('camera: goes with the poo, into the toilet and back; a view moved by hand stays', (ok, note) => {
+  for (const [vw, vh] of SHEETS) sheet(vw, vh, () => {
+    let out = 0, n = 0, plops = 0; for (const L of LEVELS.slice(0, 12)) { const w = createWorld({ level: L, seed: 2 }); w.debug.skip(); wait(w, 2); const f = find(w, (r) => r.plops.length, { da: 0.08, dp: 0.07 }) || { a: -0.8, p: 0.8 }; w.debug.fire(f.a, f.p); w.look(false); for (let i = 0; i < 1500 && w.state.phase !== 'walk' && w.state.phase !== 'won' && w.state.phase !== 'lost'; i++) { w.step(1 / 60); const p = w.sim.shot && w.sim.shot.main, b = box(w); if (w.events.some((e) => e.type === 'plop')) { plops++; const e = w.events.find((q) => q.type === 'plop'); ok(e.x > b.l && e.x < b.r && e.y > b.t && e.y < b.b, L.id + ': the plop is out of view'); } if (p && !p.gone && !p.hidden && p.b.y > -600 && p.b.x > 0 && p.b.x < w.W) { n++; if (p.b.x < b.l || p.b.x > b.r || p.b.y < b.t || p.b.y > b.b) out++; } } }
+    note(`${vw}x${vh}: ${plops} plops, the poo out of view ${(100 * out / n).toFixed(2)}% of ${n} frames`); ok(out / n < 0.01, 'lost sight of it');
+    const w = createWorld({ level: LEVELS[5], seed: 2 }); w.debug.skip(); wait(w, 1); at(w, 'down', 600, 400, { button: 2 }); at(w, 'move', 200, 400, { button: 2 }); at(w, 'up', 200, 400, { button: 2 }); const x = w.cam.x; ok(w.state.phase === 'aim' && x > 1000, 'right drag'); wait(w, 3); ok(Math.abs(w.cam.x - x) < 0.01, 'slid back'); w.debug.fire(-0.8, 0.5); ok(!w.user, 'a shot takes the view back');
+    w.debug.run(); w.debug.skip(); wait(w, 2); const s = box(w); ok(w.sling.x > s.l && w.sling.x < s.r, 'not back at the sling');
+  });
+});
+test('camera: the sheet turns in the middle of everything', (ok) => {
+  const w = createWorld({ level: LEVELS[5], seed: 2 }), turn = (vw, vh) => { VIEW.w = vw; VIEW.h = vh; w.resize(); w.step(1 / 60); const b = box(w); ok(b.l >= -0.1 && b.r <= w.W + 0.1 && isFinite(b.t), `${w.state.phase} ${JSON.stringify(b)}`); };
+  sheet(1600, 900, () => { turn(900, 1950); wait(w, 1); turn(1600, 900); w.debug.skip(); at(w, 'down', 500, 500); at(w, 'move', 400, 500); turn(900, 1950); ok(w.state.phase === 'aim' && !w.pull, 'pull goes on'); const s = box(w); ok(Math.abs((w.sling.ground - s.t) / (s.b - s.t) - 0.7) < 0.03, 'not at the sling at once'); w.look(); turn(1600, 900); ok(w.state.look && w.cam.zoom === w.minZoom(), 'overview'); w.debug.fire(-0.8, 0.6); wait(w, 0.5); turn(900, 1950); w.debug.run(); turn(1600, 900); });
 });
 test('a tried shot leaves no trace, and the real one comes out the same', (ok, note) => {
   const w = createWorld({ level: DEVLEVELS[0], seed: 5 }); wait(w, 5); const pic = () => JSON.stringify([w.debug.bodies().map((b) => [b.x, b.y, b.a, b.vx, b.vy, b.av, b.asleep]), w.state, w.sim.t, w.sim.rng.s]); let n = 0;
@@ -201,6 +251,9 @@ test('wars: the dots are the path: pulled by pointer, in wind, the poo flies alo
 });
 test('wars: both players are in view while somebody aims, with sky above', (ok, note) => {
   let least = 1e9, zoom = 9; for (let s = 1; s <= 24; s++) { const w = duel(s, 'elephant', 'elephant'); for (let k = 0; k < 2; k++) { ready(w); until(w, () => false, 150); const c = w.cam, hw = 800 / c.zoom, hh = 450 / c.zoom; zoom = Math.min(zoom, c.zoom); for (const m of w.sim.men) { const side = Math.min(m.x - c.x + hw, c.x + hw - m.x), up = m.y - 190 - (c.y - hh), down = c.y + hh - m.y; least = Math.min(least, side); ok(side > 150 && up > 150 && down > 60, `map ${s} turn ${k}: ${[side, up, down].map(Math.round)}`); } w.debug.fire(k ? 1.5 - Math.PI : -1.5, 0.05); w.debug.run(); } } note(`nearest to an edge ${Math.round(least)}, smallest zoom ${zoom.toFixed(2)}`);
+});
+test('wars: upright, close on whoever aims, on his side of the sheet', (ok, note) => {
+  sheet(900, 1950, () => { let g0 = 9, g1 = 0; for (let s = 1; s <= 12; s++) { const w = duel(s); for (let k = 0; k < 2; k++) { ready(w); wait(w, 2.5); const b = box(w), t = w.state.turn, u = (w.sling.x - b.l) / (b.r - b.l), g = (w.sling.ground - b.t) / (b.b - b.t), f = t ? 1 - u : u; g0 = Math.min(g0, g); g1 = Math.max(g1, g); ok(f > 0.2 && f < 0.45 && g > 0.6 && g < 0.8, `map ${s} player ${t}: ${f} ${g}`); at(w, 'down', 450, 900, { touch: true, px: 0.43 }); const d = t ? 1 : -1; for (let i = 1; i <= 10; i++) { at(w, 'move', 450 + d * 12 * i, 900 + 18 * i, { touch: true, px: 0.43 }); w.step(1 / 60); } ok(w.pull.power > 0.7 && Math.cos(w.pull.angle) * d < 0, 'pull'); at(w, 'up', 450 + d * 120, 1080, { touch: true, px: 0.43 }); w.debug.run(); } } note(`ground at ${g0.toFixed(2)} to ${g1.toFixed(2)}`); });
 });
 test('wars: every card does what it says, more at each level', (ok, note) => {
   // on flat dirt, no wind: the same shot with a supercharge at 0, 1, 2 and 3

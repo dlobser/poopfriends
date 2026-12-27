@@ -4,7 +4,7 @@
 // Units: 1 unit = 1 px on the 1600 x 900 sheet at zoom 1. x right, y DOWN. Angles in radians, positive = clockwise on screen.
 // Every shape's origin is the middle of its box unless it says otherwise.
 
-export const VIEW = Object.freeze({ w: 1600, h: 900 });
+export const VIEW = { w: 1600, h: 900 };      // LIVE: main sets it to the window's shape (1600 x 900 lying down, 900 x 1035..2000 upright). Read VIEW.w / VIEW.h when you need them, never keep a copy
 export const PHYS = Object.freeze({ g: 1400, hz: 120, maxLaunch: 2300, minLaunch: 420, maxPull: 190 });
 export const TERRAIN = Object.freeze({ cell: 6 });      // the dirt is a grid of densities 0..255, `cell` units a square; solid where >= 128
 

@@ -39,15 +39,19 @@ vec3 lit(vec3 al,vec3 N,vec4 m,float key,float occ,out vec3 spc){
 
 /* ------------------------------------------------------------------ sky, backdrop, the wall's shadow */
 export const BACK_FS = `${NOISE}${VIG}
-uniform sampler2D uLy[4]; uniform vec4 uAt[4]; uniform vec4 uLk[4]; // u, v at the top left of the screen, how much of the picture the screen spans | lod, there, brightness
+uniform sampler2D uLy[4]; uniform vec4 uAt[4]; uniform vec4 uLk[4],uUp[4]; // u, v at the top left of the screen, how much of the picture the screen spans | lod, there, brightness | how the picture goes on above itself: see sky()
 uniform sampler2D uMask,uField; uniform vec2 uRes; uniform vec3 uSky0,uSky1; uniform vec4 uCam,uMk,uFs; uniform float uWall; out vec4 o;
 void lay(vec4 t,float b,inout vec4 c){ c+=(1.-c.a)*vec4(t.rgb*b,t.a); }
+/* the picture goes on for ever upward: above row k.x the k.y rows below it come again and again, each time k.z further along; k.w: up to there it was
+   baked with a fading top, which is made whole again (a wall does not end in mist) */
+vec4 sky(sampler2D t,vec2 u,float lod,vec4 k){ float v=u.y; if(k.y>0.&&v<k.x){ float n=floor((k.x-v)/k.y)+1.; u=vec2(u.x+n*k.z,v+n*k.y); }
+  vec4 c=textureLod(t,u,lod); return v<k.w?vec4(c.rgb/max(c.a,.02),1.)*vec2(1.-.16*smoothstep(k.w,k.w-1.1,v),1.).xxxy:c; }
 void main(){
   vec2 s=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 c=vec4(0.);
-  if(uLk[3].y>.5) lay(textureLod(uLy[3],uAt[3].xy+s*uAt[3].zw,uLk[3].x),uLk[3].z,c);
-  if(c.a<.996&&uLk[2].y>.5) lay(textureLod(uLy[2],uAt[2].xy+s*uAt[2].zw,uLk[2].x),uLk[2].z,c);
-  if(c.a<.996&&uLk[1].y>.5) lay(textureLod(uLy[1],uAt[1].xy+s*uAt[1].zw,uLk[1].x),uLk[1].z,c);
-  if(c.a<.996&&uLk[0].y>.5) lay(textureLod(uLy[0],uAt[0].xy+s*uAt[0].zw,uLk[0].x),uLk[0].z,c);
+  if(uLk[3].y>.5) lay(sky(uLy[3],uAt[3].xy+s*uAt[3].zw,uLk[3].x,uUp[3]),uLk[3].z,c);
+  if(c.a<.996&&uLk[2].y>.5) lay(sky(uLy[2],uAt[2].xy+s*uAt[2].zw,uLk[2].x,uUp[2]),uLk[2].z,c);
+  if(c.a<.996&&uLk[1].y>.5) lay(sky(uLy[1],uAt[1].xy+s*uAt[1].zw,uLk[1].x,uUp[1]),uLk[1].z,c);
+  if(c.a<.996&&uLk[0].y>.5) lay(sky(uLy[0],uAt[0].xy+s*uAt[0].zw,uLk[0].x,uUp[0]),uLk[0].z,c);
   if(c.a<.996) lay(vec4(mix(uSky0,uSky1,smoothstep(0.,1.,s.y)),1.),1.,c);
   { float g=dot(c.rgb,vec3(.35,.5,.15)); vec3 q=mix(c.rgb,vec3(g),.12); c.rgb=mix(q,mix(uSky0,uSky1,.5)*.5+.34,.11)*.955; } // air between: a little paler and quieter than the play in front of it
   if(uWall>0.){ vec2 w=uCam.xy+(s-.5)*uCam.zw,q=(w-vec2(24.,34.)-uMk.xy)*uMk.zw+.5; // the light comes from the upper left, so what shades this spot is up and to the left of it
@@ -148,7 +152,8 @@ const float CELL=6.;
 vec4 spline(vec2 p){ // cubic B-spline from four linear taps: the grid must not show
   vec2 q=p/CELL-.5,i=floor(q),u=q-i,w0=(1.-u)*(1.-u)*(1.-u)/6.,w1=(4.-6.*u*u+3.*u*u*u)/6.,w3=u*u*u/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3;
   vec2 a=(i-.5+w1/g0)/uGrid,b=(i+1.5+w3/g1)/uGrid;
-  return (tx(uField,a)*g0.x+tx(uField,vec2(b.x,a.y))*g1.x)*g0.y+(tx(uField,vec2(a.x,b.y))*g0.x+tx(uField,b)*g1.x)*g1.y; }
+  vec4 F=(tx(uField,a)*g0.x+tx(uField,vec2(b.x,a.y))*g1.x)*g0.y+(tx(uField,vec2(a.x,b.y))*g0.x+tx(uField,b)*g1.x)*g1.y;
+  return mix(F,vec4(1.,1.,1.,0.),smoothstep(0.,46.,p.y-uGrid.y*CELL)); } // under the level it is solid, whatever was dug above
 float inv(float f){ f=clamp(f,.004,.996); return log(f/(1.-f))*.5875; }
 /* units inside the surface (negative outside), stitched from three blurs: exact near the edge, rough deep down */
 float depth(vec4 F){ float a=inv(F.x)*8.4,b=inv(F.y)*21.9,c=inv(F.z)*54.5; float d=mix(a,b,smoothstep(5.,13.,abs(a))); return mix(d,c,smoothstep(26.,48.,abs(b))); }
@@ -216,7 +221,14 @@ export const LAND_VS = `uniform vec4 uV; uniform vec4 uBox; out vec2 vW; void ma
 export const LAND_FS = `in vec2 vW; ${VIG}${LIGHT}
 uniform sampler2D u0,u1,uGr,uMask; uniform vec4 uMk,uFs; uniform vec2 uRes; uniform float uLod; out vec4 o;
 void main(){
-  vec2 u=vW/uFs.zw; if(u.y<0.)discard; float dn=vW.y-uFs.w; if(dn>-2.)u.y=1.-(2.+60.-abs(mod(dn+62.,120.)-60.))/uFs.w; /* below the level: more of its last bit */ vec4 a=textureLod(u0,u,uLod); if(a.a<.004)discard; vec4 r=textureLod(u1,u,uLod);
+  vec2 u=vW/uFs.zw; if(u.y<0.)discard; vec4 a,r;
+  /* Deeper than what was modelled: the last DEEP units of it again and again. DEEP is three pairs of slabs (6 x 118), so the slabs run on unbroken;
+     the last FADE units of each turn fade into what lies just above the first */
+  const float DEEP=708.,FADE=60.; float d=vW.y-(uFs.w-DEEP-6.);
+  float n=max(0.,floor(d/DEEP)),k=smoothstep(DEEP-FADE,DEEP,d-n*DEEP); vec2 v=vec2(u.x,u.y-n*DEEP/uFs.w);
+  a=textureLod(u0,v,uLod); r=textureLod(u1,v,uLod);
+  if(k>0.){ v.y-=DEEP/uFs.w; a=mix(a,textureLod(u0,v,uLod),k); r=mix(r,textureLod(u1,v,uLod),k); }
+  if(a.a<.004)discard;
   vec3 N=vec3(r.rg*2.-1.,0.); vec2 f=fract(u*.5); if(f.x>.5)N.x=-N.x;  // beyond its edges the land is mirrored
   N.xy+=(textureLod(uGr,vW/205.,uLod).rg-.5)*(.34-.22*r.a); N.z=sqrt(max(1.-dot(N.xy,N.xy),.04)); N=normalize(N);
   vec2 q=(vW-uMk.xy)*uMk.zw+.5; float s=max(tx(uMask,q-vec2(4.,8.)*uMk.zw).r,tx(uMask,q-vec2(13.,19.)*uMk.zw).r*.7); s=smoothstep(.05,.62,s);

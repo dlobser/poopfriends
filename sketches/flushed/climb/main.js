@@ -15,6 +15,12 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const note = (f, s) => { $('bar').firstElementChild.style.width = Math.round(f * 100) + '%'; if (s) $('loadnote').textContent = s; };
 
+/** Something that ends the game, in plain words, with the technical line in small print for whoever has to mend it. It covers whatever else is up. */
+function sorry(what, help, detail) {
+  if ($('sorry')) return; const box = el('div', 'over'), card = el('div', 'card'), b = el('button', '', 'Try again'); box.id = 'sorry'; b.addEventListener('click', () => location.reload());
+  card.append(el('p', 'what', what), el('p', '', help), b); if (detail) card.append(el('small', '', String(detail).replace(/WARNING:[^\n]*\n?/g, '').trim().slice(0, 300))); box.append(card); $('stage').append(box);
+}
+
 async function pick(real, want, key) {
   if (want !== 'mock' && want !== 'stub') { try { return await import(real + bust); } catch (e) { console.warn(key + ': ' + real + ' did not load, using the stand-in', e); } }
   return import((key === 'world' ? './stubworld.js' : './mocklevel.js') + bust);
@@ -101,6 +107,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const loadMs = performance.now() - t0;
 
   const canvas = $('c'); canvas.width = VW; canvas.height = VH;
+  canvas.addEventListener('webglcontextlost', () => { document.title = 'ERROR'; sorry('The picture went away', 'The graphics chip took it back, which phones do when they run short of memory or the game was left for a while.', ''); });
   const audio = createAudio(); wakeSound = () => audio.resume();
   // ---- the two volumes (kept between visits) ----
   const vol = { music: .6, sfx: .8 }, volInputs = [];
@@ -462,4 +469,4 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (!userQuality && renderer.stats && renderer.stats.quality > 0) { slow = ema.frame > 21 ? slow + 1 : 0; if (slow > 150) { renderer.setQuality(renderer.stats.quality - 1); slow = 0; ema.frame = 16.7; } }
     numbers(); requestAnimationFrame(loop);
   })(last);
-})().catch(e => { const n = document.getElementById('loadnote'); if (n) n.textContent = 'Error: ' + (e && e.message || e); document.title = 'ERROR'; console.error(e); });
+})().catch(e => { console.error(e); const m = String(e && e.message || e); sorry('The game could not start here', /shader|webgl|picture/i.test(m) ? 'This phone or browser cannot draw it. Updating the browser may help; otherwise try a computer.' : 'Something did not load. Check the connection and try again.', m); document.title = 'ERROR'; });

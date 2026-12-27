@@ -1,6 +1,6 @@
 // What is drawn in the world but belongs to the HUD: floating numbers, bars over heads, whose turn, the pulling hand,
-// the ring round a poo whose trick is ready. The context arrives in sheet units (1600 x 900), cleared by main.
-import { PLAYER_COLORS, SCORE, WARS } from '../core/catalog.js';
+// the ring round a poo whose trick is ready. The context arrives in sheet units (VIEW.w x VIEW.h, live), cleared by main.
+import { PLAYER_COLORS, SCORE, WARS, VIEW } from '../core/catalog.js';
 import { num, clamp01, rgb, fmt } from './dom.js';
 
 const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
@@ -46,10 +46,10 @@ function hand(g, x, y, k, shut) {      // a clay glove, pointing finger at (x, y
 function createLabels(app) {
   let live = [], queue = [], seen = new Map(), since = 1;
   const hits = (l, r, t, b, o) => l < o[2] && r > o[0] && t < o[3] && b > o[1];
-  const clear = (x, y, L, boxes) => x - L.w >= 6 && x + L.w <= 1594 && y - L.h >= 30 && y + L.h <= 894 && !boxes.some((o) => hits(x - L.w, x + L.w, y - L.h, y + L.h, o));
+  const clear = (x, y, L, boxes) => x - L.w >= 6 && x + L.w <= VIEW.w - 6 && y - L.h >= 30 && y + L.h <= VIEW.h - 6 && !boxes.some((o) => hits(x - L.w, x + L.w, y - L.h, y + L.h, o));
   /** The nearest free place: against the edge of something that is in the way. Null if there is none. */
   function place(x, y, L, boxes) {
-    x = keep(x, 6 + L.w, 1594 - L.w); y = keep(y, 30 + L.h, 894 - L.h);
+    x = keep(x, 6 + L.w, VIEW.w - 6 - L.w); y = keep(y, 30 + L.h, VIEW.h - 6 - L.h);
     if (clear(x, y, L, boxes)) return [x, y];
     const xs = [x], ys = [y]; let best = null, cost = 1e9;
     for (const o of boxes) { xs.push(o[0] - L.w - 0.5, o[2] + L.w + 0.5); ys.push(o[1] - L.h - 0.5, o[3] + L.h + 0.5); }
@@ -95,7 +95,7 @@ function createLabels(app) {
         const [sx, sy] = app.toScreen(L.x, L.y), up = 1 - (1 - clamp01(L.t / 0.7)) ** 3, bx = sx, by = sy + L.dy - RISE * up;
         const p = place(bx + L.ox, by + L.oy, L, taken);
         if (!p) continue;                                  // no room anywhere near: better nothing than a smear
-        const cx = keep(bx, 6 + L.w, 1594 - L.w), cy = keep(by, 30 + L.h, 894 - L.h);       // the edge of the sheet is not a push to remember
+        const cx = keep(bx, 6 + L.w, VIEW.w - 6 - L.w), cy = keep(by, 30 + L.h, VIEW.h - 6 - L.h);       // the edge of the sheet is not a push to remember
         L.ox = Math.abs(p[0] - cx) < 0.01 ? 0 : p[0] - bx; L.oy = Math.abs(p[1] - cy) < 0.01 ? 0 : p[1] - by;
         taken.push([p[0] - L.w, p[1] - L.h, p[0] + L.w, p[1] + L.h]); shown.push({ text: L.text, box: taken[taken.length - 1] });
         const mine = two && (L.kind === 'score' || L.kind === 'toilet') && (L.player === 0 || L.player === 1);
@@ -136,7 +136,7 @@ export function createOverlay(app) {
         if (world.mode === 'wars' && st.hp) {
           const hp = clamp01(num(st.hp[p]) / WARS.hp);
           ghost[p] = ghost[p] > hp ? Math.max(hp, ghost[p] - dt * 0.35) : hp;
-          if (x > -80 && x < 1680 && y > -20) bar(g, x, y, 126, 16 * (app.uiBig || 1), hp, rgb(PLAYER_COLORS[p], 1.1), ghost[p]);
+          if (x > -80 && x < VIEW.w + 80 && y > -20) bar(g, x, y, 126, 16 * (app.uiBig || 1), hp, rgb(PLAYER_COLORS[p], 1.1), ghost[p]);
           bars.push([x - 70, y - 8, x + 70, y + 24]);
         }
         if (info.two && p === turn && !quiet && (st.phase === 'aim' || st.phase === 'walk')) {

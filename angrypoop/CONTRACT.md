@@ -394,3 +394,80 @@ URL: `?manual` (no loop: `app.step(n)`), `?start=<n>` (straight into campaign le
 - Catalog changed on WORLD's measurements: `PHYS.maxLaunch` 2300 (2000 did not carry across a wide level), `GADGETS.fan.push` 2600.
 - Poo Wars: `world.figures` always holds both players. A new round emits `newround` (main then calls `renderer.setLevel` again so old
   craters stop reading as fresh). Bands may carry `layer` (the renderer then draws them inside that layer); particles carry `layer` too.
+
+## 13. Round 2 (2026-12-27): the user played it, and asked for changes
+
+The user's words: "angry poop is pretty good. changes: I want to be able to click and drag from anywhere. It needs to work vertically on
+a phone. In the original version - you couldn't see the toilets, you could scroll over to see the level, but the camera was much more
+focused on the slingshot at the beginning, then the camera would move along with the poop toward the toilet. When a powerup first appears,
+make sure it's clear that you can eat it. I need a secret menu or option that will unlock all the levels so i can test them all."
+
+Where this section disagrees with an earlier one, this section wins. Owners are as in section 2; main has already done its part.
+
+### 13.1 The view is live (everybody)
+- `catalog.VIEW` is no longer frozen and no longer always 1600 x 900. main sets it in `layout()`:
+  **lying down** (window not much taller than wide): `{ w: 1600, h: 900 }`, as before, fitted in the window;
+  **upright** (window taller than 1.15 x its width): `{ w: 900, h: 1035..2000 }`, `h = 900 * window height / window width` (a phone: about 1950).
+  Read `VIEW.w` / `VIEW.h` at the moment you need them. Never copy them into a constant, never write 1600 or 900 for the view.
+- `app.view = { left, top, width, height, scale, dpr, upright }`; `<html class="is-upright">` when upright; `--u` is CSS px per sheet unit
+  as before (a phone upright: about 0.43, the same as that phone lying down). "Turn me sideways" and `app.setSideways` are gone.
+- When the shape changes main sets the GL canvas to `VIEW * [0.6, 0.8, 1][quality]` pixels and then calls `renderer.resize()` and
+  `world.resize()` if they exist, then `ui.resize()` as always. It can happen in the middle of a level (somebody turns the phone).
+- The 2D overlay context still arrives in sheet units: now `VIEW.w x VIEW.h`.
+
+### 13.2 Input (main -> world)
+- `world.pointer(kind, x, y, info)`: `info` now also has `sx, sy`, the pointer **on the sheet, in sheet units**. They do not change when
+  the camera moves. (`x, y` are still world units through the camera at that instant.) Tests that give no `sx/sy` must keep working.
+- **Pull from anywhere.** In `aim`, a left press or a finger anywhere on the field starts the pull. The poo follows how far the pointer has
+  moved on the sheet since the press (`sx, sy`), for a mouse exactly as for a finger; it never jumps to the pointer. Nothing about the
+  shot may depend on where the press began. Because the pull no longer hangs on world coordinates, the camera may move during a pull.
+  A full pull should be comfortable on every screen: not more than about a third of the sheet's short side, not less than 75 CSS px
+  (`info.px` = CSS px per sheet unit). A press let go without really moving is not a shot. Power and angle for a given pouch offset stay
+  exactly as they are (`20 + 170 * p` world units of pouch offset): the levels and the computer player are proved against that.
+- `world.pull` is `null` or `{ len, power, angle, ... }`; main reads `pull.len` (world units of stretch): under 14 a second finger
+  cancels the pull and becomes looking around; over that the second finger is ignored.
+- Looking around: `world.pan(dx, dy)` (world units; main calls it for a two-finger slide), `world.wheel(deltaY, x, y)` as before (wheel and
+  pinch), arrow keys as before, and a mouse drag with the right or middle button (`info.button` 2 or 1) pans. In phases other than
+  `aim` / `pull` a one-finger or left drag still pans, and a tap is still the trick / skip.
+- `world.look(on?)` toggles the overview (the whole level in view); `world.state.look` says whether it is on. The UI has a button for it,
+  `KeyV` does it too. Starting a pull or firing ends it.
+
+### 13.3 The camera (world)
+- **At aim it sits close on the slingshot**, so that the far toilets are NOT in view: lying down about 1300 to 1500 world units across
+  (sling about a quarter in from its own side); upright about 1000 to 1150 across. Whoever is at the sling, the queue behind and the
+  first stretch of the flight path must read well.
+- **Intro** as now: it opens on the goal toilets and travels back to the sling, long enough to read the level.
+- **In flight it goes with the poo** toward the toilets, as now, and comes back to the sling for the next shot.
+- A view the player moved by hand stays put until the next pull or shot.
+- **Upright the view is far taller than the level.** The camera may then show open air above `y = 0` and ground below `y = H`: put the
+  ground line at the sling about 70% of the way down the sheet, so the bottom quarter is dirt (the UI puts the tray and the words
+  there) and the air above is where the arcs go. Lying down it must not show below `H` (as now). Sideways it stays inside `0..W`.
+- Poo Wars: keep both players in the aim view only while that needs no less than zoom 0.5; otherwise (and upright always) frame the
+  one whose turn it is like a solo sling, and go with the shot.
+
+### 13.4 render
+- Any `VIEW`, any canvas shape; `renderer.resize()` (or simply look at `canvas.width / height` and `VIEW` every frame).
+- Outside the level: above `y = 0` the backdrop's sky / wall simply goes on up (no seam, no stretched smear; up to 2500 units above);
+  below `y = H` it is solid dirt of the theme, lit and textured like the dirt in the level (up to 800 units below).
+- Nothing may assume 16:9: the shadow mask, the backdrop layers' parallax, depth of field, figures' sharpness.
+
+### 13.5 ui
+- **Upright layouts for everything** (`.is-upright`, sheet 900 wide x `VIEW.h` 1035..2000): title, levels, setup, how, settings, pause,
+  result, cards, and the HUD. A phone held upright is one-handed: big targets low down, in reach of a thumb. The bottom quarter of the
+  field is dirt there (13.3): the tray and the words about what to do belong in it; score, toilets left, pause and retry at the top.
+  Lying down nothing changes except what is listed here.
+- Remove what belonged to "turn me sideways" (the wiring to `#turnbtn`, the `is-tall` pause, locking the screen to landscape).
+- **Look button** in the HUD (`world.look()`, lit while `state.look`), and say in a few words how to look around (two fingers / right drag).
+  The teaching words for the pull must match the new rule: drag anywhere.
+- **A new power-up must be unmistakably edible.** The first time one lands in the tray (ever: keep it in `app.save.seen`, `app.saveNow()`),
+  stop and say so: what it is, what it does, and that tapping it feeds it to the poo before the shot, with something pointing at the very
+  slot. Every later time a power-up arrives it should still land in the tray with a flourish, and while the player is aiming with food
+  uneaten the tray should invite a tap (it must never read as a status display).
+- **A secret menu.** Hidden but reachable with a finger and with a keyboard (suggestion: seven quick taps on the title logo; typing
+  `poop` on the title or levels screen). It has: **All levels open** (`app.save.cheat.unlock`, which `isOpen` must honour next to
+  `?unlock`), **Full tray on every level** (`app.save.cheat.foods`: main then starts solo and Take Turns levels with three power-ups),
+  and **Forget my progress** (asks first). `app.saveNow()` after each. Once it has been found, leave a small way back in.
+
+### 13.6 main (done)
+`layout()` as in 13.1; pointer `info.sx/sy`; two-finger pan and pinch; `save.cheat = { unlock, foods }` and `save.seen = {}` are read
+and saved; `app.start` gives a full tray when `save.cheat.foods`; `index.html` and `css/app.css` no longer have `#turn`.

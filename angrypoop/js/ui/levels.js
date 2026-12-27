@@ -5,7 +5,7 @@ import { picTag, fillPics } from './art.js';
 
 export const recordOf = (app, i) => { const L = app.levels && app.levels[i]; return (L && app.save && app.save.levels && app.save.levels[L.id || `level-${i}`]) || null; };
 export const isCleared = (app, i) => { const r = recordOf(app, i); return !!r && (r.cleared === true || num(r.stars) > 0); };
-export const isOpen = (app, i) => i === 0 || !!(app.params && app.params.has('unlock')) || isCleared(app, i - 1) || isCleared(app, i);
+export const isOpen = (app, i) => i === 0 || !!(app.params && app.params.has('unlock')) || !!(app.save && app.save.cheat && app.save.cheat.unlock) || isCleared(app, i - 1) || isCleared(app, i);
 /** The first level that is open and not cleared, or the last one. */
 export function nextUp(app) { const n = (app.levels || []).length; for (let i = 0; i < n; i++) if (isOpen(app, i) && !isCleared(app, i)) return i; return Math.max(0, n - 1); }
 export const rolls = (k) => `<span class="ap-rolls">${[0, 1, 2].map((j) => picTag('star', j < k ? 'is-got' : '')).join('')}</span>`;
@@ -49,7 +49,7 @@ export function createLevels(app, act) {
       node.querySelector('.ap-total').innerHTML = `${picTag('star', 'is-got')}<b>${got}</b> of ${L.length * 3} rolls`;
       fillPics(node);
       const total = L.reduce((s, _, i) => s + num((recordOf(app, i) || {}).best), 0);
-      node.querySelector('h1').textContent = total ? `Pick a toilet` : 'Start with a small one';
+      node.querySelector('h1').textContent = total ? 'Pick a toilet' : app.view.upright ? 'Start small' : 'Start with a small one';
       node.querySelector('.ap-total').title = total ? `Total score ${fmt(total)}` : '';
     },
   };
