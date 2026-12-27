@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><title>Skid Marks: the friends</title>
+<style>body{margin:0;background:#cfd8d4;font:12px system-ui;color:#345}canvas{display:block}#bar{padding:6px;display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}#bar input[type=range]{width:86px;vertical-align:middle}#stage{position:relative;height:560px}#stage canvas{position:absolute;left:0;top:0}#info{flex-basis:100%}body.bare #bar,body.bare #stage{display:none}</style>
+<!-- The friends on their own canvas, without the game. By hand: pick a friend and a pose and move the sliders; "act" plays the pose again and again; "two" puts two of them up at the size they
+     have in play (zoom 1 = 1 px a unit); "eight ways" and the other buttons lay out live pictures under the stage. Dots are what figures.point says.
+     From a script (add ?manual: nothing moves until told to): V.set({ id, pose, turn, strain, look, mess, mood, left, two, zoom, scale }), V.step(n, dt);
+     V.grid({ poses, ids, t, z, w, h, e }) everybody asked for in every pose asked for at `t` seconds; V.eight(ids, t, z) the eight ways; V.strip(id, pose, { n, gap, from, before, e }) one pose as a
+     film strip; V.play(id, [[pose, seconds, entry], ...], gap); V.bench(ids, w, unitsW, zoom) ms a frame. V.bare() hides everything but the sheets, for screenshots. -->
+<div id="bar"><select id="id"></select><select id="pose"></select><select id="mood"></select>
+<label>turn <input id="turn" type="range" min="-1" max="1" step="0.05" value="0"></label><label>look <input id="look" type="range" min="-1" max="1" step="0.05" value="0.4"></label><label>lookY <input id="lookY" type="range" min="-1" max="1" step="0.05" value="0"></label>
+<label>strain <input id="strain" type="range" min="0" max="1" step="0.05" value="0"></label><label>scale <input id="scale" type="range" min="0.3" max="2" step="0.01" value="1.4"></label><label>mess <input id="mess" type="range" min="0" max="1" step="0.05" value="0"></label><label>seat <input id="seat" type="range" min="0" max="140" step="5" value="0"></label>
+<label>squash <input id="squash" type="range" min="-1" max="1" step="0.05" value="0"></label><label>lean <input id="lean" type="range" min="-0.8" max="0.8" step="0.05" value="0"></label><label>sunk <input id="sunk" type="range" min="0" max="180" step="5" value="0"></label><button id="snap">Snap</button>
+<label>zoom <input id="zoom" type="range" min="0.4" max="3" step="0.05" value="1.6"></label><label><input id="left" type="checkbox"> facing left</label><label><input id="hold" type="checkbox"> holding</label><label><input id="act" type="checkbox"> act</label><label><input id="two" type="checkbox"> two</label><label><input id="line" type="checkbox"> points</label>
+<button id="ways">Eight ways</button><button id="all">Every pose</button><button id="everyone">Every friend</button><button id="bench">Measure</button><span id="info"></span></div>
+<div id="stage"><canvas id="c" width="1280" height="560"></canvas><canvas id="o" width="1280" height="560"></canvas></div><div id="more"></div>
+<script type="module">
+import * as CAT from '../js/core/catalog.js';
+import { createFigures, POSES } from '../js/figure/index.js';
+const Q = new URLSearchParams(location.search);
+const IDS = CAT.ANIMAL_IDS, $ = (i) => document.getElementById(i), cv = $('c'), gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), o = $('o').getContext('2d');
+IDS.forEach((a) => $('id').add(new Option(a))); POSES.forEach((a) => $('pose').add(new Option(a))); ['', 'happy', 'sad', 'angry', 'scared', 'smug', 'gross', 'manic'].forEach((a) => $('mood').add(new Option(a || 'no mood', a)));
+const t0 = performance.now(), F = createFigures(gl), built = performance.now() - t0, dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?';
+const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; };
+const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, 'uniform vec4 b,t; out vec2 v; void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); v=mix(t.xy,t.zw,c); gl_Position=vec4(mix(b.xy,b.zw,c),0.,1.); }'));
+gl.attachShader(P, sh(gl.FRAGMENT_SHADER, 'uniform sampler2D s; in vec2 v; out vec4 c; void main(){ c=texture(s,v); }')); gl.linkProgram(P);
+const uB = gl.getUniformLocation(P, 'b'), uT = gl.getUniformLocation(P, 't'), vao = gl.createVertexArray();
+
+const PLAY = CAT.PLAYER.tall / 150, len = (p) => ({ hurt: 0.9, rise: 1.4, relief: 2, waddle: 99, idle: 99 })[p] || 3;
+const mk = (e) => ({ id: 'rabbit', x: 0, y: 0, face: 1, turn: 0, pose: 'idle', poseT: 0, look: undefined, lookY: undefined, talk: 0, mood: '', mess: 0, messColor: [98, 62, 34], scale: 1, holding: '', ...e });
+let time = 0, ground = 0; const f = mk(), crew = [[-70, 'waddle', 0.5], [70, 'waddle', 0]].map(([x, pose, turn], i) => mk({ x, pose, turn, scale: PLAY, id: IDS[i * 4] }));
+function read() {
+  f.id = $('id').value; if (f.pose !== $('pose').value) { f.pose = $('pose').value; f.poseT = 0; }
+  for (const k of ['turn', 'look', 'lookY', 'mess', 'seat', 'squash', 'lean', 'strain', 'scale']) f[k] = +$(k).value; f.y = +$('sunk').value; f.clip = f.y ? 0.01 : 0; if (!f.seat) delete f.seat; f.mood = $('mood').value; f.face = $('left').checked ? -1 : 1; f.holding = $('hold').checked ? 'donut' : ''; if ($('act').checked && f.poseT > len(f.pose)) f.poseT = 0;
+}
+function draw(list, z, W = cv.width, H = cv.height, cx = W / 2, cy = H - 60) {
+  const X = (x) => cx + x * z, Y = (y) => cy + y * z; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0.79, 0.85, 0.80, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, W, H - cy); gl.clearColor(0.78, 0.52, 0.50, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
+  if (F.tex) {
+    gl.useProgram(P); gl.bindVertexArray(vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const q of F.quads) { gl.uniform4f(uB, X(q.x) / W * 2 - 1, 1 - Y(q.y) / H * 2, X(q.x + q.w) / W * 2 - 1, 1 - Y(q.y + q.h) / H * 2); gl.uniform4f(uT, q.u0, q.v0, q.u1, q.v1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.disable(gl.BLEND);
+  }
+  return [X, Y];
+}
+const DOTS = [['head', '#e02020'], ['eyes', '#fff'], ['mouth', '#ff70c0'], ['butt', '#7a3b1d'], ['top', '#2060ff'], ['hand', '#20c040'], ['feet', '#ffd020']];
+function step(n = 1, dt = 1 / 60, show = true) {
+  const z = +$('zoom').value; let list;
+  for (let i = 0; i < n; i++) { time += dt; f.poseT += dt; read(); list = [f]; if ($('two').checked) { list = crew; crew.forEach((c) => { c.poseT += dt; c.strain = +$('strain').value; }); } F.update(list, time, dt, z); }
+  if (show) { const [X, Y] = draw(list, z); o.clearRect(0, 0, 1280, 560); if ($('line').checked) for (const q of list) for (const [k, c] of DOTS) { const p = F.point(q, k); o.fillStyle = c; o.beginPath(); o.arc(X(p.x), Y(p.y), 4, 0, 7); o.fill(); } if ($('hold').checked) { const p = F.point(f, 'hand'); o.fillStyle = '#c33'; o.fillRect(X(p.x) - 6, Y(p.y) - 40, 12, 44); } }
+  const s = F.stats; $('info').textContent = `gpu ${s.gpuMs.toFixed(2)} ms (level ${s.level}, ${s.px ? s.px.toFixed(2) : '-'} texels a unit), pose ${(s.poseMs || 0).toFixed(2)} ms, deal and draw ${s.jsMs.toFixed(2)} ms, ${s.lumps} lumps, ${s.tiles} tiles, cut ${s.cut}, held ${s.held ?? '-'}; shaders ${built.toFixed(0)} ms; ${gpu.slice(0, 70)}`;
+}
+const paper = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#c9dace'; x.fillRect(0, 0, w, h); x.font = '11px system-ui'; x.textAlign = 'center'; return [c, x]; };
+const put = (c) => { $('more').replaceChildren(c); return [c.width, c.height]; };
+/** act out [pose, seconds, entry] pieces with one friend; `see(entry, total time)` after every frame */
+function act(id, list, see, dt = 1 / 60) { F.update([], 0, 0); const e = mk({ id }); let all = 0; for (const [pose, sec, more] of list) { Object.assign(e, { pose, poseT: 0 }, more); const m = Math.round(sec / dt); for (let i = 0; i < m; i++) { e.poseT = more && more.at !== undefined ? more.at + i * dt : i * dt; time += dt; all += dt; F.update([e], time, dt, see.z || 1); see(e, all, i === m - 1); } } return e; }
+function shot(x, e, z, X0, Y0, w, h, text) { draw([e], z, cv.width, cv.height, 640 - e.x * z, 500); x.drawImage(cv, 640 - w / 2, 500 - h + 26, w, h, X0, Y0, w - 1, h - 1); x.fillStyle = '#234'; x.fillText(text, X0 + w / 2, Y0 + 11); if (V.dots) for (const [k, c] of DOTS) { const p = F.point(e, k); x.fillStyle = c; x.beginPath(); x.arc(X0 + w / 2 + (p.x - e.x) * z, Y0 + h - 26 + p.y * z, 3, 0, 7); x.fill(); } }
+window.V = { F, gl, f, crew, step, act, built, gpu, POSES, dots: false,
+  set(e) { for (const [k, v] of Object.entries(e)) { const n = $(k); if (n) { if (n.type === 'checkbox') n.checked = v; else n.value = v; } } },
+  bare() { document.body.className = 'bare'; },
+  grid({ poses = POSES, ids = ['rabbit'], t = 0.5, z = 0.8, w = 160, h = 200, e = {}, before = 'idle', per } = {}) {
+    const cells = []; for (const id of ids) for (const p of poses) for (const u of [].concat(t)) cells.push([id, p, u]); per = per || Math.floor(1280 / w); const [c, x] = paper(per * w, Math.ceil(cells.length / per) * h);
+    cells.forEach(([id, p, u], i) => { const see = (en, a, last) => { if (last) end = en; }; let end = null; see.z = z; act(id, [[before, 0.4, e], [p, u, e]], see); shot(x, end, z, (i % per) * w, Math.floor(i / per) * h, w, h, `${ids.length > 1 ? id + ' ' : ''}${p} ${u}`); }); return put(c);
+  },
+  /** the eight ways a friend walks (down the screen first, round by the right), one friend a row */
+  eight(ids = IDS, t = 0.6, z = 1, e = {}, w = 160, h = 200) { const W8 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i * Math.PI / 4), [c, x] = paper(8 * w, ids.length * h);
+    ids.forEach((id, j) => W8.forEach((a, i) => { const dx = Math.sin(a), dy = Math.cos(a), en = { turn: dy, face: dx < -0.01 ? -1 : 1, ...e }; let end = null; const see = (q, all, last) => { if (last) end = q; }; see.z = z; act(id, [['waddle', t + i * 0.07, en]], see); shot(x, end, z, i * w, j * h, w, h, `${id} ${['down', 'down right', 'right', 'up right', 'up', 'up left', 'left', 'down left'][i]}`); })); return put(c); },
+  strip(id, pose, { n = 16, gap = 0.1, from = 0, before = 'idle', z = 0.8, w = 160, h = 200, e = {} } = {}) { return this.play(id, [[before, 0.4, e], [pose, from + n * gap + 0.02, e]], gap, { z, w, h, from: 0.4 + from, n }); },
+  play(id, list, gap = 0.1, { z = 0.8, w = 160, h = 200, from = 0, n = 999 } = {}) {
+    const total = list.reduce((a, b) => a + b[1], 0), m = Math.min(n, Math.floor((total - from) / gap)), per = Math.floor(1280 / w), [c, x] = paper(per * w, Math.ceil(m / per) * h); let i = 0;
+    const see = (e, a) => { if (i < m && a >= from + i * gap - 1e-6) { shot(x, e, z, (i % per) * w, Math.floor(i / per) * h, w, h, `${e.pose} ${e.poseT.toFixed(2)}`); i++; } }; see.z = z; act(id, list, see); return put(c);
+  },
+  /** ms a frame, everything included, by waiting for the GPU. w, h: the picture's size. frame: units across. Everybody visible. */
+  bench(ids = ['cow', 'elephant'], w = 1280, unitsW = 1600, zoom = 1, { poses = ['waddle', 'push'], n = 60, levels = [0], e = {} } = {}) {
+    const px = new Uint8Array(4), out = {}, sync = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }, L0 = ids.map((id, i) => mk({ id, pose: poses[i % poses.length], x: 100 + i * 230, y: 500, scale: PLAY, ...e }));
+    for (const L of levels) { F.level(L); let best = 1e9; for (let r = 0; r < 4; r++) { sync(); const t = performance.now(); for (let i = 0; i < n; i++) { L0.forEach((q) => (q.poseT += 1 / 60)); time += 1 / 60; F.update(L0, time, 1 / 60, w / unitsW * zoom); } sync(); best = Math.min(best, (performance.now() - t) / n); } out[L] = +best.toFixed(2); }
+    F.level(null); return { ms: out, texels: +F.stats.px.toFixed(2), tiles: F.stats.tiles, lumps: F.stats.lumps, pose: +F.stats.poseMs.toFixed(2) };
+  } };
+$('snap').onclick = () => F.snap(); $('all').onclick = () => V.grid({ ids: [$('id').value], e: { turn: +$('turn').value, mess: +$('mess').value } }); $('everyone').onclick = () => V.grid({ ids: IDS, poses: [$('pose').value], t: [0.2, 0.5, 0.9, 1.3], e: { turn: +$('turn').value } });
+$('ways').onclick = () => V.eight([$('id').value], 0.6, 1, { strain: +$('strain').value });
+$('bench').onclick = () => { const [c, x] = paper(900, 130); x.textAlign = 'left'; x.font = '13px system-ui'; let y = 20; for (const [w, u, zoom, name] of [[1280, 1600, 1, '1280 x 720, zoom 1'], [1280, 1600, 0.62, '1280 x 720, zoom 0.62'], [1920, 1600, 1.3, '1920 x 1080, zoom 1.3']]) for (const n of [1, 2]) { const r = V.bench(['cow', 'elephant'].slice(0, n), w, u, zoom); x.fillStyle = '#234'; x.fillText(`${name}, ${n} of them: ${r.ms[0]} ms a frame (${r.tiles} tiles, ${r.lumps} lumps, ${r.texels} texels a unit)`, 10, y); y += 18; } put(c); };
+$('pose').onchange = () => { f.poseT = 0; };
+if (!Q.has('manual')) { let was = 0; const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - was) / 1000); was = n; if (dt > 0) step(1, dt); }; requestAnimationFrame(loop); }
+step(); window.ready = true;
+</script>

@@ -93,6 +93,10 @@ a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
 .studio .clap{transform-origin:8% 34%;animation:clap 2.4s ease-in-out infinite}
 .studio .bubble{left:34%;top:0;width:40%;padding:.25em 0 .3em;border-radius:999px;background:#fffaf0;border:calc(var(--t) * .014) solid #3b2410;font-size:calc(var(--t) * .075);font-weight:900;text-align:center;color:#3b2410;animation:note 2.4s ease-in-out infinite}
 @keyframes clap{0%,70%,100%{transform:rotate(-24deg)}80%,90%{transform:rotate(0)}}
+/* Skid Marks: the trail is the weapon, and the soap knows it */
+.horde .trail{left:-4%;bottom:0;width:86%;height:44%;overflow:visible}
+.horde .friend{left:6%;bottom:14%;width:50%;transform-origin:50% 100%;animation:rock 1.1s ease-in-out infinite}
+.horde .foe{right:1%;bottom:4%;width:30%;height:30%;overflow:visible;transform-origin:50% 100%;animation:flinch 1.9s ease-in-out infinite}
 /* the original */
 .legacy .q{left:36%;top:9%;width:28%;animation:swing 2.8s ease-in-out infinite;transform-origin:50% 0}
 .legacy .flower{left:8%;bottom:0;width:21%}
@@ -175,6 +179,13 @@ footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5
           <g class="clap"><rect x="6" y="20" width="88" height="17" rx="5" fill="#fff6dc" stroke="#3b2410" stroke-width="4"/><path d="M22 20l-9 17M44 20l-9 17M66 20l-9 17M88 20l-9 17" stroke="#3b2410" stroke-width="7"/></g></svg>
         <span class="bubble" aria-hidden="true">Action!</span></span>
       <span class="name">The Studio</span><span class="say">Type a little film. Share it.</span>
+    </a>
+    <a class="tile horde" href="poohorde/">
+      <span class="art">
+        <svg class="trail" viewBox="0 0 100 44" aria-hidden="true"><path d="M-2 36C14 20 26 44 42 32S66 16 80 30s14 8 22 2" fill="none" stroke="#3b2410" stroke-width="13" stroke-linecap="round"/><path d="M-2 36C14 20 26 44 42 32S66 16 80 30s14 8 22 2" fill="none" stroke="#7a4a1c" stroke-width="9" stroke-linecap="round"/><path d="M4 31C16 22 25 38 40 29" fill="none" stroke="#a8702e" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <img class="friend" src="menu/skid-cow.png" alt="">
+        <svg class="foe" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="30" width="80" height="56" rx="24" fill="#2b8d8b" stroke="#3b2410" stroke-width="5"/><rect x="10" y="26" width="80" height="54" rx="24" fill="#7fdcd4" stroke="#3b2410" stroke-width="5"/><path d="M26 37q20-6 40-2" stroke="#d8fbf4" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="38" cy="54" r="5" fill="#17100f"/><circle cx="62" cy="54" r="5" fill="#17100f"/><path d="M29 43l13 5M71 43l-13 5" stroke="#17100f" stroke-width="4" stroke-linecap="round"/><path d="M43 69q7-7 14 0" stroke="#17100f" stroke-width="4" stroke-linecap="round" fill="none"/></svg></span>
+      <span class="name">Skid Marks</span><span class="say">Never stop going. 1 or 2 players.</span>
     </a>
     <a class="tile band" href="music/">
       <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>

@@ -1,0 +1,54 @@
+// Before a run: who goes. Every friend starts with a weapon of their own and is a little different. Two players choose at the same time with their own
+// keys, or with a finger or the mouse in turn; they are never the same friend (each paints in their own colour).
+import { ANIMALS, ANIMAL_IDS, WEAPONS } from '../core/catalog.js';
+import { el, btn, num, coarse, onCoarse, setText, setOn, setHidden } from './dom.js';
+import { fillPics, setPic, picTag } from './art.js';
+
+const COLS = 4;
+const card = (p) => `<div class="sk-friend is-p${p}" data-card="${p}"><header></header><i class="sk-pic sk-friend-face"></i><h2></h2><div class="sk-start"><i class="sk-pic"></i><p><b></b><span></span></p></div><p class="sk-perk"></p></div>`;
+
+export function createSetup(app, keys, go) {
+  const node = el(`<section class="sk-screen sk-setup"><h1></h1>${card(0)}
+    <div class="sk-setup-mid"><div class="sk-pick">${ANIMAL_IDS.map((a) => `<button type="button" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div><p class="sk-line"></p></div>
+    ${card(1)}<div class="sk-foot">${btn('title', 'Back', 'ghost')}${btn('go', 'Make a mess!', 'pink is-huge')}</div></section>`);
+  const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], cards = all('[data-card]'), animals = all('[data-animal]'), line = q('.sk-line');
+  let two = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false];
+  const sound = (n) => { if (app.audio && app.audio.play) app.audio.play(n); };
+
+  function paint() {
+    setOn(node, 'is-duo', two); setText(q('h1'), two ? 'A friend each' : 'Who has to go?');
+    for (const p of [0, 1]) {
+      const A = ANIMALS[pick[p]], W = WEAPONS[A.start], c = cards[p], best = ((app.save && app.save.byFriend) || {})[pick[p]]; setHidden(c, !two && p === 1); if (!two && p) continue; setOn(c, 'is-ready', two && ready[p]); setOn(c, 'is-turn', two && coarse() && turn === p && !ready[p]);
+      setText(c.querySelector('header'), two ? `Player ${p + 1}${ready[p] ? ' is ready' : ''}` : best && best.won ? `Won ${best.won === 1 ? 'once' : best.won + ' times'}` : best && num(best.wave) ? `Got to wave ${best.wave}` : ''); setPic(c.querySelector('.sk-friend-face'), 'face.' + pick[p]); setText(c.querySelector('h2'), A.name);
+      setPic(c.querySelector('.sk-start .sk-pic'), 'w.' + A.start); setText(c.querySelector('.sk-start b'), W.name); setText(c.querySelector('.sk-start span'), W.up[0]); setText(c.querySelector('.sk-perk'), A.perkText);
+    }
+    for (const b of animals) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
+    const h = !two ? '' : coarse() ? `<span class="is-p${turn}">Choosing: <b>player ${turn + 1}</b></span>` : [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${keys.walk(p)} choose, ${keys.cap(p, 'big')} ready</span>`).join(''); if (line._h !== h) { line._h = h; line.innerHTML = h; } setHidden(line, !h);
+  }
+  function choose(p, a) { if (!ANIMALS[a]) return; if (two && a === pick[1 - p]) { pick[1 - p] = pick[p]; ready[1 - p] = false; } pick[p] = a; sound('click'); paint(); }
+  function step(p, dx, dy) {
+    if (two && ready[p]) return; const n = ANIMAL_IDS.length, rows = Math.ceil(n / COLS); let i = Math.max(0, ANIMAL_IDS.indexOf(pick[p]));
+    for (let k = 0; k < 3; k++) { const c = (i % COLS + dx + COLS) % COLS, r = (Math.floor(i / COLS) + dy + rows) % rows; i = Math.min(n - 1, r * COLS + c); if (!two || ANIMAL_IDS[i] !== pick[1 - p]) break; if (dy) { dx = 1; dy = 0; } }
+    pick[p] = ANIMAL_IDS[i]; sound('click'); paint();
+  }
+  node.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-animal]'), c = two && e.target.closest('[data-card]');
+    if (b) { if (two) { ready[turn] = false; choose(turn, b.dataset.animal); turn = 1 - turn; paint(); } else choose(0, b.dataset.animal); } else if (c) { turn = +c.dataset.card; ready[turn] = false; paint(); }
+  });
+  const again = () => { if (!node.hidden) paint(); }; keys.onChange(again); onCoarse(again);
+  const self = {
+    node, back: 'title', primary: 'go',
+    enter(d) {
+      const L = (app.save && app.save.last) || {}, f = Array.isArray(L.friends) ? L.friends : []; if (d && d.mode) two = d.mode === 'two'; pick = [ANIMALS[f[0]] ? f[0] : 'rabbit', ANIMALS[L.friend2] ? L.friend2 : 'cow']; if (pick[0] === pick[1]) pick[1] = ANIMAL_IDS.find((a) => a !== pick[0]);
+      turn = 0; ready = [false, false]; fillPics(node); paint();
+    },
+    get two() { return two; }, get choice() { return { players: two ? pick.slice() : [pick[0]] }; },
+    /** a key or a gamepad: 'left' | 'right' | 'up' | 'down' | 'big' | 'back' */
+    press(p, what) {
+      if (!two) p = 0; const D = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[what]; if (D) { step(p, ...D); return true; } if (what === 'back') { go('title'); return true; } if (what !== 'big' && what !== 'start') return false;
+      if (!two) { go('go'); return true; } ready[p] = !ready[p]; sound('click'); paint(); if (ready[0] && ready[1]) go('go'); return true;
+    },
+    key(e) { const k = keys.find(e.code); if (!k || (k.act === 'big' && e.repeat)) return !!k; return self.press(k.set, k.act); },
+  };
+  return self;
+}

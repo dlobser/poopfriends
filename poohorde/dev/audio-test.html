@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Skid Marks: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 } .ev button { background: #8a2f5c } .ev button:hover { background: #c33a80 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin: 0 22px 8px 0 } input[type=range] { width: 150px } select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 0; background: #f6e9dc; color: #2a1c22 } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px } #bar { height: 14px; background: #17101a; border-radius: 7px; overflow: hidden } #bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #28a0a2 60%, #fabc34 85%, #f0227a) }
+</style>
+<h1>Skid Marks: sound test</h1><p>The first button you press switches the sound on (browsers insist).</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label></div>
+<div><label>friend <select id="friend"></select></label><label>where <input id="x" type="range" min="0" max="1" step=".01" value=".5"></label><label>room (its echo) <select id="room"></select></label></div>
+<div id="bar"><i></i></div><pre id="stat">-</pre>
+<h2>Music (press one while another plays: it should cross over without a click)</h2><div id="tunes"></div>
+<h2>The mix: ten seconds of a very busy wave (a slam at 2, the Big One at 4, a level at 7)</h2><div id="mix" class="ev"></div>
+<h2>Things that go on for as long as they last (4 s each)</h2><div id="held" class="ev"></div>
+<h2>Every event of the game and the stage</h2><div id="events" class="ev"></div>
+<h2>Every sound, bare</h2><div id="sounds"></div>
+<h2>Measure (makes no sound)</h2><button id="m1">Every event, through the whole desk</button><button id="m2">The busy wave</button><button id="m3">The tunes</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { clicks, loudest, rngFrom } from '../js/audio/dsp.js';
+import { SOUNDS, ANIMALS, VOICED } from '../js/audio/sounds.js';
+import { TUNES, renderSong } from '../js/audio/music.js';
+import { ANIMALS as CAST, WEAPON_IDS, ENEMY_IDS, BOSS_IDS, ROOM_IDS } from '../js/core/catalog.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+const $ = (id) => document.getElementById(id), audio = createAudio();
+/** a made-up run: nobody walks, nothing squirts, until a button says so */
+const makeRun = (friends = ['rabbit'], room = 'bathroom') => ({ room, wave: 0, time: 0, state: { phase: 'wave', boss: null }, jets: [], mess: { cols: 120, rows: 75, cell: 20, a: new Uint8Array(9000) }, players: friends.map((friend, i) => ({ friend, x: 700 + 300 * i, y: 500, vx: 0, vy: 0, moving: false, down: false, weapons: [] })) });
+const stage = { toSheet: (x, y) => [x, y] }, run = makeRun();
+/** the events, one of each kind that sounds different; p and x are put in */
+export const EVENTS = { plop: {}, ...Object.fromEntries(WEAPON_IDS.map((w) => ['fire ' + w, { weapon: w }])), hit: { dmg: 9, kind: 'squirt' }, 'hit corn': { dmg: 9, kind: 'corn' }, 'hit flies': { dmg: 9, kind: 'flies' }, 'hit crit': { dmg: 40, crit: true, kind: 'log' },
+  'blast blob': { r: 64 }, 'blast pat': { r: 105 }, 'blast log': { r: 140 }, 'blast huge': { r: 190 }, splat: { r: 20 }, 'splat big': { r: 80 }, big: {}, gutfull: {}, ...Object.fromEntries(ENEMY_IDS.map((k) => ['kill ' + k, { enemy: k }])), pop: {}, ...Object.fromEntries(ENEMY_IDS.map((k) => ['spawn ' + k, { enemy: k }])),
+  'wind brush': { enemy: 'brush' }, 'wind spray': { enemy: 'spray' }, 'wind bleach': { enemy: 'bleach' }, 'wind mop': { enemy: 'mop' }, ...Object.fromEntries(BOSS_IDS.map((k) => ['wind boss ' + k, { enemy: k, boss: true }])), 'dash brush': { enemy: 'brush' }, 'dash boss': { enemy: 'vacuum' }, 'squirt spray': { enemy: 'spray' }, 'squirt boss': { enemy: 'washer' }, 'lob bleach': { enemy: 'bleach' }, 'lob boss': { enemy: 'washer' }, clean: { r: 60 }, suds: {},
+  ...Object.fromEntries(['bossin', 'bossrage', 'bossout'].flatMap((t) => BOSS_IDS.map((b) => [`${t} ${b}`, { boss: b }]))), slam: {}, bossland: {}, hurt: { dmg: 12 }, down: {}, revive: {}, corn: { n: 1 }, 'corn cob': { n: 5 }, 'corn golden': { n: 25 }, 'pickup donut': { kind: 'donut' }, 'pickup magnet': { kind: 'magnet' }, 'pickup beancan': { kind: 'beancan' }, 'pickup lunchbox': { kind: 'lunchbox' }, levelup: { level: 3 },
+  wave: { n: 0, room: 'bathroom' }, 'wave boss': { n: 2, boss: 'plunger' }, sweep: {}, break: {}, 'card weapon': { kind: 'weapon', level: 1 }, 'card better': { kind: 'weapon', level: 3 }, 'card food': { kind: 'food' }, reroll: {}, room: { id: 'kitchen' }, won: {}, lost: {}, step: {}, land: {}, whoosh: {}, nonsense: {} };
+const event = (k, x = 800, p = 0) => ({ type: k.split(' ')[0], x, y: 500, p, ...EVENTS[k] });
+/** what happens in step i (of 1/60 s) of a very busy wave late in the game, two friends with four weapons each; the same every time. big: false leaves the big ones out */
+export function wild(r2 = makeRun(['rabbit', 'elephant'], 'showroom'), { big = true, seed = 5 } = {}) {
+  const r = rngFrom(seed), pick = (l) => l[Math.floor(r() * l.length)], W = ['squirt', 'log', 'corn', 'rain', 'sprinkler', 'pats', 'curly', 'flies'], next = W.map(() => r() * 60), cd = [30, 100, 51, 78, 51, 72, 72, 1e9]; r2.players[0].weapons = [{ id: 'flies', level: 5 }]; let run5 = 0;
+  return { run: r2, at(i) {
+    const ev = [], x = () => r() * 1700 - 50, put = (type, o) => ev.push({ type, x: x(), y: r() * 900, ...o }), often = (n) => r() < n / 60;
+    r2.players.forEach((f, p) => { const a = i / 70 + p * 2; f.moving = (i / 60 + p) % 5 > .6; f.vx = f.moving ? 235 * Math.cos(a) : 0; f.vy = f.moving ? 235 * Math.sin(a) : 0; f.x += f.vx / 60; f.y += f.vy / 60; if (f.moving && often(9)) put('plop', { p }); if (f.moving && often(5)) put('step', { p }); }); r2.jets = (i / 60) % 3.2 < 2.2 ? [{ owner: 1 }] : [];
+    W.forEach((w, k) => { if (i > next[k]) { next[k] = i + cd[k]; put('fire', { weapon: w, p: k % 2 }); } }); for (let k = 0; k < 5; k++) if (often(14)) put('hit', { dmg: 5 + r() * 50, crit: r() < .12, kind: pick(W) });
+    if (often(9)) for (let k = 0; k < 1 + r() * 3; k++) { put('kill', { enemy: pick(ENEMY_IDS) }); put('pop'); } if (often(7)) { put('blast', { r: pick([64, 76, 110, 135, 150]) }); put('splat', { r: 60 }); } if (often(16)) put('splat', { r: 20 }); if (often(2)) run5 = 14; if (run5 && i % 3 === 0) { run5--; put('corn', { p: 0, n: r() < .1 ? 5 : 1 }); }
+    if (often(3)) put('squirt', { enemy: 'spray' }); if (often(2)) put('wind', { enemy: 'brush' }); if (often(2)) put('dash', { enemy: 'brush' }); if (often(1)) put('spawn', { enemy: pick(ENEMY_IDS) }); if (often(4)) put('clean', { r: 50 }); if (often(1)) put('suds'); if (often(.5)) put('lob', { enemy: 'bleach' }); if (often(.8)) put('hurt', { p: 0, dmg: 10 });
+    if (big) { if (i === 120) put('slam'); if (i === 200) put('gutfull', { p: 0 }); if (i === 240) { put('big', { p: 0 }); put('blast', { r: 270, p: 0 }); for (let k = 0; k < 30; k++) { put('kill', { enemy: pick(ENEMY_IDS) }); put('pop'); } } if (i === 420) put('levelup', { level: 9 }); }
+    return ev;
+  } };
+}
+const queue = []; let crowd = null, crowdI = 0, hold = 0, prev = performance.now(), acc = 0; const who = () => $('friend').value, x = () => +$('x').value * 1600;
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.unlock(); fn(); }; $(host).append(b); };
+for (const f of ANIMALS) $('friend').add(new Option(CAST[f].name + ' the ' + CAST[f].animal.toLowerCase(), f)); for (const r of ROOM_IDS) $('room').add(new Option(r, r)); $('friend').onchange = () => { run.players[0].friend = who(); }; $('room').onchange = () => { run.room = $('room').value; };
+for (const t of Object.keys(TUNES)) btn('tunes', t, () => (ROOM_IDS.includes(t) ? audio.music('room', t) : audio.music(t))); btn('tunes', 'none', () => audio.music('none'));
+btn('mix', 'crowd', () => { crowd = wild(); crowdI = 0; }); btn('mix', 'crowd, without the big ones', () => { crowd = wild(undefined, { big: false }); crowdI = 0; }); btn('mix', 'corn, twenty in a row', () => { for (let i = 0; i < 20; i++) setTimeout(() => queue.push(event('corn', x())), i * 70); });
+const forA = (on, off) => () => { on(); setTimeout(off, 4000); }, me = run.players[0];
+btn('held', 'walking (the trail)', forA(() => { me.moving = true; me.vx = 235; }, () => { me.moving = false; me.vx = 0; })); btn('held', 'walking fast', forA(() => { me.moving = true; me.vx = 330; }, () => { me.moving = false; me.vx = 0; })); btn('held', 'walking through mess', forA(() => { me.moving = true; me.vx = 235; run.mess.a.fill(200); }, () => { me.moving = false; me.vx = 0; run.mess.a.fill(0); }));
+btn('held', 'standing still', forA(() => { still = false; }, () => { still = true; })); btn('held', 'The Runs', forA(() => { run.jets = [{ owner: 0 }]; }, () => { run.jets = []; })); btn('held', 'the flies', forA(() => { me.weapons = [{ id: 'flies' }]; }, () => { me.weapons = []; })); btn('held', 'the cloud', forA(() => { me.weapons = [{ id: 'cloud' }]; }, () => { me.weapons = []; })); btn('held', 'sucking', forA(() => queue.push({ type: 'suck', on: true }), () => queue.push({ type: 'suck', on: false })));
+let still = true; for (const k in EVENTS) btn('events', k, () => queue.push(event(k, x())));
+for (const n in SOUNDS) for (let s = 0; s < SOUNDS[n][2]; s++) if (!VOICED.includes(n) || s === 0) { const v = VOICED.includes(n); btn('sounds', SOUNDS[n][2] > 1 && !v ? `${n} ${s}` : n, () => audio.play(n, { step: v ? ANIMALS.indexOf(who()) : s })); }
+for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); }
+setInterval(() => { const t = performance.now(); acc = Math.min(acc + (t - prev) / 1000, .1); prev = t; while (acc > 1 / 60) { acc -= 1 / 60; if (crowd) { audio.handle(crowd.at(crowdI++), crowd.run, stage); if (crowdI > 600) crowd = null; } else { run.state.phase = me.moving || !still ? 'wave' : 'break'; if (queue.some((e) => e.type === 'suck') || run.jets.length) run.state.phase = 'wave'; audio.handle(queue.splice(0), run, stage); } }
+  const s = audio.stats; hold = Math.max(s.level, hold * .93); $('bar').firstChild.style.width = Math.min(100, hold * 100) + '%'; $('stat').textContent = `peak ${hold.toFixed(2)}   sound ${s.context}   sounding ${s.voices} (most ${s.most})   played ${s.played}, held back ${s.dropped}, cut short ${s.stolen}\ntakes ready ${s.bank.takes}, to come ${s.bank.pending}   handle() ${s.handleMs.toFixed(3)} ms   music ${JSON.stringify(s.music && { want: s.music.want, playing: s.music.playing, kept: s.music.kept })}`; }, 16);
+
+// ---- measuring, in an OfflineAudioContext, through the same desk as the speakers: at(i) gives the events of step i (1/60 s)
+export async function render(at, { secs = 4, run: r2 = makeRun(['elephant']), vol = 1, tune = null } = {}) {
+  await loadRecordings();
+  const lead = .3, sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil((secs + lead) * sr), sr), a = createAudio({ context: ctx }); a.setVolume('fx', vol); a.unlock(); let ms = 0, worst = 0;
+  if (tune) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = tune.buffer; s.loop = true; g.gain.value = tune.gain; s.connect(g); g.connect(a.desk.nodes.mus); a.setVolume('music', .7); s.start(0); }
+  let was = -1; for (let i = 0; i < secs * 60; i++) { const k = Math.round((lead + i / 60) * sr / 128); if (k === was || k * 128 >= ctx.length) continue; was = k; ctx.suspend(k * 128 / sr).then(() => { const ev = at(i), t0 = performance.now(); a.handle(ev, r2, stage); const d = performance.now() - t0; ms += d; worst = Math.max(worst, d); ctx.resume(); }); }
+  const b = await ctx.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), stats: a.stats, lead, ms: ms / (secs * 60), worst };
+}
+export function measure({ L, R, lead }) { const sr = 48000, c = clicks([L, R], .15, sr), w = 480; let top = 0, end = 0; const e = []; for (let i = 0; i + w <= L.length; i += w) { let s = 0; for (let j = 0; j < w; j++) s += L[i + j] ** 2 + R[i + j] ** 2; e.push(s); top = Math.max(top, s); } for (let i = 0; i < e.length; i++) if (e[i] > top * 1e-4) end = i + 1; return { ...c, loud: Math.max(loudest(L, sr), loudest(R, sr)), length: +Math.max(0, end / 100 - lead).toFixed(2) }; }
+/** each half second: peak and RMS */
+export const halves = ({ L, R, lead }) => { const out = [], n = 24000; for (let i = Math.round(lead * 48000); i + n <= L.length; i += n) { let p = 0, e = 0; for (let j = i; j < i + n; j++) { p = Math.max(p, Math.abs(L[j]), Math.abs(R[j])); e += (L[j] ** 2 + R[j] ** 2) / 2; } out.push([+p.toFixed(2), +Math.sqrt(e / n).toFixed(3)]); } return out; };
+const row = (n, m) => n.padEnd(22) + m.peak.toFixed(2).padStart(6) + m.loud.toFixed(3).padStart(8) + String(m.length).padStart(7) + String(m.steps).padStart(8) + m.worst.toFixed(3).padStart(8) + m.lone.toFixed(0).padStart(7);
+export async function measureAll(from = 0, to = 999) { const out = []; for (const k of Object.keys(EVENTS).slice(from, to)) { const q = makeRun(['elephant', 'bird']); q.state.phase = 'break'; const m = measure(await render((i) => (i === 0 ? [event(k)] : []), { secs: 4.4, run: q })); out.push([k, m]); $('out').textContent = 'event                   peak    loud length steps>.15 worst corner\n' + out.map(([a, b]) => row(a, b)).join('\n'); } return out; }
+export async function measureCrowd(o = {}, tune = null) { const c = wild(undefined, o), r = await render((i) => c.at(i), { secs: 10, run: c.run, tune }); return { ...measure(r), halves: halves(r), handleMs: r.ms, worstMs: r.worst, stats: r.stats }; }
+Object.assign(window, { audio, run, stage, queue, render, measure, measureAll, measureCrowd, wild, halves, EVENTS, event, renderSong, TUNES, row, clicks, makeRun });
+$('m1').onclick = () => measureAll(); $('m2').onclick = async () => { const m = await measureCrowd(); $('out').textContent = row('the busy wave', m) + `\neach half second, [peak, RMS]: ${JSON.stringify(m.halves)}\nhandle() ${m.handleMs.toFixed(3)} ms a step, worst ${m.worstMs.toFixed(1)}\n` + JSON.stringify(m.stats); };
+$('m3').onclick = async () => { $('out').textContent = ''; for (const k in TUNES) { const r = await renderSong(k, !!TUNES[k].once); $('out').textContent += k.padEnd(10) + JSON.stringify(r.info) + '\n'; } };
+</script></html>

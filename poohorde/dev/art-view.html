@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Skid Marks: the art</title>
+<!-- Every picture on its own, without the game. Buttons: a room's floor with every sprite on it at play size, each with the circle that collides (red) and the box the catalog gives it
+     (dotted); the panels' icons; the far walls; the bare atlas; the sizes, measured against the catalog. The light here is a stand-in for the renderer's (one key light, the relief, the gloss).
+     ?fresh bakes again. Nothing here needs animation frames, so it works in a hidden tab. From a script: await V.ready; V.room(id, { z, names, mess }), V.icons(), V.walls(), V.atlas(which), V.sizes(). -->
+<style>body{margin:0;font:13px system-ui;background:#cfd8d6;color:#223}#bar{padding:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}canvas{display:block}#out{white-space:pre;font:12px monospace;padding:6px}body.bare #bar{display:none}</style>
+<div id="bar"><span id="say">baking</span></div><div id="view"></div><div id="out"></div>
+<script type="module">
+import * as CAT from '../js/core/catalog.js'; import { bakeArt, sizeOf } from '../js/art/index.js';
+const $ = (i) => document.getElementById(i), log = [], fresh = new URLSearchParams(location.search).has('fresh'), t0 = performance.now(); let art, lit = null;
+const put = (...c) => { $('view').replaceChildren(...c); return c.map((q) => [q.width, q.height]); }, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** the stand-in light, on straight-alpha pixels */
+function light(al, re, w, h) {
+  const o = new ImageData(w, h), a = al.data, r = re.data, d = o.data, L = [-0.47, -0.56, 0.68], H = [-0.256, -0.305, 0.917];
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; let x = r[i] / 127.5 - 1, y = r[i + 1] / 127.5 - 1, z = r[i + 2] / 127.5 - 1; const l = Math.hypot(x, y, z) || 1, g = Math.max(0, Math.min(1, (1 - l) / 0.3)); x /= l; y /= l; z /= l;
+    const n = Math.max(0, (x * L[0] + y * L[1] + z * L[2] + 0.15) / 1.15), s = Math.max(0, x * H[0] + y * H[1] + z * H[2]) ** (g > 0.6 ? 60 : 14) * (0.03 + 0.3 * g), e = 1.02 * n + 0.34 + 0.1 * (0.5 - 0.5 * y); for (let j = 0; j < 3; j++) d[i + j] = 255 * Math.min(1, (a[i + j] / 255) ** 2.2 * e + s) ** 0.4545; d[i + 3] = a[i + 3]; }
+  const c = cv(w, h); c.getContext('2d').putImageData(o, 0, 0); return c; }
+const all = () => lit || (lit = light(art.atlas.albedo, art.atlas.relief, art.atlas.albedo.width, art.atlas.albedo.height));
+const floorOf = async (id) => { const f = await art.floor(id); if (!f.lit) { const n = f.albedo.width, g = (c) => c.getContext('2d').getImageData(0, 0, n, n); f.lit = light(g(f.albedo), g(f.relief), n, n); } return f; };
+function sprite(x, name, X, Y, z, tint) { const f = art.frames[name]; let src = all(), sx = f.x, sy = f.y; if (tint) { const c = cv(f.w, f.h), g = c.getContext('2d'); g.drawImage(src, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, f.w, f.h); g.globalCompositeOperation = 'destination-in'; g.drawImage(src, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); src = c; sx = sy = 0; } x.imageSmoothingQuality = 'high'; x.drawImage(src, sx, sy, f.w, f.h, X - f.ax * f.s * z, Y - f.ay * f.s * z, f.w * f.s * z, f.h * f.s * z); }
+const circle = (n) => { const [a, b] = n.split('.'); if (a === 'e') return CAT.ENEMIES[b].r; if (a === 'b') return CAT.BOSSES[b].r; for (const r of CAT.ROOM_IDS) for (const p of CAT.ROOMS[r].props) if (p.s === n) return p.r; return 0; };
+const TINT = /^(shot\.(drop|log|cube|pat|curly|blob)|jet|splat|drop\.\d)/;
+const V = window.V = { CAT, get art() { return art; }, log,
+  bare(on = true) { document.body.classList.toggle('bare', on); },
+  /** every sprite (or those asked for) on a room's floor, z px a unit */
+  async room(id = 'bathroom', { z = 1, names = CAT.SPRITES, w = 1280, marks = true, mess = false } = {}) {
+    const f = await floorOf(id), pos = []; let x = 10, y = 10, row = 0; for (const n of names) { const q = art.frames[n], W = q.w * q.s * z, H = q.h * q.s * z; if (x + W > w) { x = 10; y += row + 6; row = 0; } pos.push([n, x + q.ax * q.s * z, y + q.ay * q.s * z, x, y + H]); x += W + 4; row = Math.max(row, H + (marks ? 9 : 0)); }
+    const c = cv(w, Math.ceil(y + row + 10)), g = c.getContext('2d'), t = 512 * z; g.imageSmoothingQuality = 'high'; for (let i = 0; i < w; i += t) for (let j = 0; j < c.height; j += t) g.drawImage(f.lit, i, j, t, t);
+    if (mess) for (let i = 0; i < 90; i++) sprite(g, 'splat.' + i % 4, (i * 397) % w, (i * 211) % c.height, z * 0.9, 'rgb(98,62,34)');
+    for (const [n, X, Y, lx, ly] of pos) { const s = sizeOf(n), r = circle(n); if (s) { g.save(); g.translate(X, Y); g.scale(r * 1.25 / 80 * z, r * 1.25 / 80 * z); sprite(g, 'shadow', 0, 0, 1); g.restore(); } sprite(g, n, X, Y, z, TINT.test(n) ? 'rgb(120,76,44)' : '');
+      if (marks) { if (r) { g.strokeStyle = 'rgba(220,30,60,.8)'; g.beginPath(); g.ellipse(X, Y, r * z, r * z, 0, 0, 7); g.stroke(); } if (s) { g.setLineDash([3, 3]); g.strokeStyle = 'rgba(30,40,90,.6)'; g.strokeRect(X - s[0] / 2 * z, Y - s[1] * z, s[0] * z, s[1] * z); g.setLineDash([]); } g.fillStyle = '#223'; g.font = '10px system-ui'; g.fillText(n, lx, ly + 7); } }
+    return put(c); },
+  icons(back = '#f4ead6') { const N = CAT.ICONS, c = cv(1280, 460), g = c.getContext('2d'); g.fillStyle = back; g.fillRect(0, 0, 1280, 460); g.fillStyle = '#223'; g.font = '11px system-ui'; N.forEach((n, i) => { const x = 8 + i % 12 * 105, y = 6 + Math.floor(i / 12) * 150; g.drawImage(art.icons[n], x, y); g.imageSmoothingQuality = 'high'; g.drawImage(art.icons[n], x + 20, y + 94, 48, 48); g.fillText(n, x, y + 12); }); return put(c); },
+  /** the far walls over their floors, once and a half round */
+  async walls(ids = CAT.ROOM_IDS, z = 0.55, x0 = 0) { const out = []; for (const id of ids) { const f = await floorOf(id), c = cv(1280, Math.round((f.wall.h + 100) * z)), g = c.getContext('2d'), w = f.wall.units * z; g.imageSmoothingQuality = 'high'; for (let i = -x0 * z; i < 1280; i += 512 * z) g.drawImage(f.lit, i, f.wall.h * z, 512 * z, 512 * z); for (let i = -x0 * z; i < 1280; i += w) g.drawImage(f.wall.canvas, i, 0, w, f.wall.h * z); out.push(c); } return put(...out); },
+  atlas(which = 'albedo', s = 0.6) { const im = art.atlas[which], c = cv(im.width, im.height); c.getContext('2d').putImageData(im, 0, 0); c.style.width = im.width * s + 'px'; c.style.background = '#8aa'; return put(c); },
+  /** what each came out as, against the catalog, and whether anything touches the edge of its frame. -> [name, w, h, catalog w, h, below the anchor, edges touched] */
+  sizes(only) { const A = art.atlas.albedo, out = []; for (const n of only || CAT.SPRITES) { const f = art.frames[n]; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (A.data[((f.y + y) * A.width + f.x + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const s = sizeOf(n) || [0, 0]; out.push([n, Math.round((x1 - x0 + 1) * f.s), Math.round((y1 - y0 + 1) * f.s), ...s, Math.round((y1 + 1 - f.ay) * f.s), (x0 < 1 ? 'L' : '') + (y0 < 1 ? 'T' : '') + (x1 > f.w - 2 ? 'R' : '') + (y1 > f.h - 2 ? 'B' : '')]); } return out; },
+};
+V.ready = (async () => { art = await bakeArt({ log, cache: true, progress: (f, l) => { $('say').textContent = `${Math.round(f * 100)}% ${l}`; }, ...(fresh ? { cache: false } : {}) }); const ms = Math.round(performance.now() - t0), A = art.atlas.albedo, lost = CAT.SPRITES.filter((n) => !art.frames[n]), li = CAT.ICONS.filter((n) => !art.icons[n]);
+  $('say').textContent = `${ms} ms, atlas ${A.width} x ${A.height}${lost.length + li.length ? ', MISSING ' + [...lost, ...li] : ''}`; const add = (n, f) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; $('bar').append(b); };
+  for (const r of CAT.ROOM_IDS) add(r, () => V.room(r)); add('with mess', () => V.room('showroom', { mess: true })); add('icons', () => V.icons()); add('walls', () => V.walls()); add('atlas', () => V.atlas()); add('relief', () => V.atlas('relief')); add('sizes', () => { $('out').textContent = V.sizes().map((r) => r.join('  ')).join('\n'); }); V.ms = ms; return ms; })().catch((e) => { $('say').textContent = String(e && e.stack || e); throw e; });
+</script>

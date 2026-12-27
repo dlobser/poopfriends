@@ -1,0 +1,38 @@
+// Stand-ins for the art module, for dev/render-view.html only: rough sprites with a relief for every name in catalog.SPRITES, and four tiled floors with a wall.
+import * as CAT from '../js/core/catalog.js';
+const rnd = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const COL = { 'e.soap': [240, 150, 170], 'e.roll': [244, 240, 228], 'e.sponge': [246, 200, 70], 'e.spray': [90, 170, 210], 'e.brush': [230, 236, 236], 'e.mop': [214, 206, 190], 'e.duck': [250, 206, 40], 'e.robovac': [70, 76, 86], 'e.freshener': [120, 200, 150], 'e.bleach': [236, 240, 246], 'shot.corn': [250, 200, 50], 'shot.fly': [40, 44, 40], 'shot.dust': [150, 146, 142], 'shot.sock': [200, 90, 90], 'shot.bubble': [214, 238, 246], 'shot.glob': [206, 226, 250], 'zone.bleach': [196, 220, 250], 'drop.corn1': [252, 204, 52], 'drop.corn5': [252, 204, 52], 'drop.corn25': [255, 190, 20], 'drop.donut': [240, 120, 170], 'drop.magnet': [210, 40, 50], 'drop.beancan': [60, 140, 150], 'drop.lunchbox': [230, 60, 120], heart: [240, 40, 90], star: [250, 200, 50], stink: [150, 170, 70], tear: [120, 190, 240], sweat: [120, 190, 240], b: [220, 90, 80], prop: [226, 214, 200] };
+const SIZE = { 'shot.drop': [24, 15], 'shot.log': [50, 26], 'shot.cube': [36, 36], 'shot.corn': [16, 14], 'shot.fly': [30, 22], 'shot.pat': [56, 30], 'shot.curly': [40, 34], 'shot.blob': [34, 34], jet: [60, 60], 'shot.bubble': [30, 30], 'shot.glob': [40, 40], 'shot.dust': [34, 30], 'shot.sock': [40, 24], 'zone.bleach': [220, 200], 'zone.suds': [160, 150], 'zone.mark': [120, 120], ring: [200, 200], 'drop.corn1': [20, 17], 'drop.corn5': [34, 18], 'drop.corn25': [44, 22], 'mark.ring': [90, 44], 'mark.arrow': [40, 28], shadow: [160, 60], 'drop.0': [12, 12], 'drop.1': [16, 14] };
+const props = {}; for (const r of CAT.ROOM_IDS) for (const p of CAT.ROOMS[r].props) props[p.s] = p.size;
+
+export function standInArt() {
+  const W = 2048, list = CAT.SPRITES.map((n) => { const p = n.split('.'), t = p[0] === 'e' ? CAT.ENEMIES[p[1]] : p[0] === 'b' ? CAT.BOSSES[p[1]] : null, s = t ? t.size : props[n] || SIZE[n] || [36, 36], px = p[0] === 'b' || p[0] === 'prop' || p[0] === 'zone' || n === 'ring' ? 1 : 2; return { n, w: Math.ceil(s[0] * px) + 4, h: Math.ceil(s[1] * px) + 4, px, foot: /^(e|b|prop)\./.test(n) }; }).sort((a, b) => b.h - a.h);
+  let x = 4, y = 4, row = 0; const frames = {}; for (const i of list) { if (x + i.w + 4 > W) { x = 4; y += row + 4; row = 0; } frames[i.n] = { x, y, w: i.w, h: i.h, ax: i.w / 2, ay: i.foot ? i.h - 2 : i.h / 2, s: 1 / i.px }; x += i.w + 4; row = Math.max(row, i.h); }
+  const H = Math.ceil((y + row + 8) / 8) * 8, A = new ImageData(W, H), R = new ImageData(W, H);
+  for (const { n } of list) {
+    const f = frames[n], soft = /^(jet|puff)/.test(n), ring = /^(ring|zone\.mark|mark\.ring)$/.test(n), sh = n === 'shadow', c = COL[n] || COL[n.replace(/\.b$|\.c$/, '')] || COL[n.split('.')[0]] || [250, 248, 244], p = /^(e|b|prop)\./.test(n) ? 5 : 2, hx = f.w / 2 - 2, hy = f.h / 2 - 2, face = /^(e|b)\./.test(n);
+    for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
+      const u = (i + 0.5 - f.w / 2) / hx, v = (j + 0.5 - f.h / 2) / hy, d = Math.pow(Math.abs(u) ** p + Math.abs(v) ** p, 1 / p), o = ((f.y + j) * W + f.x + i) * 4, e = (1 - d) * Math.min(hx, hy); if (e < -1) continue;
+      let a = Math.max(0, Math.min(1, e + 0.5)), nx = u * Math.abs(u) ** (p - 2), ny = v * Math.abs(v) ** (p - 2), col = c, h = 0.5 + 0.35 * Math.sqrt(Math.max(0, 1 - d * d)); if (p === 5) { nx = Math.sign(u) * Math.abs(u) ** 5; ny = Math.sign(v) * Math.abs(v) ** 5; }
+      if (soft) { a *= Math.max(0, 1 - d) ** 0.8 * 0.85; nx *= 0.5; ny *= 0.5; } if (sh) { a = Math.max(0, 1 - d * d) ** 1.6 * 0.62; col = [22, 10, 20]; nx = ny = 0; }
+      if (ring) { const w = n === 'zone.mark' ? 0.05 : 0.07, q = Math.abs(d - 0.93) / w, cross = n === 'zone.mark' && d < 0.5 && Math.min(Math.abs(u), Math.abs(v)) < 0.05 ? 0 : 9; a = Math.max(0, Math.min(1, (1 - Math.min(q, cross)) * 4)); nx = ny = 0; } if (/^zone\.(bleach|suds)/.test(n)) { a *= 0.75; nx *= 0.4; ny *= 0.4; } if (/bubble/.test(n)) a *= 0.25 + 0.6 * d ** 4;
+      if (face) { for (const ex of [0.12, 0.6]) { const q = Math.hypot((u - ex) * hx, (v + 0.15) * hy) / (Math.min(hx, hy) * 0.16); if (q < 1) { col = [30, 20, 28]; } } if (Math.abs(v - 0.3) < 0.05 && u > 0.1 && u < 0.62) col = [60, 24, 36]; }
+      const l = Math.hypot(nx, ny), k = l > 0.95 ? 0.95 / l : 1; nx *= k; ny *= k; const nz = Math.sqrt(1 - nx * nx - ny * ny), g = face || /shot|drop/.test(n) ? 0.88 : 1;
+      A.data.set([...col, Math.round(a * 255)], o); R.data.set([127.5 + 127.5 * nx * g, 127.5 + 127.5 * ny * g, 127.5 + 127.5 * nz * g, h * 255], o);
+    } }
+  return { atlas: { albedo: A, relief: R }, frames, icons: {}, standIn: true, floor: async (room) => standInFloor(room) };
+}
+
+const LOOK = { bathroom: { a: [236, 190, 194], b: [240, 230, 218], grout: [120, 176, 172], n: 8, wall: [104, 190, 186], dark: [46, 26, 44] }, kitchen: { a: [244, 232, 204], b: [234, 204, 126], grout: [214, 190, 140], n: 6, wall: [240, 170, 80], dark: [50, 32, 26] }, laundry: { a: [206, 228, 206], b: [176, 208, 222], grout: [168, 190, 190], n: 8, wall: [120, 170, 190], dark: [28, 38, 50] }, showroom: { a: [246, 244, 240], b: [240, 238, 236], grout: [206, 172, 96], n: 4, wall: [214, 206, 200], dark: [34, 28, 32] } };
+export function standInFloor(room) {
+  const S = 1024, L = LOOK[room] || LOOK.bathroom, T = S / L.n, A = new ImageData(S, S), R = new ImageData(S, S), tone = Array.from({ length: L.n * L.n }, () => 0.97 + rnd() * 0.05), lean = Array.from({ length: L.n * L.n * 2 }, () => (rnd() - 0.5) * 0.05), G = room === 'kitchen' ? 1.6 : 4;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = Math.floor(x / T), j = Math.floor(y / T), k = j * L.n + i, u = x + 0.5 - i * T, v = y + 0.5 - j * T, ex = Math.min(u, T - u), ey = Math.min(v, T - v), r = 12, qx = Math.max(r + G - ex, 0), qy = Math.max(r + G - ey, 0), d = Math.min(Math.min(ex, ey), r + G - Math.hypot(qx, qy)) - G, t = Math.max(0, Math.min(1, d + 0.5)), o = (y * S + x) * 4, base = (i + j) % 2 ? L.a : L.b;
+    const vein = room === 'showroom' ? 1 - 0.05 * Math.max(0, 1 - Math.abs(Math.sin((x + 90 * Math.sin(y * 2 * Math.PI / S)) * 4 * Math.PI / S + Math.sin(y * 6 * Math.PI / S))) * 6) : 1; for (let q = 0; q < 3; q++) A.data[o + q] = L.grout[q] * (1 - t) + base[q] * tone[k] * vein * t; A.data[o + 3] = 255;
+    const b = Math.max(0, 1 - d / 7) * t; let nx = lean[2 * k] * t, ny = lean[2 * k + 1] * t; if (ex < ey) nx += (u < T / 2 ? -1 : 1) * b * 0.55; else ny += (v < T / 2 ? -1 : 1) * b * 0.55; const g = t > 0.5 ? 0.8 : 1, nz = Math.sqrt(1 - nx * nx - ny * ny); R.data.set([127.5 + 127.5 * nx * g, 127.5 + 127.5 * ny * g, 127.5 + 127.5 * nz * g, 128 + 60 * t], o);
+  }
+  const put = (im) => { const c = canvas(S, S); c.getContext('2d').putImageData(im, 0, 0); return c; }, w = canvas(1024, 440), g = w.getContext('2d'), rgb = (c, k = 1) => `rgb(${c.map((v) => Math.round(v * k))})`; g.filter = 'blur(3px)';
+  g.fillStyle = rgb(L.wall); g.fillRect(-20, -20, 1100, 500); for (let y = 0; y < 440; y += 88) for (let x = -128; x < 1152; x += 128) { g.fillStyle = rgb(L.wall, 0.94 + 0.09 * ((x / 128 + y / 88 + 8) % 2)); g.beginPath(); g.roundRect(x + 4, y + 4, 120, 80, 10); g.fill(); } g.fillStyle = rgb(L.dark, 1.6); g.fillRect(-20, 408, 1100, 60);
+  return { albedo: put(A), relief: put(R), units: 512, wall: { canvas: w, h: CAT.ARENA.wall }, surround: L.dark, clean: L.a.map((v, q) => (v + L.b[q]) / 2) };
+}
