@@ -715,7 +715,7 @@ export function createRenderer(canvas, first) {
     if (live && live.setQuality) try { live.setQuality(q); } catch (e) { sulk(e); }
   }
   setQuality(1); loadLevel();
-  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('stills')) import('./live.js' + new URL(import.meta.url).search).then(m => { if (!makeLive) setLive(m.createLive); }, e => { stats.live = 'stills'; if (!/fetch|404|load/i.test(e.message)) console.warn('live.js did not load, stills only:', e); });
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('stills')) import('./live.js' + (globalThis.__stamp ? '' : new URL(import.meta.url).search)).then(m => { if (!makeLive) setLive(m.createLive); }, e => { stats.live = 'stills'; if (!/fetch|404|load/i.test(e.message)) console.warn('live.js did not load, stills only:', e); });
 
   let cur = null;
   const use = p => { cur = p; gl.useProgram(p.p); if (p.u.uVw) gl.uniform4f(p.u.uVw, vw, vh, cx, RH); };

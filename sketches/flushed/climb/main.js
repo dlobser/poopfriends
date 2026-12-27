@@ -11,7 +11,7 @@ import { VW, VH, VIEW, STREAM, POWERUPS, TUNE } from './consts.js';
 import { createAudio } from './audio.js';
 import { createTouch } from './touch.js';
 
-const q = new URLSearchParams(location.search), bust = '?t=' + Date.now();
+const q = new URLSearchParams(location.search), bust = window.__stamp ? '' : '?t=' + Date.now();   // stamped (the live site): index.html's import map gives every file a versioned address instead
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const note = (f, s) => { $('bar').firstElementChild.style.width = Math.round(f * 100) + '%'; if (s) $('loadnote').textContent = s; };
