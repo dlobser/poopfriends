@@ -1,6 +1,7 @@
 // Everything around the typing: cast, set, music, shape, build a line by tapping, my films, video / picture / link, how-to.
 // One panel is open at a time: beside the script on a wide window, over it (never over the film) on a phone.
 import { el, esc, coarse, safely, setText, setHidden, setOn, btn, round, face, clock, ICON } from './dom.js';
+import { createSetPictures } from './sets.js';
 import { names, valueOf, withValue, renamed } from './lines.js';
 
 /** u: the pieces from index.js: { app, ed, root, flush(), toast(text, action), layout(), showFilm(), playHere() } */
@@ -28,10 +29,13 @@ export function createPanels(u) {
     }).join('') + '</div>';
   } };
   const css = (c) => `rgb(${c.join(',')})`;
+  const pictures = createSetPictures(app, C.THEME_IDS);
+  const develop = () => pictures.fill(() => name === 'set', (id, src) => { const i = body.querySelector(`.ps-set[data-id="${id}"] i`); if (i && !i.firstChild) i.append(el(`<img alt="" src="${src}">`)); });
   P.set = { title: 'Set', draw() {
+    setTimeout(develop, 60);
     const on = (app.program && app.program.set) || 'bathroom';
     return '<div class="ps-sets">' + C.THEME_IDS.map((id) => { const t = C.THEMES[id];
-      return `<button type="button" class="ps-set ${on === id ? 'is-on' : ''}" data-act="set" data-id="${id}" aria-pressed="${on === id}"><i style="background:linear-gradient(${css(t.sky[0])},${css(t.sky[1])} 72%,${css(t.crust)} 72% 77%,${css(t.dirt)} 77%)"></i><b>${esc(t.name)}</b></button>`; }).join('') + `</div>
+      return `<button type="button" class="ps-set ${on === id ? 'is-on' : ''}" data-act="set" data-id="${id}" aria-pressed="${on === id}"><i style="background:linear-gradient(${css(t.sky[0])},${css(t.sky[1])} 72%,${css(t.crust)} 72% 77%,${css(t.dirt)} 77%)">${pictures.of(id) ? `<img alt="" src="${pictures.of(id)}">` : ''}</i><b>${esc(t.name)}</b></button>`; }).join('') + `</div>
       <label class="ps-field"><span>Title card</span><input data-in="title" maxlength="60" placeholder="No title" value="${esc(valueOf(ed.text, 'title') || '')}" autocomplete="off" enterkeyhint="done"></label>`;
   } };
   P.music = { title: 'Music and sound', draw() {
@@ -56,7 +60,7 @@ export function createPanels(u) {
     const who = (q) => { const t = q.text.trim().toLowerCase(); return q.kind === 'friend' ? C.ANIMAL_IDS.find((id) => by[id].name.toLowerCase() === t || C.ANIMALS[id].words.some((w) => t === 'the ' + w || t === w)) : ''; };
     return `<div class="ps-made ${ok ? 'is-ok' : ''}" aria-live="polite"><span>${esc(l) || 'Who, or what?'}</span>${steps.length ? `<button type="button" class="ps-round is-small" data-act="stepback" aria-label="Take the last bit away">${ICON.back}</button>` : ''}</div>
       <div class="ps-row">${ok ? btn('buildnext', 'Next line', 'pink') + btn('buildsee', 'See it', 'teal') : ''}${btn('buildtype', 'Type it', 'plain')}</div>
-      <div class="ps-big">` + s.options.map((q, i) => { if (q.text.endsWith('\n')) return ''; const w = who(q); return `<button type="button" class="ps-bigone k-${esc(q.kind || 'word')}" data-act="pick" data-i="${i}">${w ? face(app, w) : ''}<b>${esc(q.label || q.text)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}</button>`; }).join('')
+      <div class="ps-big">` + ed.listed(s, (q, i) => { const w = who(q); return `<button type="button" class="ps-bigone k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-act="pick" data-i="${i}">${w ? face(app, w) : ''}<b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}</button>`; }, (h, c) => `<h3 class="${c}">${esc(h)}</h3>`)
       + (s.options.length ? '' : `<p class="ps-say">${ok ? 'That line is ready.' : 'Nothing to choose here: type the words.'}</p>`) + '</div>';
   }, close() { if (began && !ed.line.trim() && ed.caretLine > 0) { const a = ed.startOf(ed.caretLine) - 1; ed.replace(a, a + 1 + ed.line.length, ''); } began = false; steps = []; } };
 
@@ -138,17 +142,25 @@ export function createPanels(u) {
   const slug = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'film';
 
   /* ------------------------------------------------------------ how to */
-  const tries = () => { const by = people(), a = by.rabbit.name, b = by.wombat.name; return [`${a} enters from the left`, `${a} poops to the right`, 'a toilet appears on the right', `${b} drops in from the top`, `${b} says: not again`, `meanwhile ${a} laughs`, `camera pushes in on ${b}`, 'wait a beat']; };
-  const TITLES = { acts: 'Things a friend can do', poops: 'Pooping', gaits: 'Getting about', places: 'Where', edges: 'In and out by', props: 'Things', camera: 'Camera', sounds: 'Sounds, as in  sound: thunder', touches: 'To each other', speech: 'Talking', timing: 'When, and how fast' };
-  const ELSEWHERE = new Set(['friends', 'sets', 'tunes', 'groups']);      // they have panels of their own
-  function flat(v) { if (Array.isArray(v)) return v.map((q) => (typeof q === 'string' ? q : q && (q.label || q.text || q.name))).filter(Boolean).slice(0, 60); if (v && typeof v === 'object') return Object.values(v).map((q) => (Array.isArray(q) ? q[0] : typeof q === 'string' ? q : '')).filter((q) => typeof q === 'string' && q); return typeof v === 'string' ? [v] : []; }
+  /** Lines to tap into the script: each with the first friends it would work for at the end of the script as it is now (nobody can come in twice). */
+  let tried = [];      // worked out when the panel opens and after each one taken, not at every letter typed beside it
+  function tries() {
+    const by = people(), n = C.ANIMAL_IDS.map((id) => by[id].name).sort((p, q) => (q === by.rabbit.name) - (p === by.rabbit.name)), text = ed.text.replace(/\s+$/, ''), at = text ? text.split('\n').length : 0;
+    const works = (s) => safely(() => { const l = app.script.compile((text ? text + '\n' : '') + s).lines[at]; return !l || !l.error; }, true);
+    const pairs = n.map((a, i) => [a, n[(i + 1) % n.length]]).concat(n.map((a, i) => [a, n[(i + 2) % n.length]]));
+    return tried = [(a) => `${a} enters from the left`, (a) => `${a} poops to the right`, () => 'a toilet appears on the right', (a) => `${a} drops in from the top`, (a) => `${a} says: not again`, (a) => `meanwhile ${a} laughs`, (a) => `${a} dances for 3 seconds`,
+      (a, b) => `${a} walks to ${b} slowly`, (a) => `camera pushes in on ${a}`, () => 'caption: later that day', () => 'sound: thunder', () => 'wait a beat'].map((f) => { const p = pairs.find((q) => works(f(...q))); return p ? f(...p) : ''; }).filter(Boolean);
+  }
+  const TITLES = { acts: 'Things a friend can do', poops: 'Pooping', gaits: 'Getting about', places: 'Where', edges: 'In and out by', props: 'Things', camera: 'Camera', sounds: 'Sounds, as in  sound: thunder', touches: 'To each other', speech: 'Talking', sets: 'Places, as in  set: tokyo', tunes: 'Music, as in  music: sneaky', timing: 'When, and how fast' };
+  const ELSEWHERE = new Set(['friends', 'groups']);      // they have panels of their own
+  function flat(v) { if (Array.isArray(v)) return v.map((q) => (typeof q === 'string' ? q : q && (q.label || q.text || q.name))).filter(Boolean).slice(0, 60); if (v && typeof v === 'object') return Object.values(v).map((q) => (Array.isArray(q) ? q[0] : typeof q === 'string' ? q : '')).filter((q) => typeof q === 'string' && q).slice(0, 90); return typeof v === 'string' ? [v] : []; }
   P.help = { title: 'How to', draw() {
     const w = { ...(app.script.words || {}) }, snd = safely(() => app.audio && app.audio.names, null); if (snd && snd.length && !w.sounds) w.sounds = [...snd];
-    return `<ol class="ps-how"><li>One line, one thing that happens. They play from top to bottom.</li><li>Start with <b>who</b>, then <b>what</b>: the list shows what can come next.</li><li>Begin a line with <b>meanwhile</b> and it happens together with the line above.</li><li>Give a friend a new name with the pencil in <b>Cast</b>, or write it: <b>Unko is the rabbit</b>.</li></ol>
-      <h3>Add one of these</h3><div class="ps-starters">${tries().map((t, i) => `<button type="button" class="ps-chip" data-act="try" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
+    return `<ol class="ps-how"><li>One line, one thing that happens. They play from top to bottom.</li><li>Start with <b>who</b>, then <b>what</b>: the row under the script shows what can come next, and what you can add to a line that already works.</li><li>Begin a line with <b>meanwhile</b> and it happens together with the line above.</li><li>Give a friend a new name with the pencil in <b>Cast</b>, or write it: <b>Unko is the rabbit</b>.</li></ol>
+      <h3>Add one of these</h3><div class="ps-starters">${(tried.length ? tried : tries()).map((t, i) => `<button type="button" class="ps-chip" data-act="try" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
       + Object.keys(w).filter((k) => !ELSEWHERE.has(k)).map((k) => { const l = flat(w[k]); return l.length ? `<h3>${esc(TITLES[k] || k[0].toUpperCase() + k.slice(1))}</h3><p class="ps-vocab">${l.map((q) => `<span>${esc(q)}</span>`).join('')}</p>` : ''; }).join('')
       + (coarse() ? '' : '<h3>Keys</h3><p class="ps-keys"><span><kbd>Tab</kbd> take the first choice</span><span><kbd>Ctrl</kbd> <kbd>Space</kbd> show the choices</span><span><kbd>Ctrl</kbd> <kbd>Enter</kbd> play or pause</span><span><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd> play from this line</span></p>');
-  } };
+  }, close() { tried = []; } };
 
   /* ------------------------------------------------------------ open, close, draw */
   function open(n) {
@@ -188,7 +200,7 @@ export function createPanels(u) {
     filmcopy(b) { u.flush(); const f = films().find((q) => q.id === b.dataset.id); if (f) { safely(() => app.newFilm(('Copy of ' + f.name).slice(0, 60), f.text, f.format)); save(); u.showFilm(); refresh(true); } },
     filmdel(b) { remove(b.dataset.id); }, starter(b) { const s = app.script.starters[+b.dataset.i]; if (s) { openReady(s.name, s.text); if (dock) refresh(true); else close(); } },
     surprise() { surprise(); if (!dock) close(); else refresh(true); },
-    try(b) { const t = tries()[+b.dataset.i], n = ed.lines.length - 1, end = ed.text.length; ed.replace(end, end, (ed.lines[n].trim() ? '\n' : '') + t); ed.shut(); u.toast('Added at the end'); },
+    try(b) { const t = tried[+b.dataset.i], n = ed.lines.length - 1, end = ed.text.length; ed.replace(end, end, (ed.lines[n].trim() ? '\n' : '') + t); ed.shut(); u.toast('Added at the end'); tries(); refresh(); },
     record, reccancel() { rec.off = true; safely(() => app.film.cancel()); },
     async recsave() { try { await app.film.save(rec.out, fileName()); } catch { download(rec.out.blob, slug(fileName()) + '.' + (rec.out.ext || 'mp4')); } },
     async recshare() { try { await app.film.share(rec.out, fileName()); } catch (err) { if (!err || err.name !== 'AbortError') u.toast('Sharing did not work here. Save it instead'); } },

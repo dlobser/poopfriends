@@ -50,7 +50,7 @@ function alike(a, b) {
 export function suggest(p, ctx) {
   const { names, sound, tell } = ctx, out = [], body = p.body || p.text.trim(), lead = p.together ? 'meanwhile ' : '';
   const offer = (line, tidy = false) => { if (out.length >= 4 || !line) return false; const full = (lead + line).trim(), r = parseLine(full, names, sound); if (r.kind === 'error' || r.kind === 'blank' || r.kind === 'comment' || r.nodes.some((n) => n.free)) return false; const s = tidy ? tell(r) : full; if (s && !out.includes(s) && s.toLowerCase() !== p.text.trim().toLowerCase()) out.push(s); return true; };
-  if (p.whole) { const w = String(p.word || '').trim().toLowerCase(); [...p.whole].sort((a, b) => distance(w, a.split(': ')[1]) - distance(w, b.split(': ')[1])).slice(0, 4).forEach((l) => offer(l)); return out; }
+  if (p.whole) { const w = String(p.word || '').trim().toLowerCase(); const far = (l) => { const id = l.split(': ')[1], all = [id, ...(W.SET_WORDS[id] || []), ...(W.TUNE_WORDS[id] || [])]; return Math.min(...w.replace(/^the /, '').split(/\s+/).concat(w).flatMap((x) => all.map((y) => distance(x, y) / Math.max(x.length, y.length, 1)))); }; (w ? [...p.whole].sort((a, b) => far(a) - far(b)) : p.whole).slice(0, 4).forEach((l) => offer(l)); return out; }
   if (!VOCAB) VOCAB = [...vocabulary()];
   const toks = tokenize(body), nameWords = new Set(); for (const k of names.map.keys()) k.split(' ').forEach((w) => nameWords.add(w));
   const known = ctx.known || (ctx.known = new Set([...VOCAB, ...nameWords, ...['of', 'by', 'him', 'her', 'them', 'they', 'he', 'she', 'it', 'his', 'their', 'an', 'be', 'near', 'down', 'over', 'has', 'does', 'go', 'goes']]));

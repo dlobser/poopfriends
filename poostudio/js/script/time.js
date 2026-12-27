@@ -4,7 +4,7 @@
 // Channels: a friend has a body, a mouth and eyes. One line can use the mouth while another (a `meanwhile`) uses the body. Two things for the same
 // channel queue: the second starts when the first is done, even if the line said meanwhile.
 import { TIME, STAGE, PLACES, ACTS, POOPS, PROPS, ANIMALS, ANIMAL_IDS, CAMERA } from '../core/catalog.js';
-import { propName } from './words.js';
+import { propName, inSet } from './words.js';
 
 const GRID = TIME.beat / 4;                                    // every length is a multiple of this
 const snap = (s) => Math.max(GRID, Math.ceil(s / GRID - 1e-6) * GRID);
@@ -191,7 +191,7 @@ export function perform(parsed, names) {
         if (!n.on) { t = free(fr, t); if (fr.post === 'sit') return t; t = up(fr, t); fr.post = 'sit'; return (fr.body = emit('sit', { who: fr.id, on: null }, t, mine(DUR.sit))); }
         g = target(n.on); if (!g.p || !PROPS[g.p.type].sit) stop('Nobody can sit on that.', []); if (fr.seat === g.prop) return free(fr, t); t = up(fr, reach(fr, g, t)); fr.seat = g.prop; fr.post = 'sit'; fr.x = px(g.p); return (fr.body = emit('sit', { who: fr.id, on: { prop: g.prop } }, t, mine(DUR.sit)));
       }
-      case 'touch': { if (n.with) { const p = target(n.with); if (p.p) t = hold(fr, p, t); } g = notSelf(target(n.target, 'who'), n.how); if (!g.who) stop('It has to be a friend.', []); t = up(fr, reach(fr, g, t)); t = Math.max(t, n.how === 'hug' ? S.fr[g.who].body : 0); const f = { who: fr.id, how: n.how, target: { who: g.who } }; if (n.how === 'bonk' && fr.hold) f.with = { prop: fr.hold.id }; end = emit('touch', f, t, mine(DUR[n.how])); if (n.how === 'hug') S.fr[g.who].body = Math.max(S.fr[g.who].body, end); return (fr.body = end); }
+      case 'touch': { if (n.using) { const p = target(n.using); if (p.p) t = hold(fr, p, t); } g = notSelf(target(n.target, 'who'), n.how); if (!g.who) stop('It has to be a friend.', []); t = up(fr, reach(fr, g, t)); t = Math.max(t, n.how === 'hug' ? S.fr[g.who].body : 0); const f = { who: fr.id, how: n.how, target: { who: g.who } }; if (n.how === 'bonk' && fr.hold) f.with = { prop: fr.hold.id }; end = emit('touch', f, t, mine(DUR[n.how])); if (n.how === 'hug') S.fr[g.who].body = Math.max(S.fr[g.who].body, end); return (fr.body = end); }
       case 'slip': { t = up(fr, free(fr, t)); let x = null; if (n.on) { g = target(n.on); x = px(g.p); } else for (const p of S.poops) if (x == null || Math.abs(p - fr.x) < Math.abs(x - fr.x)) x = p; if (x != null && Math.abs(x - fr.x) > 0.04) t = move(fr, x, x, 'walk', t, false, { implicit: true }); drop(fr, clamp(fr.x + 0.12, 0.04, 0.96)); fr.post = 'down'; return (fr.body = emit('slip', { who: fr.id }, t, mine(DUR.slip))); }
     }
     return t;
@@ -205,7 +205,7 @@ export function perform(parsed, names) {
       case 'sound': return emit('sound', { name: n.name }, t, own ? snap(own) : LONG_SOUND[n.name] || DUR.sound);
       case 'camera': {
         let on = null; const dummy = { id: '', x: 0.5, on: true, hold: null }; S.wait = t;
-        if (n.on) { if (n.on.place) on = placeX(n.on.place); else if (n.on.ref.poop) on = S.poops[S.poops.length - 1] ?? 0.5; else if (n.on.ref.us) on = null; else if (n.on.ref.who === '@all') { n = { ...n, move: 'wide' }; } else { const g = thing(n.on.ref.who === '@it' && !S.thing ? { who: '@other' } : n.on.ref, dummy, t); t = Math.max(t, S.wait); on = g.who ? { who: g.who } : { prop: g.prop }; } }
+        if (n.on && n.move !== 'shake') { if (n.on.place) on = placeX(n.on.place); else if (n.on.ref.poop) on = S.poops[S.poops.length - 1] ?? 0.5; else if (n.on.ref.us) on = null; else if (n.on.ref.who === '@all') { n = { ...n, move: 'wide' }; } else { const g = thing(n.on.ref.who === '@it' && !S.thing ? { who: '@other' } : n.on.ref, dummy, t); t = Math.max(t, S.wait); on = g.who ? { who: g.who } : { prop: g.prop }; } }
         else if (n.move === 'push' && S.recent[0]) on = { who: S.recent[0] };
         const m = n.move, near = n.near > 0 ? CAMERA.near : n.near < 0 ? 1.3 : CAMERA.push; let z = S.zoom;
         if (m === 'cut' || m === 'push') z = near; else if (m === 'pull') z = Math.max(1, S.zoom / 1.6); else if (m === 'wide') { z = 1; on = null; } else if (m === 'pan') z = Math.max(1.4, S.zoom); else if (m === 'follow') z = Math.max(1.35, S.zoom);
@@ -229,12 +229,12 @@ export function perform(parsed, names) {
   const out = { set: '', music: '', title: '' };
   for (const p of parsed) {
     const row = { n: p.n, text: p.text, kind: p.kind, error: p.error || '', fix: p.fix || [], t0: -1, dur: 0, cues: [] }; L = { n: p.n, list: [] };
-    snaps.push({ on: S.recent.slice(), props: present().map((q) => ({ id: q.id, type: q.type, by: q.by })), last: S.last.slice(), poop: S.poops.length > 0, cast: cast.slice(), set: out.set, music: out.music, cued: cues.length > 0, begun: S.now > 0 });
+    snaps.push({ on: S.recent.slice(), props: present().map((q) => ({ id: q.id, type: q.type, by: q.by })), last: S.last.slice(), poop: S.poops.length > 0, cast: cast.slice(), set: out.set, music: out.music, cued: cues.length > 0, begun: S.now > 0, low: ANIMAL_IDS.filter((id) => S.fr[id].on && /^(down|sleep|sit)$/.test(S.fr[id].post)) });
     lines.push(row);
     if (p.kind === 'setup') {
       for (const n of p.nodes) {
         if (n.op === 'name') { seen(n.id); continue; } const k = n.op, v = n[k];
-        if (out[k] && out[k] !== v) { row.kind = 'error'; row.error = k === 'set' ? `One film, one set. This one is in the ${out.set}.` : `One film, one tune. This one has "${out.music}".`; row.fix = k === 'set' ? [`caption: Meanwhile, in the ${v}`] : []; } else out[k] = v;
+        if (out[k] && out[k] !== v) { row.kind = 'error'; row.error = k === 'set' ? `One film, one set. This one is ${inSet(out.set)}.` : `One film, one tune. This one has "${out.music}".`; row.fix = k === 'set' ? [`caption: Meanwhile, ${inSet(v)}`] : []; } else out[k] = v;
       }
       continue;
     }
@@ -256,7 +256,7 @@ export function perform(parsed, names) {
       if (err instanceof Stop) { row.error = err.error; row.fix = err.fix.map((f) => f.replace(/^!/, p.together ? 'meanwhile ' : '')); } else { row.error = 'The studio could not work out how to do this.'; row.crash = String((err && err.stack) || err); }
     }
   }
-  snaps.push({ on: S.recent.slice(), props: present().map((q) => ({ id: q.id, type: q.type, by: q.by })), last: S.last.slice(), poop: S.poops.length > 0, cast: cast.slice(), set: out.set, music: out.music, cued: cues.length > 0, begun: S.now > 0 });
+  snaps.push({ on: S.recent.slice(), props: present().map((q) => ({ id: q.id, type: q.type, by: q.by })), last: S.last.slice(), poop: S.poops.length > 0, cast: cast.slice(), set: out.set, music: out.music, cued: cues.length > 0, begun: S.now > 0, low: ANIMAL_IDS.filter((id) => S.fr[id].on && /^(down|sleep|sit)$/.test(S.fr[id].post)) });
 
   /* ---- the end: what is still going on goes on, everything in order ---- */
   let end = S.now; for (const c of cues) end = Math.max(end, c.t0 + c.dur); const duration = end + 1;

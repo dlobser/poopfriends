@@ -52,14 +52,14 @@ void main(){
   vec2 s=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes,w=uCam.xy+(s-.5)*uCam.zw; vec3 c=mix(uSky0,uSky1,smoothstep(0.,.8,w.y/uLn.y)); float FY=uFr.z,zw=uFr.w,pxu=uRes.y/uCam.w;
   vec3 P=vec3(uE.xy+(w-uE.xy)*(uE.z+uZs.x)/uE.z,0.); vec2 u0=(P.xy-uRc[0].xy)/uRc[0].zw,u1=(uE.xy+(w-uE.xy)*(uE.z+uZs.y)/uE.z-uRc[1].xy)/uRc[1].zw,u2=(uE.xy+(w-uE.xy)*(uE.z+uZs.z)/uE.z-uRc[2].xy)/uRc[2].zw;
   float dn=max(w.y-uE.y,.01),t=(FY-uE.y)/dn,z=uE.z*(t-1.),yw=uE.y+(FY-uE.y)*uE.z/(uE.z+zw),fl=smoothstep(-2.,2.,(w.y-yw)*pxu); // the row where floor and wall meet
-  z=min(z,zw); float X=uE.x+(w.x-uE.x)*(1.+z/uE.z),k=uLn.z/(uLn.z+z),hx=uLn.x*.5+(X-uLn.x*.5)*k,hy=uLn.w+(FY-uLn.w)*k; vec4 ft=texture(uFl,vec2(hx/uLn.x,(hy-uFr.x)/uFr.y));
+  z=min(z,zw); float X=uE.x+(w.x-uE.x)*(1.+z/uE.z),k=uLn.z/(uLn.z+z),hx=uLn.x*.5+(X-uLn.x*.5)*k,hy=uLn.w+(FY-uLn.w)*k; float fu=abs(hx/uLn.x); fu=fu>1.?2.-fu:fu; vec4 ft=texture(uFl,vec2(fu,(hy-uFr.x)/uFr.y));
   if(uOn.x>.5) lay(0,u0,c); float far=uZs.x>zw+1.?1.:0.; if(uOn.x>1.5&&far>.5) lay(1,u1,c); // behind the floor's far end
   if(uOn.z>0.&&fl<1.){ float up=FY-(uE.y+(w.y-uE.y)*(1.+zw/uE.z)),x=uE.x+(w.x-uE.x)*(1.+zw/uE.z); c*=1.-.42*sil(vec2(x-.82*zw,FY-up-.85*zw),1.); }
-  if(fl>0.){ vec3 f=uOn.y>.5?ft.rgb:uDirt*(.8+.25*smoothstep(400.,-600.,z));
+  if(fl>0.){ float fa=uOn.y>.5?ft.a:1.; vec3 f=uOn.y>.5?ft.rgb:uDirt*(.8+.25*smoothstep(400.,-600.,z));
     if(uOn.w>0.&&z<0.){ float hh=(FY-uE.y)*(-z)/(uE.z+z); vec2 r=vec2(uE.x+(X-uE.x)*uE.z/(uE.z+z),FY-hh),q=(r-uMk.xy)*uMk.zw+.5; q.x+=(vn(vec2(X,z)*.03)-.5)*.012; vec4 m=textureLod(uMir,q,clamp(hh*.02,0.,3.5))*in01(q); float fr=uGloss*.52*exp(-hh/300.); f=f*(1.-m.a*fr)+m.rgb*fr*.92; }
     float h=max(z,0.)*.85,cs=z>0.?sil(vec2(X-.82*z,FY-h-6.),smoothstep(20.,90.,h))*exp(-h/330.)*smoothstep(0.,14.,z):0.;
     float a=z/(z>0.?70.:52.),ct=sil(vec2(X,FY-9.),1.)*exp(-a*a),near=sil(vec2(X,FY-5.),0.)*exp(-a*a*7.);
-    f*=mix(vec3(1.),vec3(.40,.32,.40),clamp(.62*cs,0.,1.))*mix(vec3(1.),vec3(.34,.26,.34),clamp(.75*ct+.35*near,0.,1.)); c=mix(c,f,fl); }
+    f*=mix(vec3(1.),vec3(.40,.32,.40),clamp(.62*cs,0.,1.))*mix(vec3(1.),vec3(.34,.26,.34),clamp(.75*ct+.35*near,0.,1.)); c=c*(1.-fl*fa)+f*fl; } // a round floor (the moon) is empty over its edge
   if(uOn.x>1.5&&far<.5) lay(1,u1,c); if(uOn.x>2.5) lay(2,u2,c);
   { float g=dot(c,vec3(.35,.5,.15)),far_=clamp(z/zw,0.,1.)*fl+1.-fl; c=mix(c,vec3(g)*.96+.02,.10*far_); } // a little quieter than the play in front of it
   c*=vec3(1.03,1.015,.99)+(.5-s.x-s.y)*.05; o=vec4(c*vig(s)+(h12(gl_FragCoord.xy)-.5)/255.,1.); }`;

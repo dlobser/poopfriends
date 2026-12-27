@@ -45,12 +45,19 @@ export function createScript() {
     last = program; lastText = text; return program;
   }
 
+  /** What some words mean, if they are a line by themselves and not somebody's free words. */
+  function understood(words) { const p = parseLine(words, names, sound); return p.kind !== 'cue' || !p.nodes.length || p.nodes.some((n) => n.op === 'say' || n.op === 'card' || n.words) ? null : p.nodes; }
+
+  /** Is this somebody saying something, or a card or a sign with words on it, and are the words there? */
+  const spoken = (line) => { const p = parseLine(line, names, sound); return p.kind === 'cue' && p.nodes.some((n) => (n.op === 'say' || n.op === 'card' || n.words) && n.text); };
+
   function complete(text, caret) {
     text = String(text == null ? '' : text); caret = Math.max(0, Math.min(text.length, caret == null || !isFinite(caret) ? text.length : Math.floor(caret)));
     const from = text.lastIndexOf('\n', caret - 1) + 1; let end = text.indexOf('\n', caret); if (end < 0) end = text.length;
     try {
       const p = compile(text), n = text.slice(0, from).split('\n').length - 1, before = p.snaps[n] || p.snaps[p.snaps.length - 1] || { on: [], props: [], last: [], cast: [], poop: false };
-      const r = completeLine(text.slice(from, end), caret - from, before, { names, sounds }); r.from += from; r.to += from; return r;
+      // the name this very line gives is not taken yet
+      const r = completeLine(text.slice(from, end), caret - from, before, { names: names.at.has(n) ? readNames(text.split('\n').filter((_, i) => i !== n)) : names, sounds, understood, spoken }); r.from += from; r.to += from; return r;
     } catch (err) { return { from: caret, to: caret, options: [], expects: '', whole: false, crash: String((err && err.stack) || err) }; }
   }
 
@@ -70,18 +77,18 @@ const WORDS = {
   acts: firstOf(W.ACT_WORDS), poops: Object.fromEntries(POOP_IDS.map((p) => [p, p === 'poop' ? ['poops', 'does a poop', 'takes a dump'] : p === 'squirt' ? ['does a squirt', 'squirts'] : ['poops ' + W.POOP_NOUNS[p][0]]])),
   gaits: firstOf(W.GAIT_WORDS), speech: firstOf(W.SAY_WORDS), touches: firstOf(W.TOUCH_WORDS), camera: firstOf(W.CAMERA_WORDS),
   places: W.PLACE_IDS.slice(), edges: ['left', 'right', 'top', 'top left', 'top right', 'bottom'], friends: Object.fromEntries(ANIMAL_IDS.map((id) => [id, [ANIMALS[id].name, ...ANIMALS[id].words.map((w) => 'the ' + w)]])),
-  props: Object.fromEntries(PROP_IDS.map((p) => [p, PROPS[p].words.slice()])), sets: Object.keys(THEMES), tunes: [...Object.keys(TUNES), 'none'], sounds: [],
+  props: Object.fromEntries(PROP_IDS.map((p) => [p, PROPS[p].words.slice()])), sets: Object.keys(THEMES), setWords: firstOf(W.SET_WORDS), tunes: [...Object.keys(TUNES), 'none'], sounds: [],
   timing: ['meanwhile', 'slowly', 'quickly', 'for 3 seconds', 'for 4 beats', 'twice', 'three times', 'wait a beat', 'wait 2 seconds'],
   groups: [      // the same as a person would want to read it: a heading, a sentence, and lines that work as they stand
-    { id: 'start', title: 'Set it up', note: 'Before anybody comes in.', lines: ['set: kitchen', 'music: sneaky', 'title: The Incident', 'Unko is the rabbit'] },
-    { id: 'move', title: 'Coming and going', note: 'Walk, run, sneak, hop or waddle. Places are far left, left, middle, right and far right.', lines: ['Cubby enters from the left', 'Cubby runs in from the right to the middle', 'Cubby drops in from the top', 'Cubby rises through the floor', 'Cubby sneaks to Honk', 'Cubby walks to the toilet', 'Cubby runs off to the left'] },
+    { id: 'start', title: 'Set it up', note: 'Before anybody comes in.', lines: ['set: kitchen', 'set: space', 'music: sneaky', 'title: The Incident', 'Unko is the rabbit'] },
+    { id: 'move', title: 'Coming and going', note: 'Walk, run, sneak, hop or waddle. Places are far left, left, middle, right and far right.', lines: ['Cubby enters from the left', 'Cubby runs in from the right to the middle', 'Cubby drops in from the top', 'Cubby rises through the floor', 'Cubby sneaks to Honk', 'Cubby walks to the toilet', 'Cubby walks to the left of Honk', 'Cubby runs across', 'Cubby runs around', 'Cubby walks past Honk', 'Cubby walks away from Honk', 'Cubby climbs out of the toilet', 'Cubby runs off to the left', 'Cubby vanishes'] },
     { id: 'face', title: 'Turning and looking', note: '', lines: ['Cubby turns left', 'Cubby turns around', 'Cubby turns to face us', 'Cubby looks at Honk', 'Cubby looks up'] },
-    { id: 'talk', title: 'Talking and thinking', note: 'Put a colon, then any words at all.', lines: ['Cubby says: not again', 'Cubby shouts: CODE BROWN!', 'Cubby whispers: act normal', 'Cubby thinks: oh no', 'Cubby sings: plop plop plop'] },
-    { id: 'poop', title: 'Pooping', note: 'The important one. To a side, on a friend, on a thing, or just there.', lines: ['Cubby poops', 'Cubby poops to the right', 'Cubby poops on Honk', 'Cubby does a squirt', 'Cubby poops pellets', 'Cubby poops a cube', 'Cubby poops a flood', 'Cubby poops a mountain', 'Honk slips on the poop'] },
+    { id: 'talk', title: 'Talking and thinking', note: 'Put a colon, then any words at all.', lines: ['Cubby says: not again', 'Cubby shouts: CODE BROWN!', 'Cubby says to Honk: it was you', 'Cubby whispers: act normal', 'Cubby thinks: oh no', 'Cubby sings: plop plop plop'] },
+    { id: 'poop', title: 'Pooping', note: 'The important one. To a side, on a friend, on a thing, or just there.', lines: ['Cubby poops', 'Cubby poops to the right', 'Cubby poops on Honk', 'Cubby poops next to the toilet', 'Cubby does a squirt', 'Cubby poops pellets', 'Cubby poops a cube', 'Cubby poops a flood', 'Cubby poops a mountain', 'Honk slips on the poop'] },
     { id: 'act', title: 'Acting', note: 'Dances and sleep go on until that friend\'s next line.', lines: Object.keys(W.ACT_WORDS).map((a) => 'Cubby ' + W.ACT_WORDS[a][0]) },
     { id: 'things', title: 'Things', note: 'Things to sit on, eat, carry and throw.', lines: ['a toilet appears on the right', 'a donut drops in', 'Cubby sits on the toilet', 'Cubby eats the chili', 'Cubby picks up the plunger', 'Cubby throws the plunger at Honk', 'Cubby gives the donut to Honk', 'the sign says: wet floor', 'the toilet disappears'] },
-    { id: 'touch', title: 'Each other', note: '', lines: Object.keys(W.TOUCH_WORDS).map((h) => `Cubby ${W.TOUCH_WORDS[h][0]} Honk`) },
-    { id: 'camera', title: 'Camera, words and noises', note: '', lines: ['camera pushes in on Cubby', 'camera cuts to Honk', 'camera follows Cubby', 'camera pans to the left', 'camera shakes', 'camera goes wide', 'caption: Later that day', 'sound: thunder'] },
-    { id: 'time', title: 'Timing', note: 'Lines play one after the other unless you say meanwhile.', lines: ['wait a beat', 'wait 2 seconds', 'meanwhile Honk laughs', 'Cubby walks to the middle slowly', 'Cubby dances for 3 seconds', 'Cubby farts twice'] },
+    { id: 'touch', title: 'Each other', note: '', lines: Object.keys(W.TOUCH_WORDS).map((h) => `Cubby ${W.TOUCH_WORDS[h][0]} Honk`).concat('Cubby bonks Honk with the plunger', 'Cubby and Honk hug each other') },
+    { id: 'camera', title: 'Camera, words and noises', note: '', lines: ['camera pushes in on Cubby', 'camera pushes in close on Cubby', 'camera cuts to Honk', 'camera follows Cubby', 'camera pans to the left', 'camera shakes', 'camera goes wide', 'caption: Later that day', 'sound: thunder'] },
+    { id: 'time', title: 'Timing', note: 'Lines play one after the other unless you say meanwhile.', lines: ['wait a beat', 'wait 2 seconds', 'meanwhile Honk laughs', 'Cubby walks to the middle slowly', 'Cubby dances for 3 seconds', 'Cubby farts twice', 'Cubby laughs while Honk cries', 'Cubby walks to the middle and dances'] },
   ],
 };

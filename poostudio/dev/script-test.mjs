@@ -2,6 +2,8 @@
 import { createScript } from '../js/script/index.js';
 import { inflate } from '../js/script/pack.js';
 import * as C from '../js/core/catalog.js';
+import * as W from '../js/script/words.js';
+import { TABLES, parseLine, readNames } from '../js/script/parse.js';
 
 const V = process.argv.includes('-v'); let good = 0; const failed = [];
 const ok = (cond, what) => { if (cond) good++; else { failed.push(what); console.log('  NOT', what); } return cond; };
@@ -176,6 +178,79 @@ part('completion is orderly', () => {
   ok(top(HEAD + 'Unko ')[0] === 'enters', 'off stage: enters first ' + top(HEAD + 'Unko ')); const on = top(HEAD + 'Unko enters\nUnko ', 6).join('|'); ok(/^walks to \|says: \|poops/.test(on), 'on stage: ' + on); ok(top(HEAD + 'Momo enters\n')[0] === 'Momo ', 'friends on stage first ' + top(HEAD + 'Momo enters\n')); ok(top('Unko is the rabbit\n')[0] === 'Unko ', 'named friends before the rest');
   let r = s.complete('Cubby poops', 11); ok(r.whole && r.options[0].text === 'poops\n' && r.options.some((o) => o.text.startsWith('poops to ')), 'a finished line: Enter goes on ' + JSON.stringify(r.options.slice(0, 3))); r = s.complete('Cubby wa to the middle\nCubby poops', 8); ok(r.from === 6 && r.to === 8 && r.options[0].text === 'walks in', 'in the middle of the text ' + JSON.stringify([r.from, r.to, r.options[0]])); r = s.complete('Cubby enters from the lefty', 24); ok(r.to === 27, 'takes the rest of the word'); ok(s.complete('Cubby says: hello th', 20).options.length === 0, 'free text is left alone'); ok(s.complete('Cubby sprints to ', 17).options.some((o) => o.text === 'the middle'), 'other words are followed too'); ok(s.complete('# a note', 8).options.length === 0, 'comments');
   for (const o of s.complete('', 0).options) ok(o.text && o.label && typeof o.hint === 'string' && ['friend', 'verb', 'place', 'edge', 'prop', 'act', 'poop', 'camera', 'word', 'line'].includes(o.kind), 'option shape'); ok(s.complete('', 0).expects, 'expects');
+});
+/* Everything the parser understands can be reached by choosing, from an empty line. The lines come from the parser's own tables: every phrase in them with
+ * every sort of thing that could follow it, kept when the parser takes it. describe() says each one the studio's way; those words must be on offer, one
+ * choice after another, and mean the same. Something new in parse.js that tell.js or complete.js has not heard of fails here. */
+const REACH_BEFORE = 'Unko enters\nMomo enters from the right\nCubby enters to the far left\na toilet appears\na sign appears\na plunger appears\na donut appears\nUnko poops\nUnko and Momo laugh';
+const strip = (cues) => JSON.stringify(cues.map(({ i, line, ...c }) => c));
+const ASKED = new Map();      // most sentences begin the same way
+/** The choices that spell `want` after `before`. -> true, or how far it got */
+function reach(want, before) {
+  const goal = want.toLowerCase(); let far = '', steps = 0; const dead = new Set();
+  const ask = (text) => { let r = ASKED.get(text); if (!r) ASKED.set(text, (r = s.complete(text, text.length))); return r; }, go = (at) => {
+    if (at.length > far.length) far = at; if (dead.has(at) || ++steps > 60) return false; dead.add(at);
+    const text = before + at, r = ask(text), line = r.from - before.length; if (at.trimEnd().toLowerCase() === goal && r.whole) return true;
+    if (!/\s$/.test(at) && at && goal.startsWith(at.toLowerCase() + ' ') && go(at + ' ')) return true;
+    if (r.expects === 'anything you like' && /:\s*$/.test(at)) { const all = want, t = before + all; return s.complete(t, t.length).whole; }
+    const nexts = r.options.filter((o) => !o.text.endsWith('\n')).map((o) => at.slice(0, line) + o.text), num = /^\d+(\.\d+)?/.exec(goal.slice(line)); if (num && r.options.some((o) => /^\d+( |$)/.test(o.text))) nexts.push(at.slice(0, line) + num[0] + ' ');
+    return nexts.filter((n) => n.length > at.length && (goal + ' ').startsWith(n.toLowerCase().trimEnd() + ' ') || /:\s*$/.test(n) && goal.startsWith(n.toLowerCase().trimEnd())).sort((a, b) => b.length - a.length).some((n) => go(n.trimEnd().toLowerCase() === goal ? n.trimEnd() : n));
+  };
+  return go('') || far;
+}
+part('everything the parser knows can be reached by choosing', () => {
+  const before = HEAD + REACH_BEFORE + '\n', n = before.split('\n').length - 1, base = s.compile(before); ok(base.ok, 'the scene is set ' + errors(base)); const does = (l, b = before) => { const p = s.compile(b + l), k = b.split('\n').length - 1; return !p.lines[k] || p.lines[k].kind === 'error' ? null : { kind: p.lines[k].kind, cues: strip(p.cues.filter((c) => c.line === k)), all: p }; };
+  const PLACES = ['the middle', 'the far left', 'the left', 'the far right', 'the right'], things = ['Momo', 'the toilet', 'the donut', 'the plunger', 'the poop', 'us'], who = ['Momo', 'the toilet'];
+  const after = ['', ...things, ...things.flatMap((t) => ['at', 'to', 'on', 'with', 'away from', 'past', 'next to', 'toward', 'out of'].map((p) => `${p} ${t}`)), ...PLACES.flatMap((p) => ['to ' + p, (p === 'the middle' ? 'in ' : 'on ') + p]), ...who.flatMap((t) => [`to the left of ${t}`, `on the right of ${t}`]), 'between Momo and the toilet',
+    ...['the left', 'the right', 'the top', 'the top left', 'the top right', 'the bottom'].flatMap((e) => ['from ' + e, 'from ' + e + ' to the middle', 'from ' + e + ' to Momo', 'off to ' + e, 'in from ' + e]), 'in', 'in to the middle', 'off', 'left', 'right', 'up', 'down', 'top left', 'around', 'away', 'across', 'in circles', 'forwards', 'backwards', 'everywhere', 'all over Momo', 'on the floor', 'to face us', 'each other',
+    'the plunger at Momo', 'the plunger to the left', 'the plunger away', 'the donut to Momo', 'Momo the donut', 'Momo with the plunger', ...TABLES.poops.all().map((p) => p.phrase), 'pellets on Momo', 'a cube to the left', 'a flood on the floor', 'a big fart', ': hello there', 'to Momo: hello there'];
+  // one line for every different meaning, not for every different wording: two things that are only said back the same must both be reached
+  const from = new Map(), known = readNames(HEAD.split('\n')), take = (l) => { const m = parseLine(l, known); if (m.kind !== 'cue') return; const key = JSON.stringify([m.nodes, m.together, m.speed, m.dur, m.times]); if (from.has(key)) return; const d = does(l); if (!d || d.kind !== 'cue') return; const t = s.describe(l); if (/ (out of|in from) (us|the poop)\b/.test(t)) return;      // read, but time.js will not have it
+    if (/^(meanwhile )?sound:/.test(t) && !/thunder/.test(t)) return; from.set(key, [t, l]); };
+  for (const { phrase } of TABLES.verbs.all()) for (const a of after) take(`Unko ${phrase}${a[0] === ':' ? '' : ' '}${a}`.trim());
+  const cam = ['', ...['on', 'to', 'close on', 'a little on', 'in on'].flatMap((p) => ['Momo', 'the toilet', 'the poop', ...PLACES].map((t) => `${p} ${t}`)), 'Momo', 'close', 'a little'];
+  for (const { phrase } of TABLES.camera.all()) for (const a of cam) take(`camera ${phrase} ${a}`.trim()); for (const { phrase } of TABLES.bare.all()) for (const a of cam) take(`${phrase} ${a}`.trim());
+  for (const id of C.PROP_IDS) { const p = C.PROPS[id].name; for (const a of ['appears', 'drops in', 'is here', 'is in the middle', 'appears on the left', 'drops in on the far right', 'appears next to Momo', 'is on the left of Momo', 'drops in between Momo and the toilet']) take(`a ${p} ${a}`); } for (const p of ['toilet', 'sign', 'plunger']) take(`the ${p} disappears`);
+  // how, how long, how often, together with what, who: on one of everything
+  const MODS = ['slowly', 'quickly', 'for 3 seconds', 'for 1.5 seconds', 'for a beat', 'for 5 beats', 'twice', '3 times', '7 times', 'slowly twice', 'and laughs', 'and walks to the middle', 'while Momo cries', 'while camera shakes', 'while a cake drops in', 'and laughs while Momo cries'];
+  for (const l of ['laughs', 'dances', 'poops', 'poops pellets on Momo', 'kicks Momo', 'throws the plunger at Momo', 'runs around', 'turns left', 'looks at Momo', 'gives the donut to Momo']) for (const m of MODS) take(`Unko ${l} ${m}`);
+  for (const l of ['enters', 'leaves', 'walks to the middle', 'runs off to the left', 'sits on the toilet', 'eats the donut']) for (const m of ['slowly', 'quickly', 'for 3 seconds']) { take(`Unko ${l} ${m}`); take(`Squirt ${l} ${m}`); } take('Unko picks up the plunger slowly'); take('a cake appears slowly'); take('a cake drops in 3 times'); take('the toilet disappears quickly');
+  for (const c of ['pushes in on Momo', 'shakes', 'goes wide', 'cuts to Momo', 'pans to the left']) for (const m of ['slowly', 'quickly', 'for 3 seconds', 'while Unko laughs', 'while Momo says: no']) take(`camera ${c} ${m}`);
+  for (const h in W.SAY_WORDS) for (const m of ['', ' to Momo', ' slowly', ' quickly', ' for 3 seconds', ' for 2 beats']) take(`Unko ${W.SAY_WORDS[h][0]}${m}: hello there`); take('Unko says to the toilet: hello there');
+  for (const w of ['everybody', 'everybody else', 'they', 'Unko and Momo', 'Unko, Momo and Cubby', 'Squirt', 'the others']) for (const a of ['laugh', 'walk to the middle', 'poop', 'say: hello there', 'look at the toilet', 'leave']) take(`${w} ${a}`); take('Unko and Momo hug each other');
+  for (const l of ['wait', 'wait a beat', 'wait 2 beats', 'wait 2.5 seconds', 'wait half a second', '...', 'an awkward silence', 'pause', 'the end', 'caption: Later', 'title: Something', 'sound: thunder', 'sound: thunder for 3 seconds', 'the sign says: hello', 'a sign appears that says: wet floor', 'a sign drops in on the left that says: wet floor', 'the second toilet disappears']) take(l);
+  for (const l of ['Momo laughs', 'camera shakes', 'a cake appears', 'caption: Later', 'sound: thunder', 'Unko says: oh no', 'wait 2 seconds', 'they laugh', 'everybody dances']) take('meanwhile ' + l);
+  for (const l of EXAMPLES.concat(SAYS.map((q) => q[0]), s.words.groups.flatMap((g) => g.lines), s.starters.flatMap((t) => t.text.split('\n')))) take(l);
+  let checked = 0; const missed = [];
+  for (const [t, l] of from.values()) {
+    const want = does(l), colon = t.search(/: /), head = colon < 0 ? t : t.slice(0, colon), tail = colon < 0 ? '' : t.slice(colon), name = /^(?:meanwhile )?(\w+)/.exec(t)[1];
+    const ways = [t, head.replace(/, /g, ' and ') + tail, t.replace(/^(.*?)(?<! says| say)(: .*)$/, `$1 while ${name} says$2`), head.replace(/\bthem\b/, 'Momo').replace(/\bit\b/, 'the donut') + tail, head.replace(/\bthem\b/, 'Unko') + tail,
+      head.replace(/\beach other\b/, 'Momo') + tail, head.replace(/ is next to us\b/, ' walks to us') + tail, (head + tail).replace(/ to (us|the poop|each other)(?=:)/, ''), head.replace(/picks it up/, 'picks up the donut') + tail, head.replace(/ top (left|right)/, ' $1') + tail, head.replace(/ eats$/, ' eats the donut') + tail, `${head.replace(/ eats$/, ' eats the donut')} while ${name} says${tail}`].filter((w, i, all) => all.indexOf(w) === i);
+    let far = '', hit = false; for (const h of [false, true]) for (let w of hit ? [] : ways) { let to = want; if (h) { if (!/^Unko /.test(l) || !(to = does(l.replace(/^Unko/, 'Squirt')))) continue; w = w.replace(/^Unko/, 'Squirt'); }      // coming in is for somebody who is not here yet
+      const d = does(w); if (!d || d.cues !== to.cues) continue; const r = reach(w, before); if (r === true) { hit = true; break; } if (r.length > far.length) far = r; }
+    checked++; if (hit) good++; else missed.push(`"${l}" = "${t}", got as far as "${far}"`);
+  }
+  if (missed.length) ok(false, `${missed.length} of ${checked} things cannot be reached by choosing:\n      ` + missed.slice(0, process.env.ALL ? 9999 : 25).join('\n      ')); console.log(`    ${checked} different things to say`);
+  // setting up
+  const setups = [...Object.keys(C.THEMES).map((x) => 'set: ' + x), ...Object.keys(C.TUNES).map((x) => 'music: ' + x), 'music: none', ...C.ANIMAL_IDS.map((id) => `Unko is the ${C.ANIMALS[id].words[0]}`)]; for (const l of setups) { const r = reach(l, ''); ok(r === true, `"${l}" only as far as "${r}"`); }
+  const q = createScript(); q.setSounds(['thunder', 'sad trombone', 'record scratch']); ok(['thunder', 'sad trombone', 'record scratch'].every((x) => q.complete('sound: ', 7).options.some((o) => o.text.trim() === x)), 'every sound');
+  ok(n > 0);
+});
+part('what may be added is marked, and what is needed is not', () => {
+  const at = (t) => s.complete(HEAD + 'Unko enters\nMomo enters\n' + t, 1e9), adds = (t) => at(t).options.filter((o) => !o.text.endsWith('\n'));
+  for (const t of ['Unko poops', 'Unko poops ', 'Unko laughs', 'Unko laughs ', 'Unko walks to the middle ', 'Momo enters', 'Unko kicks Momo ', 'camera pushes in on Momo ', 'a cake appears ', 'wait ', 'sound: thunder ', 'Unko runs off ', 'Unko throws the plunger ', 'Unko looks at us ']) { const r = at(t), l = adds(t); ok(r.whole && l.length, `"${t}" is a line and more can be added`); ok(l.filter((o) => t.endsWith(' ') || o.text.includes(' ') && o.text.startsWith(t.split(' ').pop() + ' ')).every((o) => o.optional && o.hint), `"${t}": every addition is optional and has a hint: ${JSON.stringify(l.find((o) => !o.optional || !o.hint))}`); }
+  for (const t of ['', 'Unko ', 'Unko walks to ', 'Unko throws ', 'set: ', 'camera ', 'Unko says: ']) ok(!at(t).whole && at(t).options.length && at(t).options.every((o) => o.optional === false), `"${t}" is not finished: nothing is optional`);
+  const texts = (t) => adds(t).map((o) => o.text.trim()); for (const w of ['slowly', 'quickly', 'for', 'twice', 'and', 'while']) ok(texts('Unko laughs ').includes(w), 'laughs ' + w); ok(adds('Unko poops ').some((o) => o.text === 'pellets') === false || adds('Unko poops ').find((o) => o.text === 'pellets').optional, 'pellets'); ok(at('Unko poops').options.find((o) => o.text === 'poops pellets').optional, 'the same before the space');
+  for (const t of ['Unko says: hi', 'Unko says: h', 'title: X', 'the sign says: wet floor', 'Unko laughs while Momo says: no']) { const r = at(t); ok(r.whole && !r.options.length && r.expects === 'anything you like', `"${t}" works as it stands ${JSON.stringify(r).slice(0, 200)}`); } for (const t of ['Unko says:', 'Unko thinks:', 'title: ']) ok(!at(t).whole, `"${t}" wants words`);
+  const kinds = s.complete(HEAD + 'Unko enters\n', 1e9).options, cold = s.complete('', 0).options; for (const w of ['Unko', 'Momo', 'Cubby', 'camera', 'a toilet', 'wait', 'meanwhile', 'caption:', 'title:', 'sound:', 'music:', 'set:', 'the sign says:', 'Kevin is the', '#']) ok(kinds.some((o) => o.text.trim() === w && o.hint), 'an empty line offers ' + w); ok(cold.every((o) => o.hint) && cold.slice(0, 20).some((o) => o.text.trim() === 'set:'), 'an empty film too, all with hints ' + JSON.stringify(cold.filter((o) => !o.hint)));
+  ok(s.complete('set: ', 5).options.length === 9 && s.complete('music: ', 7).options.length === Object.keys(C.TUNES).length + 1, 'nine sets, every tune');
+});
+part('five new places', () => {
+  for (const [t, id] of [['set: tokyo', 'tokyo'], ['set: japan', 'tokyo'], ['set: the city', 'tokyo'], ['set: forest', 'forest'], ['set: the woods', 'forest'], ['set: cave', 'cave'], ['set: the crystal cave', 'cave'], ['set: crystal caves', 'cave'], ['set: the caves', 'cave'], ['set: crystals', 'cave'], ['set: space', 'space'], ['set: outer space', 'space'], ['set: the moon', 'space'], ['set: stage', 'stage'], ['set: the theatre', 'stage'], ['set: theater', 'stage'], ['set: a stage', 'stage'], ['scene: tokyo', 'tokyo'], ['we are in outer space', 'space'], ['we are on the moon', 'space'], ['in the crystal cave', 'cave'], ['we are in the woods', 'forest'], ['set: kitchen', 'kitchen']]) { const p = s.compile(t); ok(p.ok && p.set === id, `${t} -> ${p.set} ${errors(p)}`); ok(s.compile(s.describe(t)).set === id, `${t} said back: ${s.describe(t)}`); }
+  for (const t of ['Unko walks to the left of the stage', 'Momo enters to the middle of the stage', 'Unko is on stage', 'Unko dances on the stage', 'Unko runs off the stage', 'Unko floods the stage', 'Unko dances on the moon', 'camera pans to the left of the stage', 'everybody leaves the stage']) { const p = s.compile(HEAD + 'Unko enters\n' + t); ok(p.set === 'bathroom' && p.lines[3].kind === 'cue', `${t} is not about the set: ${p.set} ${errors(p)}`); }
+  for (const [bad, want] of [['set: tokio', 'set: tokyo'], ['set: forrest', 'set: forest'], ['set: crystl cave', 'set: cave'], ['set: spcae', 'set: space'], ['set: theatr', 'set: stage'], ['set: kichen', 'set: kitchen']]) { const p = s.compile(bad), l = p.lines[0]; ok(p.ok && p.set === want.slice(5) || l.fix[0] === want, `${bad}: ${JSON.stringify(l.fix)}`); }
+  ok(s.words.sets.length === 9, 'WORDS.sets'); const used = new Set(); for (let i = 0; i < 400; i++) used.add(s.compile(s.surprise(i)).set); ok(used.size === 9, 'surprises go everywhere: ' + [...used]); ok(s.starters.some((q) => s.compile(q.text).set === 'space'), 'a starter in space');
+  for (const id of ['incident', 'wet-floor', 'hot-chili', 'any-day-now', 'romantic-gift', 'dance-off', 'plunger', 'sewer-song']) ok(s.starters.some((q) => q.id === id), 'still there: ' + id);
 });
 part('a script built only by tapping choices is always right', () => {
   let a = 12345; const rnd = (n) => { a = (Math.imul(a, 1103515245) + 12345) >>> 0; return Math.floor((a / 4294967296) * n); }; let lines = 0, worst = 0; const muddles = new Map();

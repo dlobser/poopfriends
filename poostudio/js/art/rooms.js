@@ -1,4 +1,4 @@
-// Poop Friends Studio: the four sets. A set is one place, built once in units of its own, and each format is a different window on it: the middle (about 1050
+// Poop Friends Studio: the sets (the first four; the other five are in places.js). A set is one place, built once in units of its own, and each format is a different window on it: the middle (about 1050
 // wide and 850 high, over the floor) is in all of them; upright sees on up the wall to where the lamps and pipes hang, wide sees the furniture to either
 // side, square a little of both. Nothing is moved about between formats but the lamps, the plants at the edges, and what lies out of focus in the corners.
 //
@@ -9,12 +9,13 @@ import { C, EN, en, solid } from './clay.js';
 import { S, K, TAU, D, hash, dreamy, pipe, lamp, bulb, bottle, shelf, frame, towel, paper, cupboard, stove, pot, fridge, curtain, pan, tree, flower, wheel } from './props.js';
 import { heap } from './things.js';
 import { lensOf, DEEP } from './lens.js';
+import { PLACES, ENDS } from './places.js';
 
 /** one picture of a set. o: { z, px, blur (units there), up: [from, to], half, objs: [{ build, at: [x, up, z], ... }], lamps: [{ at: [x, up, z], color, reach }], zones, holes ... } */
 function shot(L, o) {
   const x0 = -(o.half || L.half(o.z)) - 24, w = -2 * x0, top = o.up[1], h = top - o.up[0], put = (at) => [at[0] - x0, top - at[1], at[2] || 0]; let i = 0;
-  const objs = o.objs.filter(Boolean).map((q) => ({ ...solid(q.build, put(q.at), { cell: 34, lump: 0.8, seed: (i++ * 1.37) % 19 + 0.5, ...q }) })), wall = o.zones && { far: o.far, turn: 4000 * o.zones[0].tw, colors: o.colors, zones: o.zones.map(({ u0, u1, ...z }) => ({ ...z, y0: top - u1, y1: top - u0 })), holes: (o.holes || []).map((q) => ({ ...q, x: q.x - x0, y: top - q.up })) };
-  return { z: o.z, rect: [x0, top, w, h], front: o.front, scene: { w, h, px: o.px, ss: 2, blur: o.blur, haze: o.haze || [0, 0, 0, 0], objs, wall, ao: 18, key: o.key, sky: o.sky, ground: o.ground, lamps: (o.lamps || []).map((l) => ({ ...l, at: put(l.at) })) }, feet: o.feet };
+  const objs = o.objs.filter(Boolean).map((q) => ({ ...solid(q.build, put(q.at), { cell: 34, lump: 0.8, seed: (i++ * 1.37) % 19 + 0.5, ...q }) })), wall = o.zones && { far: o.far, note: o.far && o.far.note, turn: 4000 * o.zones[0].tw, colors: o.colors, zones: o.zones.map(({ u0, u1, ...z }) => ({ ...z, y0: top - u1, y1: top - u0 })), holes: (o.holes || []).map((q) => ({ ...q, x: q.x - x0, y: top - q.up })) };
+  return { z: o.z, rect: [x0, top, w, h], front: o.front, over: o.over, bloom: o.bloom, scene: { w, h, px: o.px, ss: 2, blur: o.blur, haze: o.haze || [0, 0, 0, 0], objs, wall, ao: 18, key: o.key, sky: o.sky, ground: o.ground, lamps: (o.lamps || []).map((l) => ({ ...l, at: put(l.at) })) }, feet: o.feet };
 }
 const hung = (x, up, col, cord = 900, z = 110, s = 1.3) => ({ objs: [{ build: lamp(cord, col), at: [x, up, z], rot: [-16, 0, 0], lump: 0.5, s }, { build: bulb, at: [x, up + 2, z], rot: [-16, 0, 0], lump: 0, s }], lamp: { at: [x, up - 12, z + 30], color: [5.6, 4.0, 2.3], reach: 210 } });
 const plant = (col, leaf) => (k) => { k.coil([0, 60, 0], [0, 40, 0], [0, 10, 0], 40, 30, col, EN).box([0, -40, 0], [80, 42, 80], 1, col, { cut: 1, mat: 3 }).box([0, 140, 0], [80, 64, 80], 1, col, { cut: 1, mat: 3 }).ball([0, 74, 0], [36, 8, 30], C.choc); for (let i = 0; i < 7; i++) { const a = (i - 3) * 24 * D, l = 130 - Math.abs(i - 3) * 12; k.coil([0, 74, 0], [S(a) * l * 0.4, 74 + l * 0.8, 6], [S(a) * l, 74 + K(a) * l, 10], 7, 12, i % 2 ? leaf : C.leaf, { k: 2 }).ball([S(a) * l, 74 + K(a) * l, 10], [17, 34, 7], i % 2 ? leaf : C.leaf, { k: 6, rot: [0, 0, -a / D] }); } };
@@ -113,7 +114,7 @@ const F_ = (F, upright, square, wide) => (F === 'wide' ? wide : F === 'square' ?
 function corner(L, F, a, b, light) {
   const z = -0.30 * L.D, g = L.grow(z), half = L.half(z), low = L.floor - L.eye - L.eye * g;      // the bottom of the frame there, over the floor
   const at = (q, s) => ({ build: q.build, at: [s * (half - 8) + (q.dx || 0), low + (q.dy || 0) * g * 0.8, 0], s: (q.s || 1) * g, cell: 30 });
-  return shot(L, { z, px: 0.4 / g, blur: 15 * g, up: [low - 20, low + 330 * g], half: half + 40, objs: [at(a, -1), at(b, 1)], ...light, key: light.key.map((v) => v * 0.8), front: true });
+  return shot(L, { z, px: 0.4 / g, blur: 15 * g, up: [low - 20, low + 330 * g], half: half + 250 * g, objs: [at(a, -1), at(b, 1)], ...light, key: light.key.map((v) => v * 0.8), front: true });
 }
 const clock = (k) => { k.disc([0, 0, 6], 84, 10, 8, C.teal, EN).disc([0, 0, 14], 68, 6, 4, C.white, EN); for (let i = 0; i < 12; i++) k.ball([S(i * 30 * D) * 54, K(i * 30 * D) * 54, 21], i % 3 ? 4 : 7, C.plum, EN); k.rod([0, 0, 24], [22, 30, 24], 5, 4, C.ink).rod([0, 0, 24], [-44, 12, 24], 4, 3, C.ink); };
 const stool = (col) => (k) => { k.disc([0, 138, 0], 60, 12, 9, col, en({ rot: [90, 0, 0] })); for (const [x, z] of [[-1, 1], [1, 1], [-0.6, -1], [0.6, -1]]) k.rod([x * 34, 130, z * 26], [x * 50, 0, z * 36], 8, 7, C.wal, { mat: 8 }); k.rod([-42, 60, 30], [42, 60, 30], 5, 5, C.wal, { mat: 8 }); };
@@ -121,5 +122,6 @@ const sack = (k) => { k.ball([0, 66, 0], [68, 74, 50], C.oat, {}).box([0, -40, 0
 const outhouse = (k) => { const W_ = { mat: 8 }; k.box([0, 130, 0], [94, 130, 50], 5, [186, 112, 84], W_); for (let i = -2; i <= 2; i++) k.rod([i * 36, 0, 51], [i * 36, 258, 51], 1.4, 1.4, C.cocoa, { cut: 1, k: 2 }); k.box([0, 116, 50], [58, 110, 7], 5, C.teal, W_).ball([40, 110, 62], [7, 7, 7], C.gold, EN).disc([0, 176, 60], 19, 10, 1, C.void, { cut: 1, k: 1 }).disc([8, 182, 62], 16, 6, 1, C.teal, W_);
   k.wedge([0, 292, 0], [1, 1, 1], 0.2, 0.2, C.red, {}); for (const s of [-1, 1]) k.box([s * 56, 286, 0], [76, 11, 66], 7, C.plum, { rot: [0, 0, -s * 28], mat: 8 }); };
 
-export const FAR = { garden: 900 };      // how far the far end of the floor is, where it is not a room's wall
-export function roomOf(theme, format, W, H) { const t = SET[theme] ? theme : 'bathroom', L = lensOf(W, H, FAR[t] || DEEP); return { lens: L, ...SET[t](L, format) }; }
+export const FAR = { garden: 900, ...ENDS };      // how far the far end of the floor is, where it is not a room's wall
+export const hasSet = (theme) => Object.hasOwn(SET, theme) || Object.hasOwn(PLACES, theme);
+export function roomOf(theme, format, W, H) { const t = SET[theme] || PLACES[theme] ? theme : 'bathroom', L = lensOf(W, H, FAR[t] || DEEP); return { lens: L, ...(SET[t] || PLACES[t])(L, format, { shot, corner }) }; }

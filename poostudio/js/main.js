@@ -196,8 +196,9 @@ async function boot() {
   let setOf = '', levelGen = 0, tune = 'none', levelP = Promise.resolve();
   const music = (t) => { if (t === tune) return; tune = t; safe(() => app.audio.music(t), 'audio.music'); };
   async function setLevel() {       // the set changed (or the frame's shape): a new backdrop for the renderer
-    const theme = catalog.THEMES[app.program.set] ? app.program.set : 'bathroom', key = theme + ':' + app.format, my = ++levelGen;
-    if (key === setOf) return; setOf = key;
+    const theme = catalog.THEMES[app.program.set] ? app.program.set : 'bathroom', key = theme + ':' + app.format;
+    if (key === setOf) return; setOf = key;      // (the count goes up only for a real change: typing on while a set bakes must not throw its picture away)
+    const my = ++levelGen;
     let backdrop = null; try { backdrop = await app.art.backdrop(theme, app.format); } catch (err) { console.error(`${TAG} no backdrop`, err); }
     if (my !== levelGen) return;
     safe(() => app.renderer.setLevel(app.stage, backdrop), 'renderer.setLevel'); if (MANUAL || !app.playing) draw(0);

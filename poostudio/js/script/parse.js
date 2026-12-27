@@ -38,6 +38,7 @@ function table(key) {
       for (const q of list) { let ok = i + q.words.length <= toks.length; for (let j = 1; ok && j < q.words.length; j++) { const u = toks[i + j]; if (u[key] !== q.words[j]) ok = false; } if (ok) return { value: q.value, n: q.words.length }; }
       return null;
     },
+    all() { return [...map.values()].flat().map((q) => ({ phrase: q.words.join(' '), value: q.value })); },
     words() { const s = new Set(); for (const l of map.values()) for (const q of l) for (const w of q.words) s.add(w); return s; },
   };
 }
@@ -51,7 +52,7 @@ verbs(['disappears', 'vanishes'], { op: 'vanish' });
 verbs(['flies away', 'flies off', 'flies up', 'floats away', 'floats up'], { op: 'exit', to: 'top' });
 verbs(['sinks'], { op: 'exit', to: 'bottom' }); verbs(['falls through', 'sinks into', 'falls into'], { op: 'exit', to: 'bottom', back: 1 });
 verbs(['drops from', 'falls from', 'falls out', 'drops out'], { op: 'enter', from: 'top', back: 1 }); verbs(['climbs out', 'pops out', 'bursts out', 'crawls out'], { op: 'enter', from: 'bottom', back: 1 });      // back: the last word is read again
-verbs(['floods the room', 'floods the bathroom', 'floods the kitchen', 'floods the garden', 'floods the sewer', 'floods the place', 'floods the stage', 'floods the floor', 'floods everything', 'floods'], { op: 'poop', poop: 'flood' });
+verbs(['floods the room', 'floods the bathroom', 'floods the kitchen', 'floods the garden', 'floods the sewer', 'floods the forest', 'floods the cave', 'floods the moon', 'floods the theatre', 'floods tokyo', 'floods the place', 'floods the stage', 'floods the floor', 'floods everything', 'floods'], { op: 'poop', poop: 'flood' });
 for (const how in W.SAY_WORDS) if (how !== 'think') verbs(W.SAY_WORDS[how], { op: 'say', how });
 verbs(['thinks', 'wonders', 'dreams', 'thinks about', 'dreams about', 'dreams of', 'thinks of'], { op: 'say', how: 'think' });
 for (const id in W.ACT_WORDS) verbs(W.ACT_WORDS[id], id === 'sit' ? { op: 'sit' } : { op: 'act', act: id });
@@ -145,11 +146,11 @@ function digest(toks, names) {
   const out = [];
   for (let i = 0; i < toks.length;) {
     const t = toks[i], prev = out[out.length - 1], afterDet = !!prev && (W.DET.has(prev.w) || W.BIG.has(prev.w) || W.SMALL.has(prev.w));
-    let hit = 0;
+    let hit = 0; const nth = !!prev && has(W.ORDINALS, prev.w);
     for (const p of PROP_OF) {
       if (p.words[0] !== t.w && p.words[0] + 's' !== t.w) continue; if (i + p.words.length > toks.length) continue;
       let ok = true; for (let j = 0; j < p.words.length; j++) { const w = toks[i + j].w; if (w !== p.words[j] && !(j === p.words.length - 1 && w === p.words[j] + 's')) ok = false; }
-      if (!ok || (t.w === 'can' && !afterDet) || ((t.w === 'fly' || t.w === 'flies') && !(afterDet || !prev || has(W.NUMBERS, prev.w) || /^(at|as|to)$/.test(prev.w)))) continue;
+      if (!ok || (t.w === 'can' && !afterDet && !nth) || ((t.w === 'fly' || t.w === 'flies') && !(afterDet || nth || !prev || has(W.NUMBERS, prev.w) || /^(at|as|to)$/.test(prev.w)))) continue;
       const e = toks[i + p.words.length - 1]; out.push({ w: p.words.join(' '), l: p.words.join(' '), prop: p.id, s: t.s, e: e.e, comma: t.comma }); hit = p.words.length; break;
     }
     if (!hit) for (let n = Math.min(names.maxWords, toks.length - i); n >= 1 && !hit; n--) {
@@ -248,7 +249,7 @@ class Reader {
     const name = mid ? 'middle' : vert ? (vert === 'top' && side ? `top ${side}` : vert) : far ? `far ${side}` : side;
     return { name, of, i: j };
   }
-  frame(i) { let j = i; if (/^(the|our|this)$/.test(this.w(j))) j++; return W.FRAME_WORDS.has(this.w(j)) ? j + 1 : 0; }
+  frame(i) { let j = i; if (/^(the|our|this)$/.test(this.w(j))) j++; if (/^(outer|crystal)$/.test(this.w(j)) && W.FRAME_WORDS.has(this.w(j + 1))) j++; return W.FRAME_WORDS.has(this.w(j)) ? j + 1 : 0; }
   /** "to the middle", "next to Momo", "between X and Y", "left": -> { to: spot, i, prep } or null. A spot: { place } | { side, of } | { ref } | { between } | { edge } */
   spot(i, bare = true) {
     let j = i, prep = '', m;
@@ -393,6 +394,7 @@ class Reader {
       return { nodes: [node], i: m.i };
     }
     if (/^(on|in|to)$/.test(w) && /^(the|a|their)$/.test(this.w(i + 1)) && (W.FLOOR_WORDS.has(this.w(i + 2)) || /^(air|spot|corner)$/.test(this.w(i + 2)))) return { nodes: [node], i: i + 3 };
+    if (/^(in|on|at)$/.test(w) && this.frame(i + 1)) return { nodes: [node], i: this.frame(i + 1) };      // "dances on the moon": they are there anyway
     m = this.spot(i); if (m && m.prep && !(m.to.ref && m.to.ref.us)) return { nodes: node.act === 'stand' ? [{ op: 'enter', who: node.who, poof: true, here: true, from: '', to: m.to, gait: 'walk' }] : [{ op: 'go', who: node.who, to: m.to, gait: 'walk' }, node], i: m.i };
     return { nodes: [node], i };
   }
@@ -489,7 +491,7 @@ class Reader {
       case 'give': {
         need(m, `${cap(verb)} what to who?`); let prop, to;
         if (isProp(m.ref) && !(isFriend(m.ref) && this.thing(m.i))) { prop = m.ref; k = m.i; if (/^(over|back)$/.test(this.w(k))) k++; if (this.w(k) !== 'to') oops(`To who? Say: ${verb} the ${m.ref.prop ? W.propName(m.ref.prop) : 'donut'} to somebody.`, { at: k }); to = this.thing(k + 1); if (!to || !isFriend(to.ref)) oops('To who?', { at: k + 1 }); k = to.i; to = to.ref; }
-        else if (isFriend(m.ref)) { to = m.ref; if (this.t[m.i] && !this.t[m.i].prop && this.thing(m.i) == null && /^(a|the)$/.test(this.w(m.i)) && has({ hug: 1, cuddle: 1, kick: 1, shove: 1, push: 1, punch: 1, slap: 1, tickle: 1 }, this.w(m.i + 1))) { const t = VERBS.at(this.t, m.i + 1); return done({ op: 'touch', how: t.value.how, target: to, with: null }, m.i + 2); } const p = this.thing(m.i); if (!p || !isProp(p.ref)) oops(`${cap(verb)} them what?`, { at: m.i }); prop = p.ref; k = p.i; }
+        else if (isFriend(m.ref)) { to = m.ref; if (this.t[m.i] && !this.t[m.i].prop && this.thing(m.i) == null && /^(a|the)$/.test(this.w(m.i)) && has({ hug: 1, cuddle: 1, kick: 1, shove: 1, push: 1, punch: 1, slap: 1, tickle: 1 }, this.w(m.i + 1))) { const t = VERBS.at(this.t, m.i + 1); return done({ op: 'touch', how: t.value.how, target: to, using: null }, m.i + 2); } const p = this.thing(m.i); if (!p || !isProp(p.ref)) oops(`${cap(verb)} them what?`, { at: m.i }); prop = p.ref; k = p.i; }
         else oops('Only things can be given.');
         return done({ op: 'give', prop: holdable(prop), to }, k);
       }
@@ -505,7 +507,7 @@ class Reader {
         need(m, `${cap(verb)} who?`); if (!isFriend(m.ref) && !m.ref.prop) oops('It has to be a friend.'); if (m.ref.prop) oops(`Only friends can be ${{ bonk: 'bonked', hug: 'hugged', shove: 'shoved', kick: 'kicked', tickle: 'tickled' }[v.how]}.`, { fixes: [`${W.TOUCH_WORDS[v.how][0]} $`] });
         k = m.i; let using = null; if (/^(with|using)$/.test(this.w(k))) { const p = this.thing(k + 1); if (p && isProp(p.ref)) { using = holdable(p.ref); k = p.i; } else if (this.w(k + 1) && this.w(k + 2) && this.w(k + 1) === 'their') k += 3; else oops('With what?', { at: k + 1 }); }
         else if (this.w(k) === 'on' || this.w(k) === 'in') { if (/^(the|their)$/.test(this.w(k + 1)) && BODY.has(this.w(k + 2))) k += 3; } else if (/^(away|over)$/.test(this.w(k))) k++;
-        return done({ op: 'touch', how: v.how, target: m.ref, with: using }, k);
+        return done({ op: 'touch', how: v.how, target: m.ref, using }, k);
       }
       case 'slip': { k = i; if (/^(on|over|in)$/.test(this.w(k))) { m = this.thing(k + 1); if (m) k = m.i; else if (this.w(k + 1) === 'the' && W.FLOOR_WORDS.has(this.w(k + 2))) k += 3; else oops('Slips on what? The poop, usually.', { at: k + 1 }); } else if ((m = this.thing(k))) k = m.i; return done({ op: 'slip', on: m && m.ref.prop ? m.ref : null }, k); }
     }
@@ -566,7 +568,7 @@ class Reader {
       let join = '', r = null;
       if (!first) { let moved = false; if (this.t[i].comma) { join = 'then'; moved = true; } while (/^(and|then|but|while|as|before|after|so|when|until)$/.test(this.w(i))) { const w = this.w(i); join = w === 'and' && join !== 'then' ? 'and' : /^(while|as|when)$/.test(w) ? 'while' : 'then'; i++; moved = true; } if (this.w(i) === 'that' && moved) i++; if (!moved) oops(`"${this.raw.slice(this.t[i].s, this.t[this.t.length - 1].e)}" does not fit there.`, { at: i, leftover: true }); if (this.end(i)) break; }
       const start = i, w = this.w(i), s = this.subject(i), cam = this.cameraStart(i);
-      if (cam) r = cam.bare ? this.cameraOn(cam.move, cam.i) : this.camera(cam.i);
+      if (cam) { r = cam.bare ? this.cameraOn(cam.move, cam.i) : this.camera(cam.i); if (join === 'while' || join === 'and') r.nodes[0].with = true; }
       else if (s && !(s.who[0] === '@they' && w === 'it' && this.t.length === i + 1)) {
         const same = who && s.who.join() === who.join(), together = join === 'while' || (join === 'and' && !same); who = s.who;
         r = this.predicate(s.i, who); if (together) r.nodes[0].with = true;
@@ -628,11 +630,11 @@ function directive(s, soundIsKnown) {
   for (const how of ['title', 'caption']) if ((m = DIR[how].exec(s)) && (m[2] || quoted.test(m[3]) || how === 'title')) {
     const text = cleanText(m[3]); if (!text) oops(how === 'title' ? 'What is the title?' : 'What does the caption say?', { bad: how }); return res('cue', [{ op: 'card', how, text }]);
   }
-  if ((m = DIR.set.exec(s)) && (m[2] || /^(set|scene|the set|the scene|place|location|setting)\b/i.test(s) && !/^(set|place)\s+(a|an|the)\s/i.test(s.replace(/^set the scene/i, 'set')))) {
+  if ((m = DIR.set.exec(s)) && (m[2] || /^(set|scene|the set|the scene|place|location|setting)\b/i.test(s) && !/^(set|place)\s+(a|an|the)\s/i.test(s.replace(/^set the (scene|stage)/i, 'set')))) {
     const w = plainWords(m[3]), id = findIn(W.SET_WORDS, w); if (id) return res('setup', [{ op: 'set', set: id }]);
     oops(w.length ? `There is no set called "${m[3].trim()}". There is: ${Object.keys(W.SET_WORDS).join(', ')}.` : 'Which set?', { bad: 'set', word: m[3], whole: Object.keys(W.SET_WORDS).map((x) => 'set: ' + x) });
   }
-  if ((m = /^(?:we are |we're |it is |it's )?(?:in|inside|at) (?:the |a )(\w+)$/i.exec(s))) { const id = findIn(W.SET_WORDS, [m[1].toLowerCase()]); if (id) return res('setup', [{ op: 'set', set: id }]); }
+  if ((m = /^(we are |we're |it is |it's )?(in|inside|at|on) (?:the |a )?([\w ]+)$/i.exec(s)) && (m[1] || !/^on$/i.test(m[2]))) { const w = plainWords(m[3]), id = findIn(W.SET_WORDS, w); if (id && w.every((x) => W.SET_WORDS[id].includes(x) || W.SET_ADJECTIVES.has(x))) return res('setup', [{ op: 'set', set: id }]); }
   const mus = /^(?:play\s+)?(?:some\s+|a\s+)?(\w+)\s+(?:music|tune|song)(?:\s+(?:plays|starts|playing))?$/i.exec(s);
   if (mus) { const id = findIn(W.TUNE_WORDS, [mus[1].toLowerCase()]); if (id) return res('setup', [{ op: 'music', music: id }]); }
   if ((m = DIR.music.exec(s))) {
@@ -686,7 +688,9 @@ export function parseLine(raw, names, sound = (n) => n) {
     out.together = together; out.lead = lead; out.body = s;
     let d = directive(s, sound); if (d) { if (d.nodes[0].dur && d.nodes[0].op === 'sound') out.dur = d.nodes[0].dur; return { ...out, ...d }; }
     d = spoken(s, names); if (d) return { ...out, nodes: d.nodes, speed: d.mod.speed, dur: d.mod.dur, times: 0 };
-    const ds = digest(tokenize(s), names), mod = modifiers(ds); if (!mod.toks.length) oops('Who does what?', { bad: 'start' });
+    const ds = digest(tokenize(s), names), colon = s.search(/[:：]/), told = colon < 0 ? null : ds.filter((t) => t.e <= colon).pop();
+    // "... while Momo says: walk slowly": what comes after the colon is hers, and says nothing about how
+    const own = told && /^(say|tell|ask|reply|answer|announce|explain|add|shout|yell|scream|whisper|mutter|think|wonder|sing|read)$/.test(told.l), mod = modifiers(own ? ds.filter((t) => t.e <= colon) : ds); if (own) mod.toks.push(...ds.filter((t) => t.e > colon)); if (!mod.toks.length) oops('Who does what?', { bad: 'start' });
     const R = new Reader(mod.toks, names, s), nodes = [];
     try { nodes.push(...R.sentence()); } catch (err) { if (err instanceof Oops && err.at != null) { const t = mod.toks[Math.min(err.at, mod.toks.length - 1)]; err.char = err.at >= mod.toks.length ? s.length : t.s; } throw err; }
     return { ...out, nodes, speed: mod.speed, dur: mod.dur, times: mod.times };
@@ -705,4 +709,6 @@ export function vocabulary() {
   for (const p of PROP_OF) add(p.words); for (const w of ANIMAL_OF.keys()) s.add(w);
   return s;
 }
+/** The parser's own tables, for the test that completion can reach all of it. */
+export const TABLES = { verbs: VERBS, camera: CAMERA, bare: CAMERA_BARE, poops: POOPNOUN };
 export { ANIMAL_OF, PROP_OF };

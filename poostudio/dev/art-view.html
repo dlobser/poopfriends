@@ -42,6 +42,6 @@ async function draw() {
     $('say').textContent = st.theme + ' ' + ms.join('; '); }
 }
 window.redraw = draw; const bar = $('bar'), add = (e) => bar.append(e), but = (t, f, d) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(b); draw(); }; if (d) b.dataset.g = d; add(b); };
-bar.replaceChildren(); for (const k in GROUPS) but(k, () => { st.group = k; }, k); but('tint', () => { st.tint = !st.tint; }); but('lit / normal / height / flat', () => { st.relief = (st.relief + 1) % 4; }); but('zoom', () => { st.zoom = st.zoom >= 3 ? 0.5 : st.zoom + 0.5; }); but('dark', () => { st.bg = st.bg === '#cdbfa4' ? '#46606a' : '#cdbfa4'; }); but('next place', () => { st.theme = cat.THEME_IDS[(cat.THEME_IDS.indexOf(st.theme) + 1) % 4]; st.group = 'sets'; });
+bar.replaceChildren(); for (const k in GROUPS) but(k, () => { st.group = k; }, k); but('tint', () => { st.tint = !st.tint; }); but('lit / normal / height / flat', () => { st.relief = (st.relief + 1) % 4; }); but('zoom', () => { st.zoom = st.zoom >= 3 ? 0.5 : st.zoom + 0.5; }); but('dark', () => { st.bg = st.bg === '#cdbfa4' ? '#46606a' : '#cdbfa4'; }); but('next place', () => { st.theme = cat.THEME_IDS[(cat.THEME_IDS.indexOf(st.theme) + 1) % cat.THEME_IDS.length]; st.group = 'sets'; });
 const say = document.createElement('span'); say.id = 'say'; say.textContent = `${ms} ms`; add(say); await draw(); window.done = true;
 </script>

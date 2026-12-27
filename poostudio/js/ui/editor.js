@@ -4,9 +4,24 @@
 // The text area grows with its text and a box around it scrolls, so mirror and text can never slide apart.
 // Every change made for the typist goes through execCommand('insertText'), which is what keeps the browser's own undo working;
 // setRangeText is only the fallback where that is refused (there undo loses that one step).
-import { el, esc, clamp, coarse, safely, setOn, setHidden, ICON } from './dom.js';
+import { el, esc, clamp, coarse, safely, setText, setOn, setHidden, ICON } from './dom.js';
 
-const NO = Object.freeze({ from: 0, to: 0, options: [], expects: '' });
+const NO = Object.freeze({ from: 0, to: 0, options: [], expects: '', whole: false });
+const KINDS = { friend: 'Friends', verb: 'Does', act: 'Does', poop: 'Poops', place: 'Where', edge: 'Where', prop: 'Things', camera: 'Camera', line: 'Lines' }, MANY = 9, BEST = 7;
+const headOf = (q) => KINDS[q.kind] || 'More';
+/** Choices as they are shown: [{ head, items: [option] }]. A finished line has what may be added, then what could stand there instead; a long list is
+ *  grouped by kind, in the order the kinds turn up; the best few guesses stay on top of it when they are of several kinds. */
+function grouped(options, whole) {
+  const parts = whole ? [['You can add', options.filter((q) => q.optional)], ['Or instead', options.filter((q) => !q.optional)]] : [['', options]], out = [];
+  for (const [title, list] of parts) {
+    if (!list.length) continue; const by = new Map(), kinds = new Set(list.map(headOf)).size; let top = list.slice(0, BEST), mixed = list.length > MANY * 2 && new Set(top.map(headOf)).size > 1;
+    if (whole && list.length > MANY && kinds > 1) { const n = {}, each = Math.max(1, Math.floor(BEST / kinds)); top = list.filter((q) => (n[headOf(q)] = (n[headOf(q)] || 0) + 1) <= each); mixed = true; }      // where, how fast and how long all show at once
+    if (mixed) by.set('', top);
+    if (list.length > MANY) for (const q of mixed ? list.filter((o) => !top.includes(o)) : list) { const h = headOf(q); by.set(h, [...(by.get(h) || []), q]); } else by.set('', list);
+    let first = true; for (const [h, items] of by) { out.push({ head: by.size > 1 ? h : '', title: first ? title : '', items }); first = false; }
+  }
+  return out;
+}
 
 /** o: { app, root, chipsMode(), onText(text), fresh(), onPlay(how), onFocus(on) }. fresh(): the program, up to date with the text. */
 export function createEditor(o) {
@@ -15,12 +30,13 @@ export function createEditor(o) {
     <p class="ps-note" hidden></p>
     <div class="ps-scroll" data-scrolls><div class="ps-paper"><div class="ps-mirror" aria-hidden="true"></div>
       <textarea class="ps-text" aria-label="The script, one direction a line" aria-autocomplete="list" aria-controls="ps-list" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences" data-gramm="false" enterkeyhint="enter"></textarea></div></div>
+    <div class="ps-next"><span></span><div class="ps-nextrow" data-scrolls></div><button type="button" class="ps-all" data-all hidden>All of them</button></div>
     <div class="ps-err" data-scrolls role="status" hidden></div></section>`);
   const list = el('<div class="ps-list" id="ps-list" role="listbox" aria-label="What can come next" data-scrolls hidden></div>');
   const chips = el(`<div class="ps-chips" hidden><div class="ps-chiprow" data-scrolls></div><button type="button" class="ps-round is-small" data-chip="hide" aria-label="Put the keyboard away">${ICON.down}</button></div>`);
   const row = chips.firstElementChild;
   root.append(list);
-  const ta = box.querySelector('textarea'), mirror = box.querySelector('.ps-mirror'), scroll = box.querySelector('.ps-scroll'), strip = box.querySelector('.ps-err');
+  const ta = box.querySelector('textarea'), mirror = box.querySelector('.ps-mirror'), scroll = box.querySelector('.ps-scroll'), strip = box.querySelector('.ps-err'), nextN = box.querySelector('.ps-next'), nextRow = box.querySelector('.ps-nextrow');
 
   let text = '', lines = [''], divs = [], st = NO, stFor = null;
   let open = false, onPurpose = false, chain = false, sel = -1, hushed = -1;          // chain: a choice was just taken, so Tab goes on, over the end of the line too. hushed: the line on which Escape closed the list, until the next space or line
@@ -101,26 +117,33 @@ export function createEditor(o) {
   }
 
   /* ------------------------------------------------------------ completion */
-  /** What can come next, at the caret. Kept in st; asked again whenever the text or the caret moved. */
+  /** What the script module offers at a place in the text, in the order it is shown. Its own "next line" choice is left out: Enter and the buttons do that. */
+  function query(c) {
+    const r = safely(() => app.script.complete(text, c), null); if (!r || !Array.isArray(r.options)) return { ...NO, from: c, to: c, groups: [] };
+    const from = clamp(r.from | 0, 0, c), to = clamp(r.to == null ? c : r.to | 0, c, text.length), span = text.slice(from, to), whole = r.whole === true;
+    let list = r.options.filter((q) => q && typeof q.text === 'string' && q.text.trim() && q.text !== span && !q.text.endsWith('\n')).slice(0, 200);
+    if (whole && from < c && /anything you like/.test(r.expects)) list = [];      // somebody's own words are not half of a choice
+    list = list.map((q) => { const label = String(q.label || q.text), adds = whole && !!span && label.toLowerCase().startsWith(span.toLowerCase() + ' '); return { ...q, optional: whole && !!q.optional, show: adds ? label.slice(span.length + 1) : label }; });
+    const groups = grouped(list, whole);
+    return { from, to, whole, expects: String(r.expects || ''), groups, options: groups.flatMap((g) => g.items) };
+  }
+  /** The same at the caret. Kept in st; asked again whenever the text or the caret moved. */
   function ask() {
     const c = caret(), key = c + '|' + text; if (key === stFor) return st; stFor = key;
-    const r = ta.selectionStart !== c ? null : safely(() => app.script.complete(text, c), null);
-    if (!r || !Array.isArray(r.options)) st = { ...NO, from: c, to: c };
-    else {
-      const from = clamp(r.from | 0, 0, c), to = clamp(r.to == null ? c : r.to | 0, c, text.length), span = text.slice(from, to);
-      st = { from, to, whole: r.whole === true, expects: String(r.expects || ''), options: r.options.filter((q) => q && typeof q.text === 'string' && q.text && q.text !== span).slice(0, 40) };
-    }
-    return st;
+    st = ta.selectionStart !== c ? { ...NO, from: c, to: c, groups: [] } : query(c); return st;
   }
   const line = () => lines[lineAt(caret())] || '';
   const lineOk = (n) => { const p = o.fresh(), l = p && p.lines && p.lines[n]; return !!l && !isBad(l) && l.kind !== 'blank'; };
-  function shut() { open = false; onPurpose = false; chain = false; sel = -1; setHidden(list, true); ta.removeAttribute('aria-activedescendant'); }
-  const ends = (q) => q.text.endsWith('\n');      // the script's own "next line": the chips and the big buttons have a button for that already
-  function optionRow(q, i) { return `<div role="option" id="ps-o${i}" data-i="${i}" class="ps-opt k-${esc(q.kind || 'word')}"><i></i><b>${esc(q.label || q.text)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}${i === 0 ? `<kbd>${ends(q) ? 'Enter' : 'Tab'}</kbd>` : ''}</div>`; }
+  function shut() { open = false; onPurpose = false; chain = false; sel = -1; setHidden(list, true); ta.removeAttribute('aria-activedescendant'); hints(); }
+  /** One list as HTML: headings between the groups, `item(q, i)` for each choice. */
+  const listed = (S, item, heading) => { let i = 0; return (S.groups || []).map((g) => (g.title ? heading(g.title, 'is-title') : '') + (g.head ? heading(g.head, '') : '') + g.items.map((q) => item(q, i++)).join('')).join(''); };
+  const optionRow = (q, i) => `<div role="option" id="ps-o${i}" data-i="${i}" class="ps-opt k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}"><i></i><b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}${i === 0 ? '<kbd>Tab</kbd>' : ''}</div>`;
+  const chip = (q, i) => `<button type="button" class="ps-chip k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-i="${i}" ${q.hint ? `title="${esc(q.hint)}"` : ''}>${esc(q.show)}</button>`;
+  const small = (h, c) => `<span class="ps-sub ${c}">${esc(h)}</span>`;
   function draw() {
     if (o.chipsMode()) { setHidden(list, true); drawChips(); return; }
-    setHidden(list, !open); if (!open) return;
-    list.innerHTML = st.options.map(optionRow).join(''); list.scrollTop = 0; aim(sel); place();
+    setHidden(list, !open); hints(); if (!open) return;
+    list.innerHTML = (st.whole ? '<div class="ps-done">This line works<span><kbd>Enter</kbd> next line</span></div>' : '') + listed(st, optionRow, (h, c) => `<div class="ps-lhead ${c}" role="presentation">${esc(h)}</div>`); list.scrollTop = 0; aim(sel); place();
   }
   function place() {
     if (!open || list.hidden) return;
@@ -129,19 +152,38 @@ export function createEditor(o) {
     list.style.top = (below >= h || below > r.top - R.top ? r.bottom - R.top + 6 : r.top - R.top - h - 6) + 'px';
   }
   function aim(i) {
-    sel = i; const at = Math.max(0, i);
-    [...list.children].forEach((d, k) => { d.classList.toggle('is-on', k === at); d.setAttribute('aria-selected', k === at); });
-    const d = list.children[at]; if (!d) return; ta.setAttribute('aria-activedescendant', d.id);
-    if (d.offsetTop < list.scrollTop) list.scrollTop = d.offsetTop; else if (d.offsetTop + d.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = d.offsetTop + d.offsetHeight - list.clientHeight;
+    sel = i; const at = i < 0 && st.whole ? -1 : Math.max(0, i), all = list.querySelectorAll('[data-i]');      // nothing is lit under a finished line: Enter takes nothing there
+    all.forEach((d, k) => { d.classList.toggle('is-on', k === at); d.setAttribute('aria-selected', k === at); });
+    const d = all[at]; if (!d) { ta.removeAttribute('aria-activedescendant'); return; } ta.setAttribute('aria-activedescendant', d.id);
+    const top = at === 0 ? 0 : d.offsetTop - 6, end = d.offsetTop + d.offsetHeight + 6;
+    if (top < list.scrollTop) list.scrollTop = top; else if (end > list.scrollTop + list.clientHeight) list.scrollTop = end - list.clientHeight;
   }
   let chipKey = '';
   function drawChips() {
-    const n = lineAt(caret()), ready = !!line().trim() && lineOk(n), key = st.options.map((q) => q.text + q.label).join('|') + ready + !!line().trim();
+    const n = lineAt(caret()), ready = !!line().trim() && lineOk(n), key = st.options.map((q) => q.text + q.show).join('|') + st.whole + ready + !!line().trim();
     if (key === chipKey) return; chipKey = key;
-    const next = line().trim() ? `<button type="button" class="ps-chip is-next" data-chip="next">${ICON.enter}<span>New line</span></button>` : '';
-    row.innerHTML = (ready ? next : '') + st.options.map((q, i) => ends(q) ? '' : `<button type="button" class="ps-chip k-${esc(q.kind || 'word')}" data-i="${i}">${esc(q.label || q.text)}</button>`).join('') + (ready ? '' : next);
+    const next = line().trim() ? `<button type="button" class="ps-chip is-next" data-chip="next" aria-label="New line">${ICON.enter}<span>New line</span></button>` : '';
+    row.innerHTML = (ready ? next : '') + listed(st, chip, small) + (ready ? '' : next);
     row.scrollLeft = 0;
   }
+  /** The row under the script, with a mouse: what can come next, or be added to a finished line, without typing a letter. It keeps its place while the list
+   *  at the caret is open (that says the same), so nothing jumps. */
+  let hint = NO, hintKey = '';
+  function hints() {
+    const on = !o.chipsMode(); setHidden(nextN, !on); if (!on) return; setOn(nextN, 'is-away', open); if (open) return;
+    const n = lineAt(caret()), blank = !line().trim(), end = startOf(n) + lines[n].length; hint = caret() === end ? ask() : query(end);
+    if (!hint.whole && caret() !== end) hint = ask();      // in the middle of a line that does not work: what belongs right there
+    const free = !hint.whole && !blank && lineOk(n); if (free) hint = { ...NO, whole: true, from: end, to: end, groups: [] };      // a note to oneself (#): nothing to add, nothing missing
+    const title = hint.whole ? hint.options.length ? 'You can add' : 'This line works. Enter starts the next one.' : !hint.options.length ? blank ? '' : 'In your own words' : blank ? 'Start with' : 'Next', key = title + hint.from + '|' + hint.options.map((q) => q.text + q.show).join('|');
+    if (key === hintKey) return; hintKey = key; setText(nextN.firstElementChild, title);
+    let i = 0; nextRow.innerHTML = (hint.groups || []).map((g) => (g.title === 'Or instead' ? small('or', '') : '') + g.items.map((q) => chip(q, i++)).join('')).join(''); nextRow.scrollLeft = 0; setHidden(nextN.lastElementChild, hint.options.length < 6);
+  }
+  nextN.addEventListener('mousedown', (e) => e.preventDefault());
+  nextRow.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { nextRow.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  nextN.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; ta.focus({ preventScroll: true });
+    if (b.dataset.all != null) { const n = lineAt(caret()), end = startOf(n) + lines[n].length; if (hint.whole && caret() !== end) { ta.setSelectionRange(end, end); known = [end, end]; } suggest('purpose'); } else take(+b.dataset.i, hint);
+  });
   /** Look again and show it. why: 'type' (opens the list), 'purpose' (Ctrl + Space), 'took', 'quiet' (never opens it). */
   function suggest(why) {
     ask();
@@ -152,19 +194,20 @@ export function createEditor(o) {
     marks();
   }
   /** Take a choice: ordinary text, inserted as if typed. */
-  function take(i) {
-    ask(); const q = st.options[i]; if (!q) return;
-    let to = st.to, s = q.text; if (s.endsWith(' ') && text[to] === ' ') to++;
-    replace(st.from, to, s); tookAt = performance.now(); typing = lineAt(caret()); later(); strips(); suggest('took');
+  function take(i, from) {
+    const S = from || ask(), q = S.options[i]; if (!q) return;
+    let to = S.to, s = q.text; if (s.endsWith(' ') && text[to] === ' ') to++;
+    replace(S.from, to, s); tookAt = performance.now(); typing = lineAt(caret()); later(); strips(); suggest('took');
   }
   function newLine() {
     const n = lineAt(caret()), end = startOf(n) + lines[n].length;
     replace(end, end, '\n'); suggest('quiet');
   }
   const canTake = () => st.options.length > 0 && (o.chipsMode() ? !!line().trim() : open && (onPurpose || chain || sel >= 0 || !!line().trim()));
+  // On a finished line Enter only ever starts the next one, unless an addition was picked with the arrows.
   // Enter is also how a line ends. It takes a choice when one was picked, when the list was asked for, or when a word is half typed in a line that
   // does not work yet; a line that already is a direction ("Unko poops") gets its new line even though more could be added to it.
-  const enterTakes = () => !o.chipsMode() && canTake() && (sel >= 0 || onPurpose || st.from < caret() && !st.whole && !lineOk(lineAt(caret())));
+  const enterTakes = () => !o.chipsMode() && canTake() && (sel >= 0 || !st.whole && (onPurpose || st.from < caret() && !lineOk(lineAt(caret()))));
 
   ta.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
@@ -177,7 +220,7 @@ export function createEditor(o) {
       return;
     }
     if (!open || o.chipsMode()) return;
-    if (e.key === 'ArrowDown') { stop(); aim((sel < 0 ? 0 : sel) + 1 >= st.options.length ? 0 : Math.max(0, sel) + 1); }
+    if (e.key === 'ArrowDown') { stop(); const s = sel < 0 && !st.whole ? 0 : sel; aim(s + 1 >= st.options.length ? 0 : s + 1); }
     else if (e.key === 'ArrowUp') { stop(); aim(sel <= 0 ? st.options.length - 1 : sel - 1); }
     else if (e.key === 'Escape') { stop(); hushed = lineAt(caret()); shut(); }
     else if (e.key === 'Enter' && !e.shiftKey && enterTakes()) { stop(); take(Math.max(0, sel)); }
@@ -242,7 +285,7 @@ export function createEditor(o) {
     get text() { return text; }, get lines() { return lines; }, get caretLine() { return lineAt(caret()); }, get caret() { return caret(); }, get line() { return line(); },
     fresh: o.fresh, load, replace, setAll, take, newLine, goTo, focused, lineOk, startOf,
     state: () => ask(), shut, place, reveal: () => showPos(caret()),
-    setProgram(p) { program = p; marks(); strips(); if (o.chipsMode() && focused()) drawChips(); },
+    listed, setProgram(p) { program = p; marks(); strips(); hints(); if (o.chipsMode() && focused()) drawChips(); },
     /** The line being played: lit, and kept in sight unless somebody is busy in the text. */
     lit(n) { if (n === litLine) return; litLine = n; marks(); if (n >= 0 && divs[n] && performance.now() - touched > 3000) showPos(startOf(n), 30); },
     /** A friend's name at the caret, with the spaces it needs; after a finished line it starts the next one. */
@@ -251,7 +294,7 @@ export function createEditor(o) {
       const s = (full ? '\n' : a && !/\s/.test(prev) ? ' ' : '') + w + (/\s/.test(text[b] || '') && text[b] !== '\n' ? '' : ' ');
       replace(a, b, s); tookAt = performance.now(); typing = lineAt(caret()); later(); if (focused()) suggest('took'); else { ask(); marks(); }
     },
-    mode() { chipKey = ''; shut(); ask(); if (o.chipsMode()) drawChips(); marks(); },
+    mode() { shut(); ask(); if (o.chipsMode()) drawChips(); marks(); },
   };
   paint();
   return ed;

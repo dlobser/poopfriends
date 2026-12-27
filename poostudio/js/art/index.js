@@ -8,10 +8,10 @@
 import * as catalog from '../core/catalog.js';
 import { solid, sum, createDarkroom } from './clay.js';
 import { thingOf, NEAR, SEAT, BOARD } from './things.js';
-import { roomOf } from './rooms.js';
+import { roomOf, hasSet } from './rooms.js';
 
 const { SPRITES, PROPS, PROP_IDS, FORMATS } = catalog;
-const WIDE = 2048, GAP = 8;
+const WIDE = 2048, GAP = 8, SHELF = 4;
 // three sheets, by how sharp they need to be (the camera comes as near as catalog.CAMERA.near). px: atlas px to a unit; ss: samples to a px each way
 const SHEETS = [{ px: 1.3, ss: 2 }, { px: 2.1, ss: 2 }, { px: 3, ss: 2 }];
 const sheetOf = (n) => (n === 'pile.huge' || n === 'shadow' ? 0 : /^prop\.(toilet|cake|box|sign|bucket|plunger|flower)|^pile\.[12]/.test(n) ? 1 : 2);
@@ -108,26 +108,65 @@ export async function bakeArt(opts = {}) {
     const paste = (k) => { const im = new ImageData(WIDE, h); pages.forEach((p, i) => im.data.set(sheets[i][k].data, p.y * WIDE * 4)); return im; };
     pics = [paste('albedo'), paste('relief'), icons]; if (frames.shadow) shade(frames.shadow, pics[0], pics[1]); if (cache) keep('atlas', key, pics);
   }
-  const shelf = {};
+  const shelf = new Map();      // the sets asked for last, at hand; the rest wait in the cupboard (a set is 6 to 12 MB of pictures)
   tell(1, 'Done'); log('done');
+  /** what a set is baked from, at `fine` of its full sharpness; `fronts`: with what stands close to the lens */
+  const plot = (theme, shape, W, H, fine = 1, fronts = true) => {
+    const R = roomOf(theme, shape, W, H), L = R.lens; if (!fronts) R.layers = R.layers.filter((l) => !l.front); if (fine !== 1) for (const l of R.layers) l.scene.px *= fine;
+    const walls = R.layers.filter((l) => !l.front && l.z >= L.zw), behind = R.layers.indexOf(walls[walls.length - 1]), near = R.floor.near ? R.layers.findIndex((l) => !l.front && l.z < L.zw) : -1;
+    const floor = { px: 1.25 * fine, ss: 2, blur: [46, 50, 11], ...R.floor, lens: L, feet: R.feet.map(([x, rx, rz, z = 0]) => [x, L.zw - z, rx, rz]) };
+    const key = sum(R.layers.flatMap((l) => l.scene.objs), R.layers.map((l) => ({ ...l.scene, objs: 0, wall: l.scene.wall && { ...l.scene.wall, far: 0 }, feet: l.feet })), { ...floor, lens: [L.W, L.H, L.D, L.zw] });
+    const bake = () => withRoom(async (r) => { const out = []; for (const l of R.layers) out.push(await r.picture(l.scene)); out.push((await r.floor(floor, { im: out[behind], rect: R.layers[behind].rect }, near < 0 ? null : { im: out[near], rect: R.layers[near].rect, z: R.layers[near].z })).im); return out; });
+    const finish = (ims) => { const y = Math.floor(L.line(L.zw)) - 6; return { lens: L, sky: R.sky, open: !!R.open, gloss: R.floor.mirror || 0, floor: { canvas: laid(canvasOf(ims[ims.length - 1]), R.floor.over, L, y, floor.px), y, h: L.H - y }, layers: R.layers.map((l, i) => ({ canvas: shine(stand(canvasOf(ims[i]), l), l), z: l.z, rect: l.rect, front: !!l.front })) }; };
+    return { key, bake, finish };
+  };
+  let line = Promise.resolve(); const small = new Map();
   return {
+    /** A small picture of a set, 4 : 3, px wide (48 to 480). -> Promise of a canvas, the caller's own. Baked small on purpose and then kept; however many are asked for they are made one after
+        another, so a set the film needs never waits for more than one of them. Throws for a theme there is no set for. */
+    thumb: (theme, px = 240) => {
+      px = Math.round(Math.min(480, Math.max(48, +px || 240))); const id = theme + '.' + px, copy = (c) => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; };
+      if (!small.has(id)) { const p = line.then(async () => {
+        if (!hasSet(theme)) throw new Error('no set called ' + theme); const W = 1200, H = 900, T = plot(theme, 'wide', W, H, Math.min(1, px / W * 1.6), false), had = cache ? await kept('thumb.' + id, T.key) : null; if (had) return canvasOf(had[0]);
+        const c = putTogether(T.finish(await T.bake()), px); if (cache) keep('thumb.' + id, T.key, [c.getContext('2d').getImageData(0, 0, c.width, c.height)]); return c; }); small.set(id, p); line = p.catch(() => { small.delete(id); }); }
+      return small.get(id).then(copy);
+    },
     atlas: { albedo: pics[0], relief: pics[1] }, frames, icons: cutIcons(ip.names, pics[2]),
     /** A set for a format (an id, or { w, h }). -> { lens (lens.js), sky: [top, bottom], open (no room: the sky has no wall to cast a shadow on),
         layers: [{ canvas, z, rect: [left from the middle, top over the floor, w, h] (units there), front }] far to near, floor: { canvas, y, h } the frame's rows from y down } */
     backdrop: (theme, format = 'upright') => {
       const F = typeof format === 'object' && format ? format : FORMATS[format] || FORMATS.upright, shape = F.w > F.h * 1.2 ? 'wide' : F.h > F.w * 1.2 ? 'upright' : 'square', id = `${catalog.THEMES[theme] ? theme : 'bathroom'}.${F.w}x${F.h}`;
-      return shelf[id] || (shelf[id] = (async () => {
-        const t0 = performance.now(), R = roomOf(theme, shape, F.w, F.h), L = R.lens, walls = R.layers.filter((l) => !l.front && l.z >= L.zw), behind = R.layers.indexOf(walls[walls.length - 1]);
-        const floor = { px: 1.25, ss: 2, blur: [46, 50, 11], ...R.floor, lens: L, feet: R.feet.map(([x, rx, rz, z = 0]) => [x, L.zw - z, rx, rz]) };
-        const k = sum(R.layers.flatMap((l) => l.scene.objs), R.layers.map((l) => ({ ...l.scene, objs: 0, wall: l.scene.wall && { ...l.scene.wall, far: 0 }, feet: l.feet })), { ...floor, lens: [L.W, L.H, L.D, L.zw] });
-        let ims = cache ? await kept('set.' + id, k) : null, from = 'cupboard';
-        if (!ims) { from = 'baked'; ims = await withRoom(async (r) => { const out = []; for (const l of R.layers) out.push(await r.picture(l.scene)); out.push((await r.floor(floor, { im: out[behind], rect: R.layers[behind].rect })).im); return out; }); if (cache) keep('set.' + id, k, ims); }
-        const y = Math.floor(L.line(L.zw)) - 6;
-        return { id, lens: L, sky: R.sky, open: !!R.open, gloss: R.floor.mirror || 0, floor: { canvas: canvasOf(ims[ims.length - 1]), y, h: L.H - y },
-          layers: R.layers.map((l, i) => ({ canvas: stand(canvasOf(ims[i]), l), z: l.z, rect: l.rect, front: !!l.front })), ms: Math.round(performance.now() - t0), from };
-      })().catch((e) => { delete shelf[id]; throw e; }));
+      if (shelf.has(id)) { const p = shelf.get(id); shelf.delete(id); shelf.set(id, p); return p; }
+      const got = (async () => {
+        const t0 = performance.now(), T = plot(theme, shape, F.w, F.h);
+        let ims = cache ? await kept('set.' + id, T.key) : null, from = 'cupboard';
+        if (!ims) { from = 'baked'; ims = await T.bake(); if (cache) keep('set.' + id, T.key, ims); }
+        return { id, ...T.finish(ims), ms: Math.round(performance.now() - t0), from };
+      })().catch((e) => { if (shelf.get(id) === got) shelf.delete(id); throw e; });
+      shelf.set(id, got); for (const k of shelf.keys()) if (shelf.size > SHELF) shelf.delete(k); return got;
     },
   };
+}
+/** a set as the camera sees it at rest, on one canvas */
+function putTogether(b, w) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), L = b.lens, k = w / L.W; c.width = w; c.height = Math.round(L.H * k); g.scale(k, k); g.imageSmoothingQuality = 'high';
+  const v = g.createLinearGradient(0, 0, 0, L.H * 0.8); b.sky.forEach((s, i) => v.addColorStop(i, `rgb(${s})`)); g.fillStyle = v; g.fillRect(0, 0, L.W, L.H);
+  const put = (l) => { const q = L.grow(l.z), [x, top, lw, lh] = l.rect; g.drawImage(l.canvas, L.W / 2 + x / q, L.eye + (L.floor - top - L.eye) / q, lw / q, lh / q); };
+  b.layers.filter((l) => l.z >= L.zw).forEach(put); g.drawImage(b.floor.canvas, 0, b.floor.y, L.W, b.floor.h); b.layers.filter((l) => l.z < L.zw).forEach(put); return c;
+}
+/** light laid over a finished picture: what the set wants to draw itself (in the picture's units, from the middle and the floor, y down), then bright things bleed. bloom: [how much, how far] */
+function shine(c, l) {
+  const g = c.getContext('2d'), q = l.scene.px; if (l.over) { g.save(); g.setTransform(q, 0, 0, q, -l.rect[0] * q, l.rect[1] * q); l.over(g); g.restore(); }
+  if (l.bloom) { const [much, far] = l.bloom, w = Math.max(8, Math.round(c.width / Math.max(2, far * q * 0.4))), h = Math.max(8, Math.round(c.height * w / c.width)), s = document.createElement('canvas'), t = document.createElement('canvas'), a = s.getContext('2d'), b = t.getContext('2d'); s.width = t.width = w; s.height = t.height = h;
+    a.imageSmoothingQuality = b.imageSmoothingQuality = g.imageSmoothingQuality = 'high'; b.drawImage(c, 0, 0, w, h); a.drawImage(t, 0, 0); a.globalCompositeOperation = 'multiply'; a.drawImage(t, 0, 0); a.drawImage(t, 0, 0);
+    g.save(); g.globalCompositeOperation = 'lighter'; for (const [x, y] of [[-0.35, -0.2], [0.35, 0.2], [-0.2, 0.35], [0.2, -0.35]]) { g.globalAlpha = much / 4; g.drawImage(s, x * c.width / w, y * c.height / h, c.width, c.height); } g.restore(); }
+  return c;
+}
+/** the same for a floor: over(g, pool), pool(x, z, half width, half depth, colour, how much) lies flat on it */
+function laid(c, over, L, y, q) {
+  if (!over) return c; const g = c.getContext('2d'); g.save(); g.scale(c.width / L.W, q);
+  over(g, (x, z, rx, rz, col, a) => { const k = 1 / L.grow(z), v = L.line(z), h = (L.line(z - rz) - L.line(z + rz)) / 2; g.save(); g.translate(L.W / 2 + x * k, v - y); g.scale(rx * k, Math.max(4, h)); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${col},${a})`); r.addColorStop(0.55, `rgba(${col},${a * 0.6})`); r.addColorStop(1, `rgba(${col},0)`); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); });
+  g.restore(); return c;
 }
 /** a soft dark place on the floor under what stands in a picture of its own */
 function stand(c, l) {

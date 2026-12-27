@@ -130,6 +130,12 @@ export const THEMES = {
   kitchen:  { name: 'The kitchen',  wall: true,  sky: [[250, 188, 52], [233, 221, 198]], dirt: [186, 128, 86],  crust: [240, 34, 122],  key: [1.00, 0.93, 0.80] },
   garden:   { name: 'The garden',   wall: false, sky: [[120, 196, 214], [246, 226, 190]], dirt: [140, 86, 54],  crust: [120, 176, 74],  key: [1.00, 0.97, 0.90] },
   sewer:    { name: 'The sewer',    wall: true,  sky: [[40, 96, 100], [70, 30, 68]],     dirt: [98, 54, 35],    crust: [86, 200, 194],  key: [0.86, 0.96, 1.00] },
+  // Added 2026-12-27 at the owner's request: places that have nothing to do with poop (CONTRACT.md section 10, "Round 2")
+  tokyo:    { name: 'Tokyo',        wall: false, sky: [[30, 26, 76], [240, 34, 122]],    dirt: [72, 68, 88],    crust: [86, 200, 194],  key: [0.94, 0.90, 1.00] },      // a side street at night: signs, lanterns, wet tarmac
+  forest:   { name: 'The forest',   wall: false, sky: [[150, 200, 150], [238, 232, 190]], dirt: [96, 72, 46],   crust: [104, 150, 70],  key: [1.00, 0.98, 0.86] },      // great trunks, ferns, shafts of light
+  cave:     { name: 'The crystal cave', wall: true, sky: [[36, 42, 86], [150, 196, 214]], dirt: [84, 76, 110],  crust: [214, 236, 244], key: [0.86, 0.94, 1.00] },      // giant pale crystal beams criss-crossing a cavern
+  space:    { name: 'Outer space',  wall: false, sky: [[8, 8, 24], [40, 30, 70]],        dirt: [150, 148, 156], crust: [226, 226, 232], key: [1.00, 1.00, 1.00] },      // standing on a little moon: stars, a ringed planet, the Earth
+  stage:    { name: 'The theatre',  wall: true,  sky: [[120, 24, 40], [60, 14, 28]],     dirt: [150, 104, 62],  crust: [240, 196, 70],  key: [1.00, 0.92, 0.78] },      // bare boards, red curtains, footlights
 };
 export const THEME_IDS = Object.keys(THEMES);
 export const TUNES = {                         // `music: sneaky`. The audio module makes them (songs/<id>.scraggle); `none` is silence

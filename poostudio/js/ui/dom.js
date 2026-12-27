@@ -10,8 +10,11 @@ export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => E
 /** Fingers or a mouse? Whatever was used last; before that, what the machine says it has. A laptop with a touch screen has both. */
 let finger = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const told = [];
-const used = (f) => { if (f !== finger) { finger = f; for (const g of told) g(f); } };
-window.addEventListener('pointerdown', (e) => used(e.pointerType !== 'mouse'), true);
+// The page is laid out for the other one only after the press is over: whatever is moved or drawn again under a finger that is down never gets its click.
+let owed = false;
+const tell = () => setTimeout(() => { if (owed) { owed = false; for (const g of told) g(finger); } }, 60);
+window.addEventListener('pointerdown', (e) => { const f = e.pointerType !== 'mouse'; if (f !== finger) { finger = f; owed = true; } }, true);
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, tell, true);
 export const coarse = () => finger;
 export const onCoarse = (g) => { told.push(g); };
 /** Runs f; a module that is missing or broken must not take the editor down with it. */

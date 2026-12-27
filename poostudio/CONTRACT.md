@@ -449,3 +449,22 @@ URL: `?manual` (no loop: `app.step(n)` advances the film n steps), `?play` (star
   strain. `seat` is in world units. Signs, bubbles and cards never break inside a word (letters shrink; squeezed sideways
   only at 30% size). The sound answers `poof`. `?timer` drives frames from a timer (a hidden or covered window gets no
   animation frames at all): tests only.
+
+- **Round 2 (2026-12-27, night): the owner played it.** Their words: "poo studio is good - can you improve auto complete a bit -
+  there are things i can do that don't auto complete optionally so it's not clear i can do them. Add 4 more environments, don't
+  need to be poop oriented, how about tokyo, forest, magical caves (the ones in mexico with the giant crystals), outer space, a
+  regular theatrical stage."
+  - **Five new sets** are in `catalog.THEMES` (main added them): `tokyo`, `forest`, `cave`, `space`, `stage`. PICTURE bakes
+    them; SCRIPT gives them words (`set: tokyo`, `outer space`, `the crystal cave`, `the theatre` ...); EDITOR's Set panel shows nine.
+  - **Completion must show everything that can be said.** Anything `parse.js` understands should be reachable by completion: after
+    a phrase that is already a whole line, the optional things that may follow are still offered (how, how long, where to, at whom,
+    and so on), marked as optional so the line plainly works without them.
+
+- **Round 2, settled.** The five sets live in `js/art/places.js`; `art.thumb(theme, px = 240) -> Promise<canvas>` (4:3) is what
+  the Set panel shows. A completion option is `{ text, label, kind, hint, optional }`: `optional: true` means the line already
+  works and this only adds to it (the editor lists those under "You can add"). Speech, title, caption and sign lines with words
+  after the colon return `whole: true`, no options, `expects: 'anything you like'` (the editor relies on that wording).
+  `WORDS.setWords` holds the words for each set; `TABLES` is exported for the coverage test, which checks that every meaning
+  the parser knows can be reached by choices from an empty line. "and camera ..." and "while camera ..." now play together with
+  the line. New starter `small-step` (space); `dance-off` plays on `set: stage`. Main: a set's picture is no longer thrown away
+  when typing goes on while it bakes.

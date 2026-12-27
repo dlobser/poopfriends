@@ -130,14 +130,24 @@ export const POOP_HINTS = { poop: 'one neat pile', squirt: 'a jet of it', pellet
 /* ------------------------------------------------------------------ nouns */
 export const PLACE_IDS = Object.keys(PLACES);
 export const US = new Set(['us', 'camera', 'audience', 'viewer', 'viewers', 'you', 'lens']);
-export const FRAME_WORDS = new Set(['scene', 'frame', 'room', 'picture', 'stage', 'screen', 'view', 'shot', 'bathroom', 'kitchen', 'garden', 'sewer', 'film']);
+export const FRAME_WORDS = new Set(['scene', 'frame', 'room', 'picture', 'stage', 'screen', 'view', 'shot', 'bathroom', 'kitchen', 'garden', 'sewer', 'film', 'forest', 'woods', 'cave', 'caves', 'space', 'moon', 'theatre', 'theater', 'tokyo', 'city']);
 export const FLOOR_WORDS = new Set(['floor', 'ground', 'carpet', 'tiles', 'grass']);
 export const SET_WORDS = {
   bathroom: ['bathroom', 'restroom', 'washroom', 'toilets', 'loo'],
   kitchen: ['kitchen', 'restaurant', 'diner'],
   garden: ['garden', 'yard', 'park', 'outside', 'outdoors', 'field', 'farm'],
   sewer: ['sewer', 'sewers', 'drain', 'underground', 'pipes'],
+  tokyo: ['tokyo', 'japan', 'city', 'street'],
+  forest: ['forest', 'woods', 'wood', 'trees', 'jungle'],
+  cave: ['cave', 'caves', 'crystal', 'crystals', 'cavern'],
+  space: ['space', 'moon'],
+  stage: ['stage', 'theatre', 'theater'],
 };
+export const SET_ADJECTIVES = new Set(['outer', 'crystal', 'dark', 'big', 'old', 'giant', 'magic', 'magical', 'deep', 'little']);
+export const SET_HINTS = { bathroom: 'the usual', kitchen: 'where the beans are', garden: 'outside', sewer: 'down below', tokyo: 'a side street at night', forest: 'great big trees', cave: 'giant crystals', space: 'on a little moon', stage: 'a theatre, red curtains' };
+/** A set as it goes into a sentence: "in the kitchen". */
+export const SET_IN = { tokyo: 'in Tokyo', cave: 'in the crystal cave', space: 'in outer space', stage: 'at the theatre' };
+export const inSet = (id) => SET_IN[id] || 'in the ' + id;
 export const TUNE_WORDS = {
   happy: ['happy', 'cheerful', 'jolly', 'fun', 'silly'], sneaky: ['sneaky', 'spooky', 'creepy', 'scary', 'mysterious'], sad: ['sad', 'slow', 'gloomy', 'tragic'],
   chase: ['chase', 'fast', 'exciting', 'action', 'race'], grand: ['grand', 'epic', 'big', 'fanfare', 'dramatic', 'posh'], none: ['none', 'off', 'nothing', 'no', 'silence', 'stop', 'silent'],
@@ -149,7 +159,7 @@ for (const id in POOPS) if (!POOP_NOUNS[id]) POOP_NOUNS[id] = [POOPS[id].name ||
 
 export const DIRECTIVES = {
   title: ['title', 'title card', 'credits'], caption: ['caption', 'narrator', 'narrator says', 'text', 'subtitle', 'words'],
-  set: ['set', 'scene', 'place', 'location', 'the set is', 'the scene is', 'set the scene', 'setting'],
+  set: ['set', 'scene', 'place', 'location', 'the set is', 'the scene is', 'set the scene', 'set the stage', 'setting'],
   music: ['music', 'tune', 'song', 'soundtrack'], sound: ['sound', 'sound effect', 'sfx', 'we hear', 'noise'],
 };
 export const CAMERA_WORDS = {        // after "camera"; the first is the catalog's own

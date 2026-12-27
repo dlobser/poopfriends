@@ -1,5 +1,5 @@
 // Short films to begin with, and the gag machine behind "Surprise me". A visitor's first ten seconds are the first starter.
-import { ANIMALS, ANIMAL_IDS } from '../core/catalog.js';
+import { ANIMALS, ANIMAL_IDS, THEME_IDS } from '../core/catalog.js';
 
 const film = (id, name, ...lines) => ({ id, name, text: lines.join('\n') });
 export const STARTERS = [
@@ -14,9 +14,11 @@ export const STARTERS = [
   film('romantic-gift', 'A Romantic Gift',              // giving, eating, love, regret
     'set: garden', 'music: happy', 'Propeller is on the right', 'a donut is on the far left', 'Squirt enters from the left', 'Squirt gives the donut to Propeller', 'Propeller falls in love', 'Propeller eats the donut', 'Squirt whispers: I found it in the toilet', 'Propeller faints'),
   film('dance-off', 'The Dance Off',                    // meanwhile, dances, a cube
-    'title: The Dance Off', 'music: grand', 'Splat drops in from the top left', 'meanwhile Honk drops in from the top right', 'Splat does the worm for 3 seconds', 'Honk twerks for 3 seconds', 'Honk poops a cube', 'Honk gasps', 'meanwhile Splat gasps', 'Splat says: okay, you win'),
+    'title: The Dance Off', 'set: stage', 'music: grand', 'Splat drops in from the top left', 'meanwhile Honk drops in from the top right', 'Splat does the worm for 3 seconds', 'Honk twerks for 3 seconds', 'Honk poops a cube', 'Honk gasps', 'meanwhile Splat gasps', 'Splat says: okay, you win'),
   film('plunger', 'The Plunger Problem',                // throwing, a pratfall, a chase
     'music: chase', 'Cubby is on the left', 'Honk is on the right', 'Cubby poops on the toilet', 'Honk shouts: YOU BLOCKED IT', 'Honk throws the plunger at Cubby', 'Cubby faints', 'camera pushes in on Honk', 'Honk whispers: act normal', 'Honk moonwalks off to the right'),
+  film('small-step', 'One Small Step',                 // outer space, a speech, somebody was here first
+    'set: space', 'music: grand', 'Cubby drops in from the top slowly', 'Cubby looks around', 'Cubby says: one small step for a wombat', 'Cubby poops a mountain', 'Cubby says: one giant dump for wombatkind', 'Honk rises through the floor to the far right', 'Honk says: I just mopped this moon'),
   film('sewer-song', 'Song of the Sewer',               // rising through the floor, singing, somebody overhead
     'set: sewer', 'music: grand', 'Bun-Bun rises through the floor', 'Bun-Bun sings: oh what a beautiful smell', 'Splat drops in from the top right', 'Splat poops on Bun-Bun', 'camera cuts to Bun-Bun', 'wait 2 beats', 'Bun-Bun says: I walked into that one'),
 ];
@@ -56,7 +58,7 @@ export function surprise(seed) {
   const of = (l) => l[Math.floor(next() * l.length)]; const a = of(ANIMAL_IDS), b = of(ANIMAL_IDS.filter((x) => x !== a));
   let g = seed == null ? Math.floor(next() * GAGS.length) : (s + Math.floor(s / GAGS.length) * 5) % GAGS.length; if (seed == null) { if (g === last) g = (g + 1) % GAGS.length; last = g; }      // one after another is never the same joke
   const lines = GAGS[g]({ a: ANIMALS[a].name, b: ANIMALS[b].name, of }), head = [];
-  if (next() < 0.5) head.push('set: ' + of(['bathroom', 'kitchen', 'garden', 'sewer'])); if (next() < 0.75) head.push('music: ' + of(['happy', 'sneaky', 'sad', 'chase', 'grand']));
+  if (next() < 0.5) head.push('set: ' + of(THEME_IDS)); if (next() < 0.75) head.push('music: ' + of(['happy', 'sneaky', 'sad', 'chase', 'grand']));
   return [...head, ...lines].join('\n');
 }
 export const GAG_COUNT = GAGS.length;
