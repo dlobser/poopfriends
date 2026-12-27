@@ -180,9 +180,10 @@ export function createRenderer(canvas, opts = {}) {
   function stream(w) {
     n = 0; const items = w.items, N = listN(items, w.itemN), fx = w.fx || {}, parts = fx.parts, M = listN(parts, fx.partN), bands = fx.bands, B = listN(bands), dots = fx.dots;
     for (let l = 0; l < 5; l++) {
+      for (let i = 0; i < B; i++) if (bands[i] && bands[i].under && bands[i].layer === l) rope(bands[i], l); // below everything of its layer: the mark of the last shot
       for (let i = 0; i < N; i++) if (items[i] && layerOf(items[i]) === l) item(items[i], l);
       for (let i = 0; i < M; i++) { const p = parts[i]; if (p && (p.layer === undefined ? 4 : layerOf(p)) === l) item(p, l); }
-      for (let i = 0; i < B; i++) if (bands[i] && bands[i].layer === l) rope(bands[i], l); // a band may say where it belongs; if not it lies on top
+      for (let i = 0; i < B; i++) if (bands[i] && bands[i].layer === l && !bands[i].under) rope(bands[i], l); // a band may say where it belongs; if not it lies on top
       if (l === 0) runs.back = n; if (l === 1) figureQuads(w);
     }
     for (let i = 0; i < B; i++) if (bands[i] && !(bands[i].layer >= 0)) rope(bands[i], 4);

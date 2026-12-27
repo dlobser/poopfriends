@@ -1,6 +1,9 @@
 // Shared numbers for Flushed: the climb. World units are level pixels, y DOWN, origin at the top-left of the LEVEL.
 // The level is exactly as wide as the view (no sideways scrolling) and several views tall.
-export const VW = 1280, VH = 720;                       // the view (the canvas)
+export const VW = 1280, VH = 720;                       // the LEVEL's width, and the view when it lies down (round 6: read VIEW for the view)
+/** ROUND 6: the view, in level px. LIVE: main.js changes it when the window changes shape, so read it where you use it and never keep a copy.
+ *  Lying down { w: 1280, h: 720 }: the whole width, as always. Upright (a phone held up) about { w: 640, h: 1385 }: cam.x pans across the level. */
+export const VIEW = { w: VW, h: VH, upright: false };
 export const CELL = 4, GW = VW / CELL;                   // the clay grid: 320 cells wide; its height is level.H / CELL
 export const RELIEF = 40;                                // px of height that 1.0 in a relief image's alpha stands for
 export const HERO = { w: 30, h: 54 };                    // collision box; position is the middle of the feet
@@ -39,6 +42,14 @@ export const FRAMES_R5 = [
   'monkey.pound0', 'monkey.pound1',          // both fists high over his head; both fists on the floor
   'monkey.moon',                             // turned away, bent over, pink bottom at the hero, looking back over his shoulder with a grin
 ];
+// ROUND 6 frames. NOT part of FRAMES until sprites.js bakes them (a name in FRAMES that is not baked stops the page): the sprite agent adds
+// `...FRAMES_R6` to FRAMES in the same swap that makes them. Until then the world falls back to the plain duck (see R6.5).
+export const FRAMES_R6 = [
+  'dduck.0', 'dduck.1', 'dduck.flat',       // the dirty duck: a rubber duck gone wrong (same size and anchor as duck.*: middle of the feet). Two waddle frames, squashed.
+  'dduck.aim',                              // turned away, tail up, looking back over its shoulder: about to poop (held about 0.6 s)
+  'dduck.push',                             // the same, straining, eyes screwed shut: the frame the poop leaves on
+  'dpoop.0', 'dpoop.1',                     // its poop in the air: a glossy lump about 30 px, two tumble frames. Anchor = centre. Plain clay brown; the world tints nothing, so see R6.5 for the badge
+];
 // Sprite frames sprites.js must provide (atlas pixels = world pixels; sprites face RIGHT).
 export const FRAMES = [
   'kengo.stand', 'kengo.run0', 'kengo.run1', 'kengo.jump', 'kengo.squat', 'kengo.eat', 'kengo.swim', 'kengo.hurt',
@@ -58,7 +69,7 @@ export const FRAMES = [
   'helmet',                                 // worn by armoured enemies (a thimble or bottle cap). Anchor = middle of its bottom edge; drawn on the enemy's head.
   'shield',                                 // carried by poop-proof enemies: a glossy bubble about 96 px across drawn over them. Anchor = centre.
   'spout',                                  // the mouth of a pipe that water pours from. Anchor = the middle of the mouth (bottom).
-  ...FRAMES_R4, ...FRAMES_R5,
+  ...FRAMES_R4, ...FRAMES_R5, ...FRAMES_R6,
   'pu.coffee', 'pu.nugget', 'pu.chili', 'pu.lemon', 'pu.gum', 'pu.marshmallow', 'pu.nut', 'pu.sprinkles', 'pu.prune', 'pu.magnet',   // power-up pickups, about 44 px. Anchor = centre.
 ];
 // Power-ups: what goes in a cannon's three slots (slot 0 = out of the butt, 1 = in the air, 2 = where it lands).
@@ -78,7 +89,8 @@ export const START = { library: ['nugget', 'coffee'], cannons: [[null, null, 'nu
 // The developer's numbers (world.tune). main.js has a panel for them.
 export const TUNE = { heroSpeed: 1, enemySpeed: 1, enemyCount: 1, armoured: 0.3, proof: 0.15, drops: 1, streams: 1, gutBlocks: 0,
   throwers: 0.3, bossHealth: 1, bossSpeed: 1,
-  powerups: 0.4, goo: 1, bossFood: 1 };   // round 5: share of a shaft's power-up pickups that are there (restart); how much edible goo falls from above; how much food falls in the boss room   // round 4: share of soaps and sponges that throw (restart); the boss's health (restart) and how fast he acts
+  powerups: 0.4, goo: 1, bossFood: 1,
+  poopers: 0.35 };   // round 6: share of rubber ducks that are dirty ducks (they poop a power-up at you)   // round 5: share of a shaft's power-up pickups that are there (restart); how much edible goo falls from above; how much food falls in the boss room   // round 4: share of soaps and sponges that throw (restart); the boss's health (restart) and how fast he acts
 export const ARENA = 720;                                // round 4's boss room height. From round 5 the generator owns the height (about 1200): read level.arena and level.H, not this
 export const BOSS_FOODS = ['banana', 'coconut', 'boot', 'fish', 'pie'];
 export const FEASTS = ['melon', 'cake', 'ham'];           // feast.<name> sprites; materials 'Food <name>' with rich 5: one fills most of a gut   // toss.<name> sprites; materials 'Food <name>' (rich) in the level

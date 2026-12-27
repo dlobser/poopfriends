@@ -110,7 +110,7 @@ export class Fx {
     for (const g of sim.gadgets) if (g.t === 'fan' && this.R.next() < 0.35) { const c = Math.cos(g.a), n = Math.sin(g.a), u = this.R.range(-1, 1) * GADGETS.fan.width * 0.42; const p = this.part(PUFF[this.R.int(3)], g.x + c * 46 - n * u, g.y + n * 46 + c * u, c * 620, n * 620, 0.75, 0.22, 0.55, 0xffffff, 0, 0.5, 0.35); p.av = 0; }
   }
   /** A rubber or string to draw this frame. layer: which layer it lies in; left out, on top of everything. */
-  band(x0, y0, x1, y1, w, color, layer) { const l = this.out.bands, i = this.bandN++, b = this.bandPool[i] || (this.bandPool[i] = {}); b.x0 = x0; b.y0 = y0; b.x1 = x1; b.y1 = y1; b.w = w; b.color = color; b.layer = layer; l[i] = b; }
+  band(x0, y0, x1, y1, w, color, layer) { const l = this.out.bands, i = this.bandN++, b = this.bandPool[i] || (this.bandPool[i] = {}); b.x0 = x0; b.y0 = y0; b.x1 = x1; b.y1 = y1; b.w = w; b.color = color; b.layer = layer; b.al = 1; b.under = false; l[i] = b; return b; }
   bandsStart() { this.bandN = 0; } bandsEnd() { this.out.bands.length = this.bandN; }
 }
 export { POOC };

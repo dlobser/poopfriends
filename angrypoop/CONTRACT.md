@@ -471,3 +471,15 @@ Where this section disagrees with an earlier one, this section wins. Owners are 
 ### 13.6 main (done)
 `layout()` as in 13.1; pointer `info.sx/sy`; two-finger pan and pinch; `save.cheat = { unlock, foods }` and `save.seen = {}` are read
 and saved; `app.start` gives a full tray when `save.cheat.foods`; `index.html` and `css/app.css` no longer have `#turn`.
+
+### 13.7 The last-shot mark (world)
+The user: "a subtle target to appear on screen after i shoot so the next time I can line up the target with that spot [...] a light, small cross".
+- When a pull is let go, the world keeps where it held the poo, as an offset from the sling: one per player, the last shot only. Never for
+  the computer, and not for `debug.fire`. While that player aims or pulls, a small pale cross on a faint dark edge lies there.
+  Put the poo on it again and it is the same shot.
+- `world.mark`: `{ x, y }` in world units for whoever is at the sling, or `null` (no shot yet, or the computer's turn). It has a value in every
+  phase; the cross is only drawn in `aim` and `pull`.
+- In Poo Wars it goes with the player's own sling, and lasts through the rounds of a match. Starting the level played last again (retry) in
+  the same mode keeps it; another level, another mode, a reload or a new Poo Wars match clears it.
+- It is drawn as four `world.fx.bands` with two optional fields: `al` (0..1) and `under: true` (drawn before everything else of its `layer`; here 2, so
+  over the figure and under the pouch and the poo).

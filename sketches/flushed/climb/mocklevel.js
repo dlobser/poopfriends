@@ -1,6 +1,6 @@
 // Stand-in for level.js AND sprites.js: the same result shapes, drawn with plain rounded boxes, so that world.js and
 // render.js can be built and tested before (and without) the real clay. See CONTRACT.md for what each field means.
-import { VW, VH, CELL, GW, MAT, POO, FRAMES, FRAMES_R4, FRAMES_R5, POWERUPS } from './consts.js';
+import { VW, VH, CELL, GW, MAT, POO, FRAMES, FRAMES_R4, FRAMES_R5, FRAMES_R6, POWERUPS } from './consts.js';
 
 const W = VW, H = 3600, GH = H / CELL;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -167,7 +167,7 @@ export async function bakeSprites(opts = {}) {
   const PU = { coffee: [.35, .2, .1], nugget: [.95, .78, .2], chili: [.9, .15, .1], lemon: [.98, .92, .3], gum: [.98, .5, .7], marshmallow: [.98, .96, .92], nut: [.5, .52, .56], sprinkles: [.4, .8, .95], prune: [.35, .15, .35], magnet: [.85, .1, .25] };
   for (const id in PU) add('pu.' + id, 44, 44, 22, 22, [{ x0: 4, y0: 4, x1: 40, y1: 40, round: id === 'nut' || id === 'gum' ? 0 : 1, r: 8, hmax: 1, col: PU[id], m: GLAZE }]);
   // round 4 stand-ins: plain blobs. The monkey is baked at half size and drawn at s = 2.
-  for (const f of [...FRAMES_R4, ...FRAMES_R5]) {
+  for (const f of [...FRAMES_R4, ...FRAMES_R5, ...FRAMES_R6]) {
     if (f === 'kengo.tuft') add(f, 28, 40, 14, 34, [{ x0: 6, y0: 2, x1: 22, y1: 36, round: 1, hmax: 1, col: [.98, .88, .25], m: GLAZE }]);
     else if (f.startsWith('feast.')) add(f, 124, 124, 62, 62, [{ x0: 8, y0: 8, x1: 116, y1: 116, round: 1, hmax: 1, col: [.9, .4, .45] }]);
     else if (f.startsWith('monkey.')) { add(f, 166, 200, 83, 198, [{ x0: 8, y0: 20, x1: 158, y1: 198, r: 50, hmax: 1, col: [.42, .28, .2] }, { x0: 48, y0: 2, x1: 118, y1: 70, round: 1, hmax: 1, col: [.8, .66, .55] }]); Object.assign(frames[f], { s: 2, hx: 150, hy: -260, bx: -120, by: -40 }); }

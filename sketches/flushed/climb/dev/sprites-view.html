@@ -7,6 +7,7 @@
    Sizes are world px: a frame with s = 2 is drawn twice as large. Pink ring = the monkey's throwing hand (hx, hy).
    ?z=2 magnify   ?only=soap,bubble   ?view=lit|albedo|normal|height|alpha   ?bg=light|dark|clay   ?lx=-.6&ly=-.6 light direction   ?flip   ?rot=20 degrees
    ?boss the monkey at world size with the hero beside him and a ball in his hand; ?spin what he throws, the ball he rolls into, the feasts, turning; ?curl every Kengo with his curl pointing about; ?fresh bake even if kept; ?src=file another copy of sprites.js in this folder
+   ?ducks the plain duck beside the dirty one, at 1x and at 4x, on dark, middling and light clay
    ?plain no crosses   ?mock the stand-in sprites   ?gear helmets and shields on the enemies, the firing poses turned by 22.5 degrees   ?cmp compare Kengo with the engine test's (slow: bakes that whole room) */
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d'), log = [];
 let gap = 0, was = performance.now(), run = true; (function beat() { const c = new MessageChannel(); c.port1.onmessage = () => { const n = performance.now(); gap = Math.max(gap, n - was); was = n; if (run) c.port2.postMessage(0); }; c.port2.postMessage(0); })();
@@ -38,6 +39,11 @@ try {
     const HAT = window.HAT = { 'soap.0': [3, -30], 'soap.1': [2, -33], 'sponge.0': [2, -33], 'sponge.1': [-1, -50], 'duck.0': [9, -48], 'duck.1': [4, -50], 'bubble.0': [1, -13] };
     Object.entries(HAT).forEach(([n, [hx, hy]], i) => { const x = 44 + i * 82, f = frames[n], mid = n.startsWith('bubble') ? 0 : n.startsWith('duck') ? -29 : n === 'sponge.1' ? -28 : -20; draw(n, x, 90); draw('helmet', x + hx, 90 + hy); draw(n, x, 190); draw('shield', x, 190 + mid); });
     ['poop', 'poopdiagup', 'poopup', 'poopdiagdown', 'poopdown'].forEach((n, i) => { draw('kengo.' + n, 66 + i * 124, 320, -22.5); draw('kengo.' + n, 80 + i * 124, 412, 22.5); });
+  }
+  if (q.has('ducks')) {
+    const draw = (n, x, y, u) => { const f = frames[n]; g.drawImage(sheet, f.x, f.y, f.w, f.h, x - f.ax * u, y - f.ay * u, f.w * u, f.h * u); };
+    cv.width = 850; cv.height = 1180; ['#33222c', '#75695f', '#c9a77c'].forEach((c, j) => { g.fillStyle = c; g.fillRect(0, j * 80, 850, 80); ['duck.0', 'dduck.0', 'duck.1', 'dduck.1', 'dduck.aim', 'dduck.push', 'duck.flat', 'dduck.flat'].forEach((n, i) => draw(n, 50 + i * 90, 72 + j * 80, 1)); draw('dpoop.0', 760, 40 + j * 80, 1); draw('dpoop.1', 805, 40 + j * 80, 1); });
+    g.fillStyle = '#75695f'; g.fillRect(0, 240, 850, 940); ['dduck.0', 'dduck.1', 'dduck.aim', 'dduck.push'].forEach((n, i) => draw(n, 190 + i % 2 * 400, 530 + (i >> 1) * 300, 4.4)); draw('dduck.flat', 170, 1080, 4); draw('dpoop.0', 500, 980, 4); draw('dpoop.1', 700, 980, 4);
   }
   if (q.has('curl')) {
     const draw = (n, x, y, a = 0) => { const f = frames[n]; g.save(); g.translate(x * z, y * z); g.scale(z, z); g.rotate(a * Math.PI / 180); g.drawImage(sheet, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h); g.restore(); };

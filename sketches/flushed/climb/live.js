@@ -9,6 +9,7 @@
      SKIN    contact shading, thumb marks, then the texels of the atlas: straight alpha sRGB, normal and height
    Learned from poofighter/js/clay. */
 import { C, Q, turn, along, Clay, POSES, MONKEY, monkey, curled } from './sprites.js';
+import { VIEW } from './consts.js';
 
 const S = Math.sin, K = Math.cos, PI = Math.PI, RAD = PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, hypot = Math.hypot;
 const STRIDE = 24, MAXL = 240, TILE = 10, LIST = 72, ROWS = 2400;
@@ -426,7 +427,7 @@ export function createLive(gl, sprites) {
       if (dead) return; shown.hero = shown.monkey = null;
       if (!ready) { if (par && !Object.values(prog).every(P => gl.getProgramParameter(P.p, par.COMPLETION_STATUS_KHR))) return; kept(build); }     // until the shaders are there: the stills
       const s = world.sprites; let i = -1, b = -1; for (let j = 0; j < s.n; j++) if (s.alpha[j] > 0) { const n = s.frame[j]; if (n.startsWith('kengo.')) { if (n !== 'kengo.tuft') i = j; } else if (n.startsWith('monkey.')) b = j; }
-      const cam = world.cam && world.cam.y, far = b >= 0 && cam != null && (s.y[b] < cam - 60 || s.y[b] - 520 > cam + 780);
+      const cam = world.cam && world.cam.y, far = b >= 0 && cam != null && (s.y[b] < cam - 60 || s.y[b] - 520 > cam + VIEW.h + 60);
       if (b >= 0 && !far && !cams.monkey) kept(() => { cams.monkey = Camera(gl, prog, { w: 512, h: 416, unit: 100, sizes: [1.4, 1.7, 2, 2.5], ms: 2.5, cell: .42, aoR: .19, hi: 2.5 }); stats.monkey = cams.monkey.stats; monk = Monkey(); cams.monkey.step(2); api.setQuality(quality); });      // only once he is met
       const todo = []; for (const [n, j, f] of [['hero', i, hero], ['monkey', far ? -1 : b, monk]]) if (j >= 0) { todo.push([cams[n], f(world, s.frame[j], s.x[j], s.y[j], s.rot[j], s.flip[j] < 0 ? -1 : 1, t, dt, s.flash[j])]); shown[n] = s.frame[j]; }
       if (todo.length) kept(() => { for (const [c, [L, m]] of todo) c.shoot(L, m, timer); });

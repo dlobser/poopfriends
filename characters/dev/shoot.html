@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>shoot</title><body>
+<!-- Draws the files and writes the pictures into the page as text, for dev/shoot.mjs to pick up. ?ids=rabbit,cow&scale=1&whole&bg -->
+<script type="module">
+import { createStudio } from '../render.js';
+const q = new URLSearchParams(location.search), out = document.createElement('pre'); out.id = 'out'; const L = [];
+try {
+  const s = await createStudio();
+  for (const id of q.get('ids').split(',')) for (const p of await s.draw(`../${id}.claycraft`, { scale: +q.get('scale') || 1, whole: q.has('whole'), background: q.has('bg') })) L.push(`PIC ${id} ${q.has('whole') ? 'all' : p.name} ${p.canvas.toDataURL('image/png').split(',')[1]}`);
+} catch (e) { L.push('ERR ' + (e.stack || e)); }
+out.textContent = L.join('\n'); document.body.append(out); document.title = 'done';
+</script>

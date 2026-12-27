@@ -18,6 +18,8 @@ export const STAND = { x: 62, y: 118 };          // his feet from the pouch: beh
 const STEP_BACK = 186;                  // the step behind the sling reaches this far behind his feet: at full pull they are dragged back 150
 const FORK = { below: 179, back: [21, -13], front: [-21, -6] };       // the sling's sprites (art/things.js): the origin is where the pouch rests, the foot is `below` it, the bands leave the two tips
 
+let last = { level: null, mode: '', marks: null };          // the marks of the level played last: starting the same one again keeps them
+
 export class World {
   constructor({ level, mode = 'solo', players, seed = 1, held = [] }) {
     const L = this.level = level; this.mode = mode; this.W = L.W; this.H = L.H; this.theme = L.theme; this.seed = seed | 0;
@@ -35,6 +37,7 @@ export class World {
       phase: 'intro', turn: 0, shot: 0, time: 0, queue: queues, shooter: null, score: [0, 0], combo: 0, held: this.sim.held, fed: [], toilets: { total: 0, used: 0 }, stars: 0, best: L.best || 0,
       trick: { ready: false, left: 0 }, canSkip: true, look: false, winner: null, done: false, hp: [WARS.hp, WARS.hp], xp: [0, 0], rank: [0, 0], perks: [{}, {}], cards: null, wind: 0, round: 1, rounds: [0, 0], walkLeft: 0,
     };
+    this.marks = last.level === L && last.mode === mode && mode !== 'wars' ? last.marks.slice() : [null, null];
     this.sling = { x: 0, y: 0, ground: 0, step: 0 }; this.setSling(0);
     this.pouch.x = this.sling.x; this.pouch.y = this.sling.y;
     this.cam = { x: L.W / 2, y: L.H / 2, zoom: 1 }; this.introCam(0); Object.assign(this.cam, this.want);
@@ -178,7 +181,14 @@ export class World {
   spring(q, x, y, w, z, dt) { const n = 4, h = dt / n; for (let i = 0; i < n; i++) { q.vx += ((x - q.x) * w * w - 2 * z * w * q.vx) * h; q.vy += ((y - q.y) * w * w - 2 * z * w * q.vy) * h; q.x += q.vx * h; q.y += q.vy * h; } }
   letGo() {
     const p = this.pull; this.pull = null; if (!p.on || p.len < LAUNCH.dead) { this.go('aim'); return; }
+    if (p.id !== 'cpu') { this.marks[this.state.turn] = { dx: p.dx, dy: p.dy }; last = { level: this.level, mode: this.mode, marks: this.marks }; }
     this.snap = { t: 0, x: this.pouch.x, y: this.pouch.y, angle: p.angle, power: p.power }; this.fig.pose = 'fire'; this.fig.poseT = 0; this.fig.pull = p.power; this.fig.aim = p.angle; this.go('flight');
+  }
+  /** Where whoever is at the sling pulled the poo to for the last shot (world units), or null. Drawn while they aim: put the poo there again and it is the same shot. */
+  get mark() { const m = this.isCpu() ? null : this.marks[this.state.turn], s = this.sling; return m ? { x: s.x + m.dx, y: s.y + m.dy } : null; }
+  drawMark() {
+    const ph = this.state.phase, m = ph === 'aim' || ph === 'pull' ? this.mark : null; if (!m) return; const k = 1 / Math.max(0.6, this.cam.zoom), up = tall(), r = (up ? 18 : 14) * k, w = (up ? 3.4 : 3) * k, e = (up ? 2 : 1.4) * k;      // white, on a faint dark edge: the walls are pale
+    for (let i = 0; i < 4; i++) { const h = i % 2 ? 0 : r, v = r - h, dark = i < 2, b = this.fxs.band(m.x - h, m.y - v, m.x + h, m.y + v, dark ? w + 2 * e : w, dark ? 0x2f1730 : 0xffffff, 2); b.al = dark ? 0.22 : 0.45; b.under = true; }
   }
   /** How the poo that is loaded will fly: [times the speed, times the weight]. */
   flying() { const f = this.state.fed; return [f.includes('coffee') ? 1.33 : 1, f.includes('marshmallow') ? 0.5 : 1]; }
@@ -328,7 +338,7 @@ export class World {
     if (s.feet < s.stand - 1) { const h = s.stand - s.feet, k = h / 120, x = s.x - face * STAND.x, n = Math.ceil((STEP_BACK + h * 0.8) / h); for (let i = 0; i < n; i++) D.add('static.crate', x + face * (h * 0.8 - (i + 0.5) * h), s.feet + h / 2, 0, 0, k); }
     { const qu = st.queue[st.turn]; for (let i = Math.min(qu.length, 8) - 1; i >= 0; i--) { const x = this.queueX(i); D.add(`fig.${qu[i]}.sit`, x, this.terrain.floor(x, s.y), 0, 1, 1, face); } }
     D.scene(sim, fx, this.time, this.mode === 'turns');
-    this.drawSling(s, this.pouch, true);
+    this.drawMark(); this.drawSling(s, this.pouch, true);
     D.end(); this.itemN = D.n; this.preview(); fx.bandsEnd();
   }
   /** A sling, its rubbers and its pouch; `mine`: the one being used now, with the poo in it. */

@@ -369,6 +369,66 @@ const duckFlat = k => {
   k.ball([30, 11, 6], [7.6, 2.2, 6], C.beak, en({ rot: [0, -20, 14] })).ball([29.4, 7.8, 6], [6.4, 1.9, 5], C.beak, en({ rot: [0, -20, -14] }));
   for (const x of [9, 21]) k.rod([x - 3, 16.4, 12.4], [x + 3, 10.6, 12.8], 1.4, 1.4, C.ink).rod([x + 3, 16.4, 12.4], [x - 3, 10.6, 12.8], 1.4, 1.4, C.ink);
 };
+// the dirty duck: hunched, tail in the air, its back half long past washing. M: grubby rubber, muck, dull feet, eyelids
+const M = { rub: [226, 178, 48], muck: [92, 48, 28], foot: [214, 96, 40], lid: [122, 52, 104] };
+const fly = (k, x, y, a) => { k.on([x, y, 12], [0, 0, a]); k.ball([0, 0, 0], [3.2, 2.3, 2.3], C.ink, EN).ball([-1, 3, .6], [1.6, 3, .8], C.shell, en({ rot: [0, 0, 28] })).ball([2, 3, .6], [1.6, 3, .8], C.shell, en({ rot: [0, 0, -24] })); k.on(); };
+// its head, about its own middle. m: 1 looks right, -1 looks back over its shoulder. mood: 0 mean, 1 sly, 2 pushing
+const dirtyHead = (k, m, mood) => {
+  const e = (k0, z, r) => Object.assign({ mat: 3 }, k0 ? { k: k0 } : {}, r ? { rot: [0, r[0] * m, r[1] * m] } : {}), ln = (a, b, c, r0, r1, col, o) => k.coil([a[0] * m, a[1], a[2]], [b[0] * m, b[1], b[2]], [c[0] * m, c[1], c[2]], r0, r1, col, o || EN);
+  k.ball([0, 0, 0], [13.4, 12, 12.4], M.rub, e(3));
+  ln([-3, 10, 0], [-7, 16, 0], [-13, 15, 1], 2.8, 1, M.rub, e(2)); ln([0, 10.6, 0], [-1, 17, 0], [-6, 20.4, 0], 2.8, 1, M.rub, e(2)); ln([3.6, 10, 0], [5, 15, 0], [3, 19, 0], 2.4, .9, M.rub, e(1.6));      // hair it has slept on
+  if (mood === 2) {
+    for (const [x, z] of [[-3.4, 9.6], [8.6, 8.4]]) k.ball([x * m, -5, z], [6.6, 5.6, 5.4], C.flush, e(1.6));                                           // cheeks full of breath
+    ln([-6, 6, 11.4], [-1, 3.4, 13.4], [1.6, 1.2, 13.4], 1.7, 1.5, C.ink); ln([-6.4, -.6, 12.2], [-2, .4, 13.4], [1.6, 1.2, 13.4], 1.6, 1.5, C.ink);     // eyes screwed shut
+    ln([13, 6, 7.4], [10, 3.6, 10], [7, 1.2, 12], 1.6, 1.5, C.ink); ln([13.4, -.4, 7.4], [10, .4, 10], [7, 1.2, 12], 1.5, 1.5, C.ink);
+    k.ball([16 * m, -4.6, 6], [5.6, 2.6, 5.8], M.foot, e(0, 0, [-20, 0])).ball([15.6 * m, -8, 6], [5, 2.3, 5.2], M.foot, e(0, 0, [-20, 0]));
+  } else {
+    const dx = m * (mood ? 1.7 : 1.3), dy = mood ? -.2 : -1.4;
+    eye(k, -2.6 * m, 1.6, 11, 5, dx, dy); eye(k, 8 * m, 2, 8.6, 4.5, dx, dy);
+    k.ball([-2.8 * m, 4.6, 11.4], [5.6, 2.7, 4.3], M.lid, e(0, 0, [0, -12])).ball([8.2 * m, 5, 9], [5, 2.5, 3.9], M.lid, e(0, 0, [0, 16]));                // heavy lids
+    ln([-9, 10.6, 9.6], [-1, 8.6, 14.6], [3.4, 4.6, 15], 2.5, 2.3, C.ink); ln([14.6, mood ? 12.6 : 10, 6], [9.6, 8.4, 11.4], [3.4, 4.6, 15], 2.3, 2.3, C.ink);      // one brow for both eyes
+    k.ball([12.6 * m, -2.4, 5], [9, 2.9, 6.6], M.foot, e(0, 0, [-20, 5])).ball([19.4 * m, .6, 9], [2.6, 2.4, 3], M.foot, { cut: 1, k: .3, mat: 3 });    // a chip out of its beak
+    k.ball([11.4 * m, -6.6, 5], [7, 2.3, 5.6], M.foot, e(0, 0, [-20, -14])).ball([13 * m, -4.6, 10.4], [1.5, 2.2, 1.2], C.white, EN);
+  }
+};
+const dirty = p => k => {
+  p.feet.forEach(([x, y, a], i) => k.coil([x * .8, 12, i ? 4 : -4], [x, 8, i ? 4 : -4], [x, y + 3, i ? 4 : -4], 2.6, 2.4, M.foot, EN).ball([x + 3, y + 2.6, i ? 6 : -3], [7, 2.8, 5.6], M.foot, en({ rot: [0, 0, a], k: 1 })));
+  k.on([0, 7 + p.bob, 0], [0, 20, p.lean]);
+  k.ball([-1, 12, 0], [19, 12.6, 14], M.rub, EN).ball([7, 13, 0], [12, 12.4, 12.6], M.rub, en({ k: 6 }));
+  k.ball([-13.6, 14, 0], [12.4, 12.4, 14.4], M.muck, en({ k: 1.4 }));                                                                                  // the back half
+  k.ball([-8, 8.4, 0], [9.6, 7.6, 15], M.muck, en({ k: 2 }));
+  k.ball([5.4, 13, 13.4], [3.4, 2.8, 1.6], M.muck, EN).ball([10.6, 7.4, 12], [2, 1.7, 1.3], M.muck, EN);
+  k.coil([-15, 20, 1], [-25, 24, 2], [-29, 36, 2], 6.6, 1.8, M.muck, en({ k: 3 })).coil([-13, 22, 3], [-20, 30, 4], [-20, 44, 4], 6.4, 2, M.muck, en({ k: 3 })).coil([-10, 22, 0], [-13, 31, 1], [-10.6, 40, 1], 5.4, 1.7, M.rub, en({ k: 3 }));      // the tail, up
+  k.on(); fly(k, p.fly[0], p.fly[1], p.fly[2]);
+  k.on([14, 29 + p.bob + p.nod, 1], [0, 20, p.lean * .4]); dirtyHead(k, 1, 0); k.on();
+};
+const dirtyFlat = k => {
+  k.ball([-12, 2.6, 7], [7, 2.6, 5], M.foot, EN).ball([13, 2.6, 8], [7, 2.6, 5], M.foot, EN);
+  k.ball([-3, 8, 0], [28, 6.6, 14], M.rub, EN).ball([13, 12, 1], [17, 7, 12.4], M.rub, en({ k: 3 })).ball([-20, 7.6, 1], [14, 7.4, 14.4], M.muck, en({ k: 1 })).coil([-10, 9, 13], [-5, 9, 15], [0, 6, 14.4], 3, 2.2, M.muck, en({ k: 1 }));
+  k.coil([-24, 10, 0], [-31, 14, 0], [-33, 22, 0], 4.6, 1.6, M.muck, en({ k: 3 })).coil([-20, 11, 2], [-24, 18, 2], [-23, 25, 2], 4.4, 1.5, M.muck, en({ k: 3 }));
+  k.ball([30, 10.6, 6], [7.6, 2.2, 6], M.foot, en({ rot: [0, -20, 14] })).ball([29.4, 7.4, 6], [6.4, 1.9, 5], M.foot, en({ rot: [0, -20, -14] }));
+  for (const x of [9, 21]) k.rod([x - 3, 15.4, 12.6], [x + 3, 9.6, 13], 1.5, 1.5, C.ink).rod([x + 3, 15.4, 12.6], [x - 3, 9.6, 13], 1.5, 1.5, C.ink);
+  k.coil([2, 19, 11], [14, 21, 13.4], [26, 18.6, 10], 2, 1.8, C.ink);
+};
+// about to: its back to you, rump up, tail out of the way. push: and here it comes
+const dirtyRear = push => k => {
+  const u = push ? 1 : 0;
+  for (const [x, z, a] of [[-8, 8, 0], [13, -4, 0]]) k.coil([x * .8, 14, z * .6], [x, 9, z], [x, 3, z], 2.9, 2.6, M.foot, EN).ball([x + 3.4, 2.6, z + 2], [7.4, 2.7, 5.8], M.foot, en({ rot: [0, 0, a], k: 1 }));
+  k.on([0, 9 - 2 * u, 0], [0, 62, -14]);
+  k.ball([4, 13, 0], [19, 12.6, 13.6], M.rub, EN);
+  for (const s of [-1, 1]) k.ball([-11, 15, s * 8], [11.6, 12.4 + u, 10 + u], M.rub, en({ k: 2 }));                                                      // two cheeks
+  k.ball([-18.6, 15.4, 0], [5.4, 10.4, 9.4], M.muck, en({ k: 1.6 })).coil([-20, 10, 3], [-20, 4, 6], [-15, -.6, 6], 3.2, 2, M.muck, en({ k: 1.2 })).coil([-19, 10, -3], [-19, 6, -6], [-15, 2, -7], 2.8, 1.8, M.muck, en({ k: 1.2 }));
+  k.ring([-23.6, 15.4, 0], 4.6 + u * 1.2, 2.2, C.pink, en({ rot: [0, 90, 0], k: .6 })).ball([-23.6, 15.4, 0], [1.6, 3.4 + u, 3.4 + u], C.void, EN);
+  if (push) k.coil([-22, 15.4, 0], [-28, 16, 0], [-32, 14, 0], 4.6, 3, C.choc, EN);
+  k.coil([-8, 24, 0], [-14, 33, -6], [-16, 40 + 2 * u, -13], 5.6, 1.8, M.muck, en({ k: 3 })).coil([-6, 25, 0], [-13, 35, 0], [-18, 45 + 2 * u, 0], 6, 2, M.muck, en({ k: 3 })).coil([-4, 25, 0], [-13, 31, 7], [-18, 37 + 2 * u, 13], 5.4, 1.7, M.rub, en({ k: 3 }));
+  k.on([19, 37 - 3 * u, 15], [0, -6, push ? 6 : -4]); dirtyHead(k, -1, push ? 2 : 1); k.on();
+  if (push) for (const [x, y, a] of [[32, 46, -40], [35.4, 36, -72]]) { k.on([x, y, 8], [0, 0, a]); k.ball([0, 0, 0], [2, 2.2, 2], C.sweat, EN).coil([0, 0, 0], [0, 2, 0], [0, 5, 0], 1.9, .5, C.sweat, en({ k: 1 })); k.on(); }
+  else fly(k, -30, 48, 10);
+};
+// what comes out: a soft-serve lump, still turning
+const dollop = a => k => { k.on([0, 0, 0], [8, 0, a]);
+  k.ring([0, -7, 0], 7, 5.4, C.choc, en({ rot: [84, 0, 6], k: 1 })).ball([0, -7, 0], [8, 5, 8], C.choc, en({ k: 1 })).ring([.4, -.4, 0], 4.4, 4.6, C.choc, en({ rot: [82, 0, -8], k: .9 })).ball([0, 0, 0], [5, 4.6, 5], C.choc, en({ k: 1 })).coil([-2.6, 5, 0], [4.6, 7, 1], [.4, 14, 0], 4.2, 1, C.choc, en({ k: 1 }));
+  k.coil([-8, -5.4, 9.4], [-5.4, -4.4, 11.4], [-2, -4.6, 12], 1, .7, C.caramel, EN).ball([-3.4, 1.6, 8], [1.7, .8, .8], C.caramel, EN); k.on(); };
 // a toilet brush; y0: where the tips of the bristles are, flare: how far the lowest ones are pushed out
 const brush = (y0, flare) => k => {
   k.rod([0, y0 + 18, 0], [0, y0 + 80, 0], 3.4, 3.8, C.suit, EN).ball([0, y0 + 82, 0], [5.6, 6.4, 5.4], C.suit, en({ k: 3 })).ball([0, y0 + 38, 0], [8, 3.6, 8], C.suit, en({ k: 2 })).ring([0, y0 + 74, 0], 4.2, 1.5, C.pink, en({ rot: [90, 0, 0] }));
@@ -669,6 +729,14 @@ function callSheet() {
   spr('brush.0', 52, 100, 26, 50, [brush(-44, 0), px({ lump: .6 })]); spr('brush.stuck', 60, 100, 30, 93, [brush(-1, 6), px({ lump: .6, rot: [0, 0, -7] })]);
   spr('spout', 72, 72, 36, 64, [spout, px({ lump: 1 })]);
   for (const id in PU) { spr('pu.' + id, 48, 48, 24, 24, [PU[id], px({ lump: id === 'sprinkles' ? .2 : .8, seed: 5.5 })]); }
+  // round 6 fills the gaps of the sheet, after everything else on it, so nothing that was there moves or changes
+  const at = (x, y, ...a) => { ox = x; oy = y; return spr(...a); }, dp = o => px({ lump: 1, seed: 7.7, ...o });
+  at(568, 172, 'dduck.0', 76, 68, 36, 63, [dirty({ bob: 0, nod: 0, lean: -12, feet: d0.feet, fly: [-9, 52, 12] }), dp()]);
+  at(72, 296, 'dduck.1', 76, 68, 36, 63, [dirty({ bob: 1.5, nod: -1, lean: -4, feet: d1.feet, fly: [-4, 53, -20] }), dp()]);
+  at(484, 68, 'dduck.flat', 84, 34, 40, 29, [dirtyFlat, dp()]);
+  at(1044, 8, 'dduck.aim', 88, 68, 42, 63, [dirtyRear(false), dp()]);
+  Object.assign(at(1032, 172, 'dduck.push', 88, 68, 42, 63, [dirtyRear(true), dp()]), { bx: -16, by: -25, ba: 180 });
+  at(580, 68, 'dpoop.0', 40, 40, 20, 20, [dollop(14), dp({ lump: .6 })]); at(632, 68, 'dpoop.1', 40, 40, 20, 20, [dollop(-128), dp({ lump: .6 })]);
   // the second sheet. A monkey frame is given by how far he reaches from the anchor: left, right, up, down, in world px
   ({ O, size: [SW, SH] } = pages[1]); let first = Object.keys(frames).length;
   const boss = (n, l, r, u, d) => { const p = MONKEY[n], f = spr('monkey.' + n, (l + r) / 2, (u + d) / 2, l / 2, u / 2, [monkey(p), { s: PX / 2, cell: 26, dent: .8, lump: 3.4, seed: 12.6 }]); f.s = 2; [f.hx, f.hy] = grip(p); [f.bx, f.by] = rear(p); };
@@ -685,7 +753,7 @@ function callSheet() {
   { const x = ox; for (const n in FEAST) spr('feast.' + n, 124, 124, 62, 62, [FEAST[n], px({ lump: 1, seed: 4.4 })]); ox = x; oy += 132; }
   spr('pop.0', 80, 80, 40, 40, [burst(false), px({ lump: .5 })]); spr('pop.1', 80, 80, 40, 40, [burst(true), px({ lump: .5 })]); spr('kengo.tuft', 28, 40, 14, 34, [curl, px({ s: PX * .9, lump: .3 })]);
   drop(pages[2]);
-  for (const f of [...consts.FRAMES, ...(consts.FRAMES_R4 || []), ...(consts.FRAMES_R5 || [])]) if (!frames[f]) throw new Error('sprites: missing ' + f);
+  for (const f of [...consts.FRAMES, ...(consts.FRAMES_R4 || []), ...(consts.FRAMES_R5 || []), ...(consts.FRAMES_R6 || [])]) if (!frames[f]) throw new Error('sprites: missing ' + f);
   return { pages, frames };
 }
 

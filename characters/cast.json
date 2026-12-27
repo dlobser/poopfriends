@@ -1,0 +1,1136 @@
+{
+ "cast": [
+  {
+   "id": "rabbit",
+   "name": "Bun-Bun",
+   "animal": "Rabbit",
+   "who": "The Pellet Gun. Small, fast and far too pleased about it; never runs out.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      358,
+      830
+     ]
+    },
+    {
+     "name": "cheer",
+     "rect": [
+      403,
+      0,
+      424,
+      830
+     ]
+    },
+    {
+     "name": "manic",
+     "rect": [
+      828,
+      0,
+      343,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1171,
+      0,
+      608,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "white (inner ears, tail)",
+     "#f4eee0"
+    ],
+    [
+     "bum",
+     "#f4c4ac"
+    ],
+    [
+     "suit",
+     "#f0227a"
+    ],
+    [
+     "face and belly",
+     "#f4c4ac"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#683e22"
+    ]
+   ]
+  },
+  {
+   "id": "wombat",
+   "name": "Cubby",
+   "animal": "Wombat",
+   "who": "The Bricklayer. A square animal who makes square poos and stacks them.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      630,
+      830
+     ]
+    },
+    {
+     "name": "smug",
+     "rect": [
+      675,
+      0,
+      625,
+      830
+     ]
+    },
+    {
+     "name": "angry",
+     "rect": [
+      1300,
+      0,
+      625,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1926,
+      0,
+      1171,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "suit",
+     "#8c5636"
+    ],
+    [
+     "bum",
+     "#e8aa8e"
+    ],
+    [
+     "feet",
+     "#623623"
+    ],
+    [
+     "toenails",
+     "#e9ddc6"
+    ],
+    [
+     "inner ears",
+     "#ba8056"
+    ],
+    [
+     "face and belly",
+     "#e8aa8e"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "poo",
+     "#5c381e"
+    ]
+   ]
+  },
+  {
+   "id": "cow",
+   "name": "Patty",
+   "animal": "Cow",
+   "who": "The Pie Maker. Placid, until she lowers her head.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      486,
+      830
+     ]
+    },
+    {
+     "name": "eat",
+     "rect": [
+      531,
+      0,
+      627,
+      830
+     ]
+    },
+    {
+     "name": "scared",
+     "rect": [
+      1158,
+      0,
+      612,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1770,
+      0,
+      822,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "bum",
+     "#f0b2ba"
+    ],
+    [
+     "patches and hooves",
+     "#461e44"
+    ],
+    [
+     "suit",
+     "#f4eee0"
+    ],
+    [
+     "face and belly",
+     "#f0b2ba"
+    ],
+    [
+     "horns",
+     "#fabc34"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "fringe",
+     "#623623"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "feet",
+     "#461e44"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#62421e"
+    ]
+   ]
+  },
+  {
+   "id": "bird",
+   "name": "Splat",
+   "animal": "Pigeon",
+   "who": "The Bomber. Looks up, looks down, picks a target.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      569,
+      830
+     ]
+    },
+    {
+     "name": "manic",
+     "rect": [
+      614,
+      0,
+      529,
+      830
+     ]
+    },
+    {
+     "name": "cheer",
+     "rect": [
+      1143,
+      0,
+      687,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1830,
+      0,
+      800,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "mint feathers",
+     "#56c8c2"
+    ],
+    [
+     "suit",
+     "#0a525c"
+    ],
+    [
+     "bum",
+     "#e292a0"
+    ],
+    [
+     "legs",
+     "#d07c84"
+    ],
+    [
+     "face and belly",
+     "#e292a0"
+    ],
+    [
+     "collar",
+     "#56c8c2"
+    ],
+    [
+     "lower collar",
+     "#6a2a64"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "beak",
+     "#fabc34"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#ece8dc"
+    ]
+   ]
+  },
+  {
+   "id": "hippo",
+   "name": "Propeller",
+   "animal": "Hippo",
+   "who": "The Spreader. The tail spins. Stand back. Further.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      544,
+      830
+     ]
+    },
+    {
+     "name": "happy",
+     "rect": [
+      589,
+      0,
+      659,
+      830
+     ]
+    },
+    {
+     "name": "sulk",
+     "rect": [
+      1248,
+      0,
+      796,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      2044,
+      0,
+      1002,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "bum",
+     "#f0b2ba"
+    ],
+    [
+     "suit",
+     "#6a2a64"
+    ],
+    [
+     "inner ears, tail, toenails",
+     "#d07c84"
+    ],
+    [
+     "face and belly",
+     "#f0b2ba"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#563a22"
+    ]
+   ]
+  },
+  {
+   "id": "penguin",
+   "name": "Squirt",
+   "animal": "Penguin",
+   "who": "The Pressure Washer. Neat, cheerful, and pink inside from all the krill.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      607,
+      830
+     ]
+    },
+    {
+     "name": "wince",
+     "rect": [
+      652,
+      0,
+      626,
+      830
+     ]
+    },
+    {
+     "name": "happy",
+     "rect": [
+      1279,
+      0,
+      585,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1864,
+      0,
+      939,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "suit",
+     "#2f212b"
+    ],
+    [
+     "bum",
+     "#f0b2ba"
+    ],
+    [
+     "legs",
+     "#fabc34"
+    ],
+    [
+     "face and belly",
+     "#f0b2ba"
+    ],
+    [
+     "white front",
+     "#f4eee0"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#e27896"
+    ]
+   ]
+  },
+  {
+   "id": "goose",
+   "name": "Honk",
+   "animal": "Goose",
+   "who": "The Menace. Goes every twelve minutes and wants you to know.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      503,
+      830
+     ]
+    },
+    {
+     "name": "honk",
+     "rect": [
+      548,
+      0,
+      457,
+      830
+     ]
+    },
+    {
+     "name": "smug",
+     "rect": [
+      1004,
+      0,
+      457,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1461,
+      0,
+      728,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "suit",
+     "#f4eee0"
+    ],
+    [
+     "bum",
+     "#f4c4ac"
+    ],
+    [
+     "legs and beak",
+     "#f07c28"
+    ],
+    [
+     "face and belly",
+     "#f4c4ac"
+    ],
+    [
+     "collar",
+     "#289a9c"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "poo",
+     "#688434"
+    ]
+   ]
+  },
+  {
+   "id": "elephant",
+   "name": "Dumpy",
+   "animal": "Elephant",
+   "who": "The Heavyweight. The biggest of the eight, with the biggest feelings.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      520,
+      830
+     ]
+    },
+    {
+     "name": "cheer",
+     "rect": [
+      565,
+      0,
+      669,
+      830
+     ]
+    },
+    {
+     "name": "sad",
+     "rect": [
+      1234,
+      0,
+      699,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1933,
+      0,
+      776,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "bum",
+     "#e292a0"
+    ],
+    [
+     "suit",
+     "#289a9c"
+    ],
+    [
+     "toenails",
+     "#e9ddc6"
+    ],
+    [
+     "face and belly",
+     "#e292a0"
+    ],
+    [
+     "inner ears",
+     "#f0b2ba"
+    ],
+    [
+     "tusks",
+     "#e9ddc6"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "navel",
+     "#964a58"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "tuft",
+     "#0a525c"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "mouth inside",
+     "#3a0e1e"
+    ],
+    [
+     "tongue",
+     "#f06084"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "poo",
+     "#644e28"
+    ]
+   ]
+  },
+  {
+   "id": "kengo",
+   "name": "Kengo",
+   "animal": "Antlered one",
+   "who": "The hero of Flushed. Eats his way up the drain and leaves by the other end.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      523,
+      830
+     ]
+    },
+    {
+     "name": "jump",
+     "rect": [
+      568,
+      0,
+      533,
+      830
+     ]
+    },
+    {
+     "name": "eat",
+     "rect": [
+      1101,
+      0,
+      511,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      1613,
+      0,
+      576,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "suit",
+     "#289a9c"
+    ],
+    [
+     "antlers",
+     "#56c8c2"
+    ],
+    [
+     "face and belly",
+     "#e292a0"
+    ],
+    [
+     "toes",
+     "#f0b2ba"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "mouth inside",
+     "#28101a"
+    ],
+    [
+     "tongue",
+     "#d07c84"
+    ],
+    [
+     "sweat",
+     "#b8e8f4"
+    ],
+    [
+     "bum",
+     "#e292a0"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "bum crease",
+     "#781e3e"
+    ],
+    [
+     "poo",
+     "#6b4527"
+    ]
+   ]
+  },
+  {
+   "id": "monkey",
+   "name": "The Monkey",
+   "animal": "Monkey",
+   "who": "The boss of Flushed. Fez, plaster, hot pink behind, and an arm for throwing.",
+   "poses": [
+    {
+     "name": "front",
+     "rect": [
+      45,
+      0,
+      668,
+      830
+     ]
+    },
+    {
+     "name": "roar",
+     "rect": [
+      713,
+      0,
+      778,
+      830
+     ]
+    },
+    {
+     "name": "sly",
+     "rect": [
+      1491,
+      0,
+      721,
+      830
+     ]
+    },
+    {
+     "name": "poop",
+     "rect": [
+      2212,
+      0,
+      760,
+      830
+     ]
+    }
+   ],
+   "colours": [
+    [
+     "bum",
+     "#f0227a"
+    ],
+    [
+     "fur",
+     "#683c2a"
+    ],
+    [
+     "dark hair",
+     "#3a1f1a"
+    ],
+    [
+     "mange and inner ears",
+     "#d07c84"
+    ],
+    [
+     "fez tassel",
+     "#fabc34"
+    ],
+    [
+     "putty skin",
+     "#debe9c"
+    ],
+    [
+     "light putty skin",
+     "#eed6b8"
+    ],
+    [
+     "sticking plaster",
+     "#e9ddc6"
+    ],
+    [
+     "fez",
+     "#6a2a64"
+    ],
+    [
+     "white (glints, teeth)",
+     "#f4eee0"
+    ],
+    [
+     "ink lines",
+     "#2f212b"
+    ],
+    [
+     "eyes",
+     "#2f212b"
+    ],
+    [
+     "nose",
+     "#623623"
+    ],
+    [
+     "navel",
+     "#debe9c"
+    ],
+    [
+     "bum crease",
+     "#6a2a64"
+    ],
+    [
+     "mouth inside",
+     "#28101a"
+    ],
+    [
+     "tongue",
+     "#d07c84"
+    ],
+    [
+     "blush",
+     "#f06084"
+    ],
+    [
+     "poo",
+     "#3c1f16"
+    ]
+   ]
+  }
+ ],
+ "small": [
+  "duck",
+  "soap",
+  "sponge",
+  "bubble"
+ ],
+ "heights": [
+  {
+   "id": "rabbit",
+   "units": 130.6
+  },
+  {
+   "id": "wombat",
+   "units": 90.3
+  },
+  {
+   "id": "cow",
+   "units": 131.3
+  },
+  {
+   "id": "bird",
+   "units": 83.3
+  },
+  {
+   "id": "hippo",
+   "units": 115
+  },
+  {
+   "id": "penguin",
+   "units": 87.6
+  },
+  {
+   "id": "goose",
+   "units": 115.5
+  },
+  {
+   "id": "elephant",
+   "units": 150.1
+  },
+  {
+   "id": "kengo",
+   "units": 144.7
+  },
+  {
+   "id": "monkey",
+   "units": 562.4
+  }
+ ]
+}

@@ -17,6 +17,121 @@ clayCraft is in `claycraft/` (read `claycraft/CONTRACT.md`): import from it, nev
 edit them. If the contract is wrong or lacks something you need, say so in your report and work to the
 contract as written; do not work around it by changing a shared file or another agent's module.
 
+## ROUND 6 (2026-12-26, evening): upright phones, light buttons, a duck that poops at you. This section overrides everything below.
+
+The user, after trying it on a phone (a Pixel), in their words:
+
+> on the phone - flushed needs to work in full screen portrait - so the camera can just pan across the level, and buttons
+> should be very light overlays - the character should tend to be toward the middle of the screen and buttons can be on
+> bottom. you should be able to tap anywhere in the lower left of the screen and drag, so the starting point is when you touch.
+
+> Let's add an enemy to flushed (or add this ability to an existing enemy, like a special kind of duck) - sometimes it can
+> poop at you, the poop would knock you off platforms and become slippery, or it could be explosive and damage you or -
+> really any power ups you have, the special ducks can do it to you.
+
+**Owners this round.** world.js: the world agent. render.js: the render agent. sprites.js (and live.js only if it must): the
+sprite agent. main.js, index.html, touch.js, touch.css: the shell agent (these were the main session's; this round they are the
+shell agent's). consts.js and this file: the main session. Nobody edits another owner's file: say what you need in your report.
+
+**The user may be playing while you work.** Build in a side copy (`world.next.js`, loaded by your own test page or switch) and
+swap it in only when it passes; a module must never be left unloadable. Every piece below is written so that it can land on
+its own: lying down, with `VIEW = { w: 1280, h: 720 }` and `cam.x = 0`, each module must behave exactly as it does today.
+
+### R6.1 The view is live (everybody)
+
+- `consts.VIEW = { w, h, upright }` is the view in level px and it CHANGES while the page is open. Read it where you use it.
+  `VW` (1280) now means the level's width; `VH` (720) the height of the lying-down view. Any `VW`/`VH` that meant "what the
+  player can see" becomes `VIEW.w`/`VIEW.h`; any that meant "the level's width" stays.
+- Lying down: `{ w: 1280, h: 720, upright: false }`: nothing changes, `cam.x` is 0.
+- Upright (the window is taller than 1.15 x its width): `w = 640`, `h = round(640 * H / W)` capped at 1400 (if the cap bites,
+  `w = round(1400 * W / H)`), `upright: true`. A 390 x 844 phone gets 640 x 1385. The hero is then about as big on the glass
+  as he is on a phone lying down.
+- main.js sets VIEW in its layout, then calls `renderer.resize()` and `world.resize()` if they exist. It goes upright ONLY if
+  `world.flex === true && renderer.flex === true`; until both say so it keeps today's layout. That flag is how the pieces
+  land one at a time.
+
+### R6.2 The camera (world)
+
+- `world.cam = { x, y, shake }`: the view's top-left corner in level px. `0 <= cam.x <= VW - VIEW.w`, `0 <= cam.y <= H - VIEW.h`.
+- Upright: "the character should tend to be toward the middle of the screen": sideways he sits in the middle, with a small
+  lead the way he faces or aims (about 60 px, eased; it must not swing about as he turns on the spot); up and down his feet
+  sit about 55% down the view (the bottom quarter is under the thumbs), with the same holds as now (still through a jump,
+  eases to new footing, looks down in a fall). The camera clamps at the level's sides, so near a wall he walks off-centre.
+  Lying down: exactly today's camera.
+- The boss room upright: the camera must still keep the monkey in view when it can (R5's rule); when the room is wider than
+  the view, follow the hero but lean toward the monkey (up to a third of the view), so he is never a surprise from off-screen
+  for long. Warnings for things about to fall are drawn at the top edge of the view, whatever cam.x is.
+- Everything in the world that used the view (what is "close", where falls start, culling of sprites, the sounds' sense of
+  place) uses VIEW and cam.x. The world still simulates the full width.
+- `world.resize()`: the view changed shape; snap the camera to where it now belongs. `world.flex = true`.
+- **Added while building (found by the shell agent):** with `cam.y <= H - VIEW.h` the hero starts a climb with his feet 91% down
+  an upright screen, under the thumbs. So UPRIGHT ONLY the camera may run past the bottom of the level:
+  `cam.y <= H - VIEW.h + round(0.28 * VIEW.h)` (exported as `world.under`, the px of nothing the view may show below `H`; 0
+  lying down). The render agent draws below `H` (R6.3). Nothing lives down there: no falls, no enemies, no water.
+
+### R6.3 render
+
+- Draws the `VIEW.w x VIEW.h` px of the level at `(round(cam.x), round(cam.y))`. `renderer.resize()`: VIEW changed; rebuild
+  what depends on its size. The renderer owns the canvas's pixel size (`VIEW x quality scale`); main only sets its CSS size.
+  `renderer.flex = true`.
+- Light must not change as the camera pans: a lamp just off the side of the view still lights what is in view, and nothing
+  pops at the edges. Above and below already work that way; sideways must as well.
+- **Added while building:** upright, the view may show up to `round(0.28 * VIEW.h)` px below the level's last row (`cam.y` up to
+  `H - VIEW.h + that`, see R6.2). Draw solid floor there: the wall and floor clay carried on down, lit like the rest, no seam
+  at `H`, no mirrored or stretched picture. It is under the thumbs, so plain is right. Lying down never shows it.
+- Still at most 8 samplers in every program (the user's Pixel allows 13 and refused 16), and `dev/render-test.js` keeps
+  checking it. Watch memory: the phone is the target. Say in your report what the upright view costs in texture memory and
+  in ms next to lying down, on this machine.
+- If a 1400 px tall view cannot be done within reason, say so early (to the main session) with what CAN be done, rather than
+  delivering something slow: a cap on `VIEW.h` is a number in main.js and can move.
+
+### R6.4 The shell: main.js, index.html, touch.js, touch.css
+
+- Upright, the picture fills the whole screen (safe areas respected for controls, not for the picture). `#frame` takes the
+  view's shape, so `cqw` is a hundredth of `VIEW.w`'s width on the glass; every place that turns a screen point into a level
+  point or back (mouse aim, the target ring, touch aim, sound positions, the cannons stepping aside) uses `cam.x` and VIEW.
+- Controls "very light overlays ... on bottom": thin pale outlines and glyphs at about a third opacity over the game, no
+  filled discs, nothing that hides the picture; brighter only while pressed. The same light look lying down.
+- The stick: "tap anywhere in the lower left of the screen and drag, so the starting point is when you touch". Nothing is
+  drawn at rest (at most a faint mark for the first seconds of a game). Any touch in the left half that is not on a button
+  starts it exactly where the finger lands, upright or lying down. Check on the page why this may not have worked for the
+  user as it is now (the rule was already "floating"): a resting base that looks like a fixed stick, a dead zone, the
+  picture taking the touch.
+- The HUD (hearts, gut, the two cannons and their slots, hints, boss bar) needs an upright arrangement: small, at the top
+  and edges, out of the thumbs' way. Every menu must fit an upright phone: title, pause, the cannons panel, settings, keys.
+- A desktop window made tall and narrow goes upright too (mouse and keys still work): that is how it gets tested.
+- The developer panel gets a slider for `tune.poopers` ("Dirty ducks").
+- Keep `?manual`, `app.step`, `?touch`, and add `?upright` only if you need it for tests.
+
+### R6.5 The dirty duck (world, sprites)
+
+A share (`tune.poopers`, default 0.35, a little higher toward the top of the shaft) of rubber ducks are **dirty ducks**. Each
+carries ONE power-up from `POWERUPS`, picked when it appears, and can do to the hero what that power-up lets the hero do.
+
+- **How it acts.** It waddles and hunts like a duck. When the hero is in sight and in range (about 120 to 520 px) and its
+  timer is up (every 3 to 5 s, never two ducks in the same half second), it stops, turns its back, lifts its tail
+  (`dduck.aim`, about 0.6 s: this is the warning, with a sound), then strains (`dduck.push`) and lobs one poop at where the
+  hero is. The poop is a real projectile in the world: it arcs, it hits ground and walls, it can be dodged, and the hero's
+  own poop stream or a stomp on the duck during the warning stops it.
+- **What the poop does**, by the power-up it carries. Use the hero's own mechanics for that power-up wherever the world
+  already has one; these are the least that must be there, and each must read differently on screen:
+  - plain kinds (nugget, nut, and any with no better answer): a hard knock. No heart lost, but it shoves him hard enough to
+    go off a platform, and where it lands it leaves a **slippery** smear for a few seconds (he slides, little grip).
+  - chili: it **explodes** where it lands or when it hits him: half a heart in the blast, a bite out of soft ground.
+  - gum / marshmallow: it sticks: he is slowed and jumps low for about 2 s (no damage), or it leaves a sticky patch.
+  - prune / coffee / lemon / sprinkles / magnet: your call, from what those do for the hero (a burst of three, a fast flat
+    shot, acid that eats the ledge he stands on, a spread, a shot that curves toward him). Fair before clever.
+- **Fair.** Half a heart at most from one poop; never a hit he could not see coming; no pooping from off-screen (it must be
+  inside the view, upright view included); not in the first 20 s of a climb; the safe time after a hit holds.
+- **Worth it.** Its landed poop is ordinary edible clay (it fills his gut, in its colour). A dirty duck that is beaten drops
+  the power-up it carried as a pickup. So the special duck is also how he gets that power.
+- **How it is told apart.** `dduck.*` frames (see `consts.FRAMES_R6`); and the power-up it carries is shown as the small
+  `pu.<id>` picture bobbing just above it (the world draws it at about half size), so the player can read what is coming.
+  Until the new frames exist (`level.sprites.frames['dduck.0']` is missing) the world uses `duck.*` and the badge alone.
+- Sounds: use event types audio.js already knows where one fits (ask `audio.js` by reading it; it is not yours to edit). If a
+  new type is needed, emit it and list it in your report: an unknown type is silent, not an error.
+- Playground mode gets a way to make one (whatever its other enemies use), and the developer panel a slider (shell agent).
+
 ## TOUCH (2026-12-26): phones and tablets (touch.js, touch.css, main.js)
 
 - **touch.js** gathers fingers and lays the page out; **touch.css** holds every rule for it, all behind the class `touch` on

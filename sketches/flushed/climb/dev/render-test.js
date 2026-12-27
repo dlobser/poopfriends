@@ -1,9 +1,9 @@
 // Checks of render.js, run in the page (index.html?manual&start, any level):
 //   const t = await import('./dev/render-test.js'); t.run(app)
 // Also: t.time(app) measures frames at four places and while scrolling; t.look(app, camY) shows any place of the level.
-import { VW, VH } from '../consts.js';
+import { VW, VH, VIEW } from '../consts.js';
 
-const px = (gl, x, y, w, h) => { const d = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(x, VH - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
+const px = (gl, x, y, w, h) => { const d = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(x, gl.drawingBufferHeight - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 const mean = a => { const m = [0, 0, 0]; for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) m[k] += a[i + k] / (a.length / 4); return m.map(v => Math.round(v)); };
 
@@ -79,6 +79,15 @@ export function run(app) {
   // no light runs away
   { const w = still(app, 1500), p = shot(app, w, 20), q = shot(app, w, 120); ok('the bounce settles', diff(p, q) < 1, diff(p, q).toFixed(2)); }
   { const q0 = app.renderer.stats.quality; for (const q of [0, 2, 1]) { app.renderer.setQuality(q); const m = mean(shot(app, still(app, H - VH), 16)); ok('quality ' + q, m[0] > 20, m + '   ' + app.renderer.stats.gpuMB + ' MB'); } app.renderer.setQuality(q0); }
+  // upright: the same level through a narrow, tall view. Panning must not change the light; the floor goes on below the level; and back again nothing has changed
+  if (app.renderer.flex) { const R = app.renderer, was = { ...VIEW }, before = shot(app, still(app, H - VH)), turn = (w, h) => { Object.assign(VIEW, { w, h, upright: w < VW }); R.resize(); }, wide = 640, tall = 1385, q0 = R.stats.quality;
+    const plain = f => { const d = new Uint8ClampedArray(f.image.data.length).fill(255); for (let i = 0; i < d.length; i += 4) { d[i] = 90; d[i + 1] = 70; d[i + 2] = 80; } return { ...f, image: { width: f.image.width, height: f.image.height, data: d } }; }; // what moves on its own when panning is taken away: the distance and the front
+    const s = (x, a, b) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, dark = (x, y) => { const u = (x + .5) / wide - .5, v = ((y + .5) / tall - .5) * .85, d = u * u + v * v; return 1 - .55 * d * s(Math.sqrt(d), .1, .75); }; // the vignette belongs to the glass
+    turn(wide, tall); ok('upright: the canvas takes the shape of the view', gl.canvas.width === wide && gl.canvas.height === tall, gl.canvas.width + ' x ' + gl.canvas.height + '   ' + R.stats.gpuMB + ' MB'); R.setLevel({ ...L, far: [plain(L.far[0])], front: [] });
+    for (const q of [0, 1, 2]) { R.setQuality(q); let worst = 0, mid = 0; for (const cy of [H - tall, (H - tall) >> 1, 0]) { const at = cx => { const w = still(app, cy); w.cam.x = cx; return shot(app, w, 24, [0, 0, wide, tall]); }, a = at(320); for (const cx of [0, 480, 640]) { const b = at(cx), dx = cx - 320, all = []; for (let y = 150; y < tall; y += 3) for (let x = Math.max(0, dx); x < Math.min(wide, wide + dx); x += 3) { all.push(Math.abs(a[(((tall - 1 - y) * wide + x) * 4) + 1] / dark(x, y) - b[(((tall - 1 - y) * wide + x - dx) * 4) + 1] / dark(x - dx, y))); } all.sort((p, q) => p - q); mid = Math.max(mid, all[all.length >> 1]); worst = Math.max(worst, all[all.length * .99 | 0]); } }
+      ok('upright: panning does not change the light, quality ' + q, mid < 3 && worst < (q ? 8 : 24), mid.toFixed(1) + ', and 99 of 100 px under ' + worst.toFixed(1)); }
+    R.setQuality(q0); { const under = Math.round(.28 * tall), w = still(app, H - tall + under); w.cam.x = 320; const y = tall - under, f = (y, h) => mean(shot(app, w, 20, [40, y, wide - 80, h])), up = f(y - 12, 10), dn = f(y + 2, 10), low = f(tall - 12, 10); ok('upright: the floor goes on below the level', Math.max(...up.map((v, k) => Math.abs(v - dn[k]))) < 8 && low[0] > 25, up + ' | ' + dn + ' ... ' + low); }
+    Object.assign(VIEW, was); R.resize(); R.setLevel(L); if (was.w === VW) { const d = diff(before, shot(app, still(app, H - VH))); ok('and lying down again it is the same picture', d < .1, d.toFixed(3)); } }
   // a phone may allow as few as 13 textures in a shader: 8 leaves room
   { const T = [gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY], n = Object.entries(app.renderer.programs).map(([k, p]) => { let s = 0; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const u = gl.getActiveUniform(p, i); if (T.includes(u.type)) s += u.size; } return [k, s]; }).sort((a, b) => b[1] - a[1]); ok('no program reads more than 8 textures', n[0][1] <= 8, n.slice(0, 4).map(v => v.join(' ')).join(', ')); }
   const e = gl.getError(); ok('no GL errors', e === 0, e); if (app.step) app.step(1);

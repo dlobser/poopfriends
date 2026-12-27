@@ -1,13 +1,14 @@
 // The touch layer: thumbs instead of keys and mouse. It only gathers input (main.js merges it in readInput) and lays the
 // page out for a touch screen; the world never knows. Everything it adds is behind the class `touch` on <html> (touch.css),
 // so with a mouse or a keyboard the page is exactly what it was.
-//   left thumb   a floating stick: walk, push up = jump (or: up, for eating), down = drop faster, dive, aim down
+//   left thumb   a stick that starts wherever the thumb lands (nothing is drawn before that): walk, push up = jump (or: up, for eating), down = drop faster, dive, aim down
 //   right thumb  Jump; Eat, 1 and 2 are sticks too: hold = the way he faces, drag = that way
 // One finger, one control: each keeps its own pointerId, so any number work together.
+import { VIEW } from './consts.js';
 const DEAD = 12, REACH = 44;                  // px of drag before a button has a direction; where the target is furthest out
 const NEAR = 160, FAR = 440;                  // how far from him the target sits, level px
 const WAIT = 7, PUFF = 6;                     // steps: a cannon waits this long for a drag before it fires straight ahead; a short tap fires this long
-const STICK = 52;                             // how far the stick's knob goes, px
+const STICK = 52, LEASH = 96, STEP = 8;        // how far the stick's knob goes; how far the thumb may go before the starting point comes after it; the least drag that walks (px)
 const svg = d => `<svg viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 const GLYPH = {
   jump: svg('<path d="M24 8 L40 26 H31 V39 H17 V26 H8 Z"/>'),
@@ -17,7 +18,7 @@ const GLYPH = {
   slots: svg('<rect x="5" y="17" width="11" height="14" rx="4"/><rect x="18.500" y="17" width="11" height="14" rx="4"/><rect x="32" y="17" width="11" height="14" rx="4"/>'),
 };
 
-export function createTouch({ stage, frame, VW, VH, resume }) {
+export function createTouch({ stage, frame, resume }) {
   const root = document.documentElement, div = (cls, html, host) => { const e = document.createElement('div'); e.className = cls; if (html) e.innerHTML = html; if (host) host.append(e); return e; };
   const layer = div('touchpad'); layer.id = 'touch'; layer.hidden = true;
   const probe = div('safeprobe', '', stage);                       // its padding is the notch and the home bar, in px
@@ -28,53 +29,53 @@ export function createTouch({ stage, frame, VW, VH, resume }) {
   const jump = make('jump', 38, GLYPH.jump), eat = make('eat', 33, GLYPH.eat);
   const guns = [0, 1].map(i => make('fire' + (i + 1), 35, `<em>${i + 1}</em>${GLYPH.poop}<span><u></u><u></u><u></u></span>`)), btns = [jump, eat, ...guns];
   stage.append(layer);
-  const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0, up: false, restX: 0, restY: 0 };
-  let on = false, live = false, seq = 0, W = 0, H = 0, ghost = false, full = -1, linger = 0, lastTouch = -1e9, box = { x: 0, y: 0 }, fit = { x: 0, y: 0, w: 1, h: 1 };
+  const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0, up: false };
+  let on = false, live = false, seq = 0, W = 0, H = 0, full = -1, linger = 0, lastTouch = -1e9;
 
   // ---- where everything goes. Run on a change of size only; nothing here is read or written per frame ----
   const put = (e, x, y) => { e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
   function layout() {
     if (!on) return;
     W = stage.clientWidth; H = stage.clientHeight; const cs = getComputedStyle(probe), px = k => parseFloat(cs[k]) || 0, sT = px('paddingTop'), sR = px('paddingRight'), sB = px('paddingBottom'), sL = px('paddingLeft');
-    const uw = W - sL - sR, uh = H - sT - sB, stacked = uh - uw * VH / VW > 90;      // enough room under the picture for thumbs?
+    const uw = W - sL - sR, uh = H - sT - sB, up = VIEW.upright, wide = 16 / 9, stacked = !up && uh - uw / wide > 90;      // enough room under the picture for thumbs?
     let k = Math.max(.86, Math.min(1.2, Math.min(W, H) / 390)), w, h, x, y;
-    if (stacked) { w = uw; h = w * VH / VW; const spare = uh - h; x = sL; y = sT + Math.max(0, (spare - 420) * .5); k = Math.max(.9, Math.min(k, (uh - (y - sT) - h - 28) / 160)); }
-    else { h = Math.min(uh, uw * VH / VW); w = h * VW / VH; x = Math.max(sL, Math.min(W - w - sR, (W - w) * .3)); y = sT + (uh - h) / 2; }   // more of the spare width goes to the busier thumb
-    fit = { x, y, w, h }; const S = root.style; S.setProperty('--fx', x + 'px'); S.setProperty('--fy', y + 'px'); S.setProperty('--fw', w + 'px');
+    if (up) { w = W; h = H; x = y = 0; k = Math.max(.9, Math.min(1.15, W / 340)); }                  // the picture is the whole screen
+    else if (stacked) { w = uw; h = w / wide; const spare = uh - h; x = sL; y = sT + Math.max(0, (spare - 420) * .5); k = Math.max(.9, Math.min(k, (uh - (y - sT) - h - 28) / 160)); }
+    else { h = Math.min(uh, uw / wide); w = h * wide; x = Math.max(sL, Math.min(W - w - sR, (W - w) * .3)); y = sT + (uh - h) / 2; }   // more of the spare width goes to the busier thumb
+    const S = root.style; S.setProperty('--fx', x + 'px'); S.setProperty('--fy', y + 'px'); S.setProperty('--fw', w + 'px');
     root.classList.toggle('stacked', stacked);
-    const tall = stacked && uh - h > 420; if (tall) k = Math.max(k, Math.min(1.15, W / 340)); const right = W - sR - 12, foot = H - sB - (tall ? 30 : 12);
+    const tall = stacked && uh - h > 420; if (tall) k = Math.max(k, Math.min(1.15, W / 340)); const right = W - sR - 12, foot = H - sB - (tall ? 30 : up ? 22 : 12);
     for (const b of btns) { b.r = b.size * k; b.el.style.width = b.el.style.height = b.r * 2 + 'px'; b.el.style.fontSize = 16 * k + 'px'; }
     const at = (b, cx, cy) => { b.x = cx; b.y = cy; put(b.el, cx - b.r, cy - b.r); };
     at(jump, right - jump.r, foot - jump.r); at(eat, jump.x - jump.r - eat.r - 12 * k, foot - eat.r - 3);
     at(guns[1], right - guns[1].r, jump.y - jump.r - guns[1].r - 10 * k); at(guns[0], guns[1].x - guns[1].r * 2 - 12 * k, guns[1].y + 5 * k);
-    box = { x: Math.min(eat.x - eat.r, guns[0].x - guns[0].r) - 14, y: guns[1].y - guns[1].r - 14 };
-    stick.restX = sL + 24 + STICK; stick.restY = foot - STICK - 4; if (stick.id === null) rest();
+    const edge = Math.min(eat.x - eat.r, guns[0].x - guns[0].r) - 14;
     if (stacked) { put(cannonsBtn, W / 2 - 54, y + h + 8); put(pauseBtn, W / 2 + 6, y + h + 8); }
+    else if (up) { put(pauseBtn, W - sR - 54, sT + 6); put(cannonsBtn, W - sR - 104, sT + 6); }
     else { const free = W - sR - (x + w), top = sT + 8; put(pauseBtn, right - 48 + 4, top); if (free >= 106) put(cannonsBtn, right - 100 + 4, top); else put(cannonsBtn, right - 48 + 4, top + 54); }
-    S.setProperty('--hintw', Math.round(tall ? W - 32 : Math.min(W - 2 * (W - box.x) - 8, w * .62)) + 'px');
+    S.setProperty('--hintw', Math.round(tall || up ? W - 32 : Math.min(W - 2 * (W - edge) - 8, w * .62)) + 'px');
     S.setProperty('--aim', Math.max(1, Math.min(2.4, 21 / (w * .023))).toFixed(2));
   }
-  const rest = () => { put(base, stick.restX - STICK, stick.restY - STICK); knob.style.transform = ''; };
 
   // ---- fingers ----
   function press(e) {
     const x = e.clientX, y = e.clientY; let best = null, bd = 1e9;
     for (const b of btns) { const d = Math.hypot(x - b.x, y - b.y) / b.r; if (d < bd) { bd = d; best = b; } }
-    if (best && bd < 1.45) {                         // a near miss still counts: the nearest button takes it
+    if (best && bd < (x < W * .5 ? 1 : 1.45)) {      // a near miss still counts, but not in the stick's half: there only the button itself does
       if (best.id !== null) return; Object.assign(best, { id: e.pointerId, sx: x, sy: y, dx: 0, dy: 0, dragged: false, age: 0, puff: 0, seq: ++seq }); best.el.classList.add('down');
-    } else if (x < W * .5 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, up: false }); base.classList.add('down'); put(base, x - STICK, y - STICK); }
+    } else if (x < W * .5 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0, up: false }); base.classList.add('down'); knob.style.transform = ''; put(base, x - STICK, y - STICK); }
   }
   function move(e) {
     if (stick.id === e.pointerId) {
       let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy);
-      if (d > STICK) { const s = (d - STICK) / d; stick.ox += dx * s; stick.oy += dy * s; dx -= dx * s; dy -= dy * s; put(base, stick.ox - STICK, stick.oy - STICK); }     // the base trails the thumb, so turning back is quick
-      stick.dx = dx; stick.dy = dy; put(knob, dx, dy); return;
+      if (d > LEASH) { const s = (d - LEASH) / d; stick.ox += dx * s; stick.oy += dy * s; dx -= dx * s; dy -= dy * s; put(base, stick.ox - STICK, stick.oy - STICK); }     // the start stays where it was put; only a thumb that has gone far pulls it along, so turning back stays quick
+      stick.dx = dx; stick.dy = dy; { const c = Math.min(1, STICK * .8 / (Math.hypot(dx, dy) || 1)); put(knob, dx * c, dy * c); } return;
     }
     for (const b of btns) if (b.id === e.pointerId) {
       if (b === jump) return;
       b.dx = e.clientX - b.sx; b.dy = e.clientY - b.sy; const d = Math.hypot(b.dx, b.dy);
       if (d >= DEAD) { b.dragged = true; b.ux = b.dx / d; b.uy = b.dy / d; b.far = NEAR + (FAR - NEAR) * Math.min(1, (d - DEAD) / (REACH - DEAD)); b.seq = ++seq; }
-      const c = Math.min(1, b.r * .42 / (d || 1)); put(b.cap, b.dx * c, b.dy * c); return;
+      const c = Math.min(1, b.r * .25 / (d || 1)); put(b.cap, b.dx * c, b.dy * c); return;
     }
   }
   function letGo(b, clean) {
@@ -82,7 +83,7 @@ export function createTouch({ stage, frame, VW, VH, resume }) {
     if (b === eat) linger = clean ? 3 : 0; else if (b !== jump) b.puff = clean && !b.dragged && b.age < WAIT ? PUFF : 0;
   }
   function lift(id, clean) {
-    if (stick.id === id) { stick.id = null; stick.dx = stick.dy = 0; stick.up = false; base.classList.remove('down'); rest(); }
+    if (stick.id === id) { stick.id = null; stick.dx = stick.dy = 0; stick.up = false; base.classList.remove('down'); }
     for (const b of btns) if (b.id === id) letGo(b, clean);
   }
   function release() { if (stick.id !== null) lift(stick.id, false); for (const b of btns) { letGo(b, false); b.puff = 0; b.dragged = false; } linger = 0; }
@@ -121,7 +122,7 @@ export function createTouch({ stage, frame, VW, VH, resume }) {
     input(inp, world) {
       if (!live) return; const h = world.hero;
       const sx = stick.dx, sy = stick.dy, ax = Math.abs(sx), ay = Math.abs(sy), eating = eat.id !== null || h.auto;
-      if (ax > 10 && ax > ay * .4) inp.x = Math.sign(sx);
+      if (ax > STEP && ax > ay * .4) inp.x = Math.sign(sx);
       if (sy > STICK * .6 && ay > ax * .9) inp.y = 1;
       stick.up = sy < 0 && ay > ax * .85 && ay > STICK * (stick.up ? .45 : .68);
       if (stick.up) { if (eating) inp.y = -1; else inp.jump = true; }                 // two thumbs can jump and fire at once
@@ -135,15 +136,14 @@ export function createTouch({ stage, frame, VW, VH, resume }) {
     },
     /** where to show the target: on the same line from him, but always inside the view */
     show(aim, world) {
-      const h = world.hero, cy = world.cam.y, x0 = h.x, y0 = h.y - 28 - cy, dx = aim.x - x0, dy = aim.y - cy - y0, m = 26; let s = 1;
+      const h = world.hero, cy = world.cam.y, cx = world.cam.x || 0, VW = VIEW.w, VH = VIEW.h, x0 = h.x - cx, y0 = h.y - 28 - cy, dx = aim.x - cx - x0, dy = aim.y - cy - y0, m = 26; let s = 1;
       if (dx > 0) s = Math.min(s, (VW - m - x0) / dx); else if (dx < 0) s = Math.min(s, (m - x0) / dx); if (dy > 0) s = Math.min(s, (VH - m - y0) / dy); else if (dy < 0) s = Math.min(s, (m - y0) / dy);
       s = Math.max(0, s); return { x: x0 + dx * s, y: y0 + dy * s };
     },
-    /** once a frame: is it on, how full is he, is he behind the buttons. Writes to the page only when an answer changes */
-    update(world, playing, aim) {
+    /** once a frame: is it on, how full is he. Writes to the page only when an answer changes */
+    update(world, playing) {
       const want = on && playing; if (want !== live) { live = want; release(); layer.hidden = !want; }
-      if (!live) return; const h = world.hero, X = u => fit.x + u / VW * fit.w, Y = v => fit.y + v / VH * fit.h, under = (x, y) => x > box.x && y > box.y;
-      const g = under(X(h.x), Y(h.y - 28 - world.cam.y)) || !!aim && under(X(aim.x), Y(aim.y)); if (g !== ghost) { ghost = g; pad.classList.toggle('ghost', g); }
+      if (!live) return; const h = world.hero;
       let n = 0; for (const m of h.gut) if (m) n++; if (n !== full) { full = n; pad.classList.toggle('dry', !n); pad.style.setProperty('--gut', n / h.gut.length * 360 + 'deg'); }
       if (eat.auto !== !!h.auto) { eat.auto = !!h.auto; eat.el.classList.toggle('auto', eat.auto); }
     },

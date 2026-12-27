@@ -4,9 +4,10 @@
 //   ?level=mock    plain-box stand-in level            ?sprites=mock   plain-box stand-in sprites
 //   ?world=stub    canned motion instead of the game   ?render=debug   2D debug view (world.debugDraw)
 //   ?manual        no loop: drive with app.step(n) / app.bench(n)      ?start[=hard]   skip the title
+//   ?touch         thumbs, whatever the device          ?upright  stand up even if the world or the picture cannot yet (for tests; best with ?render=debug)
 //   ?seed=N        the first level's seed              ?debug   show the numbers        ?dev   open the developer panel
 // A real module that fails to load falls back to its stand-in, with a console warning.
-import { VW, VH, STREAM, POWERUPS, TUNE } from './consts.js';
+import { VW, VH, VIEW, STREAM, POWERUPS, TUNE } from './consts.js';
 import { createAudio } from './audio.js';
 import { createTouch } from './touch.js';
 
@@ -28,7 +29,12 @@ async function pick(real, want, key) {
 
 function debugRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  return { stats: {}, draw(world) { world.debugDraw(ctx); }, finish() {}, setQuality() {}, setLevel() {}, debug: true };
+  const big = document.createElement('canvas'), bg = big.getContext('2d'); big.width = VW; big.height = VH;                // world.debugDraw paints VW x VH; a taller view is put together from slices of it
+  const draw = world => {
+    if (world.flex) { world.debugDraw(ctx); return; }
+    const cam = world.cam, y = cam.y; for (let d = 0; d < VIEW.h; d += VH) { cam.y = y + d; world.debugDraw(bg); ctx.drawImage(big, -Math.round(cam.x || 0), d); } cam.y = y;
+  };
+  return { stats: {}, draw, finish() {}, setQuality() {}, setLevel() {}, debug: true, flex: true, resize() { canvas.width = VIEW.w; canvas.height = VIEW.h; } };
 }
 
 const DT = 1 / 60;
@@ -50,22 +56,23 @@ const mainKey = n => keyName(KEYMAP[n].find(k => !k.startsWith('Arrow')) || KEYM
 /** hints written with the usual keys in them, said with the player's own */
 const keyed = text => text.replace('A and D to move, Space or W to jump', `${mainKey('left')} and ${mainKey('right')} to move, ${KEYMAP.jump.slice(0, 2).map(keyName).join(' or ')} to jump`).replace(/\bTab\b/g, keyName(KEYMAP.cannons[0])).replace('hold E or', `hold ${mainKey('eat')} or`);
 // the same hints for thumbs (nothing about keys, buttons of a mouse or a cursor)
-const THUMBS = [['press Tab to look, and to change the order', 'tap the button with three slots to look, and to change the order'], ['A and D to move, Space or W to jump', 'Left thumb: drag to walk, push up to jump. Or use the arrow button'],
+const THUMBS = [['press Tab to look, and to change the order', 'tap the button with three slots to look, and to change the order'], ['A and D to move, Space or W to jump', 'Thumb anywhere on the left: drag to walk, up to jump. Or use the arrow'],
   ['Aim with the mouse. Left button: first cannon. Right button: second', '1 and 2 are your cannons: hold to fire, drag to aim'], ['hold E or the middle button to eat toward the cursor', 'hold the mouth button and drag toward it'],
   ['Tap E to keep eating', 'Tap the mouth button to keep eating'], ['hold E or the middle button and eat your way up, toward the cursor', 'hold the mouth button, drag up, and eat your way through'],
   ['aim at your feet and poop a pile to climb on', 'hold a cannon, drag down, and poop a pile to climb on'], ['Tab: load your cannons', 'The button with three slots: load your cannons']];
 const thumbed = text => THUMBS.reduce((t, [a, b]) => t.replace(a, b), text);
-const touch = createTouch({ stage: $('stage'), frame: $('frame'), VW, VH, resume: () => wakeSound() });
+const touch = createTouch({ stage: $('stage'), frame: $('frame'), resume: () => wakeSound() });
 let wakeSound = () => {};                                        // the sound's resume(), once there is one
 if (q.has('touch') || matchMedia('(hover: none) and (pointer: coarse)').matches) touch.set(true);      // a phone: right from the loading screen
 const held = n => KEYMAP[n].some(k => keys.has(k));
-// the mouse: where it is in the VIEW (0..VW, 0..VH), which buttons are down, and when it last did anything
-const mouse = { x: VW / 2, y: VH / 2, b1: false, b2: false, b3: false, t: -1e9 };   // b1 left, b2 right, b3 middle (eat)
-let padStart = false, aimView = null;                         // aimView: the target in the view (0..VW, 0..VH), or null
+// the mouse: where it is in the VIEW (0..VIEW.w, 0..VIEW.h), which buttons are down, and when it last did anything
+const mouse = { x: VIEW.w / 2, y: VIEW.h / 2, b1: false, b2: false, b3: false, t: -1e9 };   // b1 left, b2 right, b3 middle (eat)
+let padStart = false, aimView = null;                         // aimView: the target in the view (0..VIEW.w, 0..VIEW.h), or null
+const camX = world => world.cam.x || 0;                       // (a world from before round 6 has no x)
 function readInput(forced, world, now) {
   const mouseOn = mouse.b1 || mouse.b2 || mouse.b3 || now - mouse.t < 4000;
   const inp = { x: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), y: (held('down') ? 1 : 0) - (held('up') ? 1 : 0), jump: held('jump') || (mouseOn && held('up')), eat: held('eat') || mouse.b3,
-    fire1: held('fire1') || mouse.b1, fire2: held('fire2') || mouse.b2, aim: mouseOn ? { x: mouse.x, y: mouse.y + world.cam.y } : null };
+    fire1: held('fire1') || mouse.b1, fire2: held('fire2') || mouse.b2, aim: mouseOn ? { x: mouse.x + camX(world), y: mouse.y + world.cam.y } : null };
   const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
   if (pad) {
     const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), dz = v => Math.abs(v) > .3 ? Math.sign(v) : 0;
@@ -76,7 +83,7 @@ function readInput(forced, world, now) {
   }
   if (touch.on) touch.input(inp, world);
   if (forced) Object.assign(inp, forced);
-  aimView = !inp.aim ? null : touch.on ? touch.show(inp.aim, world) : { x: inp.aim.x, y: inp.aim.y - world.cam.y };
+  aimView = !inp.aim ? null : touch.on ? touch.show(inp.aim, world) : { x: inp.aim.x - camX(world), y: inp.aim.y - world.cam.y };
   return inp;
 }
 const NONE = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null };
@@ -106,9 +113,19 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   catch (e) { console.warn('sprites: the bake failed, using the stand-in', e); sprites = await (await mockMod()).bakeSprites({}); }
   const loadMs = performance.now() - t0;
 
-  const canvas = $('c'); canvas.width = VW; canvas.height = VH;
+  const canvas = $('c'); canvas.width = VIEW.w; canvas.height = VIEW.h;     // from here on the renderer owns its pixels; this file only its size on the page
   canvas.addEventListener('webglcontextlost', () => { document.title = 'ERROR'; sorry('The picture went away', 'The graphics chip took it back, which phones do when they run short of memory or the game was left for a while.', ''); });
   const audio = createAudio(); wakeSound = () => audio.resume();
+  // ---- the ears. audio.js hears a view of VW x VH with its top at cam.y and pans by x across VW; an upright view is told to it in those terms ----
+  const ear = { x: 0, y: 0 }, heard = {}; let earWorld = null, earOf = null;
+  const earCam = () => { if (!VIEW.upright) return world.cam; ear.y = world.cam.y + (VIEW.h - VH) / 2; return ear; };
+  function hear(e) {
+    const cam = earCam(); if (cam !== ear) { audio.event(e, cam); return; }
+    const v = e.y - world.cam.y, out = v < 0 ? v : v > VIEW.h ? v - VIEW.h : 0;
+    for (const k in heard) delete heard[k]; Object.assign(heard, e); heard.x = Math.max(0, Math.min(VW, (e.x - camX(world)) / VIEW.w * VW)); heard.y = ear.y + (v - out) / VIEW.h * VH + out; audio.event(heard, ear);
+  }
+  const hearRoom = dt => { if (earCam() !== ear) { audio.tick(dt, world); return; } if (earOf !== world) { earOf = world; earWorld = Object.create(world, { cam: { value: ear } }); } audio.tick(dt, earWorld); };
+  const chime = type => { const cam = world ? earCam() : null; audio.event({ type, x: VW / 2, y: (cam ? cam.y : 0) + VH / 2, v: 1 }, cam); };      // a sound of the menus: the middle of the view
   // ---- the two volumes (kept between visits) ----
   const vol = { music: .6, sfx: .8 }, volInputs = [];
   try { const v = JSON.parse(localStorage.getItem('flushed.sound') || 'null'); if (v) for (const k in vol) if (isFinite(v[k])) vol[k] = Math.max(0, Math.min(1, +v[k])); } catch { /* private mode */ }
@@ -117,7 +134,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   function soundRows(host) {
     for (const [bus, label] of [['music', 'Music'], ['sfx', 'Effects']]) {
       const row = el('label', 'vrow'), out = el('output', '', Math.round(vol[bus] * 100)), inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 1; inp.step = .01; inp.value = vol[bus];
-      inp.addEventListener('input', () => { audio.resume(); setVol(bus, +inp.value); }); inp.addEventListener('change', () => { if (bus === 'sfx') audio.event({ type: 'gulp', x: VW / 2, y: (world ? world.cam.y : 0) + VH / 2, v: 1 }, world && world.cam); });
+      inp.addEventListener('input', () => { audio.resume(); setVol(bus, +inp.value); }); inp.addEventListener('change', () => { if (bus === 'sfx') chime('gulp'); });
       row.append(el('span', '', label), inp, out); host.append(row); volInputs.push([bus, inp, out]);
     }
   }
@@ -136,7 +153,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     }
   }
   let tune_ = null; const music = name => { if (tune_ === name) return; tune_ = name; try { if (audio.music) audio.music(name); } catch (e) { console.warn('music:', e); } };
-  let level, world, renderer, seed = +q.get('seed') || newSeed(), genMs = 0;
+  let state = 'boot', level, world, renderer, seed = +q.get('seed') || newSeed(), genMs = 0;
   /** a fresh level and a fresh world for it; `carry` keeps the power-ups he has collected */
   async function newLevel(s = newSeed(), carry = false, kind = '') {
     const a = performance.now(), old = world;
@@ -149,18 +166,38 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (level.playground && world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id);   // everything is free in the playground
     if (!renderer) renderer = renderMod ? renderMod.createRenderer(canvas, level) : debugRenderer(canvas);
     else if (renderer.setLevel) renderer.setLevel(level); else renderer = renderMod.createRenderer(canvas, level);
+    fitView();
     genMs = performance.now() - a; markMeter(); toastT = 0; $('toast').style.opacity = 0;   // nothing said about the old level lingers if ($('seed')) $('seed').value = seed;
     return level;
   }
 
+  // ---- the shape of the view (R6.1): lying down 1280 x 720; on a tall window a 640 wide piece of the level, as tall as the glass ----
+  const stand = q.has('upright'), MAXH = 1400;
+  function fitView() {
+    if (!world || !renderer) return; const W = $('stage').clientWidth, H = $('stage').clientHeight; if (!W || !H) return;
+    const up = H > W * 1.15 && (stand || (world.flex === true && renderer.flex === true)); let w = VW, h = VH;
+    if (up) { w = 640; h = Math.round(640 * H / W); if (h > MAXH) { h = MAXH; w = Math.round(MAXH * W / H); } }
+    const same = VIEW.w === w && VIEW.h === h && VIEW.upright === up;
+    if (!same) {
+      mouse.x *= w / VIEW.w; mouse.y *= h / VIEW.h; VIEW.w = w; VIEW.h = h; VIEW.upright = up; document.documentElement.classList.toggle('upright', up);
+      if (renderer.resize) renderer.resize(); if (world.resize) world.resize(); lean();
+    }
+    if (up) document.documentElement.style.setProperty('--aim', Math.max(1, Math.min(2.4, 21 / (W * .023))).toFixed(2));
+    if (renderer.hud) renderer.hud.y = up ? Math.round((parseFloat(getComputedStyle(document.querySelector('.safeprobe')).paddingTop) || 0) * VIEW.w / W) : 0;      // hearts and gut clear of a notch
+    touch.layout(); if (!same && state !== 'boot') { draw(); ui(); }
+  }
+  /** ?upright with a world that has no upright camera yet: a plain one, so that the shell can be tried */
+  const lean = () => { if (!VIEW.upright || world.flex) return; const h = world.hero, c = world.cam; c.x = Math.max(0, Math.min(VW - VIEW.w, h.x - VIEW.w / 2)); c.y = Math.max(0, Math.min(level.H - VIEW.h + Math.round(.28 * VIEW.h), h.y - VIEW.h * .55)); };
+  let fitT = 0; addEventListener('resize', () => { const tall = innerHeight > innerWidth * 1.15; clearTimeout(fitT); if (tall !== VIEW.upright) fitView(); else fitT = setTimeout(fitView, 140); });      // while a window is being dragged the picture stretches; its buffers are rebuilt when it stops
+
   // ---- state ----
-  let state = 'title', time = 0, forced = null, toastT = 0, wonT = 0, userQuality = false, slow = 0, back = 'play', fresh = 0, busy = false;
+  state = 'title'; let time = 0, forced = null, toastT = 0, wonT = 0, userQuality = false, slow = 0, back = 'play', fresh = 0, busy = false;
   const show = (id, on) => { $(id).hidden = !on; };
   function setState(s) {
     state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
     const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', pg); show('hud', s === 'play' || s === 'pause' || s === 'cannons');
     if (s === 'cannons') drawPanel();
-    touch.update(world, s === 'play' && !busy, null);
+    touch.update(world, s === 'play' && !busy);
   }
   function go(mode) { started = true; audio.resume(); world.hard = mode === 'hard'; world.restart(); Object.assign(world.tune, tune); wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); }
   // ---- the veil: anything that makes the player wait says so ----
@@ -215,11 +252,11 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if ($('boss').hidden === on) { $('boss').hidden = !on; if (on) $('bossname').textContent = b.name || 'The Boss'; }
     if (on) { const f = Math.max(0, Math.min(1, b.hp / (b.max || 1))); if (f !== bossF) { bossF = f; $('bossfill').style.width = f * 100 + '%'; $('boss').dataset.phase = b.phase | 0; } }
     const auto = !!h.auto && state === 'play'; if ($('auto').hidden === auto) $('auto').hidden = !auto;
-    { const ex = level.exit, over = !!ex && ex.x < 230 && ex.y - world.cam.y > VH - 190 && ex.y - world.cam.y < VH + 60, hud = $('hud'); if (hud.classList.contains('faint') !== over) hud.classList.toggle('faint', over); }   // the cannons step aside for an exit behind them
+    { const ex = level.exit, sx = ex && ex.x - camX(world), sy = ex && ex.y - world.cam.y, over = !!ex && sx > -90 && sx < 230 && sy > VIEW.h - 190 && sy < VIEW.h + 60, hud = $('hud'); if (hud.classList.contains('faint') !== over) hud.classList.toggle('faint', over); }   // the cannons step aside for an exit behind them
     const aim = state === 'play' && !busy && aimView, ring = $('aim');     // the bold target; the system cursor hides while it shows
     if (ring.hidden === !!aim) { ring.hidden = !aim; $('frame').classList.toggle('aiming', !!aim); }
-    if (aim) ring.style.transform = `translate(${(aim.x / VW * 100).toFixed(2)}cqw, ${(aim.y / VW * 100).toFixed(2)}cqw) translate(-50%, -50%)${touch.on ? ' scale(var(--aim))' : ''}`;
-    touch.update(world, state === 'play' && !busy, aim || null);
+    if (aim) ring.style.transform = `translate(${(aim.x / VIEW.w * 100).toFixed(2)}cqw, ${(aim.y / VIEW.w * 100).toFixed(2)}cqw) translate(-50%, -50%)${touch.on || VIEW.upright ? ' scale(var(--aim))' : ''}`;
+    touch.update(world, state === 'play' && !busy);
   }
 
   // ---- power-up pictures for the panels (lit icons from the sprite bake; a coloured disc if there are none) ----
@@ -246,7 +283,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (!picked) { if (there) picked = { id: there, from: [c, s] }; drawPanel(); return; }
     if (picked.from && (picked.from[0] !== c || picked.from[1] !== s)) { equip(c, s, picked.id); if (there) equip(picked.from[0], picked.from[1], there); }
     else if (!picked.from) equip(c, s, picked.id);
-    picked = null; audio.event({ type: 'heart', x: 640, y: world.cam.y + 360 }, world.cam); drawPanel(); drawHud();
+    picked = null; chime('heart'); drawPanel(); drawHud();
   }
   function shelve() { if (picked && picked.from) { equip(picked.from[0], picked.from[1], null); } picked = null; drawPanel(); drawHud(); }
   function drawPanel() {
@@ -285,7 +322,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     ['heroSpeed', 'Your speed', .5, 2, .05, ''], ['enemySpeed', 'Enemy speed', 0, 3, .05, ''], ['enemyCount', 'How many enemies', 0, 3, .05, 'restart'],
     ['armoured', 'Armoured (two stomps)', 0, 1, .05, 'restart'], ['proof', 'Poop-proof', 0, 1, .05, 'restart'], ['drops', 'Things falling from above', 0, 3, .05, ''],
     ['streams', 'Water push', 0, 3, .05, ''], ['gutBlocks', 'A full gut stops eating', 0, 1, 1, ''],
-    ['throwers', 'Enemies that throw', 0, 1, .05, 'restart'], ['bossHealth', 'Boss health', .25, 3, .05, 'restart'], ['bossSpeed', 'Boss speed', .5, 2, .05, ''],
+    ['throwers', 'Enemies that throw', 0, 1, .05, 'restart'], ['poopers', 'Dirty ducks', 0, 1, .05, ''], ['bossHealth', 'Boss health', .25, 3, .05, 'restart'], ['bossSpeed', 'Boss speed', .5, 2, .05, ''],
     ['powerups', 'Power-ups in a shaft', 0, 1, .05, 'restart'], ['goo', 'Edible goo from above', 0, 3, .05, ''], ['bossFood', 'Food in the boss room', .25, 3, .05, ''],
   ];
   const BASE = [['size', 'Size'], ['weight', 'Weight'], ['spread', 'Spread'], ['runny', 'Runny'], ['power', 'Power']];
@@ -317,7 +354,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const kbd = t => el('kbd', '', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
   function drawKeysHint() {
     const h = $('keyshint'); h.textContent = '';
-    if (touch.on) { for (const [b, t] of [['Left thumb', ': drag to walk, push up to jump, down to drop or dive'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
+    if (touch.on) { for (const [b, t] of [['Left thumb', ': anywhere on the left, drag to walk, up to jump, down to drop or dive'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
     const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
     const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
     h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),
@@ -370,7 +407,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   for (const id of ['fullbtn', 'fullbtn2']) if ($(id)) { $(id).hidden = !canFull; $(id).onclick = flipFull; }
   touch.pauseBtn.onclick = () => { if (state === 'play' && !busy) setState('pause'); }; touch.cannonsBtn.onclick = () => { if (state === 'play' && !busy) panel(true); };
   touch.onmode = v => { mouse.t = -1e9; mouse.b1 = mouse.b2 = mouse.b3 = false; aimView = null; hintNow = null; if (v) keysMenu(false); drawKeysHint(); if (!world) return; drawHud(); if (state === 'cannons') drawPanel(); };
-  touch.refresh = () => world && touch.update(world, state === 'play' && !busy, null);
+  touch.refresh = () => world && touch.update(world, state === 'play' && !busy);
   document.addEventListener('visibilitychange', () => { if (document.hidden && touch.on && state === 'play' && !q.has('manual')) setState('pause'); });     // another app in front: a phone does not always say blur
 
   // ---- input ----
@@ -401,7 +438,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   $('easy').onclick = () => start('easy'); $('hard').onclick = () => start('hard'); $('playbtn').onclick = playground; $('totitle').onclick = toTitle;
   $('resume').onclick = () => setState('play'); $('again').onclick = () => start(world.hard ? 'hard' : 'easy'); $('fresh').onclick = () => another(true);
   $('next').onclick = () => another(true); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
-  const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VW, (e.clientX - r.left) / r.width * VW)); mouse.y = Math.max(0, Math.min(VH, (e.clientY - r.top) / r.height * VH)); mouse.t = performance.now(); };
+  const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VIEW.w, (e.clientX - r.left) / r.width * VIEW.w)); mouse.y = Math.max(0, Math.min(VIEW.h, (e.clientY - r.top) / r.height * VIEW.h)); mouse.t = performance.now(); };
   // which buttons are down comes from `buttons` (1 left, 2 right, 4 middle) on every pointer event, because pressing a second
   // button while one is held arrives as a pointermove, not a pointerdown
   const read = e => { if (e.pointerType === 'touch') return; place(e); mouse.b1 = !!(e.buttons & 1); mouse.b2 = !!(e.buttons & 2); mouse.b3 = !!(e.buttons & 4); };
@@ -417,12 +454,12 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (inp.start && !padStart && (state === 'play' || state === 'pause')) setState(state === 'pause' ? 'play' : 'pause'); padStart = !!inp.start;
     if (state === 'title' && !busy && (inp.jump || inp.start) && !keys.size) start('easy');
     if (state === 'pause' || state === 'cannons' || busy) return 0;
-    world.step(DT, state === 'play' ? inp : NONE); time += DT;
-    if (world.events.length) { for (const e of world.events) { audio.event(e, world.cam); onEvent(e); } world.events.length = 0; }
+    world.step(DT, state === 'play' ? inp : NONE); time += DT; lean();
+    if (world.events.length) { for (const e of world.events) { hear(e); onEvent(e); } world.events.length = 0; }
     if (fresh > 0) { fresh -= DT; if (fresh <= 0) another(false); }
     if (wonT > 0) { wonT -= DT; if (wonT <= 0) setState('won'); }
     if (toastT > 0) { toastT -= DT; if (toastT <= 0) $('toast').style.opacity = 0; }
-    audio.tick(DT, world);
+    hearRoom(DT);
     return performance.now() - a;
   };
   const draw = () => { const a = performance.now(); renderer.draw(world, time); return performance.now() - a; };
