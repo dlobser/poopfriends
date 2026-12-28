@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stand-in icon: three brown rounded tiers. The real ones come from android/icons/<flavour>/res. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#6B3F22" android:pathData="M39,62h30a8,8 0 0 1 0,16h-30a8,8 0 0 1 0,-16z" />
+    <path android:fillColor="#7D4B29" android:pathData="M44,48h20a8,8 0 0 1 0,16h-20a8,8 0 0 1 0,-16z" />
+    <path android:fillColor="#8F5831" android:pathData="M54,32c6,4 10,8 10,12a6,6 0 0 1 -6,6h-8a6,6 0 0 1 -6,-6c0,-5 9,-5 10,-12z" />
+</vector>

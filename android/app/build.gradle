@@ -1,0 +1,53 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'com.poopfriends.shell'
+    compileSdk = 36        // android-37.0 is installed too, but plugin 9.1.1 does not recognise that folder
+    buildToolsVersion = '36.0.0'
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+
+    // One shell, two apps. START: the page it opens on. INSIDE: pages below this stay in the app; other pages of the site open at poopfriends.com.
+    flavorDimensions = ['app']
+    productFlavors {
+        flushed {
+            dimension = 'app'
+            applicationId = 'com.poopfriends.flushed'
+            manifestPlaceholders = [label: 'Flushed']
+            buildConfigField 'String', 'START', '"/sketches/flushed/climb/"'
+            buildConfigField 'String', 'INSIDE', '"/sketches/flushed/climb/"'
+        }
+        arcade {
+            dimension = 'app'
+            applicationId = 'com.poopfriends.arcade'
+            manifestPlaceholders = [label: 'Poop Friends']
+            buildConfigField 'String', 'START', '"/"'
+            buildConfigField 'String', 'INSIDE', '"/"'
+        }
+    }
+
+    // The real icons, when they are there, win over the plain one in src/main/res.
+    sourceSets {
+        ['flushed', 'arcade'].each { f ->
+            def icons = rootProject.file("icons/$f/res")
+            if (icons.isDirectory()) getByName(f).res.srcDir(icons)
+        }
+    }
+
+    buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    dependenciesInfo { includeInApk = false }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,15 @@
+# build outputs
+.gradle/
+.kotlin/
+build/
+out/
+# the copy of the site that bundle.mjs makes
+app/src/flushed/assets/
+app/src/arcade/assets/
+# this machine
+local.properties
+*.log
+# signing keys never belong here
+*.jks
+*.keystore
+keystore.properties

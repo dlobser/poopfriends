@@ -1,0 +1,2 @@
+// Gradle 9.3.1 and plugin 9.1.1: the pair Unity 6000.6 brings and has already downloaded on this machine.
+plugins { id 'com.android.application' version '9.1.1' apply false }

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>icons: working</title>
+<!-- Draws the launcher icons' layers for the Android app with the site's own clay renderers, and hands them to make.py, which sizes them.
+     HOW TO REMAKE THEM:
+       1. serve the site's root (any plain static server), for example at http://127.0.0.1:8377
+       2. python android/icons/make.py          (waits for the pictures on port 8398; needs Pillow and numpy)
+       3. open http://127.0.0.1:8377/android/icons/make.html in a desktop browser (needs WebGL2). When its title says "icons: sent", make.py
+          writes every file under android/icons/flushed/ and android/icons/arcade/ and stops by itself.
+     ?look only shows the pictures and sends nothing.
+     Every layer is 108 x 108 dp at 8 px a dp. The middle 72 dp are what a launcher shows, the middle 66 dp circle is never cut.
+     Nothing of the site is changed: sprites.js is read as text and baked at a larger scale (one figure instead of the whole cast), the poo is
+     menu/arcade.js's own POO list, pressed by pootoones/js/art/kit.js. -->
+<style>body{margin:12px;background:#777;font:13px sans-serif;color:#fff}canvas{width:300px;height:300px;margin:4px;background:repeating-conic-gradient(#888 0 25%,#999 0 50%) 0 0/24px 24px}</style></head>
+<body><div id="log">working</div>
+<script type="module">
+import { press, closePress, CLAY as K } from '/pootoones/js/art/kit.js';
+const DP = 108, PX = 8, N = DP * PX, look = new URLSearchParams(location.search).has('look'), log = t => { document.getElementById('log').textContent = t; };
+const canvas = (w = N, h = N) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const dice = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const el = (x, y, a, b) => `M${x - a} ${y}A${a} ${b} 0 1 0 ${x + a} ${y}A${a} ${b} 0 1 0 ${x - a} ${y}Z`;
+/** a circle a hand has cut: not quite round */
+function blob(x, y, r, seed, wob = .014, n = 14) { const d = dice(seed), p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, q = r * (1 + (d() - .5) * 2 * wob); p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let s = 'M' + mid(p[n - 1], p[0]); for (let i = 0; i < n; i++) s += 'Q' + p[i] + ' ' + mid(p[i], p[(i + 1) % n]); return s + 'Z'; }
+const SLAB = 'M-20 -20H128V128H-20Z';
+const sheet = (pieces, o = {}) => { const c = press({ w: DP, h: DP, px: PX * 2 * (o.big || 1), pieces, ...o }); if (!c) throw new Error('no press: this browser has no WebGL2'); const s = canvas(), g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, N, N); return s; };
+
+const FACE = 7;       // degrees he is turned from us. The game's stills have 23, which at this size leaves one eye on the very edge of his face
+/* ---------- Kengo, baked by the game's own baker, only larger ---------- */
+async function kengo(pose, M) {
+  const at = new URL('/sketches/flushed/climb/', location.origin); let src = await (await fetch(at + 'sprites.js')).text();
+  const swap = (a, b) => { if (!src.includes(a)) throw new Error('sprites.js has changed: "' + a + '" is not there any more'); src = src.replace(a, b); };
+  const w = 104 * M, h = 116 * M, W = w + 16 + 3 & ~3, H = h + 16 + 3 & ~3;
+  swap("from './consts.js'", `from '${at}consts.js'`); swap('const Q = .8,', `const Q = ${.8 * M},`);
+  swap('function callSheet(stage) {', `function callSheet() { const c = Clay(); kengo(POSES['${pose}'])(c);     // the same numbers as K in the game's call sheet
+    const o = { id: 0, L: c.L, n: c.L.length / 24, at: [${w / 2 + 8} / Q / 100, ${4 * M + 8} / Q / 100, 0], R: turn([0, ${FACE}, 0]), s: .41, seed: 27.5, cell: .34, dent: .9, roof: ${H} / Q, lump: .04 };
+    return { pages: [{ name: 'icon', size: [${W}, ${H}], O: [o], y: 1 }], frames: {} }; }
+  function wholeCast(stage) {`);
+  swap('function together() {', 'function together() { return pages[0].shot;'); src += '\nexport { bakeSprites as rawBake };';
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), [albedo, relief] = await (await import(url)).rawBake({ cache: false }); URL.revokeObjectURL(url);
+  return { W, H, ax: w / 2 + 8, ay: H - 4 * M - 8, u: .41 * .8 * M, a: albedo.data, r: relief.data };       // u: px to one of his own units; the anchor is between his feet
+}
+/** light him from the upper left, as the game and the press do */
+function lit({ W, H, a, r }) {
+  const out = new ImageData(W, H), d = out.data, L = [-.52, -.6, .61], Hv = [-.29, -.334, .897], z = new Float32Array(W * H), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  for (let i = 0; i < W * H; i++) { const v = Math.max(-.97, Math.min(.97, r[i * 4 + 3] / 127.5 - 1)); z[i] = a[i * 4 + 3] ? .25 * v / Math.pow(1 - v ** 4, .25) * 100 * window.Q8 : -1e3; }      // height, in px
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, k = i * 4; if (!a[k + 3]) continue; const n = [0, 1, 2].map(c => r[k + c] / 127.5 - 1), l = Math.hypot(...n) || 1; for (let c = 0; c < 3; c++) n[c] /= l;
+    let occ = 0; for (let s = 1; s <= 22; s++) { const t = 3 + s * s * .42, X = Math.round(x + L[0] * t), Y = Math.round(y + L[1] * t); if (X < 0 || Y < 0) break; occ = Math.max(occ, clamp((z[Y * W + X] - z[i] - L[2] * t - 2) / 16) * (1 - s / 34)); }
+    const nl = n[0] * L[0] + n[1] * L[1] + n[2] * L[2], dif = clamp(nl * .84 + .16) * (1 - occ * .62), sky = .5 - .5 * n[1], nh = Math.max(0, n[0] * Hv[0] + n[1] * Hv[1] + n[2] * Hv[2]), spec = (.07 * nh ** 16 + .05 * nh ** 60) * (1 - occ);
+    const e = [1.95, 1.8, 1.6], lo = [.24, .17, .20], hi = [.42, .44, .52];
+    for (let c = 0; c < 3; c++) { const A = Math.pow(a[k + c] / 255, 2.2); d[k + c] = 255 * Math.pow(1 - Math.exp(-1.42 * (A * (dif * e[c] + lo[c] + (hi[c] - lo[c]) * sky) + spec)), 1 / 2.2); } d[k + 3] = a[k + 3];
+  }
+  const c = canvas(W, H); c.getContext('2d').putImageData(out, 0, 0); return c;
+}
+/** one flat colour: hood and antlers solid, the face open, with the eyes and the smile in it */
+function flat({ W, H, a }) {
+  const im = new ImageData(W, H); for (let i = 0; i < W * H; i++) { const k = i * 4, R = a[k], G = a[k + 1], B = a[k + 2]; im.data[k + 3] = a[k + 3] > 90 && !(R > G * 1.12 && R > 95) && !(Math.min(R, G, B) > 175) ? 255 : 0; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; }
+  const c = canvas(W, H); c.getContext('2d').putImageData(im, 0, 0); return smooth(c, 5);
+}
+/** rounds off a mask's rough edge */
+function smooth(c, px) { const o = canvas(c.width, c.height), g = o.getContext('2d', { willReadFrequently: true }); g.filter = `blur(${px}px)`; g.drawImage(c, 0, 0); g.filter = 'none'; const m = g.getImageData(0, 0, o.width, o.height), d = m.data; for (let i = 0; i < d.length; i += 4) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.max(0, Math.min(255, (d[i + 3] - 128) * 5 + 128)); } g.putImageData(m, 0, 0); return o; }
+/** a picture with a soft shadow under it, down and to the right, as the press casts it */
+function shadowed(c, x, y, w, h, [dx, dy, soft, dark]) { const o = canvas(), g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.shadowColor = `rgba(38, 12, 30, ${dark})`; g.shadowBlur = soft * PX; g.shadowOffsetX = dx * PX; g.shadowOffsetY = dy * PX; g.drawImage(c, x, y, w, h); g.shadowColor = 'transparent'; g.drawImage(c, x, y, w, h); return o; }
+
+/** the smallest circle round what is above a line: [x, y, r] */
+function ring({ W, a }, below) { const p = []; for (let y = 0; y < below; y += 2) { let l = -1, r = 0; for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 60) { if (l < 0) l = x; r = x; } if (l >= 0) p.push([l, y], [r, y]); }
+  let x = W / 2, y = below / 2, far; for (let i = 1; i < 6000; i++) { let d = -1; for (const q of p) { const e = Math.hypot(q[0] - x, q[1] - y); if (e > d) { d = e; far = q; } } x += (far[0] - x) / (i + 1); y += (far[1] - y) / (i + 1); } return [x, y, Math.max(...p.map(q => Math.hypot(q[0] - x, q[1] - y)))]; }
+
+/* ---------- the two icons ---------- */
+async function flushed() {
+  const M = 8; window.Q8 = .8 * M; const k = await kengo('stand', M), [mx, my, R] = ring(k, k.ay - 74 * k.u), S = 34.4 * PX / R;      // everything above his chin, antlers too, just inside the round mask
+  const x = N / 2 - mx * S, y = N / 2 - my * S, w = k.W * S, h = k.H * S;
+  const m = canvas(), g = m.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(flat(k), x, y, w, h);
+  return { foreground: shadowed(lit(k), x, y, w, h, [1.2, 1.7, 2.6, .5]), monochrome: m,
+    background: sheet([{ d: SLAB, c: K.plum, t: 1, r: 1, lump: .8 }, { d: blob(54, 54, 32.5, 11), c: K.gold, t: 2.4, r: 2, gloss: .12, lump: .7 }], { deep: 1.6 }) };
+}
+async function arcade() {
+  const src = await (await fetch('/menu/arcade.js')).text(), m = src.match(/const POO = (\{[\s\S]*?\n[^\n]*\] \});/); if (!m) throw new Error('menu/arcade.js has no POO list any more');
+  const round = (x, y, r) => el(x, y, r, r), POO = new Function('el', 'round', 'K', 'return ' + m[1])(el, round, K), s = 5.6, u = s / 2, T = [u, 0, 0, u, 27 - 5 * u, 27 - 5.35 * u];      // pressed on a sheet of 54 units, not 108: the press measures slopes over a fixed distance, and at 108 the steps of its half floats showed as fine lines
+  const pieces = POO.pieces.map(q => ({ ...q, t: q.t * u, r: q.r * u, lump: q.lump ?? .2, ...(q.parts ? { parts: q.parts.map(z => ({ ...z, m: T })) } : { m: T }) }));
+  const d = dice(5), pricks = []; for (let i = 0; i < 400 && pricks.length < 26; i++) { const x = 6 + d() * 96, y = 6 + d() * 96; if (Math.hypot(x - 54, y - 54) > 25 && pricks.every(p => Math.hypot(p[0] - x, p[1] - y) > 9)) pricks.push([x, y, .5 + d() * .35]); }
+  const c = canvas(), g = c.getContext('2d'); g.setTransform(PX * s, 0, 0, PX * s, T[4] * 2 * PX, T[5] * 2 * PX); g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = 'round';
+  POO.pieces.forEach((q, i) => { for (const z of q.parts || [q]) { const P = new Path2D(z.d); if (i > 3 && !(q.c === K.ink && q.parts)) g.globalCompositeOperation = 'destination-out'; else g.globalCompositeOperation = 'source-over'; if (z.w) { g.lineWidth = z.w * (i > 3 ? 1.35 : 1); g.stroke(P); } else g.fill(P); } });
+  return { foreground: sheet(pieces, { clear: true, deep: 1.1, w: 54, h: 54, big: 2 }), monochrome: c,
+    background: sheet([{ d: SLAB, c: K.aub, t: 1, r: 1, lump: .9 }, { parts: pricks.map(([x, y, r]) => ({ d: round(x, y, r) })), c: '#1d0a20', t: 1.4, r: .5, cut: 1 }], { deep: 1.6, light: { lamps: [{ x: 54, y: 50, z: 20, c: [2.6, 1.3, 1.9], reach: 34 }] } }) };
+}
+try {
+  for (const [name, make] of [['flushed', flushed], ['arcade', arcade]]) for (const [layer, c] of Object.entries(await make())) {
+    c.title = name + ' ' + layer; document.body.append(c); if (look) continue; const b = await new Promise(r => c.toBlob(r));
+    const res = await fetch(`http://127.0.0.1:8398/${name}/${layer}`, { method: 'POST', body: new Blob([b], { type: 'text/plain' }) }); if (!res.ok) throw new Error('make.py would not take ' + name + ' ' + layer);
+  }
+  closePress(); log(document.title = look ? 'icons: shown' : 'icons: sent');
+} catch (e) { document.title = 'icons: ERROR'; log(e.stack || String(e)); console.error(e); }
+</script></body></html>
