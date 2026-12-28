@@ -49,7 +49,7 @@ export function createUI(app) {
   const doc = document, page = doc.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, isFull = () => doc.fullscreenElement || doc.webkitFullscreenElement;
   const canFull = !!goFull && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) !== false;
   const full = () => { try { if (isFull()) (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); else { const p = goFull.call(page); if (p && p.catch) p.catch(() => {}); } } catch { /* no harm done */ } };
-  function paintFingers() { root.classList.toggle('is-touch', coarse()); for (const n of root.querySelectorAll('.sk-full')) n.hidden = !(canFull && coarse()); }
+  function paintFingers() { root.classList.toggle('is-touch', coarse()); for (const n of root.querySelectorAll('.sk-full')) n.hidden = !(canFull && coarse()) || !!window.IN_APP; }
   onCoarse(paintFingers); paintFingers();
 
   const inBreak = () => !!(app.run && app.run.state && app.run.state.phase === 'break');

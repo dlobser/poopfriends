@@ -40,7 +40,7 @@ export function createTitle(app) {
   const node = el(`<section class="sk-screen sk-title"><div class="sk-title-name"></div>
     <div class="sk-title-go">${btn('carry', '', 'gold is-huge', 'hidden')}${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="sk-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
     <div class="sk-title-pic"></div>
-    <a class="sk-home" href="../">poopfriends.com</a>${FULL}</section>`);
+    <a class="sk-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}</section>`);
   node.querySelector('.sk-title-name').append(createLogo()); const pic = node.querySelector('.sk-title-pic'), carry = node.querySelector('[data-act=carry]');
   return {
     node, get primary() { return carry.hidden ? 'one' : 'carry'; },

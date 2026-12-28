@@ -254,3 +254,5 @@
 @keyframes sk-drop{from{transform:translateY(-14%) scale(.9)}}
 @keyframes sk-breathe{to{transform:scale(1.03,.97)}}
 @media (prefers-reduced-motion:reduce){.sk-logo-poo,.sk-scene-friend,.sk-gut.is-full,#ui .sk-bigbtn.is-full,.sk-me.is-hurt .sk-hp,.sk-boss.is-rage div{animation:none!important}}
+/* in the phone app (menu/inapp.js) the way back to the other games is a button for a thumb */
+.in-app #ui .sk-home{display:grid;place-items:center;left:8px;transform:none;min-width:96px;min-height:40px;top:4px;padding:0 18px;border-radius:99px;background:rgba(43,26,43,.72);font-size:16px;text-shadow:none;opacity:1}

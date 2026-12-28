@@ -315,6 +315,14 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => { if (finger) e.preventDefault(); });
   for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.cancelable && !(e.target && e.target.type === 'range')) e.preventDefault(); }, { passive: false });
+  /** The phone app's Back button: play -> pause -> title; any other screen goes back the way Escape does. false: not used, leave the page. */
+  window.appBack = () => {
+    const at = app.ui ? app.ui.screen : app.screen; if (at === 'title' || at === 'loading') return false;
+    if (app.ui && app.ui.wiping) return true;
+    if (at === 'play') { app.pause(true); return true; }
+    if (at === 'pause') { app.menu('title'); return true; }
+    return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
+  };
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen === 'play' && !MANUAL) app.pause(true); });
   glCanvas.addEventListener('webglcontextrestored', () => { if (app.run && app.renderer.repaint) setTimeout(() => safe(() => app.renderer.repaint(app.run.mess), 'renderer.repaint'), 50); });
 

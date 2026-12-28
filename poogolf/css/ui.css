@@ -195,3 +195,5 @@
 @keyframes pg-invite{to{transform:translateY(calc(var(--u) * -4))}}
 @keyframes pg-land{0%{transform:scale(.5) rotate(-20deg)}50%{transform:scale(1.35) rotate(8deg)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.pg-rays,.pg-bits u,.pg-logo-poo,.pg-tray p{animation:none!important}}
+/* in the phone app (menu/inapp.js) the way back to the other games is a button for a thumb */
+.in-app #ui .pg-home{display:grid;place-items:center;min-width:96px;min-height:44px;padding:0 18px;border-radius:99px;background:rgba(43,26,43,.72);font-size:16px;text-shadow:none;opacity:1}

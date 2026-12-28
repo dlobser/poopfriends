@@ -548,3 +548,6 @@
 @keyframes ap-banner{from{transform:translateX(-50%) rotate(5deg) scale(.3)}to{transform:translateX(-50%) rotate(-1.5deg)}}
 @keyframes ap-deal{from{transform:translateY(calc(var(--u) * 50)) scale(.9)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.ap-screen *,.ap-hud *{animation-duration:.01s!important;animation-iteration-count:1!important}.ap-arc{display:none}}
+/* in the phone app (menu/inapp.js): it fills the screen already, and the way back to the other games says so */
+.in-app #ui .ap-full{display:none!important}
+.in-app #ui .ap-links a{font-size:0}.in-app #ui .ap-links a::after{content:"All games";font-size:calc(var(--u) * 26)}

@@ -266,6 +266,13 @@ finger, a fist. It cannot bear to get dirty, and that is how it loses.
 
 ### R9.5 Settled while building
 
+**From main (2026-12-27):** the boss bar is a row of teeth when `world.boss.teeth` exists (`#bossteeth`: as many as `teeth.left`
+was when first seen, the lost ones drop out from the right); the ending (`stage.last` and the boss beaten): the win card reads
+"Flushed no more!", names every stage's friend (`FRIEND_NAMES` in main.js: rabbit Bun-Bun, cow Patty, wombat Cubby) and its
+button starts again from the Sump; `flushwarn` shows "Flush coming: get under something!" the first two times (not in the
+boss fight); the pause menu has "Back to the title", the title has "All games", and `window.appBack` is the Android app's Back
+(play to pause, pause to title, title: false). A made-up Escape no longer puts the thumb controls away.
+
 **From PLACE, the Boiler Room (round 8's level, live in `level.js` since 2026-12-27 22:48):**
 - Tests: boiler 200 seeds 0 failed (with the climb proof); goldens for wall and sump "all 50 exactly as they were"; sump 200
   seeds 0 failed; wall 1 failure (seed 167, the same with the committed `level.js`: older than this work). PLACE's bot finishes 181

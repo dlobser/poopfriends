@@ -8,12 +8,15 @@ export const CATS = [
   { id: 'shots', name: 'Trick Shots', sub: 'Aim. Let go. Hope.', c: '#19e3d2', floor: '2F' },
   { id: 'make', name: 'Make Stuff', sub: 'Paint, film and music', c: '#a070ff', floor: '1F' },
 ];
+// no keyboard: in the phone app, or a device whose only pointer is a finger (the same test as Poofighter's title)
+export const NO_KEYS = !!window.IN_APP || matchMedia('(hover: none) and (pointer: coarse)').matches;
+const duo = NO_KEYS ? '1P' : '1-2P';      // two players share a keyboard
 export const GAMES = [
   { id: 'flushed', cat: 'adventure', name: 'Flushed', say: 'Eat your way up and out.', href: '/flushed/', p: '1P' },
   { id: 'skid', cat: 'adventure', name: 'Skid Marks', say: 'Never stop going.', href: '/poohorde/', p: '1-2P', tag: 'NEW' },
-  { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '1-2P' },
-  { id: 'puzzle', cat: 'versus', name: 'Backed Up', say: 'Clear your pipe. Clog theirs.', href: '/poopuzzle/', p: '1-2P' },
-  { id: 'runs', cat: 'versus', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: '1-2P' },
+  { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '1-2P', need: NO_KEYS ? 'Needs a keyboard or gamepads' : '' },
+  { id: 'puzzle', cat: 'versus', name: 'Backed Up', say: 'Clear your pipe. Clog theirs.', href: '/poopuzzle/', p: duo },
+  { id: 'runs', cat: 'versus', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: duo },
   { id: 'angry', cat: 'shots', name: 'Angry Poop', say: 'Pull back. Hit the toilet.', href: '/angrypoop/', p: '1P' },
   { id: 'golf', cat: 'shots', name: 'Poo Golf', say: 'Endless. No clubs needed.', href: '/poogolf/', p: '1P' },
   { id: 'painter', cat: 'make', name: 'Poopainter', say: 'Make art. Open a window.', href: '/poopainter/', p: '1P' },

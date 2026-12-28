@@ -204,9 +204,9 @@ function build(look, wideSheet, H) {
   for (const c of CATS) { const p = L.tabs[c.id]; if (!p) continue; const s = 0.72, tw = wide(c.name) * s + 7, th = 8.4, x = p[0], y = Y(p[1]), M = at(x, y, (R() - 0.5) * 5 + (look.tilt ? (R() - 0.5) * 6 : 0), tw / 2, th / 2);
     pieces.push({ d: slab(0, 0, tw, th, 3, R), m: M, c: K.paper, t: 2.2, r: 1.6, lump: 0.5, box: boxOf(M, 0, 0, tw, th, 3) });
     pieces.push(word(c.name, 3.5, (th - 6 * s) / 2, s, K.ink, M, { fat: 1.35 })); }
-  // friends, and the way to the original: one square that is not like the others
+  // friends, and the way to the original: one square that is not like the others (not in the phone app)
   for (const [x, y0, w, h0, src, flip] of L.pals) links.push({ kind: 'pal', x, y: Y(y0), w, h: h0 * sy, src, flip });
-  { const [x, y0, s] = L.old, y = Y(y0); pieces.push({ d: slab(x - s / 2, y - s / 2, s, s, 0.7, R), c: K.choc, t: 1.5, r: 0.9, lump: 0.6, box: [x - 4, y - 4, x + 4, y + 4] }); links.push({ kind: 'old', x: x - s, y: y - s, w: s * 2, h: s * 2 }); }
+  if (!window.IN_APP) { const [x, y0, s] = L.old, y = Y(y0); pieces.push({ d: slab(x - s / 2, y - s / 2, s, s, 0.7, R), c: K.choc, t: 1.5, r: 0.9, lump: 0.6, box: [x - 4, y - 4, x + 4, y + 4] }); links.push({ kind: 'old', x: x - s, y: y - s, w: s * 2, h: s * 2 }); }
   return { W: L.W, H, pieces, icons, buttons, links };
 }
 
@@ -214,6 +214,8 @@ function build(look, wideSheet, H) {
 const CSS = `
 html,body{margin:0;height:100%}
 body{font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body:not(.wide){height:auto}
 body.wide{overflow:hidden;display:flow-root}
 #sheet{position:relative;margin:0 auto;overflow:hidden}
 #sheet.board{border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
@@ -222,6 +224,7 @@ body.wide{overflow:hidden;display:flow-root}
 #sheet a{border-radius:9px;outline:none}
 #sheet a .shot{position:absolute;display:block;overflow:hidden;border-radius:5% / 7%}
 #sheet a .shot img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .15s,transform .3s}
+#sheet .need{position:absolute;left:6%;right:6%;bottom:6%;padding:3px 4px;border-radius:7px;background:#F6EBD6;color:#3A1C2C;font-size:11px;font-style:normal;font-weight:700;line-height:1.15;text-align:center;box-shadow:0 2px 0 rgba(58,28,44,.55)}
 #sheet a .shot::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 3px 5px rgba(62,18,50,.55),inset -1px -1.4px 2px rgba(255,250,232,.35)}
 /* under the pointer: the screen gets brighter (and a touch bigger, inside its frame), the icon rocks, the buttons flash */
 #sheet a:hover .shot img,#sheet a:focus-visible .shot img{filter:brightness(1.22) saturate(1.18);transform:scale(1.06)}
@@ -259,7 +262,8 @@ export function arcade(id = 'c', o = {}) {
   const sheet = document.createElement('div'); sheet.id = 'sheet'; document.body.appendChild(sheet);
   let last = '';
   function draw() {
-    const vw = document.documentElement.clientWidth, vh = innerHeight, isWide = vw / vh >= 1.05 || vw >= 700, dpr = Math.min(devicePixelRatio || 1, 2);
+    const edge = getComputedStyle(document.body), inset = (a, b) => (parseFloat(edge['padding' + a]) || 0) + (parseFloat(edge['padding' + b]) || 0);      // what a camera cutout takes
+    const vw = document.documentElement.clientWidth - inset('Left', 'Right'), vh = innerHeight - inset('Top', 'Bottom'), isWide = vw / vh >= 1.05 || vw >= 700, dpr = Math.min(devicePixelRatio || 1, 2);
     const H = isWide ? 320 / clamp(vw / vh, 1.3, 2.3) : TALL.H, W = isWide ? 320 : 180, scale = isWide ? Math.min(vw / W, vh / H) : vw / W, key = [id, vw, isWide ? vh : 0, dpr].join();      // an upright phone's height changes as its address bar comes and goes: no redraw for that
     if (key === last) return; last = key;
     const board = isWide && (vw - W * scale > 3 || vh - H * scale > 3);      // the sheet does not fill the window: it lies on the floor as a board
@@ -273,8 +277,8 @@ export function arcade(id = 'c', o = {}) {
     sheet.textContent = ''; cv.className = 'base'; sheet.appendChild(cv);
     for (const l of pic.links) {
       const box = `left:${pc(l.x, W)};top:${pc(l.y, H)};width:${pc(l.w, W)};height:${pc(l.h, H)}`;
-      if (l.kind === 'game') { const a = document.createElement('a'); a.href = l.g.href; a.title = `${l.g.name}: ${l.g.say}`; a.setAttribute('aria-label', `${l.g.name}. ${l.g.say}`); a.style.cssText = box + (l.tilt ? `;transform:rotate(${l.tilt.toFixed(2)}deg)` : '');
-        a.innerHTML = `<span class="shot" style="left:${(l.shot[0] * 100).toFixed(2)}%;top:${(l.shot[1] * 100).toFixed(2)}%;width:${(l.shot[2] * 100).toFixed(2)}%;height:${(l.shot[3] * 100).toFixed(2)}%"><img src="${shot(l.g)}" alt=""></span>`; sheet.appendChild(a);
+      if (l.kind === 'game') { const a = document.createElement('a'); a.href = l.g.href; a.title = `${l.g.name}: ${l.g.say}`; a.setAttribute('aria-label', `${l.g.name}. ${l.g.say}${l.g.need ? ` ${l.g.need}.` : ''}`); a.style.cssText = box + (l.tilt ? `;transform:rotate(${l.tilt.toFixed(2)}deg)` : '');
+        a.innerHTML = `<span class="shot" style="left:${(l.shot[0] * 100).toFixed(2)}%;top:${(l.shot[1] * 100).toFixed(2)}%;width:${(l.shot[2] * 100).toFixed(2)}%;height:${(l.shot[3] * 100).toFixed(2)}%"><img src="${shot(l.g)}" alt="">${l.g.need ? `<i class="need">${l.g.need}</i>` : ''}</span>`; sheet.appendChild(a);
         sheet.appendChild(cut(ci, l.ibox, px, 'ico')); if (cb && l.bbox) sheet.appendChild(cut(cb, l.bbox, px, 'btn')); }
       else if (l.kind === 'logo') { const d = document.createElement('div'); d.className = 'logo'; d.style.cssText = box; d.innerHTML = '<img src="/menu/logo.png" alt="Poop Friends">'; sheet.appendChild(d); }
       else if (l.kind === 'tag') { const d = document.createElement('div'); d.className = 'say'; d.style.cssText = box; d.textContent = 'I \u{1F4A9} poop'; sheet.appendChild(d); }

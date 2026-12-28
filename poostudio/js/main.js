@@ -242,7 +242,7 @@ async function boot() {
   app.deleteFilm = (id) => { const i = save.films.findIndex((q) => q.id === id); if (i < 0) return null; const [f] = save.films.splice(i, 1); if (save.current === id) { save.current = null; if (save.films[0]) app.openFilm(save.films[0].id); } saveSoon(); return f; };
   /** Put back a film that deleteFilm returned (an undo). */
   app.restoreFilm = (f, open = true) => { if (!f || !f.id || save.films.some((q) => q.id === f.id)) return null; save.films.unshift(f); saveSoon(); if (open) app.openFilm(f.id); return f; };
-  app.link = async () => { const packed = await app.script.pack(app.text); return `${location.origin}${location.pathname}#s=${packed}&f=${app.format}`; };
+  app.link = async () => { const packed = await app.script.pack(app.text); return `${window.IN_APP ? 'https://poopfriends.com' : location.origin}${location.pathname}#s=${packed}&f=${app.format}`; };
   app.picture = async () => {
     draw(0);
     const p = app.renderer.picture ? await app.renderer.picture() : glCanvas;

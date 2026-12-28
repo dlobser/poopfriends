@@ -16,6 +16,8 @@ export function init(app) {
   const { els, art, audio } = app;
   fillBtn(art, els.btnMovie, 'movie', 'movieExit');
   fillBtn(art, els.btnLock, 'lock', 'unlock');
+  const home = document.getElementById('home');
+  if (home) fillBtn(art, home, 'home');
 
   // play sits on a spiky burst that spins while the music runs
   let d = '';

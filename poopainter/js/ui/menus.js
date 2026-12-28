@@ -31,7 +31,8 @@ export function createMenus(ui) {
           item('pause', s.paused ? 'Let time go' : 'Freeze time', act('pause'), { on: s.paused, icon: s.paused ? 'play' : 'pause' }),
           item('museum', 'Museum mode', act('museum')),
           ui.canFullscreen && item('fullscreen', ui.isFullscreen() ? 'Leave full screen' : 'Full screen', act('fullscreen')),
-          item('hide-ui', 'Hide the buttons', act('hide-ui'))),
+          item('hide-ui', 'Hide the buttons', act('hide-ui')),
+          item('home', 'All the games', () => { location.href = '../'; })),
         h('div', { class: 'pp-sound' }, mute, vol.el),
       ],
     });

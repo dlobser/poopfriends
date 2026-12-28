@@ -198,3 +198,5 @@
 @keyframes bu-hint{from{transform:translateX(-50%) translateY(20%) scale(.9)}}
 @keyframes bu-blink{0%,91%,100%{transform:none}95%{transform:scaleY(.1)}}
 @media (prefers-reduced-motion:reduce){.bu-logo-poo,.bu-duel-top .bu-pic,.bu-peek i,.bu-tank.is-bad{animation:none!important}}
+/* in the phone app (menu/inapp.js) the way back to the other games is a button for a thumb */
+.in-app #ui .bu-home{display:grid;place-items:center;left:8px;transform:none;min-width:96px;min-height:44px;padding:0 18px;border-radius:99px;background:rgba(43,26,43,.72);font-size:16px;text-shadow:none;opacity:1}

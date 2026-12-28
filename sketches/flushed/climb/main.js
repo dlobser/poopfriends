@@ -156,6 +156,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   for (const k in vol) if (audio.setVolume) audio.setVolume(k, vol[k]);
   // ---- which tunes play (kept between visits); only when the sound module offers a choice ----
   const themeSel = [], themes = () => audio.themes || null, nice = n => String(n).replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
+  const FRIEND_NAMES = { rabbit: 'Bun-Bun', cow: 'Patty', wombat: 'Cubby' }, friendName = id => FRIEND_NAMES[id] || nice(id);      // the cast's names (WIP: the cast sheet decides)
   const setTheme = (kind, name) => { try { audio.setTheme(kind, name); if (!audio.setStage) { const t = JSON.parse(localStorage.getItem('flushed.themes2') || '{}'); t[kind] = name; localStorage.setItem('flushed.themes2', JSON.stringify(t)); } } catch (e) { /* private mode, or no such tune */ } for (const [k, sel] of themeSel) if (k === kind && sel.value !== name) sel.value = name; };
   const showThemes = () => { if (audio.getTheme) for (const [k, sel] of themeSel) { const v = audio.getTheme(k); if (v && sel.value !== v) sel.value = v; } };
   if (!audio.setStage) try { const t = JSON.parse(localStorage.getItem('flushed.themes2') || 'null'); if (t && themes()) for (const kind in themes()) if (themes()[kind].includes(t[kind])) audio.setTheme(kind, t[kind]); } catch (e) { /* private mode */ }
@@ -262,16 +263,20 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     else if (e.type === 'bossdown') { toast(say('down'), 3.5); music('victory'); }
     else if (e.type === 'lock') toast(say('lock'), 2);
     else if (e.type === 'bosseat') toast(say('open'), 1.8);
+    else if (e.type === 'flushwarn') { if (flushTold < 2 && !(world.boss && world.boss.awake)) { flushTold++; toast('Flush coming: get under something!', 3); } }      // the Bathroom: told the first two times, then the sound says it
     else if (e.type === 'bosshint') toast(e.text || 'He shrugs it off while the fire burns: poop in the flues', 4);      // R8: the Stoker, the first time poop bakes off him
-    else if (e.type === 'friendfree') toast(`${e.name || (level.stage && level.stage.friend ? nice(level.stage.friend) : 'Your friend')} is free!`, 3);
+    else if (e.type === 'friendfree') toast(`${e.name || (level.stage && level.stage.friend ? friendName(level.stage.friend) : 'Your friend')} is free!`, 3);
     else if (e.type === 'respawn') music(world.boss && world.boss.awake ? 'boss' : 'climb');
     else if (e.type === 'win') {
       const s = world.stats || {}; wonT = 1.6; state = 'won'; music(s.boss ? 'victory' : 'none');
       const st = level.stage, nx = st && !level.playground ? nextStage(st.id) : null;
       if (st && !level.playground) { progress.done[st.id] = true; if (nx) progress.at = nx.id; saveProgress(); }
-      $('next').textContent = nx ? `On to ${nx.name}` : 'Next shaft';
+      const end = !!(st && st.last && s.boss && !level.playground);                     // the last boss is down: the ending, in place of "On to ..."
+      $('next').textContent = end ? 'Play it all again' : nx ? `On to ${nx.name}` : 'Next shaft';
+      $('wonbig').textContent = end ? 'Flushed no more!' : 'Out you pop!'; $('won').classList.toggle('ending', end);
+      { const names = STAGES.filter(x => x.friend).map(x => friendName(x.friend)); $('wonend').hidden = !end; if (end) $('wonend').innerHTML = `You climbed all the way out, and ${names.slice(0, -1).map(n => `<b>${n}</b>`).join(', ')} and <b>${names[names.length - 1]}</b> came with you.<br>Six rooms, six bosses, one very long way up.`; }
       if (nx) { fetchStage(nx).catch(e => console.warn('next stage:', e)); try { if (renderer.prepare) renderer.prepare(nx); } catch (e) { console.warn('renderer.prepare:', e); } }
-      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; ${say('kills')} <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>${bossName()} fell in <b>${clock(s.boss)}</b>` : '') + (s.boss && level.stage && level.stage.friend ? `<br><b>${nice(level.stage.friend)}</b> is free!` : '');
+      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; ${say('kills')} <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>${bossName()} fell in <b>${clock(s.boss)}</b>` : '') + (s.boss && level.stage && level.stage.friend ? `<br><b>${friendName(level.stage.friend)}</b> is free!` : '');
     }
   }
 
@@ -279,7 +284,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   let span = 1; const up = y => Math.max(0, Math.min(1, (level.spawn.y - y) / span));
   function markMeter() { span = Math.max(1, level.spawn.y - level.exit.y); $('meter').querySelectorAll('b').forEach(b => b.remove()); for (const c of level.checkpoints || []) { const b = el('b'); b.style.top = (1 - up(c.y)) * 100 + '%'; $('meter').append(b); } }
   const dot = $('meter').firstElementChild;
-  let hintNow = null, bossF = -1;
+  let hintNow = null, bossF = -1, teethN = -1, teethAll = 0; let flushTold = 0;
   function ui() {
     const h = world.hero; dot.style.top = (1 - up(h.y)) * 100 + '%'; $('clock').textContent = clock(world.time || 0);
     let text = null; if (state === 'play') for (const k of level.hints || []) if (h.x >= k.x0 && h.x <= k.x1 && h.y >= k.y0 && h.y <= k.y1) { text = k.text; break; }
@@ -287,6 +292,14 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     const b = world.boss, on = !!(b && b.awake && b.hp > 0 && state !== 'title');
     if ($('boss').hidden === on) { $('boss').hidden = !on; if (on) $('bossname').textContent = b.name || 'The Boss'; }
     if (on) { const f = Math.max(0, Math.min(1, b.hp / (b.max || 1))); if (f !== bossF) { bossF = f; $('bossfill').style.width = f * 100 + '%'; $('boss').dataset.phase = b.phase | 0; } }
+    if (on) {                                                            // a boss whose teeth are its health (the shark) gets a row of teeth for a bar: they drop out from the right
+      const t = b.teeth, n = t ? Math.max(0, t.left | 0) : -1;
+      if ($('boss').classList.contains('teeth') !== !!t) { $('boss').classList.toggle('teeth', !!t); teethN = -1; teethAll = 0; }
+      if (t && n !== teethN) {
+        if (n > teethAll) { teethAll = Math.max(n, teethAll ? 0 : 24); const box = $('bossteeth'); box.textContent = ''; for (let i = 0; i < teethAll; i++) box.append(el('u')); }
+        teethN = n; const us = $('bossteeth').children; for (let i = 0; i < us.length; i++) us[i].classList.toggle('out', i >= n);
+      }
+    } else if (teethN !== -1) { teethN = -1; teethAll = 0; }
     const auto = !!h.auto && state === 'play'; if ($('auto').hidden === auto) $('auto').hidden = !auto;
     { const ex = level.exit, sx = ex && ex.x - camX(world), sy = ex && ex.y - world.cam.y, over = !!ex && sx > -90 && sx < 230 && sy > VIEW.h - 190 && sy < VIEW.h + 60, hud = $('hud'); if (hud.classList.contains('faint') !== over) hud.classList.toggle('faint', over); }   // the cannons step aside for an exit behind them
     const aim = state === 'play' && !busy && aimView, ring = $('aim');     // the bold target; the system cursor hides while it shows
@@ -482,7 +495,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     toTitle(); return true;                                     // paused, won, flushed: back to the title
   };
   $('resume').onclick = () => setState('play'); $('again').onclick = () => start(world.hard ? 'hard' : 'easy'); $('fresh').onclick = () => another(true);
-  $('next').onclick = () => { const nx = level.stage && !level.playground ? nextStage(level.stage.id) : null; if (nx && progress.done[level.stage.id]) toStage(nx, true); else another(true); };
+  $('next').onclick = () => { const nx = level.stage && !level.playground ? nextStage(level.stage.id) : null; if ($('won').classList.contains('ending')) toStage(STAGES[0], false); else if (nx && progress.done[level.stage.id]) toStage(nx, true); else another(true); };
   drawStages(); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
   const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = Math.max(0, Math.min(VIEW.w, (e.clientX - r.left) / r.width * VIEW.w)); mouse.y = Math.max(0, Math.min(VIEW.h, (e.clientY - r.top) / r.height * VIEW.h)); mouse.t = performance.now(); };
   // which buttons are down comes from `buttons` (1 left, 2 right, 4 middle) on every pointer event, because pressing a second

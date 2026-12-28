@@ -105,6 +105,12 @@
   #boss span { display: block; font-size: 1.5cqw; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 .15cqw 0 rgba(0, 0, 0, .55); margin-bottom: .3cqw; }
   #boss div { height: 1.5cqw; border-radius: 1cqw; background: rgba(19, 17, 20, .7); border: .22cqw solid rgba(255, 255, 255, .85); overflow: hidden; }
   #boss i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7ab8, #e0267c); border-radius: 1cqw; transition: width .18s ease-out; }
+  #bossteeth { display: none; height: 2.3cqw; margin: 0; padding: 0 .7cqw .3cqw; gap: .1cqw; border-radius: .5cqw .5cqw 1.4cqw 1.4cqw; background: linear-gradient(#ff9bb0, #d9486f); border: .22cqw solid rgba(255, 255, 255, .85); box-sizing: border-box; }
+  #boss.teeth #bossteeth { display: flex; } #boss.teeth div { display: none; }
+  #bossteeth u { flex: 1; height: 100%; background: #fffdf2; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: opacity .3s, transform .3s; text-decoration: none; }
+  #bossteeth u.out { opacity: 0; transform: translateY(70%) rotate(25deg); }
+  #wonend { font-size: 1.7cqw; line-height: 1.5; margin: 0 0 1.2cqw; color: var(--ink); } #wonend[hidden] { display: none; } #wonend b { color: #ff9cc8; }
+  #won.ending .big { font-size: 6cqw; }
   #boss[data-phase="1"] i { background: linear-gradient(#ffb45e, #f0701e); } #boss[data-phase="2"] i { background: linear-gradient(#ff6a5e, #d21f1f); }
   #auto { position: absolute; left: 2.6cqw; top: 15.5%; font-size: 1.05cqw; font-weight: 700; letter-spacing: .08em; color: #1b1710; background: #ffd84d; border-radius: 1cqw; padding: .2cqw .8cqw; pointer-events: none; }
   /* the game cannot go on: sizes in px, so that it can be read on an upright phone too */
@@ -115,7 +121,7 @@
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"e3a995a265","boss-hand.js":"0966ee007d","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4f111bda93","boss-stoker.js":"f350e984b5","boss-washer.js":"7df4d9a32d","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"b821433f7d","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"e02fe3bbb1","mocklevel.js":"daab467a24","music.js":"9e0853945a","render.js":"fe0adfc6d0","sprites.js":"7832c0317d","stages.js":"205352f7a3","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"9354c182a9"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"e3a995a265","boss-hand.js":"0966ee007d","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4f111bda93","boss-stoker.js":"f350e984b5","boss-washer.js":"7df4d9a32d","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"b821433f7d","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"5e9d82fd83","mocklevel.js":"daab467a24","music.js":"9e0853945a","render.js":"fe0adfc6d0","sprites.js":"7832c0317d","stages.js":"205352f7a3","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"9354c182a9"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
@@ -128,7 +134,7 @@ document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __s
   <div id="meter" hidden><i></i></div>
   <div id="clock" hidden></div>
   <div id="hud" hidden></div>
-  <div id="boss" hidden><span id="bossname">The Monkey</span><div><i id="bossfill"></i></div></div>
+  <div id="boss" hidden><span id="bossname">The Monkey</span><div><i id="bossfill"></i></div><p id="bossteeth"></p></div>
   <div id="auto" hidden>EATING &middot; tap E to stop</div>
   <div id="aim" hidden></div>
   <div id="hint" style="opacity:0"></div>
@@ -162,7 +168,7 @@ document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __s
 
   <div id="pause" class="over shade" hidden><div class="card"><p class="big">Paused</p><div class="row"><button id="resume">Carry on</button><button id="again" class="alt">Start again</button><button id="fresh" class="ghost">New shaft</button><button id="keysbtn2" class="ghost">Keys</button><button id="fullbtn2" class="ghost touchonly" hidden>Full screen</button><button id="totitle" class="ghost" hidden>Leave the playground</button></div><div class="sound" id="pausesound"></div></div></div>
 
-  <div id="won" class="over shade" hidden><div class="card"><p class="big">Out you pop!</p><div class="stats" id="wonstats"></div><div class="row"><button id="next">Next shaft</button><button id="replay" class="ghost">This one again</button></div></div></div>
+  <div id="won" class="over shade" hidden><div class="card"><p class="big" id="wonbig">Out you pop!</p><p id="wonend" hidden></p><div class="stats" id="wonstats"></div><div class="row"><button id="next">Next shaft</button><button id="replay" class="ghost">This one again</button></div></div></div>
   <div id="veil" class="over" hidden><div class="card"><div class="spin"></div><p id="veilnote">Loading</p></div></div>
 </div></div>
 <div id="dev" hidden>

@@ -358,6 +358,14 @@ async function boot() {
     if (live()) { if (/^(Space|Arrow|Digit[1-3]$|Equal|Minus|KeyV$)/.test(e.code)) e.preventDefault(); safe(() => app.world.key(e.code, true), 'world.key'); }
   });
   window.addEventListener('keyup', (e) => { if (app.world) safe(() => app.world.key(e.code, false), 'world.key'); });
+  /** The phone app's Back button: play -> pause -> title; any other screen goes back the way Escape does. false: not used, leave the page. */
+  window.appBack = () => {
+    const at = app.ui ? app.ui.screen : app.screen; if (at === 'title' || at === 'loading') return false;
+    if (app.ui && app.ui.wiping) return true;
+    if (at === 'play') { letGo(); app.pause(true); return true; }
+    if (at === 'pause') { app.menu('title'); return true; }
+    return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
+  };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); persist(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
   window.addEventListener('pagehide', () => persist());
 

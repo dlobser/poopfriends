@@ -235,3 +235,5 @@
 @keyframes ru-drop{from{transform:translateY(-14%) scale(.9)}}
 @keyframes ru-breathe{to{transform:scale(1.03,.97)}}
 @media (prefers-reduced-motion:reduce){.ru-logo-poo,.ru-duel .ru-pic,.ru-ready,.ru-gut.is-full{animation:none!important}}
+/* in the phone app (menu/inapp.js) the way back to the other games is a button for a thumb */
+.in-app #ui .ru-home{display:grid;place-items:center;left:8px;transform:none;min-width:96px;min-height:44px;padding:0 18px;border-radius:99px;background:rgba(43,26,43,.72);font-size:16px;text-shadow:none;opacity:1}

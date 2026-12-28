@@ -43,7 +43,7 @@ export function createTitle(app) {
     <div class="pg-title-go"><button type="button" class="pg-btn is-pink is-huge" data-act="play"></button><p class="pg-sofar"></p></div>
     <div class="pg-title-who">${picker()}<p class="pg-who"><i class="pg-pic"></i><span><b></b><small></small></span></p></div>
     <nav class="pg-links">${btn('new', 'New course', 'ghost')}${btn('card', 'Card', 'ghost')}${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav>
-    <a class="pg-home" href="../">poopfriends.com</a>${FULL}
+    <a class="pg-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}
     <div class="pg-sure" hidden><div><h2>Flush this course?</h2><p></p><div class="pg-pair">${btn('keep', 'Keep it', 'ghost')}${btn('flush', 'Flush it', 'pink')}</div></div></div></section>`);
   const q = (s) => node.querySelector(s), sure = q('.pg-sure'), pic = q('.pg-who .pg-pic');
   q('.pg-title-name').append(createLogo());

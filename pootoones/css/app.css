@@ -575,3 +575,12 @@ svg [fill="#FFF8E7"]{fill:var(--paper)}svg [stroke="#FFF8E7"]{stroke:var(--paper
 .pop-dish .ring,.pick::before{background-image:var(--m-dome);background-size:100% 100%}
 .btn:active .face{background-image:var(--m-dent)}
 .btn:nth-child(even):active .face{background-image:var(--m-slot)}
+
+/* ---------- the way back to the other games: a small house in the top corner ---------- */
+.home{position:fixed;z-index:3;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:48px;height:48px;--c:var(--yel);--r:-3deg;-webkit-tap-highlight-color:transparent}
+.home .face svg{width:78%;height:78%}
+.home:active .face{box-shadow:var(--press)}
+.home:focus-visible{outline:3px dashed var(--pink)}
+body.movie .home{display:none}
+/* in the phone app (menu/inapp.js) there is no microphone and no camera, so no making of animals either */
+.in-app #btnStudio,.in-app .sd-recwrap,.in-app .sd-shot,.in-app .sd-again{display:none!important}

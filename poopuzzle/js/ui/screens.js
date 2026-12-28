@@ -35,7 +35,7 @@ export function createTitle(app) {
   const node = el(`<section class="bu-screen bu-title"><div class="bu-title-name"></div>
     <div class="bu-title-go">${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="bu-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
     <div class="bu-title-pic"></div>
-    <a class="bu-home" href="../">poopfriends.com</a>${FULL}</section>`);
+    <a class="bu-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}</section>`);
   node.querySelector('.bu-title-name').append(createLogo()); const pic = node.querySelector('.bu-title-pic');
   const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
   return {

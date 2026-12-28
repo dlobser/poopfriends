@@ -20,7 +20,7 @@ export function init(app) {
     app, root, prefs,
     is: (m) => mode === m,
     sfx(name, o) { if (app.audio && app.audio.oneShot) app.audio.oneShot(name, o || {}); },
-    canFullscreen: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
+    canFullscreen: !window.IN_APP && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
     isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
   };
   root.classList.add('pp');
@@ -106,6 +106,14 @@ export function init(app) {
 
   ui.start = createStart(ui);
   createKeys(ui);
+
+  /** The phone app's Back button: closes what is open, or brings the buttons back. false: not used, leave the page. */
+  window.appBack = () => {
+    if (ui.over.closeTop()) return true;
+    if (ui.panel.open && mode !== 'desk') { ui.panel.setOpen(false); return true; }
+    if (store.state.museum || store.state.hideUi) { store.set('museum', false); store.set('hideUi', false); return true; }
+    return false;
+  };
 
   return {
     toast: ui.over.toast,
