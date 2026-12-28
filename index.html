@@ -3,205 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#d9c23a">
-<meta name="description" content="Poop Friends: games and toys starring a cast of cute little characters and what they leave behind.">
-<title>Poop Friends</title>
+<meta name="theme-color" content="#472149">
+<meta name="description" content="Poop Friends. I 💩 poop. Games and toys starring a cast of cute little characters and what they leave behind.">
+<title>Poop Friends: I 💩 poop</title>
 <link rel="icon" href="logo.png">
 <style>
-/* The main menu. The look is the original Poop Friends menu (kept in legacy/): spotty yellow wall, the logo, a picture for each thing to play.
-   The pictures in menu/ are the original game's own. No script. */
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{height:100%}
-body{margin:0;min-height:100%;color:#2a1c12;overflow-x:hidden;
-  font-family:"Arial Rounded MT Bold","Fredoka","Baloo 2","Nunito","Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  background-color:#b7b15c;
-  /* the wall: a glow in the middle, small orange spots, big yellow spots */
-  background-image:
-    radial-gradient(ellipse 70% 60% at 50% 34%, rgba(255,250,200,.55), rgba(255,250,200,0) 70%),
-    radial-gradient(circle at 50% 50%, rgba(240,140,10,.62) 0 22%, rgba(240,140,10,0) 23%),
-    radial-gradient(circle at 50% 50%, rgba(240,140,10,.5) 0 15%, rgba(240,140,10,0) 16%),
-    radial-gradient(circle at 50% 50%, rgba(226,186,24,.95) 0 46%, rgba(226,186,24,0) 47%),
-    radial-gradient(circle at 50% 50%, rgba(226,186,24,.9) 0 46%, rgba(226,186,24,0) 47%);
-  background-size:100% 100%, var(--d) var(--d), var(--d) var(--d), var(--d) var(--d), var(--d) var(--d);
-  background-position:0 0, calc(var(--d) * .32) calc(var(--d) * .18), calc(var(--d) * -.2) calc(var(--d) * .6), 0 0, calc(var(--d) * .5) calc(var(--d) * .5);
-  background-attachment:fixed, scroll, scroll, scroll, scroll;
-  --d:clamp(120px, 21vw, 190px)}
-
-main{position:relative;max-width:1040px;margin:0 auto;padding:clamp(10px,2.4vh,26px) 14px 30px;display:grid;justify-items:center;
-  --t:min(43vw, 250px)}
-
-/* ---- the logo, with its fly ---- */
-h1{margin:0;position:relative;width:min(64vw, 23vh + 150px, 330px);line-height:0}
-h1 img{width:100%;height:auto;filter:drop-shadow(0 6px 0 rgba(90,60,10,.25));animation:breathe 3.6s ease-in-out infinite}
-.fly{position:absolute;left:78%;top:2%;width:13%;aspect-ratio:1;animation:buzz 7s ease-in-out infinite;pointer-events:none}
-.fly i{position:absolute;inset:0;background:url(menu/fly-0.png) center/contain no-repeat;animation:flap .09s steps(1) infinite}
-.fly i + i{background-image:url(menu/fly-1.png);animation-delay:-.045s}
-
-/* ---- the things to play ---- */
-.grid{--g:clamp(10px,3vw,44px);display:flex;flex-wrap:wrap;gap:clamp(6px,1.6vh,18px) var(--g);margin-top:clamp(4px,1.4vh,16px);justify-content:center;width:calc(var(--t) * 2 + var(--g))}   /* two across; a last one alone sits in the middle */
-a.tile{position:relative;display:grid;justify-items:center;text-decoration:none;color:inherit;outline:none;border-radius:28px}
-.art{position:relative;width:var(--t);height:calc(var(--t) * .86);transition:transform .25s cubic-bezier(.3,1.6,.5,1);transform-origin:50% 90%}
-.art img,.art span,.art svg{position:absolute;display:block}
-.art img{height:auto;filter:drop-shadow(0 calc(var(--t) * .02) calc(var(--t) * .012) rgba(70,50,0,.28))}
-a.tile:hover .art,a.tile:focus-visible .art{transform:scale(1.08) rotate(-2deg)}
-a.tile:active .art{transform:scale(.96)}
-.name{position:relative;margin-top:calc(var(--t) * -.05);padding:.28em .8em .34em;border-radius:999px;background:#6d4318;color:#fff6dc;border:calc(var(--t) * .016) solid #fffaf0;
-  font-size:calc(var(--t) * .105);font-weight:900;letter-spacing:.01em;white-space:nowrap;box-shadow:0 calc(var(--t) * .022) 0 rgba(70,45,5,.3);transition:background .2s}
-a.tile:hover .name,a.tile:focus-visible .name{background:#2a1c12}
-.say{margin-top:.5em;font-size:calc(var(--t) * .062);font-weight:700;color:#4a3410;text-align:center;line-height:1.15;max-width:var(--t)}
-
-/* Flushed: the toilet */
-.flushed .toilet{left:19%;top:5%;width:62%;animation:rock 4.2s ease-in-out infinite;transform-origin:50% 100%}
-/* Poopainter: the brush stands on what it paints with */
-.painter .poop{left:26%;bottom:1%;width:30%}
-.painter .brush{left:46%;bottom:13%;width:18.5%;transform-origin:50% 100%;transform:rotate(25deg);animation:dab 3.2s ease-in-out infinite}
-/* Poofighter: Momo takes aim at Junji */
-.fighter .momo{left:2%;bottom:0;width:50%}
-.fighter .junji{right:3%;bottom:1%;width:33%;animation:flinch 1.9s ease-in-out infinite;transform-origin:50% 100%}
-.fighter .shot{left:46%;bottom:28%;width:12%;animation:lob 1.9s linear infinite}
-/* Angry Poop: a furious one in the sling */
-.angry .fork{right:17%;bottom:0;width:26%}
-.angry svg{inset:0;width:100%;height:100%;overflow:visible}
-.angry .ball{left:10%;bottom:30%;width:38%;aspect-ratio:96/86;animation:strain 1.6s ease-in-out infinite}
-.angry .ball img{inset:0;width:100%}
-.angry .ball svg{inset:0}
-/* Poo Golf: one flies at the flag in the toilet */
-.golf .toilet{right:4%;bottom:0;width:44%}
-.golf svg{right:17%;bottom:36%;width:20%;height:52%;overflow:visible;transform-origin:20% 100%;animation:swing 2.6s ease-in-out infinite}
-.golf .ball{left:6%;bottom:6%;width:20%;animation:drive 2.4s cubic-bezier(.3,.1,.6,1) infinite}
-/* Scraggle Band: Kengo dances */
-.band .dance{left:20%;bottom:0;width:60%;aspect-ratio:263/336;background:url(menu/kengo-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite;filter:drop-shadow(0 4px 3px rgba(70,50,0,.28))}
-.band .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
-.band .n1{left:8%;top:22%}.band .n2{right:6%;top:8%;animation-delay:-.8s}.band .n3{right:14%;top:46%;animation-delay:-1.6s;font-size:calc(var(--t) * .12)}
-/* PooToones: the clay band dances */
-.toones .dance{left:3%;bottom:0;width:94%;aspect-ratio:360/340;background:url(menu/pootoones-dance.png) 0 0/600% 100% no-repeat;animation:dance .9s steps(6, jump-none) infinite}
-.toones .note{font:900 calc(var(--t) * .17)/1 "Segoe UI Symbol","Apple Symbols",sans-serif;color:#6d4318;text-shadow:0 2px 0 #fffaf0;animation:note 2.4s ease-in-out infinite}
-.toones .n1{left:4%;top:10%}.toones .n2{right:4%;top:4%;animation-delay:-.8s}
-/* Backed Up: one drops into a pipe of bites */
-.puzzle svg{left:16%;bottom:0;width:68%;height:96%;overflow:visible}
-.puzzle .ball{left:39%;top:0;width:22%;animation:backup 2.2s cubic-bezier(.5,0,.8,.6) infinite}
-@keyframes backup{0%{transform:translateY(-30%) scale(.9);opacity:0}12%{opacity:1}55%,80%{transform:translateY(118%) scale(1.06,.9);opacity:1}100%{transform:translateY(118%) scale(1.3,.5);opacity:0}}
-/* The Runs: one of them is not going to make it */
-.runs .toilet{right:0;bottom:0;width:42%}
-.runs .runner{left:0;bottom:-2%;width:62%;transform-origin:50% 100%;animation:dash .46s ease-in-out infinite}
-.runs svg{left:-8%;top:34%;width:30%;height:36%;overflow:visible;animation:streak .46s linear infinite}
-@keyframes dash{0%,100%{transform:translate(0,0) rotate(7deg)}50%{transform:translate(5%,-7%) rotate(11deg)}}
-@keyframes streak{0%{transform:translateX(30%);opacity:0}30%{opacity:.9}100%{transform:translateX(-40%);opacity:0}}
-/* Poop Friends Studio: a clapperboard and somebody with a line to say */
-.studio .actor{left:2%;bottom:0;width:52%}
-.studio svg{right:2%;bottom:4%;width:48%;height:70%;overflow:visible}
-.studio .clap{transform-origin:8% 34%;animation:clap 2.4s ease-in-out infinite}
-.studio .bubble{left:34%;top:0;width:40%;padding:.25em 0 .3em;border-radius:999px;background:#fffaf0;border:calc(var(--t) * .014) solid #3b2410;font-size:calc(var(--t) * .075);font-weight:900;text-align:center;color:#3b2410;animation:note 2.4s ease-in-out infinite}
-@keyframes clap{0%,70%,100%{transform:rotate(-24deg)}80%,90%{transform:rotate(0)}}
-/* Skid Marks: the trail is the weapon, and the soap knows it */
-.horde .trail{left:-4%;bottom:0;width:86%;height:44%;overflow:visible}
-.horde .friend{left:6%;bottom:14%;width:50%;transform-origin:50% 100%;animation:rock 1.1s ease-in-out infinite}
-.horde .foe{right:1%;bottom:4%;width:30%;height:30%;overflow:visible;transform-origin:50% 100%;animation:flinch 1.9s ease-in-out infinite}
-/* the original */
-.legacy .q{left:36%;top:9%;width:28%;animation:swing 2.8s ease-in-out infinite;transform-origin:50% 0}
-.legacy .flower{left:8%;bottom:0;width:21%}
-.legacy .cloud{right:0;top:2%;width:40%;opacity:.9;animation:drift 9s ease-in-out infinite}
-
-/* a wide window: three across, and all of it on one screen */
-@media (min-width:860px) and (min-aspect-ratio:11/10){ main{--t:min(21vw, 27.5vh, 240px)} .grid{--g:clamp(10px,2.2vw,36px);width:calc(var(--t) * 4 + var(--g) * 3)} h1{width:min(34vw, 24vh + 60px, 330px)} }
-
-footer{margin-top:clamp(12px,2.6vh,28px);font-size:13px;font-weight:700;color:#5a4414;text-align:center;opacity:.85}
-
-@keyframes breathe{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(1.035) rotate(1deg)}}
-@keyframes flap{0%{opacity:1}50%,100%{opacity:0}}
-@keyframes buzz{0%,100%{transform:translate(0,0) rotate(8deg)}20%{transform:translate(-90%,60%) rotate(-20deg)}45%{transform:translate(40%,150%) rotate(30deg)}70%{transform:translate(110%,30%) rotate(-10deg)}}
-@keyframes rock{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
-@keyframes dab{0%,100%{transform:rotate(25deg)}50%{transform:rotate(17deg) translateY(-4%)}}
-@keyframes flinch{0%,60%,100%{transform:rotate(0)}75%{transform:rotate(9deg) translateX(4%)}}
-@keyframes lob{0%{transform:translate(0,0) rotate(0) scale(.7);opacity:0}8%{opacity:1}50%{transform:translate(110%,-170%) rotate(200deg) scale(1)}70%{opacity:1}75%,100%{transform:translate(215%,-30%) rotate(330deg) scale(1);opacity:0}}
-@keyframes drive{0%{transform:translate(0,0) rotate(0) scale(.8);opacity:0}6%{opacity:1}45%{transform:translate(150%,-230%) rotate(260deg) scale(1)}78%{opacity:1}84%,100%{transform:translate(285%,-150%) rotate(520deg) scale(.7);opacity:0}}
-@keyframes strain{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(-9%,5%) rotate(-10deg)}}
-@keyframes dance{from{background-position-x:0}to{background-position-x:100%}}
-@keyframes note{0%,100%{transform:translateY(0) rotate(-10deg)}50%{transform:translateY(-22%) rotate(12deg)}}
-@keyframes swing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
-@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(-14%)}}
-@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+/* The main page is an arcade made of clay, drawn by menu/arcade.js. What is written here is what you get before that has run, or if it
+   never does: the same links as a plain list. (The page before this one is in the git history; the original site is in legacy/.) */
+html,body{margin:0;min-height:100%;background:#472149;color:#F6EBD6;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
+#plain{max-width:30em;margin:0 auto;padding:8vh 20px;line-height:1.5;opacity:0;animation:late .3s 2.5s forwards}
+#plain h1{margin:0 0 .2em;font-size:2em}
+#plain a{color:#F8BC34}
+#plain li{margin:.35em 0}
+@keyframes late{to{opacity:1}}
 </style>
 </head>
 <body>
-<main>
-  <h1><img src="menu/logo.png" width="296" height="210" alt="Poop Friends"><span class="fly" aria-hidden="true"><i></i><i></i></span></h1>
-
-  <nav class="grid" aria-label="Things to play">
-    <a class="tile flushed" href="flushed/">
-      <span class="art"><img class="toilet" src="menu/toilet.png" alt=""></span>
-      <span class="name">Flushed</span><span class="say">Eat your way up and out.</span>
-    </a>
-    <a class="tile painter" href="poopainter/">
-      <span class="art"><img class="poop" src="menu/poop.png" alt=""><img class="brush" src="menu/brush.png" alt=""></span>
-      <span class="name">Poopainter</span><span class="say">Make art. Open a window.</span>
-    </a>
-    <a class="tile fighter" href="poofighter/">
-      <span class="art"><img class="momo" src="menu/momo-shoot.png" alt=""><img class="shot" src="menu/poop.png" alt=""><img class="junji" src="menu/junji.png" alt=""></span>
-      <span class="name">Poofighter</span><span class="say">Two players. One kind of ammo.</span>
-    </a>
-    <a class="tile angry" href="angrypoop/">
-      <span class="art">
-        <svg viewBox="0 0 100 86" aria-hidden="true"><path d="M37 43 L61.500 32 M37 43 L80 32" fill="none" stroke="#3b2410" stroke-width="2.6" stroke-linecap="round"/></svg>
-        <img class="fork" src="menu/fork.png" alt="">
-        <span class="ball"><img src="menu/poop.png" alt="">
-          <svg viewBox="0 0 96 86" aria-hidden="true">
-            <ellipse cx="38" cy="50" rx="7.5" ry="9" fill="#fff"/><ellipse cx="62" cy="50" rx="7.5" ry="9" fill="#fff"/>
-            <circle cx="40.5" cy="52" r="4.4" fill="#1a1010"/><circle cx="59.500" cy="52" r="4.4" fill="#1a1010"/>
-            <path d="M26 35 L46 44 M74 35 L54 44" stroke="#1a1010" stroke-width="5.5" stroke-linecap="round"/>
-            <path d="M40 70 Q50 62 60 70" fill="none" stroke="#1a1010" stroke-width="3.6" stroke-linecap="round"/>
-          </svg>
-        </span>
-      </span>
-      <span class="name">Angry Poop</span><span class="say">Pull back. Let go. Hit the toilet.</span>
-    </a>
-    <a class="tile golf" href="poogolf/">
-      <span class="art"><img class="toilet" src="menu/toilet.png" alt="">
-        <svg viewBox="0 0 40 100" aria-hidden="true"><path d="M8 100V4" stroke="#3b2410" stroke-width="5" stroke-linecap="round"/><path d="M10 6h26l-8 11 8 11H10z" fill="#f0227a" stroke="#3b2410" stroke-width="3" stroke-linejoin="round"/></svg>
-        <img class="ball" src="menu/poop.png" alt=""></span>
-      <span class="name">Poo Golf</span><span class="say">Endless. No clubs needed.</span>
-    </a>
-    <a class="tile puzzle" href="poopuzzle/">
-      <span class="art">
-        <svg viewBox="0 0 100 86" aria-hidden="true"><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="#4a3a47" stroke="#3b2410" stroke-width="9" stroke-linejoin="round"/><path d="M16 4V74a8 8 0 0 0 8 8H76a8 8 0 0 0 8-8V4" fill="none" stroke="#fff6dc" stroke-width="5" stroke-linejoin="round"/><circle cx="31" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="72" r="8.2" fill="#de3a30" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="72" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="71.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="54" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="54" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="54" r="8.2" fill="#68b24e" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="53.5" r="1.3" fill="#1a1010"/><circle cx="31" cy="36" r="8.2" fill="#f6c434" stroke="#3b2410" stroke-width="1.6"/><circle cx="28.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="33.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="50" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="47.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="52.8" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="69" cy="36" r="8.2" fill="#5c60cc" stroke="#3b2410" stroke-width="1.6"/><circle cx="66.2" cy="35.5" r="1.3" fill="#1a1010"/><circle cx="71.8" cy="35.5" r="1.3" fill="#1a1010"/></svg>
-        <img class="ball" src="menu/poop.png" alt=""></span>
-      <span class="name">Backed Up</span><span class="say">Clear your pipe. Clog theirs.</span>
-    </a>
-    <a class="tile runs" href="poorace/">
-      <span class="art"><img class="toilet" src="menu/toilet.png" alt="">
-        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 8h30M10 20h28M2 32h26" fill="none" stroke="#6d4318" stroke-width="3.4" stroke-linecap="round"/></svg>
-        <img class="runner" src="menu/runs-rabbit.png" alt=""></span>
-      <span class="name">The Runs</span><span class="say">Race to the only free toilet.</span>
-    </a>
-    <a class="tile studio" href="poostudio/">
-      <span class="art"><img class="actor" src="menu/studio-wombat.png" alt="">
-        <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="38" width="86" height="56" rx="7" fill="#2a1c12" stroke="#3b2410" stroke-width="4"/><path d="M20 58h62M20 74h44" stroke="#fff6dc" stroke-width="5" stroke-linecap="round"/>
-          <g class="clap"><rect x="6" y="20" width="88" height="17" rx="5" fill="#fff6dc" stroke="#3b2410" stroke-width="4"/><path d="M22 20l-9 17M44 20l-9 17M66 20l-9 17M88 20l-9 17" stroke="#3b2410" stroke-width="7"/></g></svg>
-        <span class="bubble" aria-hidden="true">Action!</span></span>
-      <span class="name">The Studio</span><span class="say">Type a little film. Share it.</span>
-    </a>
-    <a class="tile horde" href="poohorde/">
-      <span class="art">
-        <svg class="trail" viewBox="0 0 100 44" aria-hidden="true"><path d="M-2 36C14 20 26 44 42 32S66 16 80 30s14 8 22 2" fill="none" stroke="#3b2410" stroke-width="13" stroke-linecap="round"/><path d="M-2 36C14 20 26 44 42 32S66 16 80 30s14 8 22 2" fill="none" stroke="#7a4a1c" stroke-width="9" stroke-linecap="round"/><path d="M4 31C16 22 25 38 40 29" fill="none" stroke="#a8702e" stroke-width="2.4" stroke-linecap="round"/></svg>
-        <img class="friend" src="menu/skid-cow.png" alt="">
-        <svg class="foe" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="30" width="80" height="56" rx="24" fill="#2b8d8b" stroke="#3b2410" stroke-width="5"/><rect x="10" y="26" width="80" height="54" rx="24" fill="#7fdcd4" stroke="#3b2410" stroke-width="5"/><path d="M26 37q20-6 40-2" stroke="#d8fbf4" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="38" cy="54" r="5" fill="#17100f"/><circle cx="62" cy="54" r="5" fill="#17100f"/><path d="M29 43l13 5M71 43l-13 5" stroke="#17100f" stroke-width="4" stroke-linecap="round"/><path d="M43 69q7-7 14 0" stroke="#17100f" stroke-width="4" stroke-linecap="round" fill="none"/></svg></span>
-      <span class="name">Skid Marks</span><span class="say">Never stop going. 1 or 2 players.</span>
-    </a>
-    <a class="tile band" href="music/">
-      <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9834;</span><span class="note n2" aria-hidden="true">&#9835;</span><span class="note n3" aria-hidden="true">&#9834;</span></span>
-      <span class="name">Scraggle Band</span><span class="say">Make some music.</span>
-    </a>
-    <a class="tile toones" href="pootoones/">
-      <span class="art"><span class="dance"></span><span class="note n1" aria-hidden="true">&#9835;</span><span class="note n2" aria-hidden="true">&#9834;</span></span>
-      <span class="name">PooToones</span><span class="say">The band, but gassier.</span>
-    </a>
-    <a class="tile legacy" href="legacy/">
-      <span class="art"><img class="cloud" src="menu/cloud.png" alt=""><img class="flower" src="menu/flower.png" alt=""><img class="q" src="menu/question.png" alt=""></span>
-      <span class="name">The original</span><span class="say">The first Poop Friends, kept for posterity.</span>
-    </a>
-  </nav>
-
-  <footer>poopfriends.com</footer>
-</main>
+<nav id="plain">
+<h1>Poop Friends</h1>
+<p>I 💩 poop</p>
+<ul>
+<li><a href="/flushed/">Flushed</a>: eat your way up and out.</li>
+<li><a href="/poohorde/">Skid Marks</a>: never stop going.</li>
+<li><a href="/poofighter/">Poofighter</a>: one kind of ammo.</li>
+<li><a href="/poopuzzle/">Backed Up</a>: clear your pipe, clog theirs.</li>
+<li><a href="/poorace/">The Runs</a>: race to the only free toilet.</li>
+<li><a href="/angrypoop/">Angry Poop</a>: pull back, hit the toilet.</li>
+<li><a href="/poogolf/">Poo Golf</a>: endless, no clubs needed.</li>
+<li><a href="/poopainter/">Poopainter</a>: make art, open a window.</li>
+<li><a href="/poostudio/">The Studio</a>: type a little film.</li>
+<li><a href="/pootoones/">PooToones</a>: the band, but gassier.</li>
+</ul>
+</nav>
+<script type="module">
+import { arcade } from '/menu/arcade.js';
+window.menu = arcade('c');
+</script>
 </body>
 </html>

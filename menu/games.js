@@ -1,4 +1,4 @@
-// Main-page mockups (2026-12-28): what is on the page and how it is grouped. Shared by the four variations.
+// The main page (2026-12-28): what is on it and how it is grouped. Used by menu/arcade.js.
 // The brief: "feel like a japanese arcade in the 80's ... think - pachinko parlor. gaudy color, arcade cabinet vibe";
 // "categorize the games so similar things are in similar areas"; Scraggle Band leaves the page (it stays at /music/);
 // the original is "fairly hidden".
@@ -21,13 +21,13 @@ export const GAMES = [
   { id: 'toones', cat: 'make', name: 'PooToones', say: 'The band, but gassier.', href: '/pootoones/', p: '1P' },
 ];
 export const ORIGINAL = '/legacy/';
-export const shot = (g) => `shots/${g.id}.jpg`;
+export const shot = (g) => `/menu/shots/${g.id}.jpg`;
 export const groups = () => CATS.map((c) => ({ ...c, games: GAMES.filter((g) => g.cat === c.id) }));
 
 /** a small pill to flip between the four mockups (not part of any design) */
 export function switcher(now) {
   const el = document.createElement('nav');
   el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99;display:flex;gap:4px;align-items:center;padding:5px 8px;border-radius:999px;background:rgba(0,0,0,.78);font:700 12px system-ui,sans-serif;color:#bbb';
-  el.innerHTML = '<span>mockup</span>' + ['a', 'b', 'c', 'd'].map((k) => `<a href="${k}.html" style="display:grid;place-items:center;width:24px;height:24px;border-radius:50%;text-decoration:none;color:${k === now ? '#000' : '#fff'};background:${k === now ? '#ffd400' : '#333'}">${k.toUpperCase()}</a>`).join('');
+  el.innerHTML = '<span>mockup</span>' + ['a', 'b', 'c', 'd'].map((k) => `<a href="/sketches/menu/${k}.html" style="display:grid;place-items:center;width:24px;height:24px;border-radius:50%;text-decoration:none;color:${k === now ? '#000' : '#fff'};background:${k === now ? '#ffd400' : '#333'}">${k.toUpperCase()}</a>`).join('');
   document.body.appendChild(el);
 }
