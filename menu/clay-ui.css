@@ -1,0 +1,208 @@
+/* THE CLAY MENU KIT of poopfriends.com. The contract is /menu/CLAY-UI.md; every part on one sheet, and three whole screens: /menu/clay-ui.html.
+
+   HOW TO USE
+     <link rel="stylesheet" href="/menu/clay-ui.css?v=1">  <script src="/menu/clay-ui.js?v=1"></script>   (put the link BEFORE the game's own styles)
+     Set font-size on the menu's root (px, vw, calc(var(--u) * 20), anything): every part is sized in em from it. 16px is the size it was drawn at.
+     Set --pf-table there too: the game's own table colour. Set --pf-c on any one part to give it a colour of its own; its words turn light or dark to suit.
+     On a title screen the first thing is pfClay.home(), top left. Nothing else on the page may look like it.
+
+   CLASSES
+     pf-table         the pricked sheet of clay behind a menu (it does not place itself: the game does).  .veil  see-through, over a paused game
+     pf-slab          a slab to put things on.  .sunk  a tray pressed into whatever it is on
+     pf-scroll        the part of a slab that scrolls. Never let the slab itself scroll: its clay would scroll away
+     pf-title         the game's name in clay letters        pf-plate  a heading on a small slab.  .big  a screen's title
+     pf-btn           a button.  sm / lg   icon (round, one glyph)   pink yel mint sky pur tan teal paper   .on (pressed in)   .off or :disabled
+     pf-row  pf-col   groups with the standard gap.  pf-row.wrap
+     pf-seg           a hollow with several pf-btn in it; the chosen one (.on, aria-pressed, aria-checked, aria-selected) is up
+     pf-toggle        on <button aria-pressed> (or role=switch aria-checked) or <input type=checkbox>
+     pf-slider        on <input type=range>                   pf-field  a settings row: a pf-label, then its control
+     pf-list pf-item  pickable rows.  .on  .locked   pf-list.grid  the same as a grid of squares (levels); --pf-cell is how wide one is
+     pf-key           a keycap                                pf-toast  a small message
+     pf-stat          a result: pf-num over pf-label          pf-ico  a picture inside any of these, sized to the words
+     pf-home          the way back to the main page; made by pfClay.home() only.  .fixed  in the corner of a page with no menu
+     The colour names work on pf-slab, pf-plate, pf-title, pf-toast, pf-item, pf-slider and pf-toggle too.
+
+   RULES KEPT HERE: every selector asks for a pf- class, so a page's own things are never touched (:root only gets --pf-* properties). Placing
+   (position, z-index) is written inside :where(), which weighs nothing: a game's own rule always wins. [hidden] always hides. */
+
+:root{
+  --pf-ink:#432536;--pf-paper:#F6EBD6;--pf-teal:#22707A;--pf-pur:#8A4A92;--pf-mid:#6E3A76;--pf-lil:#C09CCF;
+  --pf-pink:#F0307F;--pf-yel:#F8BC34;--pf-mint:#6CC08C;--pf-sky:#3D9DC8;--pf-tan:#E27B3A;
+  --pf-font:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  /* pressed and set by clay-ui.js; without it everything is modelled by its shadows alone */
+  --pf-m-skin:none;--pf-m-dome:none;--pf-m-pad:none;--pf-m-dent:none;--pf-m-slot:none;--pf-wob:none;
+}
+
+/* ---------- what every part shares ----------
+   --pf-u is one pixel of a 16px menu. The shadows: s1 a small piece, s2 a button, s3 a slab, press pushed in, dent a hollow.
+   They are written on the parts, not on :root, so that each takes its own em. */
+.pf-table,.pf-slab,.pf-scroll,.pf-title,.pf-plate,.pf-btn,.pf-row,.pf-col,.pf-seg,.pf-toggle,.pf-slider,.pf-field,.pf-label,.pf-list,.pf-item,.pf-key,.pf-toast,.pf-stat,.pf-num,.pf-home{
+  --pf-u:.0625em;
+  --pf-s1i:inset calc(var(--pf-u)*1) calc(var(--pf-u)*1.6) calc(var(--pf-u)*1.6) rgba(255,250,232,.6),inset calc(var(--pf-u)*-1.6) calc(var(--pf-u)*-2.2) calc(var(--pf-u)*2.6) rgba(62,18,50,.34);
+  --pf-s1:var(--pf-s1i),calc(var(--pf-u)*1) calc(var(--pf-u)*1.5) calc(var(--pf-u)*1.5) rgba(48,14,40,.4),calc(var(--pf-u)*2) calc(var(--pf-u)*4) calc(var(--pf-u)*6) rgba(48,14,40,.24);
+  --pf-s2:inset calc(var(--pf-u)*1.6) calc(var(--pf-u)*2.4) calc(var(--pf-u)*2.4) rgba(255,250,232,.5),inset calc(var(--pf-u)*-2.6) calc(var(--pf-u)*-3.6) calc(var(--pf-u)*4.6) rgba(62,18,50,.34),
+    calc(var(--pf-u)*1) calc(var(--pf-u)*2) calc(var(--pf-u)*2) rgba(48,14,40,.42),calc(var(--pf-u)*4) calc(var(--pf-u)*7) calc(var(--pf-u)*10) rgba(48,14,40,.28);
+  --pf-s3:inset calc(var(--pf-u)*2) calc(var(--pf-u)*3) calc(var(--pf-u)*3) rgba(255,250,232,.5),inset calc(var(--pf-u)*-4) calc(var(--pf-u)*-5) calc(var(--pf-u)*7) rgba(62,18,50,.32),
+    calc(var(--pf-u)*1) calc(var(--pf-u)*2) calc(var(--pf-u)*2) rgba(48,14,40,.42),calc(var(--pf-u)*4) calc(var(--pf-u)*7) calc(var(--pf-u)*10) rgba(48,14,40,.3);
+  --pf-press:inset calc(var(--pf-u)*2) calc(var(--pf-u)*3) calc(var(--pf-u)*5) rgba(62,18,50,.5),inset calc(var(--pf-u)*-1) calc(var(--pf-u)*-1.4) calc(var(--pf-u)*2) rgba(255,250,232,.4);
+  --pf-dent:inset calc(var(--pf-u)*1.6) calc(var(--pf-u)*2.4) calc(var(--pf-u)*4) rgba(62,18,50,.42),inset calc(var(--pf-u)*-1) calc(var(--pf-u)*-1.4) calc(var(--pf-u)*1.6) rgba(255,250,232,.38);
+  --pf-ring:0 0 0 0 transparent;
+  box-sizing:border-box}
+.pf-slab::before,.pf-plate::before,.pf-btn::before,.pf-item::before,.pf-item::after,.pf-toggle::before,.pf-home::before,.pf-toast::before{box-sizing:border-box}
+:is(.pf-table,.pf-slab,.pf-scroll,.pf-title,.pf-plate,.pf-btn,.pf-row,.pf-col,.pf-seg,.pf-toggle,.pf-slider,.pf-field,.pf-label,.pf-list,.pf-item,.pf-key,.pf-toast,.pf-stat,.pf-num,.pf-ico,.pf-home)[hidden]{display:none!important}
+:where(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toggle,.pf-toast,.pf-home){position:relative}
+
+/* ---------- colours ----------
+   --pf-c the lump, --pf-on its words, --pf-lo and --pf-hi the light and dark edge that press the words in (dark words) or stand them up (light ones). */
+.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-home,.pf-title{--pf-c:var(--pf-paper);--pf-on:var(--pf-ink);--pf-lo:rgba(255,250,232,.6);--pf-hi:rgba(48,14,40,.28)}
+.pf-toggle{--pf-c:var(--pf-mint)}
+.pf-slider{--pf-c:var(--pf-pink)}
+/* any colour at all: the words follow how light it is (browsers since 2024; the named colours below need no help) */
+@supports (color:oklch(from red l c h)){
+  .pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key{
+    --pf-on:oklch(from var(--pf-c) calc(.945 - .615*clamp(0,(l - .645)*999,1)) .035 calc(80 - 90*clamp(0,(l - .645)*999,1)));
+    --pf-lo:oklch(from var(--pf-c) clamp(.18,(l - .645)*999,.98) .03 60/.55);
+    --pf-hi:oklch(from var(--pf-c) clamp(.18,(.645 - l)*999,.98) .03 60/.28)}
+}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle):is(.pink,.pur,.teal){--pf-on:var(--pf-paper);--pf-lo:rgba(48,14,40,.55);--pf-hi:rgba(255,250,232,.28)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle):is(.paper,.yel,.mint,.sky,.tan){--pf-on:var(--pf-ink);--pf-lo:rgba(255,250,232,.55);--pf-hi:rgba(48,14,40,.28)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).paper{--pf-c:var(--pf-paper)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).pink{--pf-c:var(--pf-pink)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).yel{--pf-c:var(--pf-yel)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).mint{--pf-c:var(--pf-mint)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).sky{--pf-c:var(--pf-sky)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).tan{--pf-c:var(--pf-tan)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).pur{--pf-c:var(--pf-pur)}
+:is(.pf-slab,.pf-plate,.pf-btn,.pf-item,.pf-toast,.pf-key,.pf-title,.pf-slider,.pf-toggle).teal{--pf-c:var(--pf-teal)}
+
+/* ---------- the table: a sheet of clay, pricked all over with a stick ---------- */
+.pf-table{color:var(--pf-paper);font-family:var(--pf-font);background:var(--pf-m-skin) 0 0/12.5em 12.5em,
+  radial-gradient(circle at 55% 60%,rgba(255,255,236,.14) 0 .15em,transparent .2em) 0 0/1.375em 1.375em,
+  radial-gradient(circle at 47% 44%,rgba(26,10,34,.36) 0 .15em,transparent .21em) 0 0/1.375em 1.375em,
+  radial-gradient(circle at 55% 60%,rgba(255,255,236,.14) 0 .15em,transparent .2em) .6875em .6875em/1.375em 1.375em,
+  radial-gradient(circle at 47% 44%,rgba(26,10,34,.36) 0 .15em,transparent .21em) .6875em .6875em/1.375em 1.375em,
+  var(--pf-table,var(--pf-teal))}
+.pf-table.veil{background-color:rgba(44,18,40,.72)}
+@supports (color:color-mix(in srgb,red,blue)){.pf-table.veil{background-color:color-mix(in srgb,color-mix(in srgb,var(--pf-table,var(--pf-teal)) 34%,#241022) 76%,transparent)}}
+
+/* ---------- slabs ----------
+   ::before is the clay itself. It never changes, and sits on a layer of its own, so its uneven edge is worked out once. */
+.pf-slab{padding:1.15em 1.3em 1.35em;color:var(--pf-on);font-family:var(--pf-font);isolation:isolate}
+.pf-slab::before,.pf-plate::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-c);
+  border-radius:1.375em 1.875em 1.25em 2em/1.75em 1.25em 2em 1.375em;box-shadow:var(--pf-s3);filter:var(--pf-wob);will-change:transform}
+.pf-slab.sunk{color:inherit;padding:.7em}
+.pf-slab.sunk::before{background:var(--pf-m-skin) 0 0/12.5em 12.5em rgba(62,18,50,.2);box-shadow:var(--pf-dent);border-radius:1.2em 1.5em 1.1em 1.6em/1.4em 1.1em 1.6em 1.2em;filter:none;will-change:auto}
+.pf-scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:.35em .6em .6em .35em;scrollbar-width:thin;scrollbar-color:rgba(62,18,50,.45) transparent}
+
+.pf-plate{display:inline-flex;align-items:center;justify-content:center;gap:.4em;margin:0;padding:.5em 1.05em .6em;isolation:isolate;text-align:center;
+  font:900 1.15em/1.1 var(--pf-font);color:var(--pf-on);text-shadow:0 .05em .02em var(--pf-lo),0 -.03em .02em var(--pf-hi);transform:rotate(var(--pf-tilt,-1.2deg))}
+.pf-plate::before{border-radius:.75em 1em .7em 1.05em/.95em .75em 1.05em .8em;box-shadow:var(--pf-s2)}
+.pf-plate.big{font-size:1.9em}
+
+/* The game's name. The script's filter turns the letters into lumps of clay; until then (or without it) they stand on hard shadows. */
+.pf-title{margin:0;font:900 3.6em/.98 var(--pf-font);letter-spacing:.045em;text-align:center;color:var(--pf-c);-webkit-text-stroke:.065em var(--pf-c);stroke-linejoin:round;paint-order:stroke fill;text-wrap:balance;
+  filter:var(--pf-emboss,drop-shadow(-.012em -.018em 0 rgba(255,250,232,.7)) drop-shadow(.02em .03em 0 rgba(48,14,40,.7)) drop-shadow(.04em .07em .06em rgba(48,14,40,.5)))}
+
+/* ---------- buttons ---------- */
+.pf-btn,.pf-item{--pf-rad:1em 1.2em .95em 1.25em/1.15em .95em 1.25em 1em;
+  appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:.5em;margin:0;min-height:2.95em;padding:.6em 1.3em .7em;border:0;border-radius:var(--pf-rad);
+  background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-c);box-shadow:var(--pf-ring),var(--pf-s2);color:var(--pf-on);isolation:isolate;
+  font:900 1em/1.12 var(--pf-font);letter-spacing:normal;text-transform:none;text-align:center;text-decoration:none;text-shadow:0 .06em .03em var(--pf-lo),0 -.035em .02em var(--pf-hi);
+  cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:transform .09s,box-shadow .09s,filter .12s}
+/* the rounded shoulders: the pad's edge stretched round a lump of any length, its middle left out */
+.pf-btn::before,.pf-item::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border:1.05em solid transparent;border-image:var(--pf-m-pad) 34%/1.05em stretch;clip-path:inset(0 round var(--pf-rad))}
+.pf-btn.sm{font-size:.82em;min-height:2.9em;padding:.5em 1.05em .6em}
+.pf-btn.lg{font-size:1.35em;padding:.62em 1.5em .74em}
+.pf-btn.icon{--pf-rad:46% 54% 50% 50%/52% 46% 54% 48%;width:2.95em;height:2.95em;min-height:0;padding:0;flex:none;background:var(--pf-m-dome) center/100% 100% var(--pf-c)}
+.pf-btn.icon::before{content:none}
+.pf-ico{display:block;flex:none;width:1.35em;height:1.35em;pointer-events:none}
+@media (hover:hover){.pf-btn:hover,.pf-item:hover{transform:translateY(calc(var(--pf-u)*-1.5));filter:brightness(1.07)}}
+.pf-btn:active,.pf-btn.on,.pf-item:active{transform:translate(calc(var(--pf-u)*1.5),calc(var(--pf-u)*3));box-shadow:var(--pf-ring),var(--pf-press);filter:none}
+.pf-btn:active::before,.pf-btn.on::before,.pf-item:active::before{border-image-source:var(--pf-m-slot)}
+.pf-btn.icon:active,.pf-btn.icon.on{background-image:var(--pf-m-dent)}
+.pf-btn.on{background-color:var(--pf-c)}
+@supports (color:color-mix(in srgb,red,blue)){.pf-btn.on{background-color:color-mix(in srgb,var(--pf-c) 84%,#3e1232)}}
+/* flat and dull: it lies level with what it is on, and does nothing under the finger */
+:is(.pf-btn,.pf-item,.pf-toggle,.pf-slider):is(:disabled,.off,[aria-disabled=true]){cursor:default;filter:saturate(.3) brightness(.94);opacity:.58;transform:none}
+:is(.pf-btn,.pf-item):is(:disabled,.off,[aria-disabled=true]){box-shadow:var(--pf-ring),inset 0 0 0 calc(var(--pf-u)*1) rgba(62,18,50,.16);text-shadow:none}
+:is(.pf-btn,.pf-item):is(:disabled,.off,[aria-disabled=true])::before{content:none}
+.pf-btn.icon:is(:disabled,.off,[aria-disabled=true]){background-image:var(--pf-m-skin);background-size:12.5em 12.5em}
+
+/* Focus: dashes of yellow on a dark band, so the ring shows on paper and yellow as well as on the table. */
+:is(.pf-btn,.pf-item,.pf-toggle,.pf-slider,.pf-home):focus{outline:none}
+:is(.pf-btn,.pf-item,.pf-toggle,.pf-slider,.pf-home):focus-visible{--pf-ring:0 0 0 calc(var(--pf-u)*5) rgba(50,18,42,.92);outline:calc(var(--pf-u)*3) dashed var(--pf-yel);outline-offset:calc(var(--pf-u)*1)}
+
+.pf-row,.pf-col{display:flex;gap:.75em}
+.pf-row{align-items:center;justify-content:center}
+.pf-row.wrap{flex-wrap:wrap}
+.pf-col{flex-direction:column;align-items:stretch}
+
+/* ---------- one of several: they lie in a hollow, the chosen one is up ---------- */
+.pf-seg{display:inline-flex;gap:.2em;padding:.32em .36em .4em .32em;border-radius:1.15em 1.35em 1.1em 1.4em/1.3em 1.1em 1.4em 1.15em;background:rgba(62,18,50,.2);box-shadow:var(--pf-dent);color:inherit}
+.pf-seg .pf-btn{--pf-c:var(--pf-yel);--pf-on:var(--pf-ink);--pf-lo:rgba(255,250,232,.55);--pf-hi:rgba(48,14,40,.28);--pf-rad:.85em 1em .8em 1.05em/.95em .8em 1.05em .85em;flex:1 1 auto;min-height:2.5em;padding:.4em .95em .5em}
+.pf-seg .pf-btn:not(.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true]){background:none;box-shadow:var(--pf-ring);color:inherit;text-shadow:none;transform:none}
+.pf-seg .pf-btn:not(.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true])::before{content:none}
+.pf-seg .pf-btn:is(.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true]){background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-c);box-shadow:var(--pf-ring),var(--pf-s1);transform:none}
+.pf-seg .pf-btn:is(.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true])::before{border-image-source:var(--pf-m-pad)}
+
+/* ---------- a bead in a slot ---------- */
+.pf-toggle{appearance:none;-webkit-appearance:none;flex:none;display:inline-block;margin:0;padding:0;width:4em;height:2.35em;border:0;border-radius:1.2em 1.1em 1.25em 1.15em/1.1em 1.25em 1.15em 1.2em;
+  background:rgba(62,18,50,.3);box-shadow:var(--pf-ring),var(--pf-dent);font:900 1em/1 var(--pf-font);cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background-color .15s}
+.pf-toggle::before{content:"";position:absolute;left:.2em;top:.18em;width:1.95em;height:1.95em;border-radius:50% 46% 52% 48%;background:var(--pf-m-dome) center/100% 100% var(--pf-paper);box-shadow:var(--pf-s1);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+.pf-toggle:is(.on,:checked,[aria-pressed=true],[aria-checked=true]){background-color:var(--pf-c)}
+.pf-toggle:is(.on,:checked,[aria-pressed=true],[aria-checked=true])::before{transform:translateX(1.62em)}
+
+/* ---------- a bead on a groove ---------- */
+.pf-slider{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;height:2.75em;margin:0;padding:0;border:0;border-radius:1em;background:none;font:900 1em/1 var(--pf-font);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+.pf-slider::-webkit-slider-runnable-track{height:.85em;border:0;border-radius:.5em .42em .48em .4em;background:rgba(62,18,50,.3);box-shadow:var(--pf-dent)}
+.pf-slider::-webkit-slider-thumb{-webkit-appearance:none;width:2em;height:2em;margin-top:-.6em;border:0;border-radius:50% 46% 52% 48%;background:var(--pf-m-dome) center/100% 100% var(--pf-c);box-shadow:var(--pf-s1)}
+.pf-slider::-moz-range-track{height:.85em;border:0;border-radius:.5em .42em .48em .4em;background:rgba(62,18,50,.3);box-shadow:var(--pf-dent)}
+.pf-slider::-moz-range-thumb{width:2em;height:2em;border:0;border-radius:50% 46% 52% 48%;background:var(--pf-m-dome) center/100% 100% var(--pf-c);box-shadow:var(--pf-s1)}
+.pf-slider:focus-visible{box-shadow:var(--pf-ring)}
+
+/* ---------- settings rows ---------- */
+.pf-label{font:900 1em/1.15 var(--pf-font)}
+.pf-field{display:flex;align-items:center;justify-content:space-between;gap:1em;min-height:3em}
+.pf-field .pf-label{flex:0 0 auto;min-width:5em}
+.pf-field .pf-slider{flex:1 1 7em;max-width:20em}
+
+/* ---------- lists ---------- */
+.pf-list{display:flex;flex-direction:column;gap:.55em;margin:0;padding:0;list-style:none}
+.pf-item{justify-content:flex-start;text-align:left;width:100%;padding:.55em 1.1em .65em}
+.pf-item.on{--pf-c:var(--pf-yel);--pf-on:var(--pf-ink);--pf-lo:rgba(255,250,232,.55);--pf-hi:rgba(48,14,40,.28);box-shadow:var(--pf-ring),0 0 0 calc(var(--pf-u)*3) var(--pf-ink),var(--pf-s2)}
+.pf-item.on:focus-visible{box-shadow:var(--pf-ring),var(--pf-s2)}
+.pf-item.locked{background:var(--pf-m-skin) 0 0/12.5em 12.5em rgba(62,18,50,.24);box-shadow:var(--pf-ring),var(--pf-dent);color:inherit;text-shadow:none;cursor:default;transform:none;filter:none;opacity:1}
+.pf-item.locked::before{content:"";border-image-source:var(--pf-m-slot)}
+.pf-item.locked::after{content:"";flex:none;width:1.25em;height:1.25em;margin-left:auto;background:currentColor;opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 11V7.500a4.5 4.5 0 0 1 9 0V11' fill='none' stroke='%23000' stroke-width='3'/%3E%3Cpath fill-rule='evenodd' d='M5.5 10h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM12 13.500a1.8 1.8 0 0 0-1 3.300V19h2v-2.200a1.8 1.8 0 0 0-1-3.300z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 11V7.500a4.5 4.5 0 0 1 9 0V11' fill='none' stroke='%23000' stroke-width='3'/%3E%3Cpath fill-rule='evenodd' d='M5.5 10h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM12 13.500a1.8 1.8 0 0 0-1 3.300V19h2v-2.200a1.8 1.8 0 0 0-1-3.300z'/%3E%3C/svg%3E") center/contain no-repeat}
+.pf-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pf-cell,4em),1fr));gap:.7em}
+.pf-list.grid .pf-item{flex-direction:column;justify-content:center;gap:.15em;text-align:center;min-height:var(--pf-cell,4em);padding:.4em .3em .5em}
+.pf-list.grid .pf-item.locked::after{margin:0}
+
+/* ---------- small things ---------- */
+.pf-key{display:inline-flex;align-items:center;justify-content:center;min-width:2em;height:2em;padding:0 .55em .1em;border-radius:.5em .6em .48em .62em/.55em .48em .62em .5em;background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-c);
+  box-shadow:var(--pf-s1i),0 calc(var(--pf-u)*3) 0 rgba(62,18,50,.45),calc(var(--pf-u)*2) calc(var(--pf-u)*5) calc(var(--pf-u)*6) rgba(48,14,40,.3);color:var(--pf-on);font:900 .88em/1 var(--pf-font);text-shadow:0 .06em .03em var(--pf-lo);vertical-align:middle}
+.pf-stat{display:inline-flex;flex-direction:column;align-items:center;gap:.1em;min-width:4.5em;font-family:var(--pf-font);text-align:center}
+.pf-num{font:900 2.1em/1 var(--pf-font);font-variant-numeric:tabular-nums}
+.pf-stat .pf-label{font-size:.85em;opacity:.85}
+.pf-toast{display:inline-flex;align-items:center;gap:.55em;padding:.65em 1.15em .75em;border-radius:1.1em 1.35em 1em 1.4em/1.25em 1em 1.4em 1.1em;background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-c);box-shadow:var(--pf-s3);color:var(--pf-on);
+  font:900 1em/1.2 var(--pf-font);text-shadow:0 .06em .03em var(--pf-lo);animation:pf-toast-in .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pf-toast-in{0%{opacity:0;scale:.7}}
+
+/* ---------- the way back to the main page ----------
+   One look and one size everywhere: it does not take the menu's font-size (nor any colour), only the window's. --pf-home-size is for a menu that is itself scaled. */
+.pf-home{--pf-rad:1.05em 1.3em 1em 1.35em/1.2em 1em 1.35em 1.05em;display:inline-flex;align-items:center;gap:.34em;flex:none;align-self:flex-start;width:max-content;height:3.1em;margin:0;padding:0 1.05em .1em .7em;border:0;border-radius:var(--pf-rad);
+  background:var(--pf-m-skin) 0 0/12.5em 12.5em var(--pf-paper);box-shadow:var(--pf-ring),var(--pf-s2);color:var(--pf-ink);isolation:isolate;pointer-events:auto;
+  font:900 var(--pf-home-size,clamp(14.5px,9px + 1.2vmin,18px))/1 var(--pf-font);letter-spacing:normal;text-transform:none;text-decoration:none;text-shadow:0 .06em .03em rgba(255,250,232,.6),0 -.035em .02em rgba(48,14,40,.28);white-space:nowrap;
+  cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .09s,box-shadow .09s,filter .12s}
+.pf-home::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border:1.05em solid transparent;border-image:var(--pf-m-pad) 34%/1.05em stretch;clip-path:inset(0 round var(--pf-rad))}
+.pf-home-arrow{display:block;flex:none;width:1em;height:1em}
+.pf-home-poo{display:block;flex:none;width:1.95em;height:1.95em;margin-right:.1em;filter:drop-shadow(.04em .07em .05em rgba(48,14,40,.45))}
+@media (hover:hover){.pf-home:hover{transform:translateY(calc(var(--pf-u)*-1.5));filter:brightness(1.05)}}
+.pf-home:active{transform:translate(calc(var(--pf-u)*1.5),calc(var(--pf-u)*3));box-shadow:var(--pf-ring),var(--pf-press);filter:none}
+.pf-home:active::before{border-image-source:var(--pf-m-slot)}
+.pf-home.fixed{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:2147483000}
+
+@media (prefers-reduced-motion:reduce){.pf-btn,.pf-item,.pf-home,.pf-toggle,.pf-toggle::before{transition:none}.pf-toast{animation:none}}

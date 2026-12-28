@@ -63,6 +63,7 @@ export function createUI(app) {
     for (const k in screens) screens[k].node.hidden = k !== name;
     const overGame = name === 'pause' || name === 'result' || (SIDE.includes(name) && OVER.includes(from));
     back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; root.classList.toggle('is-over-game', overGame);
+    for (const k in screens) if (k !== 'loading') { screens[k].node.classList.toggle('pf-table', overGame); screens[k].node.classList.toggle('veil', overGame); }      // over the game: a see-through sheet of the kit's clay
     if (screens[name]) safely(() => screens[name].enter && screens[name].enter(data));
   }
 

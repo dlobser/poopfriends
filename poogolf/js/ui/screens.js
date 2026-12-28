@@ -8,12 +8,12 @@ const SILLY = ['Holding it in', 'Rolling out the clay', 'Mowing the green', 'Pol
   'Asking the hippo to face the other way', 'Unblocking something. Do not ask', 'Lighting a match', 'Planting the flag', 'Washing hands. Briefly', 'Filling the ponds'];
 
 /** A clay green behind the menus, plain shapes so there is nothing to wait for. */
-export const createBackdrop = () => el(`<div class="pg-back" hidden>
+export const createBackdrop = () => el(`<div class="pf-table pg-back" hidden>
   <svg viewBox="0 0 1600 420" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120Q260 20 560 110T1120 80t480 40v300H0z" fill="#6fae9c"/><path d="M0 210Q330 90 700 200t900-20v240H0z" fill="#5f9c48"/><path d="M0 200Q330 80 700 190t900-20v26q-530-90-900 20T0 228z" fill="#8cc456"/><path d="M0 320q420-90 860-20t740-10v130H0z" fill="#8c5636"/><path d="M0 306q420-90 860-20t740-10v34q-300 60-740 10T0 344z" fill="#78b04a"/></svg></div>`);
 
 export function createLoading() {
-  const node = el(`<section class="pg-screen pg-loading"><div>
-    <h1>Poo Golf</h1><p class="pg-silly">${SILLY[0]}...</p>
+  const node = el(`<section class="pf-table pg-screen pg-loading"><div>
+    <h1 class="pf-title yel">Poo Golf</h1><p class="pg-silly">${SILLY[0]}...</p>
     <div class="pg-load"><u><i></i></u><b>${pooSVG('cow')}</b><span>${TOILET}</span></div><p class="pg-loadnote"></p></div></section>`);
   const line = node.querySelector('.pg-silly'), bar = node.querySelector('u i'), poo = node.querySelector('b'), note = node.querySelector('.pg-loadnote');
   let at = 0, turn = 0, f0 = 0, timer = 0;
@@ -27,12 +27,12 @@ export function createLoading() {
 }
 
 /** Only where the browser can, and only for fingers (index.js shows it). */
-const FULL = `<button type="button" class="pg-round pg-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
+const FULL = `<button type="button" class="pf-btn icon pg-round sky pg-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
 
 /** Eight heads to choose from. */
-const picker = (cls = '') => `<div class="pg-pick ${cls}" role="radiogroup" aria-label="Your golfer">${ANIMAL_IDS.map((a) => `<button type="button" role="radio" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}</button>`).join('')}</div>`;
+const picker = (cls = '') => `<div class="pf-list grid pg-pick ${cls}" role="radiogroup" aria-label="Your golfer">${ANIMAL_IDS.map((a) => `<button type="button" role="radio" class="pf-item" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}</button>`).join('')}</div>`;
 function wirePicker(node, app, after) {
-  const paint = () => { const me = app.save && app.save.animal; for (const b of node.querySelectorAll('[data-animal]')) { const on = b.dataset.animal === me; setOn(b, 'is-on', on); b.setAttribute('aria-checked', on); } };
+  const paint = () => { const me = app.save && app.save.animal; for (const b of node.querySelectorAll('[data-animal]')) { const on = b.dataset.animal === me; setOn(b, 'on', on); b.setAttribute('aria-checked', on); } };
   node.addEventListener('click', (e) => { const b = e.target.closest('[data-animal]'); if (!b || b.disabled) return; if (app.setAnimal) app.setAnimal(b.dataset.animal); if (app.audio && app.audio.play) app.audio.play('yum', { step: ANIMAL_IDS.indexOf(b.dataset.animal) }); paint(); after(); });
   return paint;
 }
@@ -40,12 +40,13 @@ const standing = (s) => { const T = (s && s.total) || {}, d = num(T.strokes) - n
 
 export function createTitle(app) {
   const node = el(`<section class="pg-screen pg-title"><div class="pg-title-name"></div>
-    <div class="pg-title-go"><button type="button" class="pg-btn is-pink is-huge" data-act="play"></button><p class="pg-sofar"></p></div>
-    <div class="pg-title-who">${picker()}<p class="pg-who"><i class="pg-pic"></i><span><b></b><small></small></span></p></div>
-    <nav class="pg-links">${btn('new', 'New course', 'ghost')}${btn('card', 'Card', 'ghost')}${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav>
-    <a class="pg-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}
-    <div class="pg-sure" hidden><div><h2>Flush this course?</h2><p></p><div class="pg-pair">${btn('keep', 'Keep it', 'ghost')}${btn('flush', 'Flush it', 'pink')}</div></div></div></section>`);
+    <div class="pg-title-go"><button type="button" class="pf-btn lg pink" data-act="play"></button><p class="pf-toast pg-sofar"></p></div>
+    <div class="pf-slab pg-title-who">${picker()}<p class="pg-who"><i class="pg-pic"></i><span><b></b><small></small></span></p></div>
+    <nav class="pg-links">${btn('new', 'New course')}${btn('card', 'Card')}${btn('how', 'How to play')}${btn('settings', 'Settings')}</nav>
+    ${FULL}
+    <div class="pf-table veil pg-sure" hidden><div class="pf-slab"><h2 class="pf-plate big yel">Flush this course?</h2><p></p><div class="pg-pair">${btn('keep', 'Keep it')}${btn('flush', 'Flush it', 'pink')}</div></div></div></section>`);
   const q = (s) => node.querySelector(s), sure = q('.pg-sure'), pic = q('.pg-who .pg-pic');
+  if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: here and nowhere else
   q('.pg-title-name').append(createLogo());
   const who = () => { const a = (app.save && app.save.animal) || 'rabbit'; setPic(pic, 'poo.' + a); setText(q('.pg-who b'), `${animalName(a)}, ${(ANIMALS[a] || {}).title || ''}`); setText(q('.pg-who small'), pooText(a)); };
   const paint = wirePicker(node, app, who);
@@ -65,9 +66,9 @@ export function createTitle(app) {
 }
 
 export function createPause(app) {
-  const node = el(`<section class="pg-screen pg-shade pg-pause"><div class="pg-box"><h1>Paused</h1><p class="pg-line"></p>
-    <div class="pg-col">${btn('resume', 'Carry on', 'pink is-huge')}<div class="pg-pair">${btn('card', 'Card')}${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
-    <div class="pg-swap"><p></p>${picker('is-row')}</div>${btn('title', 'Leave the course', 'ghost')}<p class="pg-tiny">It is all saved. You come back to this very spot.</p></div>${FULL}</section>`);
+  const node = el(`<section class="pf-table veil pg-screen pg-pause"><div class="pf-slab pg-box"><h1 class="pf-plate big yel">Paused</h1><p class="pg-line"></p>
+    <div class="pg-col">${btn('resume', 'Resume', 'lg pink')}<div class="pg-pair">${btn('card', 'Card')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div></div>
+    <div class="pf-slab sunk pg-swap"><p></p>${picker('is-row')}</div><p class="pg-tiny">It is all saved. You come back to this very spot.</p></div>${FULL}</section>`);
   const swap = node.querySelector('.pg-swap p'); let can = false;
   const say = () => setText(swap, can ? `Golfer: ${animalName(app.save.animal)}` : `Golfer: ${animalName(app.save.animal)}. Change at the next tee`);
   const paint = wirePicker(node, app, say);
@@ -85,7 +86,7 @@ export function createPause(app) {
 const S = (body) => `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${body}</svg>`;
 const put = (inner, x, y, s) => inner.replace('<svg ', `<svg x="${x}" y="${y}" width="${s}" height="${s}" `);
 const GROUND = '<path d="M-200 138q180-14 360-4t360-2v60h-720z" fill="#8c5636"/><path d="M-200 138q180-14 360-4t360-2v11q-180-8-360 2t-360 3z" fill="#78b04a"/>';
-const HAND = (x, y, s = 0.62) => `<g transform="translate(${x} ${y}) rotate(-20) scale(${s})"><path d="M-9 4q9-14 18 0l2 30q23-4 31 8l-2 36q-26 20-54 2l-18-28q2-14 18-4z" fill="#fbf5e8" stroke="#2a1026" stroke-width="7" stroke-linejoin="round"/></g>`;
+const HAND = (x, y, s = 0.62) => `<g transform="translate(${x} ${y}) rotate(-20) scale(${s})"><path d="M-9 4q9-14 18 0l2 30q23-4 31 8l-2 36q-26 20-54 2l-18-28q2-14 18-4z" fill="#fbf5e8" stroke="#d9c3a2" stroke-width="4" stroke-linejoin="round"/></g>`;
 const DOTS = (d) => `<path d="${d}" stroke="#fffaf0" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 14" fill="none"/>`;
 const ARROW = (d, c = '#fffaf0') => `<path d="${d}" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 /** Somebody in a rabbit suit, bent over, his behind toward the right. (x, y): his feet. */
@@ -104,26 +105,27 @@ const PADS = [
   ['Snacks', 'Hit them to win them. Eat one before a stroke and the poo gets ideas.', S(`${put(pooSVG('hippo'), 208, 48, 88)}${ARROW('M116 90h70m-22-22 24 22-24 22')}${put(foodSVG('chili'), 22, 14, 62)}${put(foodSVG('magnet'), 40, 92, 62)}<circle cx="53" cy="45" r="42" fill="#d6f2f0" opacity=".28"/><circle cx="53" cy="45" r="42" fill="none" stroke="#d6f2f0" stroke-width="4"/>`)],
 ];
 export function createHow() {
-  const node = el(`<section class="pg-screen pg-how"><h1>How to play</h1><div class="pg-pads">${PADS.map(([t, s, p]) => `<article><div class="pg-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
+  const node = el(`<section class="pf-table pg-screen pg-how"><h1 class="pf-plate big yel">How to play</h1><div class="pg-pads">${PADS.map(([t, s, p]) => `<article class="pf-slab"><div class="pg-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <div class="pg-foot"><p class="pg-keys"></p>${btn('back', 'Got it', 'pink')}</div></section>`);
-  const paint = () => setText(node.querySelector('.pg-keys'), coarse() ? 'Two fingers look around and zoom. The eye shows the whole hole.' : 'Right drag looks around, the wheel zooms, V shows the whole hole. 1 2 3 eat a snack, P pauses.');
+  const K = (k) => `<kbd class="pf-key">${k}</kbd>`;
+  const paint = () => { node.querySelector('.pg-keys').innerHTML = coarse() ? 'Two fingers look around and zoom. The eye shows the whole hole.' : `Right drag looks around, the wheel zooms, ${K('V')} shows the whole hole. ${K(1)} ${K(2)} ${K(3)} eat a snack, ${K('P')} pauses.`; };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter: paint };
 }
 
 /* ------------------------------------------------------------------ settings */
 export function createSettings(app) {
-  const row = (k, name) => `<div class="pg-set"><b>${name}</b><button type="button" class="pg-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="pg-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
-  const node = el(`<section class="pg-screen pg-settings"><div class="pg-box"><h1>Settings</h1>
-    ${row('music', 'Music')}${row('fx', 'Rude noises')}
-    <div class="pg-set"><b>Picture</b><div class="pg-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+  const row = (k, name) => `<div class="pf-field pg-set"><b class="pf-label">${name}</b><button type="button" class="pf-btn icon pg-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" class="pf-slider" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="pf-btn icon pg-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
+  const node = el(`<section class="pf-table pg-screen pg-settings"><div class="pf-slab pg-box"><h1 class="pf-plate big yel">Settings</h1>
+    ${row('music', 'Music')}${row('fx', 'Effects')}
+    <div class="pf-field pg-set"><b class="pf-label">Picture</b><div class="pf-seg pg-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <p class="pg-line">If it judders, go for Quick. The poo does not mind.</p>
     ${btn('back', 'Done', 'pink')}</div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7);
   const paint = () => {
-    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.pg-set').querySelector('output').textContent = v || 'off'; }
+    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.pg-set').querySelector('output').textContent = v || 'off'; }
     const quality = num(app.save && app.save.quality, 1);
-    for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('is-on', +b.dataset.q === quality);
+    for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('on', +b.dataset.q === quality);
   };
   const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
   node.addEventListener('input', (e) => { const k = e.target.dataset.range; if (k) set(k, e.target.value / 10); });

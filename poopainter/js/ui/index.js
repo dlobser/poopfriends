@@ -36,6 +36,8 @@ export function init(app) {
     const next = W < 640 && H >= W ? 'port' : H < 520 ? 'land' : 'desk';
     const changed = next !== mode;
     mode = root.dataset.mode = next;
+    // the way back to the main page: in the top bar where it fits, else first in the menu
+    root.dataset.home = next === 'port' || W < 690 ? 'menu' : 'bar';
     // until someone rolls the panel up or down themselves, it is open wherever there is room for it
     const want = next === 'desk' && prefs.get('panel', W >= 1180 && H >= 640);
     if (ui.panel && (changed || (next === 'desk' && want !== ui.panel.open))) ui.panel.setOpen(want, true);

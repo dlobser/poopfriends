@@ -9,13 +9,13 @@ import { duel } from './duel.js';
 const SILLY = ['Holding it in', 'Rolling out the clay', 'Stacking the toilet rolls', 'Tuning the band', 'Laying the pipes', 'Cooking the beans', 'Mopping the finish line', 'Counting the sheets. Two-ply', 'Putting the lid down. Putting it up again',
   'Locking all the other toilets', 'Crossing everybody\'s legs', 'Lighting a match', 'Icing the donuts', 'Washing hands. Briefly'];
 
-/** Behind the menus: a tiled wall, two fat pipes and a floor of three lanes with somebody's skid marks. Plain shapes, so there is nothing to wait for. */
-export const createBackdrop = () => el(`<div class="ru-back" hidden><i class="ru-tiles"></i><i class="ru-pipe"></i><i class="ru-pipe is-right"></i>
-  <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60H1600V300H0z" fill="#b8646e"/><path d="M0 48H1600V66H0z" fill="#f4eee0"/><path d="M0 118H1600M0 196H1600" stroke="#8d4552" stroke-width="7"/><path d="M80 158q300-26 620-4t560-10" stroke="#7a4a2a" stroke-width="15" stroke-linecap="round" fill="none" opacity=".75"/><path d="M420 250q260 18 700-6" stroke="#7a4a2a" stroke-width="13" stroke-linecap="round" fill="none" opacity=".6"/><g fill="#f4eee0" opacity=".55">${[0, 1, 2].map((r) => Array.from({ length: 11 }, (_, i) => `<ellipse cx="${70 + i * 148 - r * 26}" cy="${94 + r * 78}" rx="13" ry="6"/>`).join('')).join('')}</g></svg></div>`);
+/** Behind the menus: a wall of clay, two fat pipes and a floor of three lanes with somebody's skid marks. Plain shapes, so there is nothing to wait for. */
+export const createBackdrop = () => el(`<div class="ru-back pf-table" hidden><i class="ru-pipe pf-slab"></i><i class="ru-pipe pf-slab is-right"></i>
+  <i class="ru-floor pf-slab"><svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1600V20H0z" fill="#F6EBD6"/><path d="M0 20H1600V27H0z" fill="#3e1232" opacity=".35"/><path d="M0 118H1600M0 196H1600" stroke="#3e1232" stroke-opacity=".4" stroke-width="8"/><path d="M0 124H1600M0 202H1600" stroke="#fffae8" stroke-opacity=".3" stroke-width="4"/><path d="M80 158q300-26 620-4t560-10" stroke="#7a4a2a" stroke-width="15" stroke-linecap="round" fill="none" opacity=".75"/><path d="M420 250q260 18 700-6" stroke="#7a4a2a" stroke-width="13" stroke-linecap="round" fill="none" opacity=".6"/><g fill="#f4eee0" opacity=".55">${[0, 1, 2].map((r) => Array.from({ length: 11 }, (_, i) => `<ellipse cx="${70 + i * 148 - r * 26}" cy="${94 + r * 78}" rx="13" ry="6"/>`).join('')).join('')}</g></svg></i></div>`);
 
 export function createLoading() {
-  const node = el(`<section class="ru-screen ru-loading"><div>
-    <h1>The Runs</h1><p class="ru-silly">${SILLY[0]}...</p>
+  const node = el(`<section class="ru-screen ru-loading pf-table"><div>
+    <h1 class="pf-title pink">The Runs</h1><p class="ru-silly">${SILLY[0]}...</p>
     <div class="ru-load"><u><i></i></u><b>${pooSVG('cow')}</b></div><p class="ru-loadnote"></p></div></section>`);
   const line = node.querySelector('.ru-silly'), bar = node.querySelector('u i'), poo = node.querySelector('b'), note = node.querySelector('.ru-loadnote');
   let at = 0, turn = 0, f0 = 0, timer = 0;
@@ -29,13 +29,13 @@ export function createLoading() {
 }
 
 /** Only where the browser can, and only for fingers (index.js shows it). */
-const FULL = `<button type="button" class="ru-round ru-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
+const FULL = `<button type="button" class="pf-btn icon sky ru-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
 
 export function createTitle(app) {
   const node = el(`<section class="ru-screen ru-title"><div class="ru-title-name"></div>
-    <div class="ru-title-go">${btn('one', 'One player', 'pink is-huge')}<div class="ru-more">${btn('two', 'Two players', 'teal is-huge')}${btn('solo', 'Fun Run<small>nobody to beat</small>', 'gold is-huge')}</div><nav class="ru-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
-    <div class="ru-title-pic"></div>
-    <a class="ru-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}</section>`);
+    <div class="ru-title-go">${btn('one', 'One player', 'pink lg')}<div class="ru-more">${btn('two', 'Two players')}${btn('solo', 'Fun Run<small>nobody to beat</small>')}${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
+    <div class="ru-title-pic"></div>${FULL}</section>`);
+  if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the kit's own, first thing in the menu
   node.querySelector('.ru-title-name').append(createLogo()); const pic = node.querySelector('.ru-title-pic');
   const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
   return {
@@ -50,17 +50,16 @@ export const thumb = (drop = true) => '<span><b>Swipe up, down</b> change lane</
 
 /* ------------------------------------------------------------------ pause */
 export function createPause(app, keys) {
-  const node = el(`<section class="ru-screen ru-shade ru-pause"><div class="ru-box"><h1>Hold it!</h1>
-    <div class="ru-col">${btn('resume', 'Carry on', 'pink is-huge')}<div class="ru-pair">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
-    <div class="ru-sides"></div>
-    <div class="ru-pair">${btn('again', 'Start again', 'ghost')}${btn('title', 'Leave the race', 'ghost')}</div></div>${FULL}</section>`);
+  const node = el(`<section class="ru-screen ru-pause"><div class="ru-box pf-slab"><h1 class="pf-plate big">Paused</h1>
+    <div class="pf-col ru-menu">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
+    <div class="ru-sides"></div></div>${FULL}</section>`);
   const sides = node.querySelector('.ru-sides');
   return {
     node, primary: 'resume', back: 'resume',
     enter(g) {
       g = g || app.game || {}; const two = g.mode === 'two', drop = g.mode !== 'solo', f = (g.friends || []).slice(0, two ? 2 : 1);
-      sides.innerHTML = f.map((a, p) => `<div class="ru-side is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? thumb(drop) : keyRow(keys, 2, drop)}</p></div></div>`).join('');
-      fillPics(sides); setText(node.querySelector('[data-act=title]'), drop ? 'Leave the race' : 'Leave the run');
+      sides.innerHTML = f.map((a, p) => `<div class="ru-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? thumb(drop) : keyRow(keys, 2, drop)}</p></div></div>`).join('');
+      fillPics(sides);
     },
   };
 }
@@ -68,8 +67,8 @@ export function createPause(app, keys) {
 /* ------------------------------------------------------------------ the result of a race */
 const WON = ['Sweet, sweet relief.', 'Ahhhh.', 'And there was even paper.', 'Take your time in there.'], LOST = ['It happens to everybody.', 'You will want a towel.', 'So close. And yet so warm.', 'Nobody look down.'];
 export function createResult(app, input) {
-  const node = el(`<section class="ru-screen ru-shade ru-result"><div class="ru-result-pic"></div><div class="ru-result-say"><h1></h1><p class="ru-line"></p>
-    <div class="ru-table"></div><p class="ru-offer" hidden></p><div class="ru-foot"></div></div></section>`);
+  const node = el(`<section class="ru-screen ru-result"><div class="ru-result-pic"></div><div class="ru-result-say"><h1 class="pf-plate big yel"></h1><p class="ru-line"></p>
+    <div class="ru-table pf-slab"></div><p class="ru-offer pf-slab" hidden></p><div class="pf-row wrap ru-foot"></div></div></section>`);
   const q = (s) => node.querySelector(s); let shown = null;
   /** a fun run: this run beside the best one on this song. r.solo = { best: { score, clean, streak }, fresh: the same names, true where this run has just set it } */
   function solo(r, me) {
@@ -91,8 +90,8 @@ export function createResult(app, input) {
       }
       // once ever, and only if the presses were steadily off to one side: perhaps it is the headphones and not the player
       if (r !== shown) { shown = r; const h = !two && input && input.habit, seen = app.save && (app.save.seen ||= {}), offer = h && h.steady && Math.abs(h.ms) > 45 && seen && !seen.timing; q('.ru-offer').hidden = !offer; setOn(node, 'has-offer', offer);
-        if (offer) { seen.timing = 1; if (app.saveNow) app.saveNow(); q('.ru-offer').innerHTML = `<span>Nearly all your presses came a little ${h.ms > 0 ? 'late' : 'early'}. It may be your speaker or your screen, not you.</span>${btn('timing', 'Check the timing', 'teal')}`; } }
-      q('.ru-foot').innerHTML = btn('again', two ? 'Race again!' : w ? 'Try again' : 'Run it again', 'pink is-huge') + btn('setup', 'Another song', 'ghost') + btn('title', 'Menu', 'ghost');
+        if (offer) { seen.timing = 1; if (app.saveNow) app.saveNow(); q('.ru-offer').innerHTML = `<span>Nearly all your presses came a little ${h.ms > 0 ? 'late' : 'early'}. It may be your speaker or your screen, not you.</span>${btn('timing', 'Check the timing', 'sky sm')}`; } }
+      q('.ru-foot').innerHTML = btn('again', two ? 'Race again!' : w ? 'Try again' : 'Run it again', 'pink lg') + btn('setup', 'Another song') + btn('title', 'Menu');
       fillPics(node);
     },
   };
@@ -100,23 +99,23 @@ export function createResult(app, input) {
 
 /* ------------------------------------------------------------------ how to play: pictures over words */
 const LANE = [62, 100, 138];
-const S = (body) => `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M0 44H320V170H0z" fill="#b8646e"/><path d="M0 37H320V47H0z" fill="#f4eee0"/><path d="M0 82H320M0 120H320" stroke="#8d4552" stroke-width="4"/>${LANE.map((y) => [40, 100, 160, 220, 280].map((x) => `<ellipse cx="${x}" cy="${y + 9}" rx="7" ry="3" fill="#f4eee0" opacity=".6"/>`).join('')).join('')}${body}</svg>`;
+const S = (body) => `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M0 44H320V170H0z" fill="#b8646e"/><path d="M0 37H320V47H0z" fill="#f4eee0"/><path d="M0 82H320M0 120H320" stroke="#8d4552" stroke-width="4"/>${LANE.map((y) => [40, 100, 160, 220, 280].map((x) => `<ellipse cx="${x}" cy="${y + 9}" rx="7" ry="3" fill="#f4eee0" opacity=".6"/>`).join('')).join('')}<g class="ru-lump">${body}</g></svg>`;
 const INK = '#2a1026', line = (d, w, c) => `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
-const ARROW = (d, c = '#ffe28a') => line(d, 14, INK) + line(d, 8, c);
+const ARROW = (d, c = '#ffd566') => line(d, 10, c);
 /** somebody running, feet at x, y */
-const RUN = (id, x, y, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a})">${line('M-4-16Q-16-10-22 0M4-16Q16-14 14-2', 8, INK)}<ellipse cx="0" cy="-26" rx="14" ry="15" fill="#e9ddc6" stroke="${INK}" stroke-width="3"/>${faceAt(id, -21, -72, 42)}</g>`;
-const ROLLS = (x, y) => [0, 1, 2].map((i) => `<rect x="${x - 17}" y="${y - 20 * (i + 1)}" width="34" height="19" rx="7" fill="#fbf5e8" stroke="${INK}" stroke-width="3"/><ellipse cx="${x}" cy="${y - 20 * (i + 1) + 5}" rx="6" ry="2.500" fill="#b98a58"/>`).join('');
-const PIPE = (x) => `<path d="M${x + 14} 50L${x - 12} 152" stroke="${INK}" stroke-width="27" stroke-linecap="round"/><path d="M${x + 14} 50L${x - 12} 152" stroke="#2ba3a2" stroke-width="20" stroke-linecap="round"/><path d="M${x + 9} 52L${x - 16} 148" stroke="#9fe6df" stroke-width="5" stroke-linecap="round"/>`;
+const RUN = (id, x, y, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a})">${line('M-4-16Q-16-10-22 0M4-16Q16-14 14-2', 8, INK)}<ellipse cx="0" cy="-26" rx="14" ry="15" fill="#e9ddc6"/>${faceAt(id, -21, -72, 42)}</g>`;
+const ROLLS = (x, y) => [0, 1, 2].map((i) => `<rect x="${x - 17}" y="${y - 20 * (i + 1)}" width="34" height="19" rx="7" fill="#fbf5e8"/><path d="M${x - 13} ${y - 20 * i - 3}h26" stroke="#d6c3a0" stroke-width="3" stroke-linecap="round"/><ellipse cx="${x}" cy="${y - 20 * (i + 1) + 5}" rx="6" ry="2.500" fill="#b98a58"/>`).join('');
+const PIPE = (x) => `<path d="M${x + 14} 50L${x - 12} 152" stroke="#17605f" stroke-width="24" stroke-linecap="round"/><path d="M${x + 14} 50L${x - 12} 152" stroke="#2ba3a2" stroke-width="20" stroke-linecap="round"/><path d="M${x + 9} 52L${x - 16} 148" stroke="#9fe6df" stroke-width="5" stroke-linecap="round"/>`;
 const GAS = (x, y) => [[0, 0, 15], [-22, 6, 12], [-14, -13, 11], [-38, -4, 8]].map(([a, b, r]) => `<circle cx="${x + a}" cy="${y + b}" r="${r}" fill="#c9cf7a" opacity=".9"/>`).join('');
-const TARGET = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="${INK}" stroke-width="9"/><ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="#e8282e" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="15" ry="5" fill="none" stroke="#fbf5e8" stroke-width="4"/>`;
-const PLANE = (x, y) => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-40 4L34-20 26 2z" fill="#fff"/><path d="M-40 4L26 2 32 20z" fill="#e6d9c0"/></g>${line(`M${x + 44} ${y - 14}h24M${x + 40} ${y + 2}h36M${x + 44} ${y + 18}h22`, 4, '#fbf5e8')}`;
-const SPRAY = (x, y) => `<path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="${INK}" stroke-width="25"/><path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="#2ba3a2" stroke-width="18"/><ellipse cx="${x}" cy="${y}" rx="40" ry="10" fill="#7a4a2a"/>${line(`M${x - 9} ${y - 44}q-3 20-10 40M${x} ${y - 44}v42M${x + 9} ${y - 44}q3 20 10 40`, 8, '#7a4a2a')}`;
-const BALL = (x, y) => `<circle cx="${x}" cy="${y}" r="25" fill="#7a4a2a" stroke="${INK}" stroke-width="4"/><path d="M${x - 10} ${y + 5}q-4-17 9-16t7 13-9 3" stroke="#a5703f" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="${x + 13}" cy="${y - 13}" r="3.500" fill="#ffe28a"/><circle cx="${x - 15}" cy="${y - 9}" r="3.500" fill="#ffe28a"/>`;
+const TARGET = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="#a3141c" stroke-width="7"/><ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="#e8282e" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="15" ry="5" fill="none" stroke="#fbf5e8" stroke-width="4"/>`;
+const PLANE = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-40 4L34-20 26 2z" fill="#fff"/><path d="M-40 4L26 2 32 20z" fill="#e6d9c0"/></g>${line(`M${x + 44} ${y - 14}h24M${x + 40} ${y + 2}h36M${x + 44} ${y + 18}h22`, 4, '#fbf5e8')}`;
+const SPRAY = (x, y) => `<path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="#17605f" stroke-width="22"/><path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="#2ba3a2" stroke-width="18"/><ellipse cx="${x}" cy="${y}" rx="40" ry="10" fill="#7a4a2a"/>${line(`M${x - 9} ${y - 44}q-3 20-10 40M${x} ${y - 44}v42M${x + 9} ${y - 44}q3 20 10 40`, 8, '#7a4a2a')}`;
+const BALL = (x, y) => `<circle cx="${x}" cy="${y}" r="26" fill="#7a4a2a"/><path d="M${x - 10} ${y + 5}q-4-17 9-16t7 13-9 3" stroke="#a5703f" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="${x + 13}" cy="${y - 13}" r="3.500" fill="#ffe28a"/><circle cx="${x - 15}" cy="${y - 9}" r="3.500" fill="#ffe28a"/>`;
 const TAB = (x, y) => `<rect x="${x - 17}" y="${y - 22}" width="34" height="44" rx="9" fill="#e8282e" stroke="#fbf5e8" stroke-width="4"/>${line(`M${x} ${y - 12}v13M${x} ${y + 12}v0`, 7, '#ffe28a')}`;
 const PADS = [
   ['Change lane', ['up', 'down'], '<b>Swipe up or down</b>', S(`${ROLLS(206, 112)}${RUN('rabbit', 92, 108)}${ARROW('M122 92Q150 88 160 66m-14 5 14-5 6 14')}`)],
   ['Jump', ['jump'], '<b>Tap</b>', S(`${PIPE(190)}${RUN('goose', 186, 78, -8)}${ARROW('M92 118Q116 40 158 34m-14-9 14 9-10 13')}`)],
-  ['Do it on the beat', null, 'A clean press fills your gut.', S(`${[40, 100, 160, 220, 280].map((x, i) => `<circle cx="${x}" cy="104" r="${i === 2 ? 27 : 14}" fill="${i === 2 ? '#f0227a' : '#ffe28a'}" stroke="${INK}" stroke-width="5"/>`).join('')}<text x="160" y="58" class="ru-pad-x">clean!</text>`)],
+  ['Do it on the beat', null, 'A clean press fills your gut.', S(`${[40, 100, 160, 220, 280].map((x, i) => `<circle cx="${x}" cy="104" r="${i === 2 ? 27 : 14}" fill="${i === 2 ? '#F0307F' : '#ffd566'}"/>`).join('')}<text x="160" y="58" class="ru-pad-x">clean!</text>`)],
   ['Gut full? Blast off', ['boost'], '<b>Swipe right</b>', S(`${foodAt('beans', 14, 78, 34)}${foodAt('chili', 50, 78, 34)}${GAS(150, 96)}${RUN('elephant', 192, 118, 16)}${ARROW('M232 92H292m-14-12 14 12-14 12')}`)],
   ['Flying or spraying?', ['up', 'down'], '<b>Swipe up or down</b>. No jumping these!', S(`${SPRAY(252, 76)}${PLANE(196, 94)}${RUN('cow', 78, 116)}${ARROW('M106 104Q128 112 132 140m-13-9 13 9 9-13')}`)],
   ['! It is behind you', ['jump', 'up', 'down'], 'Jump it or change lane.', S(`${TAB(26, 62)}${BALL(92, 106)}${line('M46 92h16M40 108h20M46 124h16', 4, '#fbf5e8')}${RUN('bird', 206, 78, -8)}${ARROW('M126 108H252m-14-12 14 12-14 12')}`)],
@@ -124,8 +123,8 @@ const PADS = [
   ['One toilet. First one in wins', null, 'The other one does not make it.', '<div class="ru-pad-duel"></div>'],
 ];
 export function createHow(app, keys) {
-  const node = el(`<section class="ru-screen ru-how"><h1>How to play</h1><div class="ru-pads">${PADS.map(([t, , , p]) => `<article><div class="ru-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
-    <div class="ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
+  const node = el(`<section class="ru-screen ru-how"><h1 class="pf-plate big">How to play</h1><div class="ru-pads">${PADS.map(([t, , , p]) => `<article class="pf-slab"><div class="ru-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
+    <div class="pf-row ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
   const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : k.length > 2 ? ' Jump it or change lane.' : i === 4 ? ' Change lane. No jumping these.' : '') : touch; });
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 5; });      // from a fun run: not the two about somebody else
@@ -135,16 +134,16 @@ export function createHow(app, keys) {
 /* ------------------------------------------------------------------ settings */
 export const offsetWords = (ms) => (ms ? `${Math.abs(ms)} ms ${ms < 0 ? 'earlier' : 'later'}` : 'as they come');
 export function createSettings(app) {
-  const row = (k, name) => `<div class="ru-set"><b>${name}</b><button type="button" class="ru-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="ru-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
-  const node = el(`<section class="ru-screen ru-settings"><div class="ru-panel"><h1>Settings</h1>
-    ${row('music', 'Music')}${row('fx', 'Rude noises')}
-    <div class="ru-set" data-row="q"><b>Picture</b><div class="ru-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
-    <div class="ru-pair">${btn('timing', 'Timing check<small></small>', 'teal')}${btn('keys', 'Change the keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></div></section>`);
+  const row = (k, name) => `<div class="ru-set"><b class="pf-label">${name}</b><button type="button" class="pf-btn icon" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input class="pf-slider" type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="pf-btn icon" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
+  const node = el(`<section class="ru-screen ru-settings"><div class="ru-panel pf-slab"><h1 class="pf-plate big yel">Settings</h1>
+    ${row('music', 'Music')}${row('fx', 'Effects')}
+    <div class="ru-set" data-row="q"><b class="pf-label">Picture</b><div class="ru-seg pf-seg" role="group" aria-label="Picture">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="pf-row wrap">${btn('timing', 'Timing check<small></small>')}${btn('keys', 'Change the keys')}${btn('back', 'Done', 'mint')}</div></div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7), rude = () => { if (app.audio && app.audio.play) app.audio.play('boost'); };
   const paint = () => {
-    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.ru-set').querySelector('output').textContent = v || 'off'; }
+    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.ru-set').querySelector('output').textContent = v || 'off'; }
     const quality = num(app.save && app.save.quality, 1); node.querySelector('[data-row=q]').hidden = !app.setQuality; node.querySelector('[data-act=timing] small').textContent = `presses count ${offsetWords(Math.round(num(app.save && app.save.offset)))}`;
-    for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('is-on', +b.dataset.q === quality);
+    for (const b of node.querySelectorAll('[data-q]')) { const on = +b.dataset.q === quality; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   };
   const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
   node.addEventListener('input', (e) => { const k = e.target.dataset.range; if (k) set(k, e.target.value / 10); });
@@ -160,10 +159,10 @@ export function createSettings(app) {
 /** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
 export function createKeysScreen(app, keys) {
   const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.';
-  const node = el(`<section class="ru-screen ru-keyset"><h1>Keys</h1><div class="ru-binds">${Array.from({ length: SETS }, (_, i) => `<div class="ru-bind is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd></kbd></button>`).join('')}</div>`).join('')}</div>
-    <p class="ru-line" aria-live="polite">${HELLO}</p><div class="ru-foot">${btn('usual', 'The usual keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></section>`);
+  const node = el(`<section class="ru-screen ru-keyset"><h1 class="pf-plate big">Keys</h1><div class="ru-binds">${Array.from({ length: SETS }, (_, i) => `<div class="ru-bind pf-slab is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" class="pf-item" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd class="pf-key"></kbd></button>`).join('')}</div>`).join('')}</div>
+    <p class="ru-line pf-toast" aria-live="polite">${HELLO}</p><div class="pf-row ru-foot">${btn('usual', 'The usual keys')}${btn('back', 'Done', 'mint')}</div></section>`);
   const note = node.querySelector('.ru-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
-  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'is-on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
+  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
   const who = (i, a) => `${HEAD[i][0]}, ${ACT_NAME[a].toLowerCase()}`;
   keys.onChange(() => { if (!node.hidden) paint(); });
   node.addEventListener('click', (e) => {

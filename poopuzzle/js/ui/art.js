@@ -41,7 +41,7 @@ export function attackSVG(id) {
   }
   if (a.kind === 'wet') { const h = a.spread === 'even' ? [14, 14, 14, 14, 14, 14, 14] : a.spread === 'scatter' ? [4, 14, 12, 5, 14, 17, 14] : [2, 6, 16, 26, 24, 10, 2]; s += `<path d="M0 ${floor}${h.map((v, i) => `L${i * w} ${floor - v}`).join('')}V${floor}z" fill="${rgb(c, 1.1)}" stroke="${rgb(c, 1.1)}" stroke-width="7" stroke-linejoin="round"/>`; }
   else many.forEach((k, i) => { for (let j = 0; j < k; j++) { const y = floor - (j + 1) * w + 2; s += a.kind === 'cubes' ? `<rect x="${i * w + 2}" y="${y}" width="${w - 4}" height="${w - 4}" rx="3" fill="${rgb(c, 1.25)}" stroke="${rgb(c, 0.6)}" stroke-width="3"/>` : `<rect x="${i * w + 2}" y="${y}" width="${w - 4}" height="${w - 4}" rx="9" fill="${rgb(c, 1.15)}" stroke="${rgb(c, 0.6)}" stroke-width="3"/>`; } });
-  return svg(`<path d="M-8-2V96q0 6 6 6H${W + 2}q6 0 6-6V-2" fill="none" stroke="#f4eee0" stroke-width="7" stroke-linecap="round" opacity=".8"/>${s}`, '-14 -8 208 116');
+  return svg(`<path d="M-8-2V96q0 6 6 6H${W + 2}q6 0 6-6V-2" fill="none" stroke="#6E3A76" stroke-width="7" stroke-linecap="round" opacity=".6"/>${s}`, '-14 -8 208 116');
 }
 
 /** The roll: a round won. */

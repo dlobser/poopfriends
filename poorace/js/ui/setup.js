@@ -4,15 +4,15 @@ import { el, btn, num, clamp, cap, coarse, setText, setOn, setHidden } from './d
 import { fillPics, setPic, picTag, ROLL } from './art.js';
 
 const COLS = 4, SHARP = [['Dozy', 'trips a lot'], ['Awake', 'knows the way'], ['Bursting', 'really has to go']], HARD = ['', 'easy', 'middling', 'hard'];
-const card = (p) => `<div class="ru-friend is-p${p}" data-card="${p}"><header></header><i class="ru-pic"></i><h2></h2></div>`;
+const card = (p) => `<div class="ru-friend pf-slab is-p${p}" data-card="${p}"><header class="pf-plate"></header><i class="ru-pic"></i><h2></h2></div>`;
 
 export function createSetup(app, keys, go) {
-  const node = el(`<section class="ru-screen ru-setup"><h1></h1>${card(0)}
-    <div class="ru-setup-mid"><div class="ru-pick">${ANIMAL_IDS.map((a) => `<button type="button" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div>
-      <p class="ru-line"></p><div class="ru-sharp"><h3>The other runner is...</h3><div class="ru-seg">${SHARP.map(([a, b], i) => `<button type="button" data-cpu="${i + 1}">${a}<small>${b}</small></button>`).join('')}</div></div></div>
+  const node = el(`<section class="ru-screen ru-setup"><h1 class="pf-plate big"></h1>${card(0)}
+    <div class="ru-setup-mid pf-slab"><div class="ru-pick">${ANIMAL_IDS.map((a) => `<button type="button" class="pf-item" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div>
+      <p class="ru-line"></p><div class="ru-sharp"><h3>The other runner is...</h3><div class="ru-seg pf-seg" role="group" aria-label="The other runner">${SHARP.map(([a, b], i) => `<button type="button" class="pf-btn" data-cpu="${i + 1}">${a}<small>${b}</small></button>`).join('')}</div></div></div>
     ${card(1)}
-    <div class="ru-songs">${SONG_IDS.map((id, i) => `<button type="button" data-song="${id}"><b>${SONGS[id].name}</b><small>${SONGS[id].text}</small><span class="ru-hard" aria-label="${HARD[SONGS[id].level]}">${'<i></i>'.repeat(3)}</span><em></em><kbd>${i + 1}</kbd></button>`).join('')}</div>
-    <div class="ru-foot">${btn('title', 'Back', 'ghost')}${btn('go', 'Run!', 'pink is-huge')}</div></section>`);
+    <div class="ru-songs">${SONG_IDS.map((id, i) => `<button type="button" class="pf-item" data-song="${id}"><b>${SONGS[id].name}</b><small>${SONGS[id].text}</small><span class="ru-hard" aria-label="${HARD[SONGS[id].level]}">${'<i></i>'.repeat(3)}</span><em></em><kbd class="pf-key">${i + 1}</kbd></button>`).join('')}</div>
+    <div class="pf-row ru-foot">${btn('title', 'Back')}${btn('go', 'Run!', 'pink lg')}</div></section>`);
   const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], cards = all('[data-card]'), animals = all('[data-animal]'), songs = all('[data-song]'), sharp = all('[data-cpu]'), line = q('.ru-line');
   songs.forEach((b) => b.querySelectorAll('.ru-hard i').forEach((d, i) => d.classList.toggle('is-on', i < SONGS[b.dataset.song].level)));
   let two = false, solo = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false], song = SONG_IDS[0], cpu = 1;
@@ -21,11 +21,11 @@ export function createSetup(app, keys, go) {
   function paint() {
     setOn(node, 'is-two', two); setText(q('h1'), two ? 'A friend each, and a song' : solo ? 'Fun Run' : 'Pick a friend and a song');
     for (const p of [0, 1]) { const A = ANIMALS[pick[p]], c = cards[p]; setHidden(c, !two && p === 1); setOn(c, 'is-ready', two && ready[p]); setText(c.querySelector('header'), two ? `Player ${p + 1}${ready[p] ? ' is ready' : ''}` : ''); setPic(c.querySelector('.ru-pic'), 'face.' + pick[p]); setText(c.querySelector('h2'), A.name); }
-    for (const b of animals) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
+    for (const b of animals) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'on', !two && b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
     const k = (p, a) => cap(keys.of(p, a)); line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${k(p, 'up')}${k(p, 'down')}${k(p, 'drop')}${k(p, 'boost')} choose, ${k(p, 'jump')} ready</span>`).join('') : solo ? 'Just you. Nobody to beat. Pick a friend and a song.' : '';
     setHidden(line, !solo && (!two || coarse())); setHidden(q('.ru-sharp'), two || solo); setOn(node, 'is-solo', solo); setOn(node, 'is-keys', !coarse());
-    for (const b of sharp) setOn(b, 'is-on', +b.dataset.cpu === cpu);
-    for (const b of songs) { const B = (app.save && app.save.best && app.save.best[b.dataset.song]) || {}, won = clamp(num(B.won), 0, 3), e = b.querySelector('em'), html = solo ? (num((B.solo || {}).score) > 0 ? `${ROLL}<span>best ${Math.round(B.solo.score)}</span>` : '') : !two && won ? `${ROLL}<span>beat ${SHARP[won - 1][0]}</span>` : ''; setOn(b, 'is-on', b.dataset.song === song); if (e._h !== html) { e._h = html; e.innerHTML = html; } }
+    for (const b of sharp) { setOn(b, 'on', +b.dataset.cpu === cpu); b.setAttribute('aria-pressed', +b.dataset.cpu === cpu); }
+    for (const b of songs) { const B = (app.save && app.save.best && app.save.best[b.dataset.song]) || {}, won = clamp(num(B.won), 0, 3), e = b.querySelector('em'), html = solo ? (num((B.solo || {}).score) > 0 ? `${ROLL}<span>best ${Math.round(B.solo.score)}</span>` : '') : !two && won ? `${ROLL}<span>beat ${SHARP[won - 1][0]}</span>` : ''; setOn(b, 'on', b.dataset.song === song); if (e._h !== html) { e._h = html; e.innerHTML = html; } }
   }
   function choose(p, a) { if (!ANIMALS[a]) return; pick[p] = a; sound('yum', { step: ANIMAL_IDS.indexOf(a) }); paint(); }
   function chooseSong(id) { if (!SONGS[id] || id === song) return; song = id; soon(); sound('note', { step: SONG_IDS.indexOf(id) * 2 }); paint(); }

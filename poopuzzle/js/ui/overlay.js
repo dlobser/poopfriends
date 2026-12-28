@@ -10,7 +10,9 @@ const STEP = [BONE, GOLD, PINK, TEAL, '#c5f07a', '#ff9a4d'];
 
 function word(g, s, x, y, size, fill, al, k, tilt = 0) {
   g.save(); g.translate(x, y); if (tilt) g.rotate(tilt); g.scale(k, k); g.globalAlpha = al; g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.strokeStyle = INK; g.lineWidth = Math.max(5, size * 0.2); g.strokeText(s, 0, size * 0.05); g.fillStyle = fill; g.fillText(s, 0, 0); g.restore();
+  // clay: the letters fattened with their own colour, standing on their own shadow; no ink line round them
+  const w = size * 0.09, d = size * 0.055; g.globalAlpha = al * 0.7; g.strokeStyle = g.fillStyle = INK; g.lineWidth = w * 1.6; g.strokeText(s, d * 0.7, d * 1.3); g.fillText(s, d * 0.7, d * 1.3);
+  g.globalAlpha = al; g.lineWidth = w; g.strokeStyle = g.fillStyle = fill; g.strokeText(s, 0, 0); g.fillText(s, 0, 0); g.restore();
 }
 const pop = (t) => (t < 0.09 ? 0.4 + t / 0.09 * 0.75 : t < 0.2 ? 1.15 - (t - 0.09) / 0.11 * 0.15 : 1);
 
@@ -27,7 +29,7 @@ export function createOverlay(app) {
       const L = stage && stage.layout, time = performance.now() / 1000;
       if (L) targets.forEach((a, p) => {
         const s = a && spot(L, p, a); if (!s) return; const d = s.up ? 1 : -1, y = s.y + d * (10 + 9 * (1 + Math.sin(time * 6)));
-        g.save(); g.translate(clamp(s.x, 40, VIEW.w - 40), y); g.scale(1, -d); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -30); g.lineTo(-10, -30); g.lineTo(-10, -62); g.lineTo(10, -62); g.lineTo(10, -30); g.lineTo(26, -30); g.closePath(); g.strokeStyle = INK; g.lineWidth = 11; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
+        g.save(); g.translate(clamp(s.x, 40, VIEW.w - 40), y); g.scale(1, -d); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -30); g.lineTo(-10, -30); g.lineTo(-10, -62); g.lineTo(10, -62); g.lineTo(10, -30); g.lineTo(26, -30); g.closePath(); g.lineWidth = 7; g.save(); g.translate(3, -5 * d); g.globalAlpha = 0.6; g.strokeStyle = g.fillStyle = INK; g.stroke(); g.fill(); g.restore(); g.strokeStyle = g.fillStyle = GOLD; g.stroke(); g.fill(); g.restore();
       });
       const fx = stage && stage.fx && stage.fx.texts; if (!fx) return; const n = num(stage.fx.textN, fx.length), small = num(app.view && app.view.scale, 1) < 0.6 ? 1.25 : 1;
       for (let i = 0; i < n; i++) {

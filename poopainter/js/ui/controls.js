@@ -2,10 +2,10 @@
 import { h, clamp } from './dom.js';
 import { icon } from './icons.js';
 
-/** A ceramic tile with an icon on it. */
+/** A pad of clay with a picture on it. */
 export function tile(id, label, onclick, o = {}) {
   return h('button', {
-    type: 'button', class: 'pp-tile ' + (o.cls || ''), 'aria-label': label, 'data-tip': label,
+    type: 'button', class: 'pf-btn pp-tile ' + (o.cls || ''), 'aria-label': label, 'data-tip': label,
     'data-blurb': o.blurb, 'data-key': o.key, html: o.html || icon(id), onclick,
   });
 }
@@ -84,10 +84,10 @@ export function slider(ui, o) {
 /** One of several: a row of tiles acting as radio buttons. options: [{id, label, blurb, html}] */
 export function radios(ui, { label, options, get, set, cls = '' }) {
   const btns = options.map((op) => h('button', {
-    type: 'button', role: 'radio', class: 'pp-tile', 'aria-label': op.label, 'data-tip': op.label, 'data-blurb': op.blurb, 'data-key': op.key,
+    type: 'button', role: 'radio', class: 'pf-btn pp-tile', 'aria-label': op.label, 'data-tip': op.label, 'data-blurb': op.blurb, 'data-key': op.key,
     html: op.html, onclick: () => { ui.sfx('click'); set(op.id); },
   }));
-  const el = h('div', { class: 'pp-radios ' + cls, role: 'radiogroup', 'aria-label': label }, btns);
+  const el = h('div', { class: 'pf-seg pp-radios ' + cls, role: 'radiogroup', 'aria-label': label }, btns);
   el.addEventListener('keydown', (e) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!d) return;
@@ -106,8 +106,8 @@ export function radios(ui, { label, options, get, set, cls = '' }) {
 
 /** Labels: hover with a mouse, hold with a finger. Works for anything with data-tip. */
 export function createTips(ui) {
-  const name = h('b'), key = h('kbd'), blurb = h('span');
-  const el = h('div', { class: 'pp-tip', 'aria-hidden': 'true' }, h('div', null, name, key), blurb);
+  const name = h('b'), key = h('kbd', { class: 'pf-key' }), blurb = h('span');
+  const el = h('div', { class: 'pf-toast pur pp-tip', 'aria-hidden': 'true' }, h('div', null, name, key), blurb);
   ui.root.append(el);
   let timer = 0, hideTimer = 0, held = null, down = null;
 

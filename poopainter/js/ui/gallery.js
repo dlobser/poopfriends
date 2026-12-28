@@ -10,7 +10,7 @@ export function openGallery(ui) {
   const grid = h('div', { class: 'pp-frames pp-scroll' });
   const name = h('input', { type: 'text', maxlength: '60', 'aria-label': 'Name of this painting', autocomplete: 'off', spellcheck: 'false' });
   name.value = TITLES[Math.floor(Math.random() * TITLES.length)];
-  const hang = h('button', { type: 'button', class: 'pp-btn', onclick: save }, 'Hang it up');
+  const hang = h('button', { type: 'button', class: 'pf-btn pink', onclick: save }, 'Hang it up');
   const layer = over.open({
     id: 'gallery', title: 'My masterpieces', cls: 'pp-gallery',
     body: [h('form', { class: 'pp-hangrow', onsubmit: (e) => { e.preventDefault(); save(); } }, name, hang), grid],
@@ -45,9 +45,9 @@ export function openGallery(ui) {
       const when = new Date(it.time);
       const img = h('img', { src: it.thumbUrl, alt: '', draggable: 'false' });
       return h('figure', { class: 'pp-frame' },
-        h('button', { type: 'button', class: 'pp-hung', 'aria-label': `Open ${it.name || 'painting'}`, onclick: () => load(it) }, img),
+        h('button', { type: 'button', class: 'pf-btn tan pp-hung', 'aria-label': `Open ${it.name || 'painting'}`, onclick: () => load(it) }, img),
         h('figcaption', null, h('b', null, it.name || 'No name'), h('span', null, isNaN(when) ? '' : when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))),
-        h('button', { type: 'button', class: 'pp-bin', 'aria-label': `Throw away ${it.name || 'painting'}`, 'data-tip': 'Throw it away', html: icon('trash'), onclick: () => bin(it) }));
+        h('button', { type: 'button', class: 'pf-btn icon pp-bin', 'aria-label': `Throw away ${it.name || 'painting'}`, 'data-tip': 'Throw it away', html: icon('trash'), onclick: () => bin(it) }));
     }));
   }
 

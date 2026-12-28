@@ -8,13 +8,13 @@ const NAME = Object.fromEntries(ROWS);
 const HELLO = 'Choose one, then press its new key.';
 
 export function createKeys(app, act, sound, changed) {
-  const node = el(`<section class="pf-screen pf-shade pf-deep pf-keyset">
-    <h1>Keys</h1>
-    <div class="pf-binds">${[0, 1].map((i) => `<div class="pf-bind pf-p${i}"><h3>Player ${i + 1}</h3>
-      ${ROWS.map(([b, what]) => `<button tabindex="-1" data-bind="${i} ${b}"><span>${what}</span>${cap(i, b)}</button>`).join('')}</div>`).join('')}</div>
+  const node = el(`<section class="pf-screen pf-table veil pf-keyset">
+    <h1 class="pf-plate big">Keys</h1>
+    <div class="pf-binds">${[0, 1].map((i) => `<div class="pf-slab pf-bind pf-p${i}"><h3 class="pf-plate pf-who">Player ${i + 1}</h3>
+      ${ROWS.map(([b, what]) => `<button tabindex="-1" class="pf-item" data-bind="${i} ${b}"><span>${what}</span>${cap(i, b)}</button>`).join('')}</div>`).join('')}</div>
     <p class="pf-keynote" aria-live="polite"></p>
     <p class="pf-keypad">Gamepads stay as they are: stick to move, A jump, X poop, B and Y abilities.</p>
-    <nav class="pf-foot"><button tabindex="-1" data-go="reset">Back to the usual keys</button><button tabindex="-1" data-go="back">Done</button></nav></section>`);
+    <nav class="pf-foot"><button tabindex="-1" class="pf-btn" data-go="reset">Back to the usual keys</button><button tabindex="-1" class="pf-btn mint" data-go="back">Done</button></nav></section>`);
   const binds = [...node.querySelectorAll('[data-bind]')], foot = [...node.querySelectorAll('[data-go]')], note = node.querySelector('.pf-keynote');
   const LAST = ROWS.length;          // the row under the keys: reset and done
   let col = 0, row = 0, wait = null; // wait: { i, b } while a key is being asked for

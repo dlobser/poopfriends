@@ -10,8 +10,8 @@ import { createOverlay } from './overlay.js';
 
 const CARD_BEATS = 5;          // beats after the start that the keys stay up, if nobody touches anything
 export function createHud(app, act, keys, input) {
-  const node = el(`<div class="ru-hud" hidden>${[0, 1].map((p) => `<div class="ru-name is-p${p}"><b></b></div><div class="ru-gut is-p${p}"><i></i><u></u></div><div class="ru-ready is-p${p}" hidden></div><div class="ru-card is-p${p}" hidden></div><p class="ru-hint is-p${p}" hidden></p>`).join('')}
-    <p class="ru-skip" hidden></p><button type="button" tabindex="-1" class="ru-round ru-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
+  const node = el(`<div class="ru-hud" hidden>${[0, 1].map((p) => `<div class="ru-name pf-toast is-p${p}"><b></b></div><div class="ru-gut is-p${p}"><i></i><u></u></div><div class="ru-ready pf-toast pink is-p${p}" hidden></div><div class="ru-card pf-slab is-p${p}" hidden></div><p class="ru-hint pf-toast is-p${p}" hidden></p>`).join('')}
+    <p class="ru-skip pf-toast" hidden></p><button type="button" tabindex="-1" class="pf-btn icon ru-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const all = (s) => [...node.querySelectorAll(s)], names = all('.ru-name'), guts = all('.ru-gut'), readys = all('.ru-ready'), cards = all('.ru-card'), hints = all('.ru-hint'), skip = node.querySelector('.ru-skip'), over = createOverlay(app);
   const hand = (p) => (game.mode === 'two' ? p : num(input.set, 2)), k = (p, a) => cap(keys.of(hand(p), a)), touch = () => coarse() && game.mode !== 'two', other = (p) => animalName((game.friends || [])[1 - p]);
   const alone = () => game.mode === 'solo';      // a fun run: one name, one gut, and nothing about anybody else

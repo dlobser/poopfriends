@@ -309,6 +309,8 @@ the order given (a `fig` item draws that friend's quad from the figure module's 
 ## 7. front: screens and input (`js/ui`, `css/ui.css`) — agent FRONT
 
 `createUI(app)`, as the engine's, sized in `--u`, upright layouts for everything (`.is-upright`).
+The look is the site's clay menu kit (`/menu/CLAY-UI.md`, loaded by `index.html` before `css/ui.css`): elements carry `pf-` classes, `css/ui.css`
+only places them and adds this game's own few pieces. No rule for buttons or keys there may contain an id, or it beats the kit.
 - Screens: `loading`, `title` (the name as a clay logo; **One player**, **Two players**, **Carry on (wave n)** when there is a saved
   run, How to play, Settings), `setup` (pick your friend: portrait, name, the weapon they start with and their perk; two players:
   one each), `play` (the HUD), `break` (the tally, then the cards), `pause`, `result` (won or lost: wave reached, time, cleaners

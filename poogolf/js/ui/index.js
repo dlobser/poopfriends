@@ -58,7 +58,7 @@ export function createUI(app) {
     screen = name; root.dataset.screen = name;
     for (const k in screens) screens[k].node.hidden = k !== name;
     const overGame = name === 'pause' || (SIDE.includes(name) && from === 'pause');
-    back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; root.classList.toggle('is-over-game', overGame);
+    back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; for (const k of SIDE) screens[k].node.classList.toggle('veil', overGame);
     if (screens[name]) safely(() => screens[name].enter && screens[name].enter(data));
   }
 

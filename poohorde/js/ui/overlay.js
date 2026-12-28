@@ -6,7 +6,7 @@ import { num, clamp01, clamp, rgb } from './dom.js';
 import { picCanvas } from './art.js';
 import { DEAD, FULL } from './input.js';
 
-const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif', INK = '#2a1026', BONE = '#fbf5e8', GOLD = '#ffc93c', PINK = '#ff5fa2', TEAL = '#4fd6cf', RED = '#ff6a52', GREEN = '#a8ec7a';
+const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif', INK = '#2a1026', BONE = '#fbf5e8', GOLD = '#ffc93c', PINK = '#ff5fa2', TEAL = '#4fd6cf', RED = '#ff6a52', GREEN = '#a8ec7a', PRESSED = '#a81254';
 /** kind: [size, colour] */
 const LOOK = { dmg: [23, BONE], crit: [38, GOLD], heal: [28, GREEN], corn: [24, GOLD], level: [54, GOLD], wave: [84, BONE], boss: [84, PINK], big: [64, PINK], call: [36, BONE] }, HUGE = 60, MINE = [PINK, TEAL];
 const pop = (t) => (t < 0.09 ? 0.4 + t / 0.09 * 0.75 : t < 0.2 ? 1.15 - (t - 0.09) / 0.11 * 0.15 : 1);
@@ -17,13 +17,13 @@ function nearest(P, o) { let best = 0, d = 9; for (let i = 0; i < (P || []).leng
 export function createOverlay(app, input) {
   const kept = new Map(); let px = 0;
   /** the word as a picture: { c, w, h } in sheet units */
-  function word(s, size, fill) {
-    const key = s + '|' + size + '|' + fill; let r = kept.get(key); if (r) return r; if (kept.size > 400) kept.clear();
+  function word(s, size, fill, rim = INK) {
+    const key = s + '|' + size + '|' + fill + rim; let r = kept.get(key); if (r) return r; if (kept.size > 400) kept.clear();
     const c = document.createElement('canvas'), g = c.getContext('2d'), f = `900 ${size}px ${FONT}`, edge = Math.max(5, size * 0.2); g.font = f; const w = g.measureText(s).width + edge * 2 + 4, h = size * 1.35 + edge;
     c.width = Math.max(1, Math.ceil(w * px)); c.height = Math.max(1, Math.ceil(h * px)); g.scale(px, px); g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.strokeStyle = INK; g.lineWidth = edge; g.strokeText(s, w / 2, h / 2 + size * 0.05); g.fillStyle = fill; g.fillText(s, w / 2, h / 2); r = { c, w, h }; kept.set(key, r); return r;
+    g.strokeStyle = rim; g.lineWidth = edge; g.strokeText(s, w / 2, h / 2 + size * 0.05); g.fillStyle = fill; g.fillText(s, w / 2, h / 2); r = { c, w, h }; kept.set(key, r); return r;
   }
-  const put = (g, s, x, y, size, fill, al = 1, k = 1, tilt = 0) => { const r = word(s, size, fill); g.globalAlpha = al; if (tilt) { g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(r.c, -r.w * k / 2, -r.h * k / 2, r.w * k, r.h * k); g.restore(); } else g.drawImage(r.c, x - r.w * k / 2, y - r.h * k / 2, r.w * k, r.h * k); g.globalAlpha = 1; };
+  const put = (g, s, x, y, size, fill, al = 1, k = 1, tilt = 0, rim = INK) => { const r = word(s, size, fill, rim); g.globalAlpha = al; if (tilt) { g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(r.c, -r.w * k / 2, -r.h * k / 2, r.w * k, r.h * k); g.restore(); } else g.drawImage(r.c, x - r.w * k / 2, y - r.h * k / 2, r.w * k, r.h * k); g.globalAlpha = 1; };
   const pill = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
 
   return {
@@ -38,9 +38,10 @@ export function createOverlay(app, input) {
         const P = run.players[p], at = (L.players || [])[p]; if (!P || !at || P.down) continue; const f = clamp01(num(P.hp) / Math.max(1, num(P.hpMax, 100))); let y = num(at.y);
         if (num(P.hurtT, 9) < 2.5 || f < 0.3) { const w = 70 * small, h = 10 * small; g.globalAlpha = 0.95; g.fillStyle = INK; pill(g, at.x - w / 2 - 3, y - h - 3, w + 6, h + 6, h); g.fill(); g.fillStyle = f < 0.3 ? RED : GREEN; pill(g, at.x - w / 2, y - h, Math.max(h, w * f), h, h / 2); g.fill(); g.globalAlpha = 1; y -= h + 10; }
         if (num(P.gut) >= 1 && run.state.phase === 'wave') {
-          const s = o.label(p) || 'BIG ONE!', beat = 1 + 0.07 * Math.sin(o.time * 9), t = word(s, 26, BONE), w = (t.w + 16) * small * beat, h = 40 * small * beat, cy = y - h / 2 - 12;
-          g.fillStyle = INK; pill(g, at.x - w / 2 - 4, cy - h / 2 - 4, w + 8, h + 10, 14); g.fill(); g.fillStyle = '#f0227a'; pill(g, at.x - w / 2, cy - h / 2, w, h, 11); g.fill(); g.fillStyle = INK; g.beginPath(); g.moveTo(at.x - 10, cy + h / 2 + 5); g.lineTo(at.x + 10, cy + h / 2 + 5); g.lineTo(at.x, cy + h / 2 + 17); g.fill();
-          put(g, s, at.x, cy, 26, BONE, 1, small * beat);
+          const s = o.label(p) || 'BIG ONE!', beat = 1 + 0.07 * Math.sin(o.time * 9), t = word(s, 26, BONE, PRESSED), w = (t.w + 16) * small * beat, h = 40 * small * beat, cy = y - h / 2 - 12;
+          // a lump of pink clay, lit from above: its shadow, its thickness, its top edge, itself
+          g.fillStyle = 'rgba(48,14,40,.35)'; pill(g, at.x - w / 2 + 3, cy - h / 2 + 8, w + 2, h + 4, 15); g.fill(); g.fillStyle = PRESSED; pill(g, at.x - w / 2, cy - h / 2, w, h + 5, 14); g.fill(); g.beginPath(); g.moveTo(at.x - 11, cy + h / 2 + 3); g.lineTo(at.x + 11, cy + h / 2 + 3); g.lineTo(at.x, cy + h / 2 + 17); g.fill(); g.fillStyle = '#ff86b8'; pill(g, at.x - w / 2, cy - h / 2, w, h, 14); g.fill(); g.fillStyle = '#f0307f'; pill(g, at.x - w / 2 + 1, cy - h / 2 + 3, w - 1, h - 3, 13); g.fill();
+          put(g, s, at.x, cy, 26, BONE, 1, small * beat, 0, PRESSED);
         }
       }
 

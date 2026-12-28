@@ -6,15 +6,15 @@ import { offsetWords } from './screens.js';
 
 const TAPS = 8, BEAT = 0.6, LEAD = 4, MAX = 300;
 export function createTiming(app) {
-  const node = el(`<section class="ru-screen ru-timing"><div class="ru-panel"><h1>Timing check</h1><p class="ru-line"></p>
+  const node = el(`<section class="ru-screen ru-timing"><div class="ru-panel pf-slab"><h1 class="pf-plate big yel">Timing check</h1><p class="ru-line"></p>
     <div class="ru-tapper" role="button" aria-label="Tap here on the beat"><i class="ru-bounce"></i><u></u></div><div class="ru-taps">${'<i></i>'.repeat(TAPS)}</div>
-    <div class="ru-set"><b>By hand</b><button type="button" class="ru-round" data-nudge="-5" aria-label="Earlier">${ICON.minus}</button><label><input type="range" min="${-MAX}" max="${MAX}" step="5" aria-label="Presses count earlier or later"></label><button type="button" class="ru-round" data-nudge="5" aria-label="Later">${ICON.plus}</button></div><p class="ru-found"></p>
-    <div class="ru-pair">${btn('taps', 'Start the beat', 'teal')}${btn('back', 'Done', 'pink')}</div></div></section>`);
+    <div class="ru-set"><b class="pf-label">By hand</b><button type="button" class="pf-btn icon" data-nudge="-5" aria-label="Earlier">${ICON.minus}</button><label><input class="pf-slider" type="range" min="${-MAX}" max="${MAX}" step="5" aria-label="Presses count earlier or later"></label><button type="button" class="pf-btn icon" data-nudge="5" aria-label="Later">${ICON.plus}</button></div><p class="ru-found"></p>
+    <div class="pf-row wrap">${btn('taps', 'Start the beat', 'pink')}${btn('back', 'Done', 'mint')}</div></div></section>`);
   const q = (s) => node.querySelector(s), line = q('.ru-line'), found = q('.ru-found'), range = q('input'), ball = q('.ru-bounce'), dots = [...q('.ru-taps').children], go = q('[data-act=taps]');
   let on = false, own = 0, raf = 0, errs = [], lastAt = -1e9;
   const audio = () => app.audio || {}, offset = () => Math.round(num(app.save && app.save.offset));
   const clock = (stamp) => { const t = audio().checkTime ? safely(() => audio().checkTime(stamp), null) : null; if (typeof t === 'number') { own = 0; return t; } const now = stamp === undefined ? performance.now() : stamp; own ||= now + LEAD * BEAT * 1000; return (now - own) / 1000; };
-  function paint(text) { const v = offset(); range.value = v; range.style.setProperty('--f', (v + MAX) / (2 * MAX) * 100 + '%'); setText(found, `Presses count ${offsetWords(v)}.`); if (text) setText(line, text); dots.forEach((d, i) => d.classList.toggle('is-on', i < errs.length)); go.textContent = on ? 'Stop' : errs.length ? 'Once more' : 'Start the beat'; }
+  function paint(text) { const v = offset(); range.value = v; setText(found, `Presses count ${offsetWords(v)}.`); if (text) setText(line, text); dots.forEach((d, i) => d.classList.toggle('is-on', i < errs.length)); go.textContent = on ? 'Stop' : errs.length ? 'Once more' : 'Start the beat'; }
   function set(ms) { if (app.save) app.save.offset = clamp(Math.round(ms), -MAX, MAX); if (app.saveNow) app.saveNow(); }
   const HELLO = () => `Start the beat, then ${coarse() ? 'tap the drum' : 'press any key'} along with what you hear. Eight times.`;
   function frame() { if (!on) return; const t = clock() / BEAT, f = t - Math.floor(t); ball.style.transform = `translate(-50%,${(-260 * f * (1 - f)).toFixed(1)}%) scale(${f < 0.12 ? '1.18,.8' : '1'})`; raf = requestAnimationFrame(frame); }

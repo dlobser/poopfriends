@@ -16,14 +16,14 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 #ui > *{pointer-events:auto}
 
 /* the first thing on screen, until the UI module takes over; also what shows if it never does */
-#veil{position:absolute;inset:0;display:grid;place-items:center;background:#2a2028;transition:opacity .35s;z-index:5}
+#veil{--pf-table:#46aba6;font-size:calc(var(--u,1px) * 20);position:absolute;inset:0;display:grid;place-items:center;transition:opacity .35s;z-index:5}
 #veil.gone{opacity:0;pointer-events:none}
 #veil[hidden]{display:none}
 #veilbox{display:grid;gap:calc(var(--u,1px) * 14);justify-items:center;text-align:center}
-#veilbox b{font-size:calc(var(--u,1px) * 84);font-weight:900;letter-spacing:-.02em;color:#f4eee0;text-shadow:0 calc(var(--u,1px) * 6) 0 #6a2a64}
-#veilbox span{font-size:calc(var(--u,1px) * 24);color:#d5c4a8;min-height:1.3em}
-#veilbox i{display:block;width:calc(var(--u,1px) * 420);height:calc(var(--u,1px) * 18);border-radius:99px;background:#46203f;overflow:hidden}
-#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:#f0227a;transition:width .2s}
+#veilbox b{font-size:calc(var(--u,1px) * 84)}
+#veilbox span{font-size:calc(var(--u,1px) * 24);font-weight:900;color:var(--pf-paper,#f6ebd6);text-shadow:0 .06em .05em rgba(40,12,34,.9),0 0 .3em rgba(40,12,34,.75);min-height:1.3em}
+#veilbox i{display:block;width:calc(var(--u,1px) * 420);height:calc(var(--u,1px) * 28);padding:calc(var(--u,1px) * 4);border-radius:99px;background:rgba(62,18,50,.42);box-shadow:var(--pf-dent);overflow:hidden}
+#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(180deg,#b0713f,#7a4524 55%,#5c3218);transition:width .2s}
 
 /* shown by main if the page cannot start at all */
 .ap-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;

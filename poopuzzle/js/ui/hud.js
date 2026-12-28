@@ -10,8 +10,8 @@ import { createOverlay } from './overlay.js';
 
 const CARD_TIME = 5;          // how long the keys stay up once the pairs fall, if nobody touches anything
 export function createHud(app, act, keys, input) {
-  const node = el(`<div class="bu-hud" hidden>${[0, 1].map((p) => `<div class="bu-name is-p${p}"><b></b></div><div class="bu-score is-p${p}"></div><div class="bu-tank is-p${p}" hidden><b></b></div><div class="bu-card is-p${p}" hidden></div><p class="bu-hint is-p${p}" hidden></p>`).join('')}
-    <p class="bu-skip" hidden></p><button type="button" tabindex="-1" class="bu-round bu-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
+  const node = el(`<div class="bu-hud" hidden>${[0, 1].map((p) => `<div class="bu-name pf-toast is-p${p}"><b></b></div><div class="bu-score pf-num is-p${p}"></div><div class="bu-tank is-p${p}" hidden><b></b></div><div class="bu-card pf-slab is-p${p}" hidden></div><p class="bu-hint pf-toast is-p${p}" hidden></p>`).join('')}
+    <p class="bu-skip pf-toast" hidden></p><button type="button" tabindex="-1" class="pf-btn icon bu-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const all = (s) => [...node.querySelectorAll(s)], names = all('.bu-name'), scores = all('.bu-score'), tanks = all('.bu-tank'), cards = all('.bu-card'), hints = all('.bu-hint'), skip = node.querySelector('.bu-skip'), over = createOverlay(app);
   const hand = (p) => (game.mode === 'two' ? p : num(input.set, 2)), k = (p, a) => cap(keys.of(hand(p), a)), touch = () => coarse() && game.mode !== 'two';
   const words = { move: (p) => (touch() ? '<b>Drag</b> sideways to move it' : `${k(p, 'left')}${k(p, 'right')} move it`), turn: (p) => (touch() ? '<b>Tap</b> to turn it' : `${k(p, 'cw')} turns it`), drop: (p) => (touch() ? '<b>Flick down</b> to drop it' : `${k(p, 'drop')} drops it`) };

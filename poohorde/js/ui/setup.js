@@ -5,12 +5,12 @@ import { el, btn, num, coarse, onCoarse, setText, setOn, setHidden } from './dom
 import { fillPics, setPic, picTag } from './art.js';
 
 const COLS = 4;
-const card = (p) => `<div class="sk-friend is-p${p}" data-card="${p}"><header></header><i class="sk-pic sk-friend-face"></i><h2></h2><div class="sk-start"><i class="sk-pic"></i><p><b></b><span></span></p></div><p class="sk-perk"></p></div>`;
+const card = (p) => `<div class="sk-friend pf-slab is-p${p}" data-card="${p}"><header></header><i class="sk-pic sk-friend-face"></i><h2></h2><div class="sk-start pf-slab sunk"><i class="sk-pic"></i><p><b></b><span></span></p></div><p class="sk-perk"></p></div>`;
 
 export function createSetup(app, keys, go) {
-  const node = el(`<section class="sk-screen sk-setup"><h1></h1>${card(0)}
-    <div class="sk-setup-mid"><div class="sk-pick">${ANIMAL_IDS.map((a) => `<button type="button" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div><p class="sk-line"></p></div>
-    ${card(1)}<div class="sk-foot">${btn('title', 'Back', 'ghost')}${btn('go', 'Make a mess!', 'pink is-huge')}</div></section>`);
+  const node = el(`<section class="sk-screen sk-setup"><h1 class="pf-plate big"></h1>${card(0)}
+    <div class="sk-setup-mid pf-slab"><div class="sk-pick">${ANIMAL_IDS.map((a) => `<button type="button" class="pf-btn" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div><p class="sk-line"></p></div>
+    ${card(1)}<div class="sk-foot">${btn('title', 'Back')}${btn('go', 'Make a mess!', 'pink lg')}</div></section>`);
   const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], cards = all('[data-card]'), animals = all('[data-animal]'), line = q('.sk-line');
   let two = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false];
   const sound = (n) => { if (app.audio && app.audio.play) app.audio.play(n); };
@@ -22,7 +22,7 @@ export function createSetup(app, keys, go) {
       setText(c.querySelector('header'), two ? `Player ${p + 1}${ready[p] ? ' is ready' : ''}` : best && best.won ? `Won ${best.won === 1 ? 'once' : best.won + ' times'}` : best && num(best.wave) ? `Got to wave ${best.wave}` : ''); setPic(c.querySelector('.sk-friend-face'), 'face.' + pick[p]); setText(c.querySelector('h2'), A.name);
       setPic(c.querySelector('.sk-start .sk-pic'), 'w.' + A.start); setText(c.querySelector('.sk-start b'), W.name); setText(c.querySelector('.sk-start span'), W.up[0]); setText(c.querySelector('.sk-perk'), A.perkText);
     }
-    for (const b of animals) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
+    for (const b of animals) { const one = b.dataset.animal === pick[0], dos = two && b.dataset.animal === pick[1]; setOn(b, 'is-one', one); setOn(b, 'is-two', dos); setOn(b, 'pink', one); setOn(b, 'teal', dos); }
     const h = !two ? '' : coarse() ? `<span class="is-p${turn}">Choosing: <b>player ${turn + 1}</b></span>` : [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${keys.walk(p)} choose, ${keys.cap(p, 'big')} ready</span>`).join(''); if (line._h !== h) { line._h = h; line.innerHTML = h; } setHidden(line, !h);
   }
   function choose(p, a) { if (!ANIMALS[a]) return; if (two && a === pick[1 - p]) { pick[1 - p] = pick[p]; ready[1 - p] = false; } pick[p] = a; sound('click'); paint(); }

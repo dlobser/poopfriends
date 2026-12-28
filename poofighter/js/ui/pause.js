@@ -1,14 +1,14 @@
 import { el, menuOf } from './dom.js';
 
 export function createPause(app, act, sound) {
-  const node = el(`<section class="pf-screen pf-dim pf-pause"><div class="pf-card">
-    <h1>Potty break</h1><p>Nobody move. Especially not you.</p>
+  const node = el(`<section class="pf-screen pf-table veil pf-pause"><div class="pf-slab pf-card">
+    <h1 class="pf-plate big">Potty break</h1><p>Nobody move. Especially not you.</p>
     <nav class="pf-menu">
-      <button tabindex="-1" data-act="resume">Get back in there</button>
-      <button tabindex="-1" data-act="how">How to play</button>
-      <button tabindex="-1" data-act="keys">Keys</button>
-      <button tabindex="-1" data-act="mute"><span data-sound></span></button>
-      <button tabindex="-1" data-act="quit">Quit to title</button></nav></div></section>`);
+      <button tabindex="-1" class="pf-btn lg pink" data-act="resume">Resume</button>
+      <button tabindex="-1" class="pf-btn" data-act="keys">Keys</button>
+      <button tabindex="-1" class="pf-btn" data-act="mute"><span data-sound></span></button>
+      <button tabindex="-1" class="pf-btn" data-act="how">How to play</button>
+      <button tabindex="-1" class="pf-btn" data-act="quit">Quit to title</button></nav></div></section>`);
   const menu = menuOf(node, act);
   return {
     node,

@@ -18,6 +18,9 @@ export function h(tag, attrs, ...kids) {
   return el;
 }
 
+/** The way back to the main page: the same lump on every page of the site (/menu/clay-ui.js). */
+export const home = () => (window.pfClay ? window.pfClay.home() : h('a', { href: '/' }, 'Poop Friends'));
+
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const css = (c) => `rgb(${c.map((v) => Math.round(clamp(v) * 255)).join(' ')})`;
 export const lerp3 = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);

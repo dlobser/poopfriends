@@ -11,8 +11,10 @@
 <title>Poo Golf</title>
 <link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <script src="../menu/inapp.js"></script>
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1">
+<script src="/menu/clay-ui.js?v=1"></script>
+<link rel="stylesheet" href="css/app.css?v=3c9c2da5d4">
+<link rel="stylesheet" href="css/ui.css?v=4bcbc8c1f8">
 </head>
 <body>
 
@@ -25,11 +27,12 @@
     <canvas id="gl"></canvas>
     <canvas id="overlay"></canvas>
     <div id="ui"></div>
-    <div id="veil"><div id="veilbox"><b>Poo Golf</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title yel">Poo Golf</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
   </div>
 </div>
 <i id="safe"></i>
 <noscript>Poo Golf needs JavaScript.</noscript>
-<script type="module" src="js/main.js"></script>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/blocks.js":"./js/art/blocks.js?v=1ccdcc278c","./js/art/cast.js":"./js/art/cast.js?v=2a7230bc63","./js/art/clay.js":"./js/art/clay.js?v=4544c8b05e","./js/art/index.js":"./js/art/index.js?v=bc410d9f98","./js/art/props.js":"./js/art/props.js?v=3a0cdc4eb9","./js/art/rooms.js":"./js/art/rooms.js?v=a89ff46e65","./js/art/things.js":"./js/art/things.js?v=35c14ba66f","./js/art/toilets.js":"./js/art/toilets.js?v=760723f597","./js/audio/bank.js":"./js/audio/bank.js?v=01e68a5d35","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=5410234154","./js/audio/index.js":"./js/audio/index.js?v=c0f6864664","./js/audio/music.js":"./js/audio/music.js?v=eb611692c2","./js/audio/recordings.js":"./js/audio/recordings.js?v=e196a94f60","./js/audio/sounds.js":"./js/audio/sounds.js?v=4ce704cd1c","./js/audio/voice.js":"./js/audio/voice.js?v=b89f870e41","./js/audio/worker.js":"./js/audio/worker.js?v=3b51868be2","./js/core/catalog.js":"./js/core/catalog.js?v=3f20aad008","./js/course/build.js":"./js/course/build.js?v=6368d4a4ee","./js/course/check.js":"./js/course/check.js?v=4e0876074f","./js/course/geom.js":"./js/course/geom.js?v=4840ad4268","./js/course/greens.js":"./js/course/greens.js?v=c8ac2f7ea3","./js/course/index.js":"./js/course/index.js?v=5d31d700c3","./js/course/land.js":"./js/course/land.js?v=988021151e","./js/course/plan.js":"./js/course/plan.js?v=d4c2f5acba","./js/course/rng.js":"./js/course/rng.js?v=f749b39908","./js/course/routes.js":"./js/course/routes.js?v=194e8d94d5","./js/course/words.js":"./js/course/words.js?v=8e640a883d","./js/figure/cast.js":"./js/figure/cast.js?v=2b7c4a6c7d","./js/figure/figure.js":"./js/figure/figure.js?v=d4202779c6","./js/figure/gpu.js":"./js/figure/gpu.js?v=989aabc2dd","./js/figure/heads.js":"./js/figure/heads.js?v=a93916c9ea","./js/figure/index.js":"./js/figure/index.js?v=295b7aa1d1","./js/figure/lumps.js":"./js/figure/lumps.js?v=80c0ca6f9d","./js/figure/poses.js":"./js/figure/poses.js?v=3fc747f420","./js/figure/shaders.js":"./js/figure/shaders.js?v=5e1ba3d97b","./js/game/devholes.js":"./js/game/devholes.js?v=a2b76137c0","./js/game/draw.js":"./js/game/draw.js?v=c40d4b9224","./js/game/fx.js":"./js/game/fx.js?v=39245319b8","./js/game/index.js":"./js/game/index.js?v=c1cd0f2962","./js/game/rules.js":"./js/game/rules.js?v=3d70bf5a84","./js/game/sim.js":"./js/game/sim.js?v=a3460a70a1","./js/game/terrain.js":"./js/game/terrain.js?v=90a261b309","./js/game/world.js":"./js/game/world.js?v=17fb2c12f2","./js/main.js":"./js/main.js?v=52a4fd5306","./js/phys/index.js":"./js/phys/index.js?v=edc1f0682a","./js/render/gl.js":"./js/render/gl.js?v=c40b2aa197","./js/render/index.js":"./js/render/index.js?v=fd667b60b0","./js/render/shaders.js":"./js/render/shaders.js?v=39e1aef5cd","./js/render/terrain.js":"./js/render/terrain.js?v=2932b336cf","./js/ui/art.js":"./js/ui/art.js?v=ab8bcdb2db","./js/ui/card.js":"./js/ui/card.js?v=0351741b88","./js/ui/dom.js":"./js/ui/dom.js?v=f6e243db65","./js/ui/hints.js":"./js/ui/hints.js?v=6c4c388815","./js/ui/hud.js":"./js/ui/hud.js?v=533f5c6d62","./js/ui/index.js":"./js/ui/index.js?v=0282b82d4c","./js/ui/logo.js":"./js/ui/logo.js?v=4abdd127af","./js/ui/overlay.js":"./js/ui/overlay.js?v=cd628de7bb","./js/ui/screens.js":"./js/ui/screens.js?v=ec2b481092","./js/ui/wipe.js":"./js/ui/wipe.js?v=73a708db18"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
 </body>
 </html>

@@ -52,8 +52,8 @@ const R = {
 export const roomArt = (id) => wrap(R[id] || R.wall, '0 0 96 60').replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
 
 /** The lever: a brass arm on a round plate. .arm is what turns (css transform-origin on the pivot). */
-export const leverArt = `<svg viewBox="0 0 84 56" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <circle cx="18" cy="20" r="13" fill="#f1efe6"/><g class="arm"><path d="M12 14C24 11 46 15 62 15C74 13 81 17 80 23C79 29 70 30 62 26C46 25 30 27 14 27C7 26 7 16 12 14Z" fill="#eab23f"/>
+export const leverArt = `<svg viewBox="0 0 84 56" aria-hidden="true"><g stroke="#94692a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="18" cy="20" r="13" fill="#F6EBD6" stroke="#ab9a8c"/><g class="arm"><path d="M12 14C24 11 46 15 62 15C74 13 81 17 80 23C79 29 70 30 62 26C46 25 30 27 14 27C7 26 7 16 12 14Z" fill="#eab23f"/>
   <path d="M24 17.500c12-.4 22 1.200 36 1.300" stroke="#fff3c9" stroke-width="3" fill="none"/><circle cx="18" cy="20" r="4" fill="#fff3c9"/></g></g></svg>`;
 
 /** A housefly for the start card. */

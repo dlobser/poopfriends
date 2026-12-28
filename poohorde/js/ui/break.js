@@ -12,9 +12,9 @@ const now = () => performance.now();
 export function createBreak(app, keys) {
   const side = (p) => `<div class="sk-side is-p${p}" data-side="${p}"><header>${picTag('')}<div><b class="sk-side-name"><span></span><small></small></b><div class="sk-hp"><i></i><b></b></div></div><span class="sk-left"></span></header>
       <div class="sk-cards"></div><p class="sk-done" hidden></p>
-      <div class="sk-tray"><div class="sk-holds"></div><div class="sk-tray-btns"><button type="button" class="sk-mini-btn" data-roll="${p}">${picTag('reroll')}<span></span></button><button type="button" class="sk-mini-btn" data-skip="${p}">${picTag('skip')}<span></span></button></div></div></div>`;
-  const node = el(`<section class="sk-screen sk-break"><header class="sk-tally"><h1></h1><div class="sk-chips"></div><p class="sk-next"></p></header><div class="sk-sides">${side(0)}${side(1)}</div><p class="sk-keys"></p>
-    <button type="button" class="sk-round sk-breakmenu" data-act="pause" aria-label="Menu">${ICON.pause}</button></section>`);
+      <div class="sk-tray"><div class="sk-holds"></div><div class="sk-tray-btns"><button type="button" class="pf-btn sk-mini-btn" data-roll="${p}">${picTag('reroll')}<span></span></button><button type="button" class="pf-btn sk-mini-btn" data-skip="${p}">${picTag('skip')}<span></span></button></div></div></div>`;
+  const node = el(`<section class="sk-screen sk-break pf-table veil"><header class="sk-tally"><h1 class="pf-plate big"></h1><div class="sk-chips"></div><p class="sk-next"></p></header><div class="sk-sides">${side(0)}${side(1)}</div><p class="sk-keys"></p>
+    <button type="button" class="pf-btn icon sk-breakmenu" data-act="pause" aria-label="Menu">${ICON.pause}</button></section>`);
   const q = (s) => node.querySelector(s), S = [...node.querySelectorAll('[data-side]')].map((n) => { const f = (s) => n.querySelector(s); return { n, face: f('header .sk-pic'), name: f('.sk-side-name'), hp: f('.sk-hp'), left: f('.sk-left'), cards: f('.sk-cards'), done: f('.sk-done'), tray: f('.sk-tray-btns'), holds: f('.sk-holds'), roll: f('[data-roll]'), skip: f('[data-skip]'), sel: 0, until: 0, deal: null, count: 0 }; });
   let two = false, dealt = false, timer = 0, which = null;
   const run = () => app.run, state = () => (run() && run().state) || {}, pick = (p) => { const k = (state().picks || [])[p]; return k && num(k.left) > 0 && Array.isArray(k.cards) && k.cards.length ? k : null; };
@@ -23,7 +23,7 @@ export function createBreak(app, keys) {
 
   function cardHTML(c, i, digits) {
     const w = c.kind === 'weapon', lvl = num(c.level, 1), tag = c.isNew ? '<em class="sk-tag is-new">NEW</em>' : `<em class="sk-tag">${w ? `Level ${lvl}` : `Number ${lvl}`}</em>`, name = c.name || c.id;
-    return `<button type="button" class="sk-card is-${w ? 'weapon' : 'food'}${c.rare ? ' is-rare' : ''}" data-card="${i}">${picTag((w ? 'w.' : 'f.') + c.id)}<span class="sk-card-say"><b>${esc(name)}</b>${tag}<span>${esc(c.text || '')}</span></span>${w ? `<span class="sk-pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n < lvl ? 'is-on' : n === lvl ? 'is-now' : ''}"></i>`).join('')}</span>` : ''}${digits ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
+    return `<button type="button" class="pf-btn sk-card is-${w ? 'weapon' : 'food'}${c.rare ? ' is-rare yel' : w ? '' : ' mint'}" data-card="${i}">${picTag((w ? 'w.' : 'f.') + c.id)}<span class="sk-card-say"><b>${esc(name)}</b>${tag}<span>${esc(c.text || '')}</span></span>${w ? `<span class="sk-pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n < lvl ? 'is-on' : n === lvl ? 'is-now' : ''}"></i>`).join('')}</span>` : ''}${digits ? `<kbd class="pf-key">${i + 1}</kbd>` : ''}</button>`;
   }
   function paintSide(p) {
     const s = S[p], P = run() && run().players && run().players[p]; setHidden(s.n, !P); if (!P) return; const k = pick(p), sig = k ? `${k.left}|${k.rerolls}|${k.cards.map((c) => c.kind + c.id + c.level).join()}` : 'none';

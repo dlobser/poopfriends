@@ -1,20 +1,20 @@
-// The tool rail: tiles set in dark grout, one colour of tile per group.
+// The tool rail: pads of clay on a slab, one colour of pad per group. The slab stays put; the row inside it scrolls.
 import { h } from './dom.js';
 import { icon } from './icons.js';
 
 export function createToolRail(ui) {
   const { app, brush } = ui, { TOOLS, TOOL_GROUPS } = app.catalog;
   const btns = {};
-  const el = h('nav', { class: 'pp-rail pp-scroll', 'aria-label': 'Tools' }, TOOL_GROUPS.map((g) => h('div', { class: 'pp-group g-' + g.id, role: 'group', 'aria-label': g.name },
+  const el = h('nav', { class: 'pp-railin pp-scroll', 'aria-label': 'Tools' }, TOOL_GROUPS.map((g) => h('div', { class: 'pp-group g-' + g.id, role: 'group', 'aria-label': g.name },
     h('span', { class: 'pp-glabel', 'aria-hidden': 'true' }, g.name),
     g.tools.map((id) => {
       const t = TOOLS[id];
       return (btns[id] = h('button', {
-        type: 'button', class: 'pp-tile', 'aria-label': `${t.name}. ${t.blurb}`, 'data-tip': t.name, 'data-blurb': t.blurb, 'data-key': t.key, html: icon(id),
+        type: 'button', class: 'pf-btn pp-tile', 'aria-label': `${t.name}. ${t.blurb}`, 'data-tip': t.name, 'data-blurb': t.blurb, 'data-key': t.key, html: icon(id),
         onclick: (e) => pick(id, e),
       }));
     }))));
-  ui.root.append(el);
+  ui.root.append(h('div', { class: 'pf-slab pp-rail' }, el));
 
   function pick(id, e) {
     const same = app.store.state.tool === id;

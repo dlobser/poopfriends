@@ -4,11 +4,14 @@
 //    screen a game is not gone to: it opens in a frame over the main page, which never leaves, and full screen holds. The frame is
 //    only used while full screen is on (or a game is already open in it); otherwise a tile is the plain link it always was.
 //    window.pfShell = { open(url), close(), isOpen }.
-// 2. ON EVERY OTHER PAGE: a small tab on the left edge that leads back to the main page. One tap opens it ("Poop Friends"), a second
-//    tap goes: a stray touch in the middle of a game cannot throw you out. Inside the frame of (1) it closes the frame instead.
+// 2. ON A PAGE WITH NO MENU OF ITS OWN (<html data-pf-home="top">: /legacy/ and /characters/): the way back to the main page, the clay lump
+//    "Poop Friends" (window.pfClay.home(), from the menu kit: /menu/clay-ui.js), at the top left. Every other page puts that same lump in
+//    its own title screen or top bar, and nothing is added to it from here (see /menu/CLAY-UI.md). It is a plain link to /; inside the
+//    frame of (1) the main page sees / load there and closes the frame.
 //
 // Not on /music/ (Scraggle Band is its own thing and does not load this). In the Android app (window.IN_APP) there is no full-screen
-// button: the app is full screen already. ?nohome leaves the tab off (for taking pictures).
+// button: the app is full screen already. In the Windows program (desktop/, window.pfDesktop) the button works the program's own window,
+// no frame is used, and a Quit button sits under it.
 (function () {
   if (window.pfHome) return; window.pfHome = true;
   var doc = document, root = doc.documentElement, path = location.pathname.replace(/index\.html$/, '');
@@ -16,30 +19,21 @@
   try { if (window.parent !== window && window.parent.pfShell) shell = window.parent.pfShell; } catch (e) { /* another site's frame */ }
   var ready = function (f) { if (doc.body) f(); else doc.addEventListener('DOMContentLoaded', f); };
   var css = function (text) { var s = doc.createElement('style'); s.textContent = text; (doc.head || root).appendChild(s); };
-  var POO = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6c5 3 7 7 5 12 7 1 11 5 11 11 0 2-.5 3.500-1.500 5 6 2 9.500 6 9.500 11.500C56 53 49 58 32 58S8 53 8 45.500C8 40 11.500 36 17.500 34c-1-1.500-1.500-3-1.500-5 0-6 4-10 11-11-1-5 1-9 5-12z" fill="#7a4a22"/><path d="M19 33c8 3 18 3 26 0M14 45c11 4 25 4 36 0" fill="none" stroke="#5a3416" stroke-width="2.500" stroke-linecap="round"/><circle cx="25" cy="41" r="4" fill="#fff"/><circle cx="39" cy="41" r="4" fill="#fff"/><circle cx="26" cy="41.500" r="2" fill="#2a1a12"/><circle cx="40" cy="41.500" r="2" fill="#2a1a12"/><path d="M27 49c3 3 7 3 10 0" fill="none" stroke="#2a1a12" stroke-width="2.200" stroke-linecap="round"/></svg>';
 
-  /* ------------------------------------------------------------------ a game page: the way home */
+  /* ------------------------------------------------------------------ any other page: the way back, where the page asks for it */
   if (!MAIN) {
-    if (/[?&]nohome(?=[=&]|$)/.test(location.search)) return;
+    if (root.getAttribute('data-pf-home') !== 'top') return;
+    var KIT = '/menu/clay-ui.', V = '?v=1';                                    // V goes up with the kit (see CLAY-UI.md)
+    var lump = function () {
+      var a;
+      if (window.pfClay) a = window.pfClay.home();
+      else { a = doc.createElement('a'); a.href = '/'; a.className = 'pf-home'; a.textContent = 'Poop Friends'; }      // the kit did not come: a plain link still leads back
+      a.classList.add('fixed'); doc.body.appendChild(a);
+    };
     ready(function () {
-      css('#pf-home{position:fixed;left:0;top:50%;z-index:2147483000;transform:translateY(-50%);display:flex;align-items:center;gap:8px;height:52px;padding:0 6px 0 3px;margin:0;border:2px solid #472149;border-left:0;border-radius:0 16px 16px 0;background:#F6EBD6;color:#472149;font:700 15px/1 "Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;opacity:.62;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.35);transition:opacity .15s,padding .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}'
-        + '#pf-home svg{width:22px;height:22px;flex:none;display:block}#pf-home span{display:none;white-space:nowrap}'
-        + '#pf-home:hover{opacity:.9}#pf-home:focus-visible{opacity:1;outline:3px solid #F8BC34;outline-offset:2px}'
-        + '#pf-home.open{opacity:1;padding:0 14px 0 8px;background:#F0227A;border-color:#fff;color:#fff}#pf-home.open span{display:inline}#pf-home.open svg{width:28px;height:28px}'
-        + '@media (pointer:coarse){#pf-home{top:30%}}@media (max-height:420px){#pf-home{height:44px}}@media print{#pf-home{display:none}}');
-      var b = doc.createElement('button'), t = 0;
-      b.id = 'pf-home'; b.type = 'button'; b.title = 'Back to Poop Friends'; b.setAttribute('aria-label', 'Back to Poop Friends, the main page');
-      b.innerHTML = POO + '<span>Poop Friends</span>';
-      var shut = function () { clearTimeout(t); b.classList.remove('open'); };
-      var go = function () { if (shell) { try { shell.close(); return; } catch (e) { /* fall through */ } } location.href = '/'; };
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (b.classList.contains('open')) { shut(); go(); } else { b.classList.add('open'); clearTimeout(t); t = setTimeout(shut, 3500); }
-      });
-      // a game must not take the tab's touches for its own (aiming, painting, walking)
-      ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown', 'keyup'].forEach(function (k) { b.addEventListener(k, function (e) { e.stopPropagation(); }); });
-      doc.addEventListener('pointerdown', function (e) { if (e.target !== b && !b.contains(e.target)) shut(); }, true);
-      doc.body.appendChild(b);
+      if (!doc.querySelector('link[href*="/menu/clay-ui.css"]')) { var l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = KIT + 'css' + V; (doc.head || root).appendChild(l); }
+      if (window.pfClay) return lump();
+      var s = doc.createElement('script'); s.src = KIT + 'js' + V; s.onload = s.onerror = lump; (doc.head || root).appendChild(s);
     });
     return;
   }
@@ -47,10 +41,13 @@
   /* ------------------------------------------------------------------ the main page */
   if (shell) { try { shell.close(); } catch (e) { /* stay */ } return; }      // a game's own "all games" link, followed inside the frame: that means "close me"
   if (window.IN_APP) return;                                                 // the app is full screen already, and its pages change as usual
+  // The Windows program (desktop/) hands the pages window.pfDesktop. There the button fills the screen with the program's own window,
+  // which stays that way from page to page: no frame is needed, a tile is a plain link, and there is a Quit button beside it.
+  var desk = window.pfDesktop && typeof window.pfDesktop.setFullscreen === 'function' ? window.pfDesktop : null;
   var req = root.requestFullscreen || root.webkitRequestFullscreen, exit = doc.exitFullscreen || doc.webkitExitFullscreen;
-  var can = !!(req && exit && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled));
-  var isFull = function () { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); };
-  var frame = null, btn = null, pushed = false;
+  var can = !!desk || !!(req && exit && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled));
+  var isFull = function () { return desk ? !!desk.isFullscreen() : !!(doc.fullscreenElement || doc.webkitFullscreenElement); };
+  var frame = null, btn = null, quit = null, pushed = false;
 
   function paint() {
     if (!btn) return; var on = isFull();
@@ -98,19 +95,36 @@
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Full screen</span>';
     btn.addEventListener('click', function () {
       try {
-        if (isFull()) exit.call(doc);
+        if (desk) desk.setFullscreen(!isFull());
+        else if (isFull()) exit.call(doc);
         else { var p = req.call(root, { navigationUI: 'hide' }); if (p && p.catch) p.catch(function () { /* the browser said no */ }); }
       } catch (e) { /* the browser said no */ }
     });
     // It lives in the corner of the logo's plate (menu/arcade.js draws that, and draws it again when the window changes size); with
     // no plate (the plain list) it sits in the corner of the page.
-    var place = function () { var logo = doc.querySelector('#sheet .logo'), home = logo || doc.body; if (btn.parentNode !== home) home.appendChild(btn); btn.classList.toggle('in-logo', !!logo); };
+    // The program's Quit button, in the plate's other corner. Two clicks: the first asks ("Quit?"), the second goes.
+    if (desk && typeof desk.quit === 'function') {
+      css('#pf-quit{position:fixed;right:max(10px,env(safe-area-inset-right));top:66px;z-index:50;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;height:46px;min-width:46px;padding:0 9px;margin:0;border:3px solid #F6EBD6;border-radius:23px;background:#472149;color:#F6EBD6;font:700 16px/1 "Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #24102a,0 8px 14px rgba(0,0,0,.35);user-select:none;-webkit-user-select:none}'
+        + '#pf-quit svg{width:21px;height:21px;flex:none}#pf-quit span{display:none;white-space:nowrap}#pf-quit:hover{filter:brightness(1.3)}#pf-quit:active{transform:translateY(3px);box-shadow:0 1px 0 #24102a}#pf-quit:focus-visible{outline:3px solid #F8BC34;outline-offset:3px}'
+        + '#pf-quit.ask{background:#F0227A;color:#fff;padding:0 16px 0 12px;box-shadow:0 4px 0 #8d1247,0 8px 14px rgba(0,0,0,.35)}#pf-quit.ask span{display:inline}'
+        + '#pf-quit.in-logo{position:absolute;right:6px;top:auto;bottom:6px;z-index:5;pointer-events:auto}html.pf-playing #pf-quit{display:none}');
+      quit = doc.createElement('button'); quit.id = 'pf-quit'; quit.type = 'button'; quit.title = 'Quit Poop Friends'; quit.setAttribute('aria-label', 'Quit Poop Friends');
+      quit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.300 6.800a8 8 0 1 0 11.400 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>Quit?</span>';
+      var qt = 0, calm = function () { clearTimeout(qt); quit.classList.remove('ask'); };
+      quit.addEventListener('click', function () { if (quit.classList.contains('ask')) { calm(); desk.quit(); } else { quit.classList.add('ask'); clearTimeout(qt); qt = setTimeout(calm, 3500); } });
+      doc.addEventListener('pointerdown', function (e) { if (e.target !== quit && !quit.contains(e.target)) calm(); }, true);
+    }
+    var place = function () {
+      var logo = doc.querySelector('#sheet .logo'), home = logo || doc.body;
+      [btn, quit].forEach(function (b) { if (!b) return; if (b.parentNode !== home) home.appendChild(b); b.classList.toggle('in-logo', !!logo); });
+    };
     place(); paint();
     try { new MutationObserver(place).observe(doc.body, { childList: true, subtree: true }); } catch (e) { /* it stays where it is */ }
     doc.addEventListener('fullscreenchange', paint); doc.addEventListener('webkitfullscreenchange', paint);
+    if (desk) { try { desk.onFullscreen(paint); } catch (e) { /* the button still works, it only shows the old word */ } }
     // a tile is a plain link; while the page is full screen it opens here instead
     doc.addEventListener('click', function (e) {
-      if (!isFull() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (desk || !isFull() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
       var u; try { u = new URL(a.href, location.href); } catch (x) { return; }
       if (u.origin !== location.origin || u.pathname.replace(/index\.html$/, '') === '/') return;

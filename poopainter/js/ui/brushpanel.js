@@ -3,7 +3,6 @@
 import { h, css } from './dom.js';
 import { icon, swirl, symIcon } from './icons.js';
 import { bristolArt, animalArt } from './art.js';
-import { title } from './lettering.js';
 import { slider, radios, tile } from './controls.js';
 import { drawPat, patRadius } from './preview.js';
 import { createPicker } from './picker.js';
@@ -33,12 +32,12 @@ export function createBrushPanel(ui) {
   const b = () => store.state.brush;
 
   /* head */
-  const nameSlot = h('div', { class: 'pp-name' });
+  const nameSlot = h('h2', { class: 'pp-name' });
   const blurb = h('p', { class: 'pp-blurb' });
   const pat = h('canvas', { class: 'pp-pat' });
   const patIcon = h('span', { class: 'pp-paticon' });
   const patWrap = h('div', { class: 'pp-patwrap' }, pat, patIcon);
-  const who = h('button', { type: 'button', class: 'pp-btn pink pp-who', 'aria-haspopup': 'dialog', onclick: () => { ui.sfx('click'); ui.openAnimals(who); } });
+  const who = h('button', { type: 'button', class: 'pf-btn tan pp-who', 'aria-haspopup': 'dialog', onclick: () => { ui.sfx('click'); ui.openAnimals(who); } });
 
   /* consistency */
   const bristol = radios(ui, {
@@ -50,9 +49,9 @@ export function createBrushPanel(ui) {
   const secC = h('section', null, h('h3', null, 'How is it today?'), bristol.el, h('p', { class: 'pp-cap' }, bName, ' ', bBlurb));
 
   /* colour */
-  const own = h('button', { type: 'button', class: 'pp-sw own', 'aria-haspopup': 'dialog', 'aria-label': 'Mix your own colour', 'data-tip': 'Mix your own', 'data-blurb': 'Any colour. Two at once, or all of them.', onclick: () => { ui.sfx('click'); openColour(own); } }, h('i'));
+  const own = h('button', { type: 'button', class: 'pf-btn pp-sw own', 'aria-haspopup': 'dialog', 'aria-label': 'Mix your own colour', 'data-tip': 'Mix your own', 'data-blurb': 'Any colour. Two at once, or all of them.', onclick: () => { ui.sfx('click'); openColour(own); } }, h('i'));
   const sw = catalog.DIETS.map((d) => h('button', {
-    type: 'button', role: 'radio', class: 'pp-sw', 'aria-label': d.name, 'data-tip': d.name, html: dietArt(d),
+    type: 'button', role: 'radio', class: 'pf-btn pp-sw', 'aria-label': d.name, 'data-tip': d.name, html: dietArt(d),
     onclick: () => { ui.sfx('click'); brush.pickDiet(d.id); ui.over.fact(d.fact, { name: d.name, art: dietArt(d) }); },
   }));
   const secCol = h('section', null, h('h3', null, 'What did you eat?'), h('div', { class: 'pp-diets', role: 'radiogroup', 'aria-label': 'What did you eat?' }, sw, own));
@@ -80,17 +79,16 @@ export function createBrushPanel(ui) {
 
   /* the rolled-up strip */
   const mini = h('canvas', { class: 'pp-minipat' }), miniIcon = h('span', { class: 'pp-paticon' });
-  const miniB = h('button', { type: 'button', class: 'pp-tile pp-mini', 'aria-label': 'Open the brush panel', 'data-tip': 'Brush', 'data-blurb': 'Everything about what comes out.', onclick: () => { ui.sfx('squish', { gain: 0.5 }); setOpen(true); } }, mini, miniIcon);
+  const miniB = h('button', { type: 'button', class: 'pf-btn pp-tile pp-mini', 'aria-label': 'Open the brush panel', 'data-tip': 'Brush', 'data-blurb': 'Everything about what comes out.', onclick: () => { ui.sfx('squish', { gain: 0.5 }); setOpen(true); } }, mini, miniIcon);
   const chipI = h('i');
-  const chip = h('button', { type: 'button', class: 'pp-tile pp-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Colour', 'data-tip': 'Colour', onclick: () => { ui.sfx('click'); openColour(chip); } }, chipI);
-  const type = h('button', { type: 'button', class: 'pp-tile pp-typ', 'aria-label': 'Consistency', 'data-tip': 'Consistency', 'data-blurb': 'Poke for the next one.', onclick: () => { brush.pickConsistency(b().consistency % 7 + 1); ui.sfx('squish', { wet: b().consistency / 7, gain: 0.5 }); } });
+  const chip = h('button', { type: 'button', class: 'pf-btn pp-tile pp-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Colour', 'data-tip': 'Colour', onclick: () => { ui.sfx('click'); openColour(chip); } }, chipI);
+  const type = h('button', { type: 'button', class: 'pf-btn pp-tile pp-typ', 'aria-label': 'Consistency', 'data-tip': 'Consistency', 'data-blurb': 'Poke for the next one.', onclick: () => { brush.pickConsistency(b().consistency % 7 + 1); ui.sfx('squish', { wet: b().consistency / 7, gain: 0.5 }); } });
   const size2 = slider(ui, { label: 'How big', cls: 'size', get: () => b().size, set: (v) => brush.set('size', v), say: SIZE });
   const whoB = tile('who', 'Who did it?', () => { ui.sfx('click'); ui.openAnimals(whoB); }, { blurb: 'Fifteen suspects.' });
   const slim = h('div', { class: 'pp-slim' }, miniB, chip, type, size2.el, whoB);
 
-  const roll = h('button', { type: 'button', class: 'pp-roll', onclick: () => { ui.sfx('squish', { gain: 0.5 }); setOpen(!open); } }, h('span', { class: 'tube' }), h('span', { class: 'grip', html: icon('up') }));
-  const el = h('aside', { class: 'pp-paper', 'aria-label': 'Brush' }, roll, h('div', { class: 'pp-hang' }, full, slim),
-    h('span', { class: 'pp-torn', html: '<svg viewBox="0 0 276 14" preserveAspectRatio="none" aria-hidden="true"><path d="M1.500 0V7L10 11L21 6L34 12L47 7L58 11L73 6L86 12L99 8L112 12L127 6L141 11L153 7L168 12L181 7L196 11L209 6L222 12L236 7L249 12L262 7L274.500 10V0" fill="#fffdf7" stroke="#2b160b" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' }));
+  const roll = h('button', { type: 'button', class: 'pf-btn pp-roll', onclick: () => { ui.sfx('squish', { gain: 0.5 }); setOpen(!open); } }, h('span', { class: 'tube' }), h('span', { class: 'grip', html: icon('up') }));
+  const el = h('aside', { class: 'pp-paper', 'aria-label': 'Brush' }, roll, h('div', { class: 'pf-slab pp-hang' }, full, slim));
   const scrim = h('div', { class: 'pp-scrim under', onpointerdown: (e) => { e.preventDefault(); setOpen(false); } });
   ui.root.append(scrim, el);
   el.addEventListener('transitionend', (e) => { if (e.target === el) ui.over.place(); });
@@ -119,17 +117,17 @@ export function createBrushPanel(ui) {
     const modes = radios(ui, {
       label: 'Colours', cls: 'pp-modes',
       options: [['solid', 'One colour', 'M8 24H40'], ['mix', 'Two colours, streaky', 'M8 17H40|M8 31H40'], ['rainbow', 'All of them, in order', 'M8 14H40|M8 24H40|M8 34H40']].map(([id, label, d]) => ({
-        id, label, html: `<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke-linecap="round" fill="none">${d.split('|').map((p, i) => `<path d="${p}" stroke="#2b160b" stroke-width="12"/><path d="${p}" stroke="${{ solid: ['#9a5a2a'], mix: ['#9a5a2a', '#f58fa8'], rainbow: ['#f0596a', '#ffd23f', '#4fb9e6'] }[id][i]}" stroke-width="7"/>`).join('')}</g></svg>`,
+        id, label, html: `<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke-linecap="round" fill="none">${d.split('|').map((p, i) => `<path d="${p}" stroke="#432536" stroke-opacity=".35" stroke-width="10"/><path d="${p}" stroke="${{ solid: ['#9a5a2a'], mix: ['#9a5a2a', '#f58fa8'], rainbow: ['#f0596a', '#ffd23f', '#4fb9e6'] }[id][i]}" stroke-width="7"/>`).join('')}</g></svg>`,
       })),
       get: () => b().colorMode, set: (m) => { brush.set('colorMode', m); if (m !== 'mix') which = 'color'; picker.refresh(); r(); },
     });
-    const c1 = h('button', { type: 'button', class: 'pp-two', 'aria-label': 'First colour', onclick: () => { ui.sfx('click'); which = 'color'; picker.refresh(); r(); } });
-    const c2 = h('button', { type: 'button', class: 'pp-two', 'aria-label': 'Second colour', onclick: () => { ui.sfx('click'); which = 'color2'; picker.refresh(); r(); } });
+    const c1 = h('button', { type: 'button', class: 'pf-btn pp-two', 'aria-label': 'First colour', onclick: () => { ui.sfx('click'); which = 'color'; picker.refresh(); r(); } });
+    const c2 = h('button', { type: 'button', class: 'pf-btn pp-two', 'aria-label': 'Second colour', onclick: () => { ui.sfx('click'); which = 'color2'; picker.refresh(); r(); } });
     const pair = h('div', { class: 'pp-pair' }, c1, c2);
     function r() {
       modes.refresh();
       pair.hidden = b().colorMode !== 'mix';
-      c1.style.background = css(b().color); c2.style.background = css(b().color2);
+      c1.style.setProperty('--pf-c', css(b().color)); c2.style.setProperty('--pf-c', css(b().color2));
       c1.setAttribute('aria-pressed', which === 'color'); c2.setAttribute('aria-pressed', which === 'color2');
     }
     r();
@@ -144,7 +142,7 @@ export function createBrushPanel(ui) {
     el.style.setProperty('--poo', css(st.color));
     if (shownTool !== t.id) {
       shownTool = t.id;
-      nameSlot.replaceChildren(title(t.name));
+      nameSlot.textContent = t.name;
       blurb.textContent = t.blurb;
     }
     secC.hidden = type.hidden = !has('consistency');

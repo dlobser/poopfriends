@@ -1,7 +1,6 @@
 // Everything that opens on top: pop-up panels, dialogs, the yes/no question, toasts, fact cards.
 import { h, clamp } from './dom.js';
 import { icon } from './icons.js';
-import { title } from './lettering.js';
 
 export function createOverlays(ui) {
   const { root } = ui;
@@ -35,12 +34,12 @@ export function createOverlays(ui) {
       if (back && back.isConnected && back !== document.body && back.matches(':focus-visible')) back.focus();
       if (o.onClose) o.onClose();
     };
-    const el = h('div', { class: `pp-layer ${o.anchor ? 'pp-pop' : 'pp-dialog'} ${o.cls || ''}`, role: 'dialog', 'aria-modal': o.scrim === false ? null : 'true', 'aria-label': label, tabindex: '-1' },
-      h('header', null, o.title && title(o.title), o.x !== false && h('button', { type: 'button', class: 'pp-x', 'aria-label': 'Close', html: icon('close'), onclick: () => { ui.sfx('click'); close(); } })),
-      h('div', { class: 'pp-body' }, o.body));
+    const el = h('div', { class: `pf-slab pp-layer ${o.anchor ? 'pp-pop' : 'pp-dialog'} ${o.cls || ''}`, role: 'dialog', 'aria-modal': o.scrim === false ? null : 'true', 'aria-label': label, tabindex: '-1' },
+      h('header', null, o.title && h('h2', { class: 'pf-plate yel' }, o.title), o.x !== false && h('button', { type: 'button', class: 'pf-btn icon pp-x', 'aria-label': 'Close', html: icon('close'), onclick: () => { ui.sfx('click'); close(); } })),
+      h('div', { class: 'pf-scroll pp-body' }, o.body));
     let scrim = null;
     if (o.scrim !== false) {
-      scrim = h('div', { class: 'pp-scrim' + (o.anchor && !o.dim ? '' : ' dim'), onpointerdown: (e) => { e.preventDefault(); if (o.x !== false) close(); } });
+      scrim = h('div', { class: 'pp-scrim' + (o.anchor && !o.dim ? '' : ' pf-table veil dim'), onpointerdown: (e) => { e.preventDefault(); if (o.x !== false) close(); } });
       root.append(scrim);
     }
     const layer = { id: o.id, el, close, blocks: o.scrim !== false, anchor: o.anchor, place };
@@ -64,7 +63,7 @@ export function createOverlays(ui) {
     // keep Tab inside whatever is asking for attention
     el.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || !layer.blocks) return;
-      const f = [...el.querySelectorAll('button:not([disabled]),input,[tabindex="0"]')].filter((n) => n.offsetParent);
+      const f = [...el.querySelectorAll('button:not([disabled]),a[href],input,[tabindex="0"]')].filter((n) => n.offsetParent);
       if (!f.length) return;
       const first = f[0], end = f[f.length - 1], a = document.activeElement;
       if (e.shiftKey && (a === first || a === el)) { e.preventDefault(); end.focus(); }
@@ -77,10 +76,10 @@ export function createOverlays(ui) {
     return new Promise((res) => {
       let answer = false;
       const say = (v) => () => { answer = v; ui.sfx('click'); layer.close(); };
-      const yesB = h('button', { type: 'button', class: 'pp-btn', onclick: say(true) }, yes);
+      const yesB = h('button', { type: 'button', class: 'pf-btn pink', onclick: say(true) }, yes);
       const layer = open({
         id: 'confirm', label: text, x: false, cls: 'pp-confirm',
-        body: [art && h('div', { class: 'pp-cart', html: art }), h('p', null, text), h('div', { class: 'pp-row' }, h('button', { type: 'button', class: 'pp-btn plain', onclick: say(false) }, no), yesB)],
+        body: [art && h('div', { class: 'pp-cart', html: art }), h('p', null, text), h('div', { class: 'pp-row' }, h('button', { type: 'button', class: 'pf-btn', onclick: say(false) }, no), yesB)],
         onClose: () => res(answer),
       });
       if (!layer) return res(false);
@@ -92,7 +91,7 @@ export function createOverlays(ui) {
     if (!text) return;
     for (const t of [...toasts.children]) if (t.textContent === String(text)) t.remove();
     while (toasts.children.length > 2) toasts.firstChild.remove();
-    const el = h('div', { class: 'pp-toast ' + (opts && opts.kind || 'info') }, String(text));
+    const el = h('div', { class: 'pf-toast pp-toast ' + ({ good: 'mint ', bad: 'pink ' }[opts && opts.kind] || '') + (opts && opts.kind || 'info') }, String(text));
     toasts.append(el);
     setTimeout(() => el.classList.add('bye'), 2600 + String(text).length * 28);
     setTimeout(() => el.remove(), 3000 + String(text).length * 28);
@@ -103,7 +102,7 @@ export function createOverlays(ui) {
     if (!text) return;
     clearTimeout(factTimer);
     const shut = () => { clearTimeout(factTimer); el.classList.add('bye'); setTimeout(() => el.remove(), 200); };
-    const el = h('button', { type: 'button', class: 'pp-fact', 'aria-label': 'Fact: ' + text + ' Press to put it away.', onclick: () => { ui.sfx('click'); shut(); } },
+    const el = h('button', { type: 'button', class: 'pf-btn yel pp-fact', 'aria-label': 'Fact: ' + text + ' Press to put it away.', onclick: () => { ui.sfx('click'); shut(); } },
       h('span', { class: 'pp-fart', html: o.art || icon('stamp') }),
       h('span', null, h('b', null, o.name || 'Toilet reading'), h('span', null, String(text))));
     factBox.replaceChildren(el);

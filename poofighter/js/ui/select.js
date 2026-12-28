@@ -16,32 +16,32 @@ const COUNT_STEP = 0.45;
 
 export function createSelect(app, act, sound) {
   const { store } = app;
-  const side = (i) => `<aside class="pf-side pf-p${i}" data-side="${i}">
-      <header><b data-who></b><span data-lockhint></span></header>
+  const side = (i) => `<aside class="pf-slab pf-side pf-p${i}" data-side="${i}">
+      <header class="pf-plate pf-who"><b data-who></b><span data-lockhint></span></header>
       <div class="pf-side-pic"><canvas width="480" height="300"></canvas><em class="pf-stamp">Locked in</em></div>
       <h2 data-name></h2><h3 data-title></h3>
       <div class="pf-bars">${BARS.map((b) => `<span>${b.name}</span><i><b></b></i>`).join('')}</div>
       <div data-abil></div>
       <p class="pf-fact" data-fact></p></aside>`;
-  const node = el(`<section class="pf-screen pf-shade pf-deep pf-select">
+  const node = el(`<section class="pf-screen pf-table veil pf-select">
     ${side(0)}
     <div class="pf-mid">
-      <h1>Choose your bum</h1>
+      <h1 class="pf-plate big">Choose your bum</h1>
       <div class="pf-grid">
-        ${CAST.map((c, k) => `<button tabindex="-1" class="pf-cell" data-k="${k}" style="--c:${rgb(c.accent)}"><canvas width="240" height="240"></canvas><b>${c.name}</b></button>`).join('')}
+        ${CAST.map((c, k) => `<button tabindex="-1" class="pf-btn pf-cell" data-k="${k}" style="--c:${rgb(c.accent)}"><canvas width="240" height="240"></canvas><b>${c.name}</b></button>`).join('')}
         <div class="pf-cur pf-p0"><b>P1</b></div><div class="pf-cur pf-p1"><b>P2</b></div>
       </div>
       <div class="pf-opt"><label>${capText('Tab')} Who is on the right?</label>
-        <div class="pf-seg" data-seg="foe">${FOES.map((f, k) => `<button tabindex="-1" data-v="${k}">${f[0]}<small>${f[1]}</small></button>`).join('')}</div></div>
+        <div class="pf-seg" data-seg="foe">${FOES.map((f, k) => `<button tabindex="-1" class="pf-btn" data-v="${k}">${f[0]}<small>${f[1]}</small></button>`).join('')}</div></div>
       <div class="pf-opt"><label>${capText('T')} First to</label>
-        <div class="pf-seg" data-seg="target">${TARGETS.map((t) => `<button tabindex="-1" data-v="${t[0]}">${t[0]}<small>${t[1]}</small></button>`).join('')}</div></div>
+        <div class="pf-seg" data-seg="target">${TARGETS.map((t) => `<button tabindex="-1" class="pf-btn" data-v="${t[0]}">${t[0]}<small>${t[1]}</small></button>`).join('')}</div></div>
       <div class="pf-opt pf-world"><label>${capSpare('world', 0)} ${capSpare('world', 1)} World</label>
-        <div class="pf-world-pick"><button tabindex="-1" data-world="-1" aria-label="Previous world">&#8249;</button><canvas width="184" height="104"></canvas><b><span data-wname></span><small data-wline></small></b><button tabindex="-1" data-world="1" aria-label="Next world">&#8250;</button></div></div>
-      <div class="pf-foot"><button tabindex="-1" data-go="title">${capText('Esc')} Back</button>
-        <button tabindex="-1" data-go="how">${capText('H')} How to play</button>
-        <button tabindex="-1" data-go="keys">${capSpare('keys')} Keys</button>
-        <button tabindex="-1" data-go="mute">${capText('0')} <span data-sound></span></button></div>
-      <div class="pf-ready" hidden><span>Assume the position</span><b></b></div>
+        <div class="pf-slab sunk pf-world-pick"><button tabindex="-1" class="pf-btn icon" data-world="-1" aria-label="Previous world">&#8249;</button><canvas width="184" height="104"></canvas><b><span data-wname></span><small data-wline></small></b><button tabindex="-1" class="pf-btn icon" data-world="1" aria-label="Next world">&#8250;</button></div></div>
+      <div class="pf-foot"><button tabindex="-1" class="pf-btn" data-go="title">${capText('Esc')} Back</button>
+        <button tabindex="-1" class="pf-btn" data-go="how">${capText('H')} How to play</button>
+        <button tabindex="-1" class="pf-btn" data-go="keys">${capSpare('keys')} Keys</button>
+        <button tabindex="-1" class="pf-btn" data-go="mute">${capText('0')} <span data-sound></span></button></div>
+      <div class="pf-slab yel pf-ready" hidden><span>Assume the position</span><b></b></div>
     </div>
     ${side(1)}</section>`);
 
@@ -125,7 +125,7 @@ export function createSelect(app, act, sound) {
     curs[1].classList.toggle('is-waiting', cpu() && !locked[0]);
     const now = { foe: foe(), target: store.state.options.target };
     for (const seg of node.querySelectorAll('[data-seg]')) {
-      for (const b of seg.children) b.classList.toggle('is-on', Number(b.dataset.v) === now[seg.dataset.seg]);
+      for (const b of seg.children) b.setAttribute('aria-pressed', Number(b.dataset.v) === now[seg.dataset.seg]);
     }
     const both = locked[0] && locked[1];
     if (ready.hidden === both) { ready.hidden = !both; t = 0; shown = 0; }

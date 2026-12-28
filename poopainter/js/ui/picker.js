@@ -29,15 +29,14 @@ export function createPicker(ui, o) {
   function drawSeat() {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, S, S);
-    ctx.fillStyle = '#2b160b'; ctx.beginPath(); ctx.arc(C, C, R1 + 3, 0, 7); ctx.fill();
-    for (let i = 0; i < 180; i++) {
+        for (let i = 0; i < 180; i++) {
       ctx.beginPath(); ctx.moveTo(C, C); ctx.arc(C, C, R1, (i - 45.7) / 90 * Math.PI, (i - 44) / 90 * Math.PI); ctx.closePath();
       ctx.fillStyle = css(hsv2rgb(i / 180, 0.82, 0.96)); ctx.fill();
     }
     ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(C, C, R1 - 5, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
-    ctx.fillStyle = '#2b160b'; ctx.beginPath(); ctx.arc(C, C, R0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fbf8ef'; ctx.beginPath(); ctx.arc(C, C, R0 - 3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c9b7a6'; ctx.beginPath(); ctx.arc(C, C, R0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#F6EBD6'; ctx.beginPath(); ctx.arc(C, C, R0 - 3, 0, 7); ctx.fill();
   }
   function drawBowl() {
     if (Math.abs(drawnHue - H) < 1e-4) return;
@@ -54,7 +53,7 @@ export function createPicker(ui, o) {
     }
     bctx.putImageData(img, 0, 0);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.fillStyle = '#fbf8ef'; ctx.beginPath(); ctx.arc(C, C, R0 - 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#F6EBD6'; ctx.beginPath(); ctx.arc(C, C, R0 - 3.5, 0, 7); ctx.fill();
     ctx.drawImage(bowl, C - RB, C - RB);
   }
   function show() {

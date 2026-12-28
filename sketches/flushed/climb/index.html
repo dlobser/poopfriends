@@ -8,75 +8,75 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#131114">
 <title>Flushed: the climb</title>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1">
+<script src="/menu/clay-ui.js?v=1"></script>
 <style>
-  :root { --ink: #f3ece0; --dim: #b9ae9d; --plum: #5c2666; --pink: #ee4290; --teal: #17a3a3; --bone: #efe6d6; --dark: #131114; }
-  html, body { margin: 0; height: 100%; background: var(--dark); color: var(--ink); font: 15px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  :root { --ink: #f3ece0; --dim: #b9ae9d; --plum: #5c2666; --pink: #ee4290; --teal: #17a3a3; --bone: #efe6d6; --dark: #131114; --pf-table: #5c2666; }
+  html, body { margin: 0; height: 100%; background: var(--dark); color: var(--ink); font: 15px/1.45 var(--pf-font, "Trebuchet MS", system-ui, sans-serif); overflow: hidden; }
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   #frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; container-type: inline-size; }
   #c { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 6px; }
-  .over { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: 6px; }
-  .over[hidden] { display: none; }
-  .shade { background: radial-gradient(ellipse at 50% 45%, rgba(19, 17, 20, .55), rgba(19, 17, 20, .9)); }
-  .card { max-width: 76%; }
-  h1 { font-size: 9cqw; line-height: .95; margin: 0; letter-spacing: .02em; font-weight: 900; color: var(--bone); text-shadow: 0 .5cqw 0 var(--plum), 0 1cqw 2.4cqw rgba(0, 0, 0, .6); }
-  h2 { font-size: 2.3cqw; margin: .4cqw 0 2.2cqw; font-weight: 600; color: var(--pink); letter-spacing: .28em; text-transform: uppercase; }
-  .big { font-size: 5cqw; font-weight: 900; margin: 0 0 1.2cqw; color: var(--bone); text-shadow: 0 .35cqw 0 var(--plum); }
-  .row { display: flex; gap: 1.4cqw; justify-content: center; margin: 1.6cqw 0; flex-wrap: wrap; }
-  button { font: inherit; font-size: 1.9cqw; font-weight: 700; color: var(--dark); background: var(--bone); border: 0; border-radius: 99px; padding: .9cqw 2.4cqw; cursor: pointer; box-shadow: 0 .4cqw 0 rgba(0, 0, 0, .45); }
-  button:hover, button:focus-visible { background: #fff; outline: none; transform: translateY(-1px); }
-  button.alt { background: var(--pink); color: #fff; }
-  button small { display: block; font-size: 1.15cqw; font-weight: 500; opacity: .75; }
-  .keys { font-size: 1.45cqw; color: var(--dim); margin-top: 1.6cqw; line-height: 1.9; }
-  kbd { font: inherit; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .12); border-radius: .5cqw; padding: .1cqw .7cqw; margin: 0 .15cqw; }
-  .stats { font-size: 1.9cqw; color: var(--ink); line-height: 1.8; }
-  .stats b { color: var(--pink); }
-  #bar { width: 46cqw; height: 1cqw; background: rgba(255, 255, 255, .14); border-radius: 99px; overflow: hidden; margin: 1.4cqw auto 0; }
-  #bar i { display: block; height: 100%; width: 0; background: var(--pink); border-radius: 99px; transition: width .2s; }
-  #loadnote { font-size: 1.6cqw; color: var(--dim); margin-top: 1cqw; }
-  #meter { position: absolute; right: 1.2cqw; top: 14%; bottom: 14%; width: .7cqw; background: rgba(19, 17, 20, .5); border-radius: 99px; pointer-events: none; }
-  #meter i { position: absolute; left: -.45cqw; width: 1.6cqw; height: 1.6cqw; margin-top: -.8cqw; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 .25cqw var(--bone); }
+  /* ---- the menus: the site's clay kit (/menu/clay-ui.css, /menu/CLAY-UI.md) on this page's own elements. Here: only where things lie, and the few
+     parts the kit has not got (a drop-down, a number box, a loading bar, the cannons' slots). Everything is in em of .over's font-size ---- */
+  .over { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; font-size: max(1.25cqw, 10px); line-height: 1.4; text-align: center; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(246, 235, 214, .4) transparent; border-radius: 6px; padding: 1.1em 1.4em; }
+  .over .pf-slab.card, #titlesound { --pf-c: var(--pf-lil); }
+  .card { margin: auto; max-width: 100%; box-sizing: border-box; }
+  .card > .pf-plate { justify-self: center; align-self: center; }
+  .card p { margin: 0; }
+  .small { font-size: .88em; }
+  .two { flex-direction: column; gap: .15em; } .two small { font-size: .62em; opacity: .85; }
+  #title > .pf-home { position: absolute; left: 1.4em; top: 1.1em; z-index: 1; }
+  #title .card { display: grid; gap: .9em 1.6em; width: 66em; grid-template-columns: minmax(0, 1fr) 21em; grid-template-areas: "name name" "play sound" "stages sound" "more sound" "keys keys"; align-items: center; }
+  .tname { grid-area: name; display: grid; justify-items: center; } .tname .pf-title { font-size: 6.4em; } .tname .pf-plate { margin-top: -.1em; font-size: 1.25em; }
+  .tplay { grid-area: play; align-items: stretch; } .tplay .pf-btn { flex: 1 1 0; max-width: 14em; }
+  #stages { grid-area: stages; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6em; } #stages .stagebtn { font-size: .92em; min-height: 3.2em; padding: .4em .5em .5em; }
+  .tmore { grid-area: more; gap: .6em; }
+  #titlesound { grid-area: sound; }
+  .vrow { min-height: 2.9em; gap: .7em; text-align: left; } .vrow .pf-label { min-width: 5.4em; } .vrow output { width: 2em; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .pf-btn.pick { flex: 1 1 7em; max-width: 20em; min-width: 0; text-align: left; padding-right: 2em; transform: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M3 3l7 6 7-6' fill='none' stroke='%23432536' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), var(--pf-m-skin); background-size: .95em .57em, 12.5em 12.5em; background-position: calc(100% - .85em) 50%, 0 0; background-repeat: no-repeat, repeat; }
+  .pick option { background: var(--pf-paper); color: var(--pf-ink); }
+  .keys { grid-area: keys; font-size: .84em; line-height: 2.25; padding: .5em 1.2em .6em; } .keys p { line-height: 1.5; } .keys .pf-key { min-width: 1.8em; height: 1.75em; margin: 0 .1em; }
+  #load h1 { font-size: 6.4em; } #load h2 { margin: .3em 0 1.6em; font-size: 1.4em; }
+  #bar { width: 34em; max-width: 80%; height: 1.3em; margin: 0 auto; padding: .22em; box-sizing: border-box; border-radius: .7em .6em .68em .62em; background: rgba(30, 8, 30, .4); box-shadow: inset .1em .15em .3em rgba(30, 8, 26, .6), inset -.06em -.1em .1em rgba(255, 250, 232, .28); }
+  #bar i { display: block; height: 100%; width: 0; min-width: .86em; background: var(--pf-m-skin) 0 0 / 12.5em 12.5em var(--pf-pink); border-radius: .5em; box-shadow: inset .06em .12em .12em rgba(255, 250, 232, .55), inset -.1em -.14em .2em rgba(62, 18, 50, .4); transition: width .2s; }
+  #loadnote { margin-top: .9em; font-weight: 700; }
+  #pause .card { display: grid; grid-template-columns: 15em minmax(0, 21em); gap: .9em 1.6em; align-items: center; } #pause .card > .pf-plate { grid-column: 1 / -1; }
+  #pause .pf-col { gap: .6em; }
+  #won .card { display: grid; gap: 1em; justify-items: center; max-width: 48em; } #wonstats { display: grid; gap: .6em; } #wonstats .pf-row { gap: 1em 1.3em; } #wonstats p:empty { display: none; }
+  #wonend { line-height: 1.5; } #wonend[hidden] { display: none; }
+  #won.ending .pf-plate.big { font-size: 2.6em; }
+  /* the loading veil: a bead running round a groove */
+  #veil { z-index: 4; } #veilnote { font-size: 1.5em; font-weight: 900; }
+  .spin { position: relative; width: 5.4em; height: 5.4em; margin: 0 auto 1.4em; border-radius: 50%; background: radial-gradient(closest-side, transparent 64%, rgba(30, 8, 30, .45) 67% 97%, transparent); animation: spin 1s linear infinite; }
+  .spin::after { content: ""; position: absolute; left: 50%; top: -.1em; width: 1.1em; height: 1.1em; margin-left: -.55em; border-radius: 50% 46% 52% 48%; background: var(--pf-m-dome) center / 100% 100% var(--pf-pink); box-shadow: 0 0 .3em rgba(30, 8, 26, .5); animation: spin 1s linear infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* your cannons. ONE grid for both, so the two rows share their columns and line up */
+  #cannons .card, #keysmenu .card { display: grid; gap: .7em; justify-items: center; }
+  #cannonbox { display: grid; grid-template-columns: 7em auto; justify-content: center; align-items: center; gap: .2em 1em; text-align: left; }
+  .cannon { display: contents; } .cannon > b { text-align: right; } .slots { display: flex; align-items: center; gap: .6em; }
+  .pf-item.slot, .pf-item.item { flex-direction: column; justify-content: center; gap: .1em; padding: .4em .3em .5em; text-align: center; font-size: .9em; line-height: 1.1; }
+  .slot small, .item small { font-size: .82em; font-weight: 700; opacity: .8; }
+  .pf-item.slot { width: 11.5em; height: 6.9em; } .pf-item.item { width: 7.4em; height: 6.9em; } .slot img { width: 3.2em; height: 3.2em; } .item img { width: 2.9em; height: 2.9em; } .slot img, .item img { pointer-events: none; }
+  .pf-item.slot.empty:not(.on) { background: var(--pf-m-skin) 0 0 / 12.5em 12.5em rgba(62, 18, 50, .2); box-shadow: var(--pf-ring), var(--pf-dent); color: inherit; text-shadow: none; } .pf-item.slot.empty:not(.on)::before { border-image-source: var(--pf-m-slot); } .slot .none { padding: .9em 0; }
+  .item.used { opacity: .55; } .item.locked img { display: none; } .pf-item.item.locked::after { margin: 0; order: -1; width: 1.7em; height: 1.7em; }
+  .arrow { font-style: normal; font-weight: 900; font-size: 1.3em; } #cannonbox .does { grid-column: 2; margin-bottom: .6em; width: 0; min-width: 100%; font-size: .92em; font-weight: 700; }
+  #library { display: flex; gap: .6em; justify-content: center; flex-wrap: wrap; }
+  #keysmenu { z-index: 5; }
+  #keylist { display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: .5em .9em; text-align: left; } #keylist > b { text-align: right; padding-left: 1em; }
+  .kchips { display: flex; gap: .4em; min-width: 15em; } .pf-btn.kchip { min-width: 2.9em; min-height: 2.5em; padding: .3em .75em .4em; } .kchip.add:not(.listen) { opacity: .75; }
+  /* ---- in play ---- */
+  #meter { position: absolute; right: 1.2cqw; top: 14%; bottom: 14%; width: .7cqw; background: rgba(44, 18, 40, .6); border-radius: 99px; box-shadow: inset .1cqw .15cqw .25cqw rgba(20, 4, 18, .7), inset -.05cqw -.08cqw .1cqw rgba(255, 250, 232, .35); pointer-events: none; }
+  #meter i { position: absolute; left: -.45cqw; width: 1.6cqw; height: 1.6cqw; margin-top: -.8cqw; border-radius: 50% 46% 52% 48%; background: var(--pf-m-dome) center / 100% 100% var(--pf-pink); box-shadow: inset .1cqw .15cqw .15cqw rgba(255, 250, 232, .55), inset -.12cqw -.18cqw .2cqw rgba(62, 18, 50, .4), 0 .15cqw .3cqw rgba(20, 4, 18, .6); }
   #meter b { position: absolute; left: -.2cqw; right: -.2cqw; height: .28cqw; margin-top: -.14cqw; background: var(--bone); opacity: .8; border-radius: 2px; }
-  #clock { position: absolute; right: 1.2cqw; top: 2.4%; font-size: 1.7cqw; font-weight: 700; color: var(--bone); text-shadow: 0 .15cqw .5cqw #000; pointer-events: none; font-variant-numeric: tabular-nums; }
-  #hint, #toast { position: absolute; left: 50%; transform: translateX(-50%); padding: .6cqw 1.8cqw; border-radius: 99px; pointer-events: none; transition: opacity .35s; white-space: nowrap; }
-  #hint { bottom: 4%; font-size: 1.75cqw; background: rgba(19, 17, 20, .72); color: var(--bone); }
-  #toast { top: 9%; font-size: 2.1cqw; font-weight: 800; background: var(--pink); color: #fff; }
-  #hud { position: absolute; left: 1.2cqw; bottom: 3%; display: grid; gap: .35cqw; padding: .5cqw .7cqw; background: rgba(19, 17, 20, .6); border-radius: 1cqw; pointer-events: none; }
-  #hud[hidden] { display: none; }
-  .hrow { display: flex; align-items: center; gap: .35cqw; }
-  .hbtn { width: 1.7cqw; font-size: 1.15cqw; font-weight: 800; color: var(--dim); text-align: center; }
-  .hrow i { width: 2.5cqw; height: 2.5cqw; border-radius: .6cqw; background: rgba(255, 255, 255, .1) center / 86% no-repeat; }
-  .hrow i.empty { box-shadow: inset 0 0 0 .12cqw rgba(255, 255, 255, .18); background: none; }
-  #hud small { font-size: 1cqw; color: var(--dim); text-align: center; letter-spacing: .08em; }
-  /* ONE grid for both cannons, so the two rows share their columns and line up (each used to centre itself by the length of its own description) */
-  #cannonbox { display: grid; grid-template-columns: 11cqw auto; justify-content: center; align-items: center; gap: .3cqw 1.2cqw; text-align: left; }
-  .cannon { display: contents; }
-  .cannon > b { font-size: 1.6cqw; color: var(--bone); text-align: right; }
-  .slots { display: flex; align-items: center; gap: .8cqw; }
-  .slot, .item { display: grid; justify-items: center; align-content: center; gap: .1cqw; font-size: 1.2cqw; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 .14cqw rgba(255, 255, 255, .16); border-radius: 1.2cqw; padding: .5cqw; }
-  .slot { width: 13cqw; height: 9.4cqw; } .item { width: 8.4cqw; height: 8.4cqw; }
-  .slot img { width: 4.4cqw; height: 4.4cqw; } .item img { width: 3.8cqw; height: 3.8cqw; }
-  .slot small, .item small { font-size: .95cqw; font-weight: 500; color: var(--dim); opacity: 1; }
-  .slot .none { color: var(--dim); font-weight: 500; padding: 1.4cqw 0; }
-  .slot:hover, .item:hover:not(:disabled) { background: rgba(255, 255, 255, .2); transform: none; }
-  .held { box-shadow: inset 0 0 0 .3cqw var(--pink) !important; }
-  .item.used { opacity: .45; } .item.locked { opacity: .3; cursor: default; } .item.locked img { filter: brightness(0) invert(.6); }
-  .arrow { font-style: normal; font-size: 2cqw; color: var(--dim); }
-  .does { grid-column: 2; margin: 0 0 1.3cqw; width: 0; min-width: 100%; font-size: 1.3cqw; color: var(--teal); filter: brightness(1.5); }
-  #cannons { background: rgba(19, 17, 20, .9); }
-  #keysmenu { background: rgba(19, 17, 20, .93); z-index: 5; }
-  #keylist { display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: .75cqw 1.3cqw; margin: 1.4cqw 0 .4cqw; text-align: left; }
-  #keylist > b { font-size: 1.45cqw; color: var(--bone); text-align: right; white-space: nowrap; padding-left: 2cqw; }
-  .kchips { display: flex; gap: .5cqw; min-width: 24cqw; }
-  button.kchip { font-size: 1.35cqw; min-width: 3.6cqw; padding: .5cqw .9cqw; border-radius: .8cqw; background: rgba(255, 255, 255, .12); color: var(--ink); box-shadow: inset 0 0 0 .14cqw rgba(255, 255, 255, .16); }
-  button.kchip:hover, button.kchip:focus-visible { background: rgba(255, 255, 255, .24); transform: none; }
-  button.kchip.add { color: var(--dim); font-weight: 500; min-width: 0; }
-  button.kchip.listen { box-shadow: inset 0 0 0 .3cqw var(--pink); background: rgba(255, 255, 255, .2); }
-  #library { display: flex; gap: .7cqw; justify-content: center; flex-wrap: wrap; margin: 1.6cqw 0 .6cqw; }
-  .small { font-size: 1.3cqw; color: var(--dim); margin: 1cqw 0 0; }
-  button.ghost { background: rgba(255, 255, 255, .14); color: var(--ink); box-shadow: none; font-size: 1.5cqw; }
-  #stages { margin: -.4cqw 0 -.5cqw; gap: .7cqw; } button.stagebtn { font-size: 1.25cqw; padding: .55cqw 1.3cqw; } button.stagebtn.on { background: var(--teal); color: #fff; }
+  #clock { position: absolute; right: 1.2cqw; top: 2.4%; font-size: 1.7cqw; font-weight: 900; color: var(--pf-paper); text-shadow: 0 .06em .02em rgba(48, 14, 40, .9), 0 .15cqw .5cqw #000; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #hint, #toast { position: absolute; left: 50%; transform: translateX(-50%); box-sizing: border-box; pointer-events: none; transition: opacity .35s; white-space: nowrap; }
+  #hint { bottom: 4%; font-size: 1.5cqw; } #toast { top: 9%; font-size: 1.8cqw; } #frame:has(> #title:not([hidden])) > #toast { z-index: 7; }
+  #hud { position: absolute; left: 1.2cqw; bottom: 3%; display: grid; gap: .35cqw; padding: .55cqw .75cqw; font-size: 1cqw; pointer-events: none; transition: opacity .25s; } #hud::before { background-color: rgba(44, 18, 40, .7); } #hud.faint { opacity: .22; }
+  .hrow { display: flex; align-items: center; gap: .35cqw; } .hbtn { width: 1.7cqw; font-size: 1.15cqw; font-weight: 900; text-align: center; }
+  .hrow i { width: 2.5cqw; height: 2.5cqw; border-radius: 34% 38% 32% 40%; background: rgba(255, 250, 232, .14) center / 86% no-repeat; box-shadow: inset 1px 1px 1px rgba(255, 250, 232, .4), inset -1px -2px 2px rgba(20, 4, 18, .4); }
+  .hrow i.empty { background: rgba(20, 4, 18, .25); box-shadow: inset 1px 2px 3px rgba(20, 4, 18, .6), inset -1px -1px 1px rgba(255, 250, 232, .25); }
+  #hud small { font-size: 1cqw; text-align: center; letter-spacing: .08em; opacity: .8; }
   #c { cursor: crosshair; } #frame.aiming #c { cursor: none; }
-  #hud { transition: opacity .25s; } #hud.faint { opacity: .22; }
   /* the target: bold enough to find at a glance on any background */
   #aim { position: absolute; left: 0; top: 0; width: 2.3cqw; height: 2.3cqw; border-radius: 50%; pointer-events: none; z-index: 2; box-sizing: border-box;
     border: .28cqw solid #fff; box-shadow: 0 0 0 .16cqw rgba(19, 17, 20, .9), inset 0 0 0 .16cqw rgba(19, 17, 20, .9), 0 .2cqw .6cqw rgba(0, 0, 0, .45); }
@@ -84,104 +84,100 @@
   #aim::before { content: ""; position: absolute; inset: -.62cqw; border-radius: 50%; background:
     linear-gradient(#fff, #fff) 50% 0 / .22cqw .5cqw no-repeat, linear-gradient(#fff, #fff) 50% 100% / .22cqw .5cqw no-repeat, linear-gradient(#fff, #fff) 0 50% / .5cqw .22cqw no-repeat, linear-gradient(#fff, #fff) 100% 50% / .5cqw .22cqw no-repeat;
     filter: drop-shadow(0 0 .1cqw rgba(19, 17, 20, 1)) drop-shadow(0 0 .1cqw rgba(19, 17, 20, 1)); }
-  #aim[hidden], #veil[hidden], #totitle[hidden] { display: none; }
-  #veil { background: rgba(19, 17, 20, .93); z-index: 4; } #veilnote { font-size: 2.2cqw; font-weight: 700; color: var(--bone); margin: 0; letter-spacing: .04em; }
-  .spin { width: 6cqw; height: 6cqw; margin: 0 auto 1.8cqw; border-radius: 50%; border: .8cqw solid rgba(255, 255, 255, .16); border-top-color: var(--pink); border-right-color: var(--teal); animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .trow { grid-template-columns: 5.5em 1fr; } .trow select { width: 100%; font: inherit; color: var(--ink); background: #2a2530; border: 1px solid rgba(255, 255, 255, .25); border-radius: 6px; padding: 2px 6px; }
-  #dev { position: fixed; right: 10px; top: 10px; width: 330px; max-height: calc(100vh - 20px); overflow: auto; background: rgba(15, 14, 16, .9); border: 1px solid rgba(255, 255, 255, .15); border-radius: 10px; padding: 10px 12px; font-size: 12px; z-index: 5; }
-  #dev[hidden] { display: none; }
-  #dev h3 { margin: 0 0 6px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; } #dev h4 { margin: 10px 0 4px; font-size: 12px; color: var(--dim); font-weight: 600; }
-  #dev button { font-size: 12px; padding: 4px 10px; box-shadow: none; border-radius: 6px; margin: 2px 2px 2px 0; }
-  .drow { display: grid; grid-template-columns: 150px 1fr 36px; align-items: center; gap: 6px; margin: 2px 0; } .drow input { width: 100%; accent-color: var(--pink); } .drow output { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
-  #dev input[type=number] { width: 110px; background: #222; color: var(--ink); border: 1px solid #555; border-radius: 4px; padding: 3px 5px; font: inherit; }
-  #dev p { margin: 6px 0 0; color: var(--dim); }
-  #numbers { position: fixed; left: 8px; bottom: 6px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; padding: 5px 8px; background: rgba(15, 14, 16, .75); border-radius: 4px; pointer-events: none; }
-  .vrow { display: grid; grid-template-columns: 5.5em 1fr 2.4em; gap: .6em; align-items: center; font-size: 14px; color: var(--dim); margin: 2px auto; max-width: 300px; text-align: left; }
-  .vrow input { width: 100%; accent-color: var(--pink, #ff4fa3); } .vrow output { text-align: right; font-variant-numeric: tabular-nums; }
-  .sound { margin-top: 12px; } #dev .vrow { font-size: 12px; max-width: none; }
+  #aim[hidden], #auto[hidden], #boss[hidden] { display: none; }
   #boss { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: 44cqw; text-align: center; pointer-events: none; }
-  #boss[hidden], #auto[hidden] { display: none; }
-  #boss span { display: block; font-size: 1.5cqw; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 .15cqw 0 rgba(0, 0, 0, .55); margin-bottom: .3cqw; }
-  #boss div { height: 1.5cqw; border-radius: 1cqw; background: rgba(19, 17, 20, .7); border: .22cqw solid rgba(255, 255, 255, .85); overflow: hidden; }
-  #boss i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7ab8, #e0267c); border-radius: 1cqw; transition: width .18s ease-out; }
-  #bossteeth { display: none; height: 2.3cqw; margin: 0; padding: 0 .7cqw .3cqw; gap: .1cqw; border-radius: .5cqw .5cqw 1.4cqw 1.4cqw; background: linear-gradient(#ff9bb0, #d9486f); border: .22cqw solid rgba(255, 255, 255, .85); box-sizing: border-box; }
+  #boss span { display: block; font-size: 1.6cqw; font-weight: 900; letter-spacing: .06em; color: var(--pf-paper); text-shadow: 0 .06em .02em rgba(48, 14, 40, .95), 0 .1em .35em rgba(20, 4, 18, .8); margin-bottom: .3cqw; }
+  #boss div { height: 1.8cqw; box-sizing: border-box; padding: .28cqw; border-radius: 1cqw; background: rgba(44, 18, 40, .75); box-shadow: inset .12cqw .2cqw .35cqw rgba(20, 4, 18, .75), inset -.08cqw -.12cqw .12cqw rgba(255, 250, 232, .4); }
+  #boss i { display: block; height: 100%; width: 100%; background: var(--pf-m-skin) 0 0 / 200px 200px var(--pf-pink); border-radius: 1cqw; box-shadow: inset .08cqw .14cqw .14cqw rgba(255, 250, 232, .55), inset -.1cqw -.18cqw .22cqw rgba(62, 18, 50, .4); transition: width .18s ease-out; }
+  #boss[data-phase="1"] i { background-color: var(--pf-tan); } #boss[data-phase="2"] i { background-color: #d8322c; }
+  #bossteeth { display: none; height: 2.3cqw; margin: 0; padding: .1cqw .7cqw .35cqw; gap: .1cqw; border-radius: .7cqw .7cqw 1.4cqw 1.4cqw; background: var(--pf-m-skin) 0 0 / 200px 200px #e0708c; box-shadow: inset .12cqw .18cqw .18cqw rgba(255, 250, 232, .5), inset -.15cqw -.25cqw .3cqw rgba(62, 18, 50, .4), 0 .2cqw .5cqw rgba(20, 4, 18, .5); box-sizing: border-box; }
   #boss.teeth #bossteeth { display: flex; } #boss.teeth div { display: none; }
   #bossteeth u { flex: 1; height: 100%; background: #fffdf2; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: opacity .3s, transform .3s; text-decoration: none; }
   #bossteeth u.out { opacity: 0; transform: translateY(70%) rotate(25deg); }
-  #wonend { font-size: 1.7cqw; line-height: 1.5; margin: 0 0 1.2cqw; color: var(--ink); } #wonend[hidden] { display: none; } #wonend b { color: #ff9cc8; }
-  #won.ending .big { font-size: 6cqw; }
-  #boss[data-phase="1"] i { background: linear-gradient(#ffb45e, #f0701e); } #boss[data-phase="2"] i { background: linear-gradient(#ff6a5e, #d21f1f); }
-  #auto { position: absolute; left: 2.6cqw; top: 15.5%; font-size: 1.05cqw; font-weight: 700; letter-spacing: .08em; color: #1b1710; background: #ffd84d; border-radius: 1cqw; padding: .2cqw .8cqw; pointer-events: none; }
+  #auto { position: absolute; left: 2.6cqw; top: 15.5%; font-size: .95cqw; padding: .3em .9em .4em; pointer-events: none; }
+  /* the developer's panel: small type. The slab stands still, what is on it scrolls */
+  #dev { position: fixed; right: 10px; top: 10px; width: min(350px, calc(100vw - 20px)); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); display: flex; flex-direction: column; font-size: 12px; padding: 12px 8px 14px 14px; z-index: 9; --pf-c: var(--pf-lil); } #dev > .pf-scroll { min-height: 0; }
+  #dev h3 { margin: 0 6px 6px 0; font-size: 14px; display: flex; justify-content: space-between; align-items: center; } #dev h4 { margin: 12px 0 4px; font-size: 13px; }
+  #dev .pf-btn { font-size: 11.5px; min-height: 2.4em; margin: 2px 2px 2px 0; } #dev p { margin: 6px 0 0; } #dev .pf-toggle { font-size: 10px; margin: 4px 6px 4px 0; }
+  .drow { display: grid; grid-template-columns: 138px minmax(0, 1fr) 32px; align-items: center; gap: 6px; font-weight: 700; line-height: 1.15; } .drow .pf-slider, #dev .vrow .pf-slider { font-size: 10px; } .drow output { text-align: right; font-variant-numeric: tabular-nums; }
+  #dev input[type=number] { width: 110px; border: 0; border-radius: 9px 11px 8px 12px; padding: 6px 9px; background: rgba(62, 18, 50, .2); box-shadow: inset 2px 3px 4px rgba(62, 18, 50, .42), inset -1px -1px 2px rgba(255, 250, 232, .4); color: inherit; font: inherit; font-weight: 700; } #dev input[type=number]:focus-visible { outline: 2px dashed var(--pf-ink); outline-offset: 1px; }
+  #numbers { position: fixed; left: 8px; bottom: 6px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; padding: 5px 8px; background: rgba(15, 14, 16, .75); border-radius: 4px; pointer-events: none; }
   /* the game cannot go on: sizes in px, so that it can be read on an upright phone too */
-  #sorry { background: rgba(19, 17, 20, .96); z-index: 20; border-radius: 0; font-size: 16px; } #sorry .card { max-width: 32em; padding: 0 24px; }
-  #sorry .what { font-size: 26px; font-weight: 900; line-height: 1.2; color: var(--bone); margin: 0; } #sorry button { font-size: 17px; padding: 10px 24px; }
-  #sorry small { display: block; margin-top: 22px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+  #sorry { z-index: 20; border-radius: 0; font-size: 16px; } #sorry .card { width: min(32em, 100%); display: grid; gap: 1em; justify-items: center; }
+  #sorry .what { font-size: 26px; font-weight: 900; line-height: 1.2; } #sorry small { font-size: 12px; opacity: .8; overflow-wrap: anywhere; }
 </style>
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"5566a13088","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"506e02b117","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"598f8b776d","mocklevel.js":"daab467a24","music.js":"9e0853945a","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"b0d8b05ec4","stubworld.js":"9cf48fdba5","touch.css":"ec7b38e7c9","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"5566a13088","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"506e02b117","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"7cf6ef9dd3","mocklevel.js":"daab467a24","music.js":"9e0853945a","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"b0d8b05ec4","stubworld.js":"9cf48fdba5","touch.css":"5928e64602","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
 document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __stamp['touch.css'] : '') + '">');
 </script>
-<script src="/menu/inapp.js"></script><!-- the way back to the main page (and the Android app's flag) -->
+<script src="/menu/inapp.js"></script><!-- the Android app's flag -->
 </head>
 <body>
 <div id="stage"><div id="frame">
   <canvas id="c" width="1280" height="720"></canvas>
   <div id="meter" hidden><i></i></div>
   <div id="clock" hidden></div>
-  <div id="hud" hidden></div>
+  <div id="hud" class="pf-slab sunk" hidden></div>
   <div id="boss" hidden><span id="bossname">The Monkey</span><div><i id="bossfill"></i></div><p id="bossteeth"></p></div>
-  <div id="auto" hidden>EATING &middot; tap E to stop</div>
+  <div id="auto" class="pf-toast yel" hidden>EATING &middot; tap E to stop</div>
   <div id="aim" hidden></div>
-  <div id="hint" style="opacity:0"></div>
-  <div id="toast" style="opacity:0"></div>
+  <div id="hint" class="pf-toast" style="opacity:0"></div>
+  <div id="toast" class="pf-toast pink" style="opacity:0"></div>
 
-  <div id="load" class="over"><div class="card"><h1>FLUSHED</h1><h2>the climb</h2><div id="bar"><i></i></div><div id="loadnote">Shaping the clay</div></div></div>
+  <div id="load" class="over pf-table"><div class="card"><h1 class="pf-title">FLUSHED</h1><h2 class="pf-plate teal">the climb</h2><div id="bar"><i></i></div><div id="loadnote">Shaping the clay</div></div></div>
 
-  <div id="title" class="over shade" hidden><div class="card">
-    <h1>FLUSHED</h1><h2>the climb</h2>
-    <div class="row" id="stages"></div>
-    <div class="row"><button id="easy">Easy<small>flags save your place</small></button><button id="hard" class="alt">Hard<small>one life</small></button></div>
-    <div class="row"><button id="playbtn" class="ghost">Playground</button><button id="cannonsbtn" class="ghost">Your cannons</button><button id="keysbtn" class="ghost">Keys</button><button id="devbtn" class="ghost">Developer</button><button id="fullbtn" class="ghost touchonly" hidden>Full screen</button><button id="homebtn" class="ghost" onclick="location.href='/'">All games</button></div>
-    <div class="sound" id="titlesound"></div>
-    <div class="keys" id="keyshint"></div>
-  </div></div>
+  <!-- every menu here is made of the site's clay kit: /menu/CLAY-UI.md -->
+  <div id="title" class="over pf-table veil" hidden>
+    <script>{ const a = window.pfClay ? pfClay.home() : Object.assign(document.createElement('a'), { href: '/', className: 'pf-home', textContent: 'Poop Friends' }); document.currentScript.replaceWith(a); }</script>
+    <div class="card">
+      <div class="tname"><h1 class="pf-title">FLUSHED</h1><h2 class="pf-plate teal">the climb</h2></div>
+      <div class="pf-row tplay"><button id="easy" class="pf-btn lg pink two">Easy<small>flags save your place</small></button><button id="hard" class="pf-btn lg two">Hard<small>one life</small></button></div>
+      <div id="stages" class="pf-list grid"></div>
+      <div class="pf-row wrap tmore"><button id="playbtn" class="pf-btn">Playground</button><button id="cannonsbtn" class="pf-btn">Your cannons</button><button id="keysbtn" class="pf-btn">Keys</button><button id="devbtn" class="pf-btn">Developer</button><button id="fullbtn" class="pf-btn touchonly" hidden>Full screen</button></div>
+      <div class="pf-slab sound" id="titlesound"></div>
+      <div class="pf-slab sunk keys" id="keyshint"></div>
+    </div>
+  </div>
 
-  <div id="cannons" class="over shade" hidden><div class="card" style="max-width:96%">
-    <p class="big" style="font-size:3.6cqw">Your cannons</p>
+  <div id="cannons" class="over pf-table veil" hidden><div class="card pf-slab">
+    <h2 class="pf-plate big">Your cannons</h2>
     <div id="cannonbox"></div>
     <div id="library"></div>
     <p class="small" id="panelnote"></p>
-    <div class="row"><button id="unload" class="ghost" hidden>Take it out</button><button id="cannonsdone">Done</button></div>
+    <div class="pf-row"><button id="unload" class="pf-btn" hidden>Take it out</button><button id="cannonsdone" class="pf-btn pink">Done</button></div>
   </div></div>
 
-  <div id="keysmenu" class="over shade" hidden><div class="card" style="max-width:94%">
-    <p class="big" style="font-size:3.6cqw">Keys</p>
+  <div id="keysmenu" class="over pf-table veil" hidden><div class="card pf-slab">
+    <h2 class="pf-plate big">Keys</h2>
     <div id="keylist"></div>
     <p class="small" id="keynote"></p>
-    <div class="row"><button id="keysreset" class="ghost">Back to the usual keys</button><button id="keysdone">Done</button></div>
+    <div class="pf-row wrap"><button id="keysreset" class="pf-btn">Back to the usual keys</button><button id="keysdone" class="pf-btn pink">Done</button></div>
   </div></div>
 
-  <div id="pause" class="over shade" hidden><div class="card"><p class="big">Paused</p><div class="row"><button id="resume">Carry on</button><button id="again" class="alt">Start again</button><button id="fresh" class="ghost">New shaft</button><button id="keysbtn2" class="ghost">Keys</button><button id="fullbtn2" class="ghost touchonly" hidden>Full screen</button><button id="totitle" class="ghost" hidden>Leave the playground</button></div><div class="sound" id="pausesound"></div></div></div>
+  <div id="pause" class="over pf-table veil" hidden><div class="card pf-slab"><h2 class="pf-plate big">Paused</h2>
+    <div class="pf-col"><button id="resume" class="pf-btn lg pink">Resume</button><button id="again" class="pf-btn">Restart</button><button id="fresh" class="pf-btn">New shaft</button><button id="keysbtn2" class="pf-btn">Keys</button><button id="fullbtn2" class="pf-btn touchonly" hidden>Full screen</button><button id="totitle" class="pf-btn" hidden>Quit to title</button></div>
+    <div class="pf-slab sunk sound" id="pausesound"></div></div></div>
 
-  <div id="won" class="over shade" hidden><div class="card"><p class="big" id="wonbig">Out you pop!</p><p id="wonend" hidden></p><div class="stats" id="wonstats"></div><div class="row"><button id="next">Next shaft</button><button id="replay" class="ghost">This one again</button></div></div></div>
-  <div id="veil" class="over" hidden><div class="card"><div class="spin"></div><p id="veilnote">Loading</p></div></div>
+  <div id="won" class="over pf-table veil" hidden><div class="card pf-slab"><h2 class="pf-plate big yel" id="wonbig">Out you pop!</h2><p id="wonend" hidden></p><div id="wonstats"></div><div class="pf-row wrap"><button id="next" class="pf-btn lg pink">Next shaft</button><button id="replay" class="pf-btn">This one again</button></div></div></div>
+  <div id="veil" class="over pf-table" hidden><div class="card"><div class="spin"></div><p id="veilnote">Loading</p></div></div>
 </div></div>
-<div id="dev" hidden>
-  <h3>Developer <button id="devclose">Close</button></h3>
+<div id="dev" class="pf-slab" hidden>
+  <h3>Developer <button id="devclose" class="pf-btn sm">Close</button></h3>
+  <div class="pf-scroll">
   <div id="devrows"></div>
   <p>* takes effect when the level restarts</p>
   <h4>Level</h4>
-  <div>Shaft <input type="number" id="seed"> <button id="devnew">Build it</button> <button id="devrandom">Random</button></div>
-  <div><button id="devrestart">Restart</button> <button id="devall">Give every power-up</button> <button id="devfill">Fill the gut</button> <button id="devboss">Go to the boss</button> <button id="devreset">Reset numbers</button></div>
-  <div><label><input type="checkbox" id="devgod"> Cannot be hurt</label></div>
+  <div>Shaft <input type="number" id="seed"> <button id="devnew" class="pf-btn sm">Build it</button> <button id="devrandom" class="pf-btn sm">Random</button></div>
+  <div><button id="devrestart" class="pf-btn sm">Restart</button> <button id="devall" class="pf-btn sm">Give every power-up</button> <button id="devfill" class="pf-btn sm">Fill the gut</button> <button id="devboss" class="pf-btn sm">Go to the boss</button> <button id="devreset" class="pf-btn sm">Reset numbers</button></div>
+  <div><label><input type="checkbox" id="devgod" class="pf-toggle"> Cannot be hurt</label></div>
   <h4>Sound</h4>
   <div id="devsound"></div>
+  </div>
 </div>
 <div id="numbers" hidden></div>
 <script type="module">import('./main.js' + (window.__stamp ? '' : '?t=' + Date.now()));</script>

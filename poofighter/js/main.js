@@ -20,8 +20,10 @@ const MANUAL = params.has('manual');
 
 function fatal(msg) {
   const d = document.createElement('div');
-  d.className = 'pf-fatal';
-  d.textContent = msg;
+  d.className = 'pf-table pf-fatal';
+  const s = d.appendChild(document.createElement('div'));
+  s.className = 'pf-slab';
+  s.textContent = msg;
   document.body.appendChild(d);
 }
 

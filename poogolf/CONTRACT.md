@@ -259,6 +259,7 @@ app.play(),              // start or go on from the save
 app.newCourse(),         // a new seed, hole 1, totals to zero (records stay). Ask "sure?" first if the course has holes on it
 app.setAnimal(id), app.giveUp(), app.pause(bool), app.menu(), app.setVolume(bus, v), app.setQuality(q), app.saveNow()
 ```
+The look since 2026-12-28 is the site's clay menu kit (`/menu/CLAY-UI.md`): `pf-` classes in the markup, and `css/ui.css` only places and sizes things.
 Screens (`ui.show(screen, data)`): `loading`, `title`, `play`, `pause`, `card`, `how`, `settings`.
 - **Title**: the name as a clay logo (a poo on a tee, a flag in a toilet; not an angry poo any more), one big button that says
   "Play" on a new save and "Hole 14: go on" otherwise, the golfer picker (eight portraits, name and one line about the poo), New course,

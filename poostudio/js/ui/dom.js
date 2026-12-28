@@ -28,11 +28,11 @@ export function setOn(n, cls, on) { on = !!on; const k = '_' + cls; if (n[k] !==
 export function setHidden(n, h) { if (n.hidden !== !!h) n.hidden = !!h; }
 export const clock = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-/** A clay button. kind: '', 'pink', 'teal', 'plain'. */
-export const btn = (act, label, kind = '', extra = '') => `<button type="button" class="ps-btn ${kind ? 'is-' + kind : ''}" data-act="${act}" ${extra}>${label}</button>`;
-export const round = (act, icon, label, extra = '') => `<button type="button" class="ps-round" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${ICON[icon]}</button>`;
+/** Buttons of the site's clay kit (menu/clay-ui.css). kind: '' (paper), 'plain' (quiet plum), or a colour of the kit: 'pink', 'teal', ... */
+export const btn = (act, label, kind = '', extra = '') => `<button type="button" class="pf-btn ps-btn ${kind === 'plain' ? 'ps-quiet' : kind}" data-act="${act}" ${extra}>${label}</button>`;
+export const round = (act, icon, label, extra = '') => `<button type="button" class="pf-btn icon ps-round ps-quiet" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${ICON[icon]}</button>`;
 
-const I = (d) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = (d) => `<svg class="pf-ico" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ICON = {
   play: I('<path d="M17 11v26l20-13z" fill="currentColor"/>'),
   pause: I('<path d="M17 12v24M31 12v24" stroke-width="8"/>'),
@@ -56,7 +56,6 @@ export const ICON = {
   bin: I('<path d="M9 14h30M19 14V8h10v6M14 14l2 26h16l2-26"/>'),
   link: I('<path d="M20 28l8-8M22 14l4-4a8 8 0 0 1 12 12l-4 4M26 34l-4 4a8 8 0 0 1-12-12l4-4"/>'),
   camera: I('<rect x="7" y="14" width="34" height="25" rx="6"/><path d="M17 14l3-6h8l3 6"/><circle cx="24" cy="26" r="6"/>'),
-  home: I('<path d="M8 23 24 9l16 14M13 21v18h22V21"/>'),
 };
 
 /* ---- faces: a portrait is marched every time it is asked for, so ask once and keep a picture of it */

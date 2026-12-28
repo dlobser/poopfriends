@@ -67,6 +67,8 @@
 .ap-loadnote{font-size:calc(var(--u) * 24);color:var(--dim);min-height:1.3em}
 
 /* title */
+#ui .ap-title>.pf-home{position:absolute;left:calc(var(--u) * 16);top:calc(var(--u) * 14);z-index:2}      /* the way back to the main page (menu/CLAY-UI.md) */
+#ui.is-upright .ap-title>.pf-home{top:calc(var(--u) * 3)}
 .ap-logo-slot{position:absolute;left:calc(var(--u) * 350);top:calc(var(--u) * 6);width:calc(var(--u) * 900)}
 .ap-logo{width:calc(var(--u) * 900);height:calc(var(--u) * 504);animation:ap-drop .6s cubic-bezier(.2,1.5,.5,1)}
 .ap-logo svg{display:block;width:100%;height:100%;overflow:visible}

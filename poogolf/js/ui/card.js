@@ -18,8 +18,8 @@ function block(first, byN, at) {
 }
 
 export function createCard(app) {
-  const node = el(`<section class="pg-screen pg-card"><div class="pg-paper"><header><button type="button" class="pg-round" data-turn="-1" aria-label="Earlier holes">${ICON.left}</button><div><h1>The card</h1><p></p></div><button type="button" class="pg-round" data-turn="1" aria-label="Later holes">${ICON.right}</button></header>
-    <div class="pg-nines"></div><dl class="pg-stats"></dl></div><div class="pg-foot">${btn('title', 'Leave', 'ghost')}${btn('back', 'Done', 'pink')}</div></section>`);
+  const node = el(`<section class="pf-table pg-screen pg-card"><div class="pf-slab pg-paper"><header><button type="button" class="pf-btn icon pg-round yel" data-turn="-1" aria-label="Earlier holes">${ICON.left}</button><div><h1 class="pf-plate yel">The card</h1><p></p></div><button type="button" class="pf-btn icon pg-round yel" data-turn="1" aria-label="Later holes">${ICON.right}</button></header>
+    <div class="pg-nines"></div><div class="pf-slab sunk pg-stats"></div></div><div class="pg-foot">${btn('title', 'Quit to title')}${btn('back', 'Done', 'pink')}</div></section>`);
   const q = (s) => node.querySelector(s), nines = q('.pg-nines'), stats = q('.pg-stats'), go = q('[data-act=back],[data-act=onward]'), turns = [...node.querySelectorAll('[data-turn]')];
   let page = 0, data = {};
   const fit = () => { const v = app.view || {}; if (!v.upright) return 2; const h = num(parseFloat(getComputedStyle(node).getPropertyValue('--h')), 1100); return h > 1230 ? 4 : h > 1040 ? 3 : 2; };
@@ -35,7 +35,7 @@ export function createCard(app) {
     const d = num(T.strokes) - num(T.par), holes = num(T.holes);
     setText(q('header p'), holes ? `${d ? vs(d) : 'Level par'} after ${many(holes, 'hole')}` : 'Nothing on it yet. Lovely and clean.');
     setText(q('h1'), data.nine ? (holes <= NINE ? 'The first nine, done' : 'Nine more, done') : 'The card');
-    const row = (name, v) => `<div><dt>${name}</dt><dd>${v}</dd></div>`;
+    const row = (name, v) => `<div class="pf-stat"><b class="pf-num">${v}</b><span class="pf-label">${name}</span></div>`;
     stats.innerHTML = row('Strokes', num(T.strokes)) + row('Holes in one', num(s.aces)) + row('Par or better, now', num(s.run)) + row('Best run', num(s.bestRun)) + row('Best nine', s.bestNine == null ? 'none yet' : vs(num(s.bestNine)));
     setText(go, data.nine ? `Next: ${placeName(data.next).replace(/^The /, 'the ')}` : 'Done'); go.dataset.act = data.nine ? 'onward' : 'back';
     q('[data-act=title]').hidden = !data.nine;

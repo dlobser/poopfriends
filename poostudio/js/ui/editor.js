@@ -26,14 +26,14 @@ function grouped(options, whole) {
 /** o: { app, root, chipsMode(), onText(text), fresh(), onPlay(how), onFocus(on) }. fresh(): the program, up to date with the text. */
 export function createEditor(o) {
   const { app, root } = o;
-  const box = el(`<section class="ps-box" aria-label="The script">
-    <p class="ps-note" hidden></p>
+  const box = el(`<section class="pf-slab sunk ps-box" aria-label="The script">
+    <p class="pf-toast yel ps-note" hidden></p>
     <div class="ps-scroll" data-scrolls><div class="ps-paper"><div class="ps-mirror" aria-hidden="true"></div>
       <textarea class="ps-text" aria-label="The script, one direction a line" aria-autocomplete="list" aria-controls="ps-list" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences" data-gramm="false" enterkeyhint="enter"></textarea></div></div>
-    <div class="ps-next"><span></span><div class="ps-nextrow" data-scrolls></div><button type="button" class="ps-all" data-all hidden>All of them</button></div>
+    <div class="ps-next"><span></span><div class="ps-nextrow" data-scrolls></div><button type="button" class="ps-bare ps-all" data-all hidden>All of them</button></div>
     <div class="ps-err" data-scrolls role="status" hidden></div></section>`);
-  const list = el('<div class="ps-list" id="ps-list" role="listbox" aria-label="What can come next" data-scrolls hidden></div>');
-  const chips = el(`<div class="ps-chips" hidden><div class="ps-chiprow" data-scrolls></div><button type="button" class="ps-round is-small" data-chip="hide" aria-label="Put the keyboard away">${ICON.down}</button></div>`);
+  const list = el('<div class="pf-scroll ps-list" id="ps-list" role="listbox" aria-label="What can come next" data-scrolls hidden></div>');
+  const chips = el(`<div class="ps-chips" hidden><div class="ps-chiprow" data-scrolls></div><button type="button" class="pf-btn icon ps-round ps-quiet" data-chip="hide" aria-label="Put the keyboard away">${ICON.down}</button></div>`);
   const row = chips.firstElementChild;
   root.append(list);
   const ta = box.querySelector('textarea'), mirror = box.querySelector('.ps-mirror'), scroll = box.querySelector('.ps-scroll'), strip = box.querySelector('.ps-err'), nextN = box.querySelector('.ps-next'), nextRow = box.querySelector('.ps-nextrow');
@@ -137,13 +137,13 @@ export function createEditor(o) {
   function shut() { open = false; onPurpose = false; chain = false; sel = -1; setHidden(list, true); ta.removeAttribute('aria-activedescendant'); hints(); }
   /** One list as HTML: headings between the groups, `item(q, i)` for each choice. */
   const listed = (S, item, heading) => { let i = 0; return (S.groups || []).map((g) => (g.title ? heading(g.title, 'is-title') : '') + (g.head ? heading(g.head, '') : '') + g.items.map((q) => item(q, i++)).join('')).join(''); };
-  const optionRow = (q, i) => `<div role="option" id="ps-o${i}" data-i="${i}" class="ps-opt k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}"><i></i><b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}${i === 0 ? '<kbd>Tab</kbd>' : ''}</div>`;
-  const chip = (q, i) => `<button type="button" class="ps-chip k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-i="${i}" ${q.hint ? `title="${esc(q.hint)}"` : ''}>${esc(q.show)}</button>`;
+  const optionRow = (q, i) => `<div role="option" id="ps-o${i}" data-i="${i}" class="ps-opt k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}"><i></i><b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}${i === 0 ? '<kbd class="pf-key">Tab</kbd>' : ''}</div>`;
+  const chip = (q, i) => `<button type="button" class="pf-btn ps-chip k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-i="${i}" ${q.hint ? `title="${esc(q.hint)}"` : ''}>${esc(q.show)}</button>`;
   const small = (h, c) => `<span class="ps-sub ${c}">${esc(h)}</span>`;
   function draw() {
     if (o.chipsMode()) { setHidden(list, true); drawChips(); return; }
     setHidden(list, !open); hints(); if (!open) return;
-    list.innerHTML = (st.whole ? '<div class="ps-done">This line works<span><kbd>Enter</kbd> next line</span></div>' : '') + listed(st, optionRow, (h, c) => `<div class="ps-lhead ${c}" role="presentation">${esc(h)}</div>`); list.scrollTop = 0; aim(sel); place();
+    list.innerHTML = (st.whole ? '<div class="ps-done">This line works<span><kbd class="pf-key">Enter</kbd> next line</span></div>' : '') + listed(st, optionRow, (h, c) => `<div class="ps-lhead ${c}" role="presentation">${esc(h)}</div>`); list.scrollTop = 0; aim(sel); place();
   }
   function place() {
     if (!open || list.hidden) return;
@@ -162,7 +162,7 @@ export function createEditor(o) {
   function drawChips() {
     const n = lineAt(caret()), ready = !!line().trim() && lineOk(n), key = st.options.map((q) => q.text + q.show).join('|') + st.whole + ready + !!line().trim();
     if (key === chipKey) return; chipKey = key;
-    const next = line().trim() ? `<button type="button" class="ps-chip is-next" data-chip="next" aria-label="New line">${ICON.enter}<span>New line</span></button>` : '';
+    const next = line().trim() ? `<button type="button" class="pf-btn teal ps-chip is-next" data-chip="next" aria-label="New line">${ICON.enter}<span>New line</span></button>` : '';
     row.innerHTML = (ready ? next : '') + listed(st, chip, small) + (ready ? '' : next);
     row.scrollLeft = 0;
   }
@@ -263,9 +263,9 @@ export function createEditor(o) {
     if (!key) return;
     if (!l) { strip.innerHTML = `<p><b>${Math.round(program.duration)} seconds</b> is a long film. Shorter ones are funnier, and easier to save.</p>`; return; }
     const fix = (Array.isArray(l.fix) ? l.fix : []).slice(0, 4);
-    strip.innerHTML = `<button type="button" class="ps-err-go" data-go="${l.n}"><b>Line ${l.n + 1}</b> ${esc(l.error || 'This line does not work yet')}</button>`
-      + fix.map((f, i) => `<button type="button" class="ps-chip is-fix" data-fix="${i}">${esc(f)}</button>`).join('')
-      + (bad.length > 1 ? `<button type="button" class="ps-err-more" data-more>${bad.length - 1} more</button>` : '');
+    strip.innerHTML = `<button type="button" class="ps-bare ps-err-go" data-go="${l.n}"><b>Line ${l.n + 1}</b> ${esc(l.error || 'This line does not work yet')}</button>`
+      + fix.map((f, i) => `<button type="button" class="pf-btn ps-chip is-fix" data-fix="${i}">${esc(f)}</button>`).join('')
+      + (bad.length > 1 ? `<button type="button" class="ps-bare ps-err-more" data-more>${bad.length - 1} more</button>` : '');
     strip.scrollLeft = 0; strip._fix = fix; strip._bad = bad.map((q) => q.n);
   }
   strip.addEventListener('mousedown', (e) => e.preventDefault());

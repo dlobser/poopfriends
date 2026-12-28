@@ -7,7 +7,7 @@ import { names, valueOf, withValue, renamed } from './lines.js';
 /** u: the pieces from index.js: { app, ed, root, flush(), toast(text, action), layout(), showFilm(), playHere() } */
 export function createPanels(u) {
   const { app, ed } = u, C = app.catalog, films = () => (app.save && app.save.films) || [], current = () => films().find((f) => f.id === app.save.current) || null;
-  const node = el('<section class="ps-panel" hidden><header><h2></h2></header><div class="ps-body" data-scrolls></div></section>');
+  const node = el('<section class="pf-slab ps-panel" hidden><header><h2 class="pf-plate yel"></h2></header><div class="pf-scroll ps-body" data-scrolls></div></section>');
   node.querySelector('header').append(el(round('close', 'close', 'Close')));
   const head = node.querySelector('h2'), body = node.querySelector('.ps-body');
   let name = '', dock = false, renaming = '';
@@ -25,7 +25,7 @@ export function createPanels(u) {
       const n = by[id].name, a = C.ANIMALS[id];
       return renaming === id
         ? `<form class="ps-friend is-edit" data-id="${id}">${face(app, id)}<input name="n" maxlength="20" value="${esc(n)}" aria-label="A new name for the ${esc(a.animal.toLowerCase())}" autocomplete="off" autocapitalize="words" enterkeyhint="done">${btn('nameok', 'OK', 'pink', 'data-id="' + id + '"')}</form>`
-        : `<div class="ps-friend ${used.has(id) ? 'is-used' : ''}"><button type="button" class="ps-who" data-act="who" data-id="${id}">${face(app, id)}<b>${esc(n)}</b><small>${esc(a.animal)}</small></button><button type="button" class="ps-pen" data-act="rename" data-id="${id}" aria-label="Rename ${esc(n)}" title="Rename">${ICON.pen}</button></div>`;
+        : `<div class="ps-friend"><button type="button" class="pf-item ps-who ${used.has(id) ? 'on' : ''}" data-act="who" data-id="${id}">${face(app, id)}<b>${esc(n)}</b><small>${esc(a.animal)}</small></button><button type="button" class="ps-bare ps-pen" data-act="rename" data-id="${id}" aria-label="Rename ${esc(n)}" title="Rename">${ICON.pen}</button></div>`;
     }).join('') + '</div>';
   } };
   const css = (c) => `rgb(${c.join(',')})`;
@@ -35,18 +35,18 @@ export function createPanels(u) {
     setTimeout(develop, 60);
     const on = (app.program && app.program.set) || 'bathroom';
     return '<div class="ps-sets">' + C.THEME_IDS.map((id) => { const t = C.THEMES[id];
-      return `<button type="button" class="ps-set ${on === id ? 'is-on' : ''}" data-act="set" data-id="${id}" aria-pressed="${on === id}"><i style="background:linear-gradient(${css(t.sky[0])},${css(t.sky[1])} 72%,${css(t.crust)} 72% 77%,${css(t.dirt)} 77%)">${pictures.of(id) ? `<img alt="" src="${pictures.of(id)}">` : ''}</i><b>${esc(t.name)}</b></button>`; }).join('') + `</div>
+      return `<button type="button" class="pf-item ps-set ${on === id ? 'on' : ''}" data-act="set" data-id="${id}" aria-pressed="${on === id}"><i style="background:linear-gradient(${css(t.sky[0])},${css(t.sky[1])} 72%,${css(t.crust)} 72% 77%,${css(t.dirt)} 77%)">${pictures.of(id) ? `<img alt="" src="${pictures.of(id)}">` : ''}</i><b>${esc(t.name)}</b></button>`; }).join('') + `</div>
       <label class="ps-field"><span>Title card</span><input data-in="title" maxlength="60" placeholder="No title" value="${esc(valueOf(ed.text, 'title') || '')}" autocomplete="off" enterkeyhint="done"></label>`;
   } };
   P.music = { title: 'Music and sound', draw() {
     const on = (app.program && app.program.music) || 'none', vol = (app.save && app.save.vol) || {};
-    const bar = (bus, label) => { const v = Math.round((vol[bus] == null ? 0.8 : vol[bus]) * 100); return `<label class="ps-field"><span>${label}</span><input type="range" min="0" max="100" value="${v}" style="--p:${v}%" data-vol="${bus}"></label>`; };
-    return '<div class="ps-tunes">' + [['none', 'No music'], ...C.TUNE_IDS.map((id) => [id, C.TUNES[id].name])].map(([id, n]) => `<button type="button" class="ps-tune ${on === id ? 'is-on' : ''}" data-act="tune" data-id="${id}" aria-pressed="${on === id}">${esc(n)}</button>`).join('')
+    const bar = (bus, label) => { const v = Math.round((vol[bus] == null ? 0.8 : vol[bus]) * 100); return `<label class="ps-field"><span>${label}</span><input class="pf-slider yel" type="range" min="0" max="100" value="${v}" style="--p:${v}%" data-vol="${bus}"></label>`; };
+    return '<div class="ps-tunes">' + [['none', 'No music'], ...C.TUNE_IDS.map((id) => [id, C.TUNES[id].name])].map(([id, n]) => `<button type="button" class="pf-btn ps-tune ${on === id ? 'yel on' : ''}" data-act="tune" data-id="${id}" aria-pressed="${on === id}">${esc(n)}</button>`).join('')
       + `</div><h3>How loud</h3>${bar('music', 'Music')}${bar('fx', 'Noises')}${bar('voice', 'Voices')}`;
   } };
   const FOR = { upright: 'for phones', square: 'for anywhere', wide: 'for big screens' };
   P.shape = { title: 'Shape of the film', draw: () => '<div class="ps-shapes">' + C.FORMAT_IDS.map((id) => { const f = C.FORMATS[id], on = app.format === id, k = 60 / Math.max(f.w, f.h);
-    return `<button type="button" class="ps-shape ${on ? 'is-on' : ''}" data-act="shape" data-id="${id}" aria-pressed="${on}"><span><i style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px"></i></span><b>${esc(f.name)}</b><small>${FOR[id] || ''}</small></button>`; }).join('') + '</div>' };
+    return `<button type="button" class="pf-item ps-shape ${on ? 'on' : ''}" data-act="shape" data-id="${id}" aria-pressed="${on}"><span><i style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px"></i></span><b>${esc(f.name)}</b><small>${FOR[id] || ''}</small></button>`; }).join('') + '</div>' };
 
   /* ------------------------------------------------------------ build a line by tapping: the same choices as the completion, as big buttons */
   let steps = [], began = false;
@@ -58,9 +58,9 @@ export function createPanels(u) {
   P.build = { title: 'Make a line', draw() {
     const l = ed.line, s = ed.state(), ok = !!l.trim() && ed.lineOk(ed.caretLine), by = people();
     const who = (q) => { const t = q.text.trim().toLowerCase(); return q.kind === 'friend' ? C.ANIMAL_IDS.find((id) => by[id].name.toLowerCase() === t || C.ANIMALS[id].words.some((w) => t === 'the ' + w || t === w)) : ''; };
-    return `<div class="ps-made ${ok ? 'is-ok' : ''}" aria-live="polite"><span>${esc(l) || 'Who, or what?'}</span>${steps.length ? `<button type="button" class="ps-round is-small" data-act="stepback" aria-label="Take the last bit away">${ICON.back}</button>` : ''}</div>
+    return `<div class="ps-made ${ok ? 'is-ok' : ''}" aria-live="polite"><span>${esc(l) || 'Who, or what?'}</span>${steps.length ? `<button type="button" class="pf-btn icon ps-round ps-quiet" data-act="stepback" aria-label="Take the last bit away">${ICON.back}</button>` : ''}</div>
       <div class="ps-row">${ok ? btn('buildnext', 'Next line', 'pink') + btn('buildsee', 'See it', 'teal') : ''}${btn('buildtype', 'Type it', 'plain')}</div>
-      <div class="ps-big">` + ed.listed(s, (q, i) => { const w = who(q); return `<button type="button" class="ps-bigone k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-act="pick" data-i="${i}">${w ? face(app, w) : ''}<b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}</button>`; }, (h, c) => `<h3 class="${c}">${esc(h)}</h3>`)
+      <div class="ps-big">` + ed.listed(s, (q, i) => { const w = who(q); return `<button type="button" class="pf-item ps-bigone k-${esc(q.kind || 'word')} ${q.optional ? 'is-extra' : ''}" data-act="pick" data-i="${i}">${w ? face(app, w) : ''}<b>${esc(q.show)}</b>${q.hint ? `<small>${esc(q.hint)}</small>` : ''}</button>`; }, (h, c) => `<h3 class="${c}">${esc(h)}</h3>`)
       + (s.options.length ? '' : `<p class="ps-say">${ok ? 'That line is ready.' : 'Nothing to choose here: type the words.'}</p>`) + '</div>';
   }, close() { if (began && !ed.line.trim() && ed.caretLine > 0) { const a = ed.startOf(ed.caretLine) - 1; ed.replace(a, a + 1 + ed.line.length, ''); } began = false; steps = []; } };
 
@@ -84,9 +84,9 @@ export function createPanels(u) {
     const cur = app.save && app.save.current, st = app.script.starters || [];
     return `<div class="ps-row">${btn('filmnew', ICON.plus + 'New film', 'pink')}${btn('surprise', ICON.dice + 'Surprise me', 'teal')}</div><ul class="ps-films">` + films().map((f) => (renaming === f.id
       ? `<li><form class="is-edit" data-id="${esc(f.id)}"><input name="n" maxlength="60" value="${esc(f.name)}" aria-label="A new name for this film" autocomplete="off" enterkeyhint="done">${btn('nameok', 'OK', 'pink')}</form></li>`
-      : `<li class="${f.id === cur ? 'is-on' : ''}"><button type="button" class="ps-filmname" data-act="film" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><small>${esc((f.text.split('\n').find((l) => l.trim() && !/^\s*(set|music|title)\s*:|^\s*(#|\/\/)|\sis\s(the|a)\s/i.test(l)) || 'Nothing in it yet').slice(0, 60))}</small></button>`
-        + [['rename', 'pen', 'Rename'], ['filmcopy', 'copy', 'Make a copy of'], ['filmdel', 'bin', 'Delete']].map(([a, i, w]) => `<button type="button" class="ps-mini" data-act="${a}" data-id="${esc(f.id)}" aria-label="${w} ${esc(f.name)}" title="${w}">${ICON[i]}</button>`).join('') + '</li>')).join('')
-      + `</ul>${st.length ? '<h3>Start from one of these</h3><div class="ps-starters">' + st.map((s, i) => `<button type="button" class="ps-tune" data-act="starter" data-i="${i}">${esc(s.name)}</button>`).join('') + '</div>' : ''}<p class="ps-say">Films are kept in this browser only. A link keeps one anywhere.</p>`;
+      : `<li><button type="button" class="pf-item ps-filmname ${f.id === cur ? 'on' : ''}" data-act="film" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><small>${esc((f.text.split('\n').find((l) => l.trim() && !/^\s*(set|music|title)\s*:|^\s*(#|\/\/)|\sis\s(the|a)\s/i.test(l)) || 'Nothing in it yet').slice(0, 60))}</small></button>`
+        + [['rename', 'pen', 'Rename'], ['filmcopy', 'copy', 'Make a copy of'], ['filmdel', 'bin', 'Delete']].map(([a, i, w]) => `<button type="button" class="pf-btn icon ps-quiet ps-mini" data-act="${a}" data-id="${esc(f.id)}" aria-label="${w} ${esc(f.name)}" title="${w}">${ICON[i]}</button>`).join('') + '</li>')).join('')
+      + `</ul>${st.length ? '<h3>Start from one of these</h3><div class="ps-starters">' + st.map((s, i) => `<button type="button" class="pf-btn ps-tune" data-act="starter" data-i="${i}">${esc(s.name)}</button>`).join('') + '</div>' : ''}<p class="ps-say">Films are kept in this browser only. A link keeps one anywhere.</p>`;
   } };
   function remove(id) {
     u.flush(); const at = films().findIndex((f) => f.id === id), wasOpen = app.save.current === id; if (at < 0) return;
@@ -111,7 +111,7 @@ export function createPanels(u) {
     let top;
     if (rec.on === 'done' && rec.film !== app.save.current) rec = { on: 'idle' };      // another film is open: that video is not of this one
     if (rec.on === 'done') { const r = rec.out, rough = r.fps < 24 || r.late > 0.5 || r.gap > 700, size = r.width && r.height ? `${r.width} x ${r.height}${r.fps ? `, ${Math.round(r.fps)} pictures a second` : ''}` : '', mb = r.blob && r.blob.size / 1048576;
-      top = `<div class="ps-rec is-done"><h3>Your video is ready</h3><p>${clock(r.seconds)} long${mb ? `, ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : ''}, ${esc(String(r.ext || '').toUpperCase())}${/webm/i.test(r.ext || r.mime || '') ? '. This browser cannot make MP4, and some phones will not play this kind' : ''}</p>${size ? `<p class="ps-small">${size}</p>` : ''}${rough ? '<p class="ps-rough">The computer was busy, so this film may stutter. Close other things and record it again, or keep it as it is.</p>' : ''}<div class="ps-row">${btn('recsave', 'Save it', 'pink')}${btn('record', 'Record again', rough ? 'teal' : 'plain')}${canShare(r) ? btn('recshare', 'Share it', rough ? 'plain' : 'teal') : ''}</div></div>`; }
+      top = `<div class="ps-rec is-done"><h3>Your video is ready</h3><p>${clock(r.seconds)} long${mb ? `, ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : ''}, ${esc(String(r.ext || '').toUpperCase())}${/webm/i.test(r.ext || r.mime || '') ? '. This browser cannot make MP4, and some phones will not play this kind' : ''}</p>${size ? `<p class="ps-small">${size}</p>` : ''}${rough ? '<p class="pf-toast yel ps-rough">The computer was busy, so this film may stutter. Close other things and record it again, or keep it as it is.</p>' : ''}<div class="ps-row">${btn('recsave', 'Save it', 'pink')}${btn('record', 'Record again', rough ? 'teal' : 'plain')}${canShare(r) ? btn('recshare', 'Share it', rough ? 'plain' : 'teal') : ''}</div></div>`; }
     else { const no = !app.film || typeof app.film.record !== 'function' || Array.isArray(app.film.types) && !app.film.types.length;
       top = `<div class="ps-out">${btn('record', ICON.film + '<span>Make the video<small>' + (no ? 'this browser cannot record' : `picture and sound, ${secs} long`) + '</small></span>', 'pink', no ? 'disabled' : '')}${no ? '' : `<p class="ps-say">The film plays through while it is recorded. That takes about as long as the film, sometimes twice: if this machine cannot keep up, it starts over once at a smaller size.</p>`}${rec.error ? `<p class="ps-bad">${esc(rec.error)}</p>` : ''}</div>`; }
     return top + `<div class="ps-out">${btn('link', ICON.link + '<span>Copy a link<small>anybody can watch it and change it</small></span>', 'teal')}${link ? `<input class="ps-link" readonly aria-label="The link" value="${esc(link)}">` : ''}
@@ -157,9 +157,9 @@ export function createPanels(u) {
   P.help = { title: 'How to', draw() {
     const w = { ...(app.script.words || {}) }, snd = safely(() => app.audio && app.audio.names, null); if (snd && snd.length && !w.sounds) w.sounds = [...snd];
     return `<ol class="ps-how"><li>One line, one thing that happens. They play from top to bottom.</li><li>Start with <b>who</b>, then <b>what</b>: the row under the script shows what can come next, and what you can add to a line that already works.</li><li>Begin a line with <b>meanwhile</b> and it happens together with the line above.</li><li>Give a friend a new name with the pencil in <b>Cast</b>, or write it: <b>Unko is the rabbit</b>.</li></ol>
-      <h3>Add one of these</h3><div class="ps-starters">${(tried.length ? tried : tries()).map((t, i) => `<button type="button" class="ps-chip" data-act="try" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
+      <h3>Add one of these</h3><div class="ps-starters">${(tried.length ? tried : tries()).map((t, i) => `<button type="button" class="pf-btn ps-chip is-try" data-act="try" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
       + Object.keys(w).filter((k) => !ELSEWHERE.has(k)).map((k) => { const l = flat(w[k]); return l.length ? `<h3>${esc(TITLES[k] || k[0].toUpperCase() + k.slice(1))}</h3><p class="ps-vocab">${l.map((q) => `<span>${esc(q)}</span>`).join('')}</p>` : ''; }).join('')
-      + (coarse() ? '' : '<h3>Keys</h3><p class="ps-keys"><span><kbd>Tab</kbd> take the first choice</span><span><kbd>Ctrl</kbd> <kbd>Space</kbd> show the choices</span><span><kbd>Ctrl</kbd> <kbd>Enter</kbd> play or pause</span><span><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd> play from this line</span></p>');
+      + (coarse() ? '' : '<h3>Keys</h3><p class="ps-keys"><span><kbd class="pf-key">Tab</kbd> take the first choice</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Space</kbd> show the choices</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Enter</kbd> play or pause</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Shift</kbd> <kbd class="pf-key">Enter</kbd> play from this line</span></p>');
   }, close() { tried = []; } };
 
   /* ------------------------------------------------------------ open, close, draw */

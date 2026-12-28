@@ -3,7 +3,7 @@ import { el, ART, cap, capText } from './dom.js';
 import { moveStills } from '../look/stills.js';
 
 const KEYROWS = [[['a', 'ability 1'], ['up', 'jump'], ['poop', 'POOP'], ['b', 'ability 2']], [['left', 'left'], ['down', 'down'], ['right', 'right']]];
-const layout = (i) => `<div class="pf-keys pf-p${i}"><h3>Player ${i + 1}</h3>
+const layout = (i) => `<div class="pf-slab pf-keys pf-p${i}"><h3 class="pf-plate pf-who">Player ${i + 1}</h3>
   ${KEYROWS.map((r) => `<div>${r.map(([b, what]) => `<span class="${b === 'poop' ? 'is-poop' : ''}">${cap(i, b)}<small>${what}</small></span>`).join('')}</div>`).join('')}</div>`;
 
 // The pictures are clay (js/look/stills.js); only the arrows are drawn here.
@@ -13,21 +13,21 @@ const HOW_KEYS = { lob: (i) => `hold ${cap(i, 'poop')}`, squat: (i) => `${cap(i,
 const WHERE = { lob: 'On the ground', squat: 'On the ground', bomb: 'In the air', slam: 'In the air' };
 
 export function createHow(app, act, sound) {
-  const node = el(`<section class="pf-screen pf-shade pf-deep pf-how">
-    <h1></h1>
+  const node = el(`<section class="pf-screen pf-table veil pf-how">
+    <h1 class="pf-plate big"></h1>
     <div class="pf-page">
-      <ol class="pf-rules"><li><b>Eat</b> food to load up. No food, no poo.</li><li><b>Hit</b> them with fresh poo. Heads count double.</li><li><b>First</b> to the target wins. Nobody stays clean.</li></ol>
+      <ol class="pf-rules"><li class="pf-slab"><b>Eat</b> food to load up. No food, no poo.</li><li class="pf-slab"><b>Hit</b> them with fresh poo. Heads count double.</li><li class="pf-slab"><b>First</b> to the target wins. Nobody stays clean.</li></ol>
       <div class="pf-keyrow">${layout(0)}${layout(1)}</div>
-      <div class="pf-moves">${Object.values(MOVES).map((m) => `<article><div class="pf-move-pic"><canvas data-move="${m.id}" width="360" height="223"></canvas><svg viewBox="0 0 200 124" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROWS[m.id]}</svg></div>
+      <div class="pf-moves">${Object.values(MOVES).map((m) => `<article class="pf-slab"><div class="pf-move-pic"><canvas data-move="${m.id}" width="360" height="223"></canvas><svg viewBox="0 0 200 124" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROWS[m.id]}</svg></div>
         <h3>${m.name}</h3><h4>${WHERE[m.id]}:<br>${HOW_KEYS[m.id](0)} <i>or</i> ${HOW_KEYS[m.id](1)}</h4><p>${m.text}</p></article>`).join('')}</div>
     </div>
     <div class="pf-page">
-      <div class="pf-poos">${POO_ORDER.map((id) => `<article data-poo="${id}"><canvas class="pf-poo-pic" width="160" height="160"></canvas>
+      <div class="pf-poos">${POO_ORDER.map((id) => `<article class="pf-slab" data-poo="${id}"><canvas class="pf-poo-pic" width="160" height="160"></canvas>
         <div><h3>${POO[id].name}</h3><p>${POO[id].blurb}</p><div class="pf-from">${FOODS.filter((f) => f.poo === id).map((f) => `<span><canvas width="80" height="80" data-food="${f.id}"></canvas>${f.name}</span>`).join('')}</div></div></article>`).join('')}
-        <article data-poo=""><canvas class="pf-poo-pic" width="160" height="160" data-food="tp"></canvas><div><h3>Toilet Paper</h3><p>Not a snack. Wipes the slime off you so you can run again.</p></div></article></div>
+        <article class="pf-slab" data-poo=""><canvas class="pf-poo-pic" width="160" height="160" data-food="tp"></canvas><div><h3>Toilet Paper</h3><p>Not a snack. Wipes the slime off you so you can run again.</p></div></article></div>
       <p class="pf-tip"><b>Old poo is furniture.</b> Stand on it, hide behind it, slip on it. Buried alive? Mash every key you have.</p>
     </div>
-    <nav class="pf-foot"><button tabindex="-1" data-go="back">${capText('Esc')} Back</button><button tabindex="-1" data-go="flip"></button></nav></section>`);
+    <nav class="pf-foot"><button tabindex="-1" class="pf-btn" data-go="back">${capText('Esc')} Back</button><button tabindex="-1" class="pf-btn yel" data-go="flip"></button></nav></section>`);
   const pages = [...node.querySelectorAll('.pf-page')], head = node.querySelector('h1');
   const flipBtn = node.querySelector('[data-go=flip]');
   let page = 0, stills = false;

@@ -1,5 +1,5 @@
-// The cistern (wordmark and flush lever), the strip of buttons on the right, and the little status pills.
-import { h, clamp } from './dom.js';
+// The cistern (the way back to the main page, wordmark and flush lever), the strip of buttons on the right, and the little status pills.
+import { h, clamp, home } from './dom.js';
 import { icon } from './icons.js';
 import { leverArt } from './art.js';
 import { wordmark } from './lettering.js';
@@ -11,7 +11,7 @@ export function createTopbar(ui) {
 
   /* ── lever ── */
   const lever = h('button', { type: 'button', class: 'pp-lever', 'aria-label': 'Flush it all away', 'data-tip': 'Flush', 'data-blurb': 'Pull it. Everything goes.', 'data-key': 'Del', html: leverArt });
-  const tank = h('div', { class: 'pp-tank' }, wordmark(), lever);
+  const tank = h('div', { class: 'pf-slab pp-tank' }, home(), wordmark(), lever);
   const DOWN = 46;
   let pull = null, back = 0;
   const angle = (a) => lever.style.setProperty('--a', a.toFixed(1) + 'deg');
@@ -60,12 +60,12 @@ export function createTopbar(ui) {
     menu: tile('menu', 'Everything else', () => { ui.sfx('click'); ui.openMenu(T.menu); }),
   };
   T.room.setAttribute('aria-haspopup', 'dialog'); T.menu.setAttribute('aria-haspopup', 'dialog');
-  const strip = h('div', { class: 'pp-strip', role: 'toolbar', 'aria-label': 'Painting' }, Object.values(T));
+  const strip = h('div', { class: 'pf-slab pp-strip', role: 'toolbar', 'aria-label': 'Painting' }, Object.values(T));
 
   /* ── pills: things that are going on right now ── */
   const clock = h('span', null, '0:00');
-  const recPill = h('button', { type: 'button', class: 'pp-pill rec', 'aria-label': 'Stop recording', onclick: run('record'), hidden: true }, h('i'), clock, h('b', null, 'Stop'));
-  const icePill = h('button', { type: 'button', class: 'pp-pill ice', onclick: run('pause'), hidden: true }, h('span', null, 'Time is frozen'), h('b', null, 'Thaw'));
+  const recPill = h('button', { type: 'button', class: 'pf-btn paper pp-pill rec', 'aria-label': 'Stop recording', onclick: run('record'), hidden: true }, h('i'), clock, h('b', null, 'Stop'));
+  const icePill = h('button', { type: 'button', class: 'pf-btn sky pp-pill ice', onclick: run('pause'), hidden: true }, h('span', null, 'Time is frozen'), h('b', null, 'Thaw'));
   const pills = h('div', { class: 'pp-pills' }, recPill, icePill);
   let t0 = 0, timer = 0;
   const recording = (on) => {

@@ -12,12 +12,12 @@ export const clamp01 = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
 export const rgb = (c, k = 1) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k) * 255)).join(',')})`;
 
 /** A key cap in player i's colour. */
-export const cap = (i, btn, cls = '') => `<kbd class="pf-cap pf-p${i} ${cls}" data-cap="${i} ${btn}">${KEY_LABEL(KEYS[i][btn])}</kbd>`;
+export const cap = (i, btn, cls = '') => `<kbd class="pf-key pf-cap pf-p${i} ${cls}" data-cap="${i} ${btn}">${KEY_LABEL(KEYS[i][btn])}</kbd>`;
 /** A cap for a key that belongs to nobody (Enter, Tab...). */
-export const capText = (text) => `<kbd class="pf-cap pf-cap-any">${text}</kbd>`;
+export const capText = (text) => `<kbd class="pf-key pf-cap pf-cap-any">${text}</kbd>`;
 
 /** A cap for a menu shortcut that moves when a player takes its key (`spareKeys` in the catalog). */
-export const capSpare = (what, k = 0) => `<kbd class="pf-cap pf-cap-any" data-spare="${what} ${k}">${KEY_LABEL(spareKeys(what)[k])}</kbd>`;
+export const capSpare = (what, k = 0) => `<kbd class="pf-key pf-cap pf-cap-any" data-spare="${what} ${k}">${KEY_LABEL(spareKeys(what)[k])}</kbd>`;
 /** After a key has changed: every cap on every screen says the new one. */
 export function refreshCaps(root) {
   for (const n of root.querySelectorAll('[data-cap]')) { const [i, b] = n.dataset.cap.split(' '); n.textContent = KEY_LABEL(KEYS[i][b]); }

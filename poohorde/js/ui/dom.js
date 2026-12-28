@@ -31,14 +31,14 @@ export function setText(n, s) { if (n._t !== s) { n._t = s; n.textContent = s; }
 export function setOn(n, cls, on) { on = !!on; const k = '_' + cls; if (n[k] !== on) { n[k] = on; n.classList.toggle(cls, on); } }
 export function setHidden(n, h) { if (n.hidden !== !!h) n.hidden = !!h; }
 
-/** A clay button. kind: '', 'pink', 'teal', 'gold', 'ghost'. */
-export const btn = (act, label, kind = '', extra = '') => `<button type="button" class="sk-btn ${kind ? 'is-' + kind : ''}" data-act="${act}" ${extra}>${label}</button>`;
+/** A clay button of the menu kit (/menu/clay-ui.css). kind: its colour and size there: '', 'pink', 'yel', 'teal', 'pink lg', ... */
+export const btn = (act, label, kind = '', extra = '') => `<button type="button" class="pf-btn sk-btn ${kind}" data-act="${act}" ${extra}>${label}</button>`;
 
 /** A key cap. */
-export const cap = (label) => `<kbd>${esc(label)}</kbd>`;
+export const cap = (label) => `<kbd class="pf-key">${esc(label)}</kbd>`;
 
 /** Line drawings for the round buttons. */
-const I = (d) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = (d) => `<svg class="pf-ico" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ICON = {
   pause: I('<path d="M17 12v24M31 12v24" stroke-width="8"/>'),
   plus: I('<path d="M24 11v26M11 24h26"/>'),

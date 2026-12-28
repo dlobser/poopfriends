@@ -13,6 +13,6 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;
 #ui > *{pointer-events:auto}
 /* shown by main if the page cannot start at all */
 .pf-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
-  font:600 18px/1.4 system-ui,sans-serif;background:#160e09;color:#f6e7d0;z-index:99}
+  font-size:18px;line-height:1.4;--pf-table:#6a3a78;z-index:99}
 /* a phone held upright: the arena is a strip, so say what to do about it */
-@media (orientation:portrait) and (max-width:600px){#stage::after{content:"Turn me sideways";position:absolute;left:0;right:0;bottom:14vh;text-align:center;font:900 22px "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#efe6d6;text-shadow:0 2px 0 #5c2666}}
+@media (orientation:portrait) and (max-width:600px){#stage:has(#ui[data-screen=none])::after{content:"Turn me sideways";position:absolute;left:0;right:0;bottom:14vh;text-align:center;font:900 22px "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#efe6d6;text-shadow:0 2px 0 #5c2666}}

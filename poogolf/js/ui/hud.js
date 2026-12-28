@@ -15,14 +15,14 @@ const QUIPS = {
 
 export function createHud(app, act) {
   const node = el(`<div class="pg-hud" hidden>
-    <div class="pg-strip"><b class="pg-n"></b><div class="pg-what"><b></b><span></span></div>
+    <div class="pf-slab pg-strip"><b class="pg-n"></b><div class="pg-what"><b></b><span></span></div>
       <div class="pg-count" data-k="strokes"><b></b><span></span></div><div class="pg-count" data-k="total"><b></b><span>so far</span></div></div>
-    <div class="pg-tools"><button type="button" tabindex="-1" class="pg-round" data-look aria-label="See the whole hole">${ICON.look}</button><button type="button" tabindex="-1" class="pg-round" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>
-    <div class="pg-tray" hidden><p></p><div>${Array.from({ length: SLOTS }, (_, k) => `<button type="button" tabindex="-1" class="pg-slot" data-slot="${k}"><kbd>${k + 1}</kbd><i class="pg-pic"></i><small></small></button>`).join('')}</div></div>
-    <button type="button" tabindex="-1" class="pg-btn is-ghost pg-move" data-give hidden>Move on<small></small></button>
-    <p class="pg-hint" hidden></p>
-    <div class="pg-intro" hidden><em></em><b></b><span></span></div>
-    <div class="pg-banner" hidden><i class="pg-rays"></i><i class="pg-bits"></i><b></b><span></span><small></small></div>
+    <div class="pg-tools"><button type="button" tabindex="-1" class="pf-btn icon pg-round" data-look aria-label="See the whole hole">${ICON.look}</button><button type="button" tabindex="-1" class="pf-btn icon pg-round" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>
+    <div class="pg-tray" hidden><p class="pf-toast pink"></p><div>${Array.from({ length: SLOTS }, (_, k) => `<button type="button" tabindex="-1" class="pf-btn pg-slot" data-slot="${k}"><kbd class="pf-key">${k + 1}</kbd><i class="pg-pic"></i><small></small></button>`).join('')}</div></div>
+    <button type="button" tabindex="-1" class="pf-btn pg-move" data-give hidden>Move on<small></small></button>
+    <p class="pf-toast pg-hint" hidden></p>
+    <div class="pg-intro" hidden><em class="pf-title paper"></em><b class="pf-plate yel"></b><span class="pf-toast"></span></div>
+    <div class="pg-banner" hidden><i class="pg-rays"></i><i class="pg-bits"></i><b class="pf-title"></b><span class="pf-plate yel"></span><small class="pf-toast"></small></div>
   </div>`);
   const q = (s) => node.querySelector(s), qa = (s) => [...node.querySelectorAll(s)];
   const nEl = q('.pg-n'), name = q('.pg-what b'), par = q('.pg-what span'), strokes = q('[data-k=strokes]'), total = q('[data-k=total]'), look = q('[data-look]'), tray = q('.pg-tray'), tag = q('.pg-tray p'), hint = q('.pg-hint'), move = q('.pg-move'), intro = q('.pg-intro'), banner = q('.pg-banner');
@@ -79,7 +79,7 @@ export function createHud(app, act) {
     if (!result && !st.result) { setText(total.firstElementChild, vs(sum)); setHidden(total, !num(T.holes)); setOn(total, 'is-under', sum < 0); }       // (main has added the hole that is being cheered: leave it alone until the next one)
     setText(nEl, String(golf.hole || st.n || '')); setText(name, golf.name || ''); setText(par, `Par ${num(golf.par, num(st.par, 3))}`);
     setText(strokes.firstElementChild, String(n)); setText(strokes.lastElementChild, n === 1 ? 'stroke' : 'strokes'); setOn(strokes, 'is-over', n > num(st.par, 9));
-    setOn(look, 'is-on', !!st.look);
+    setOn(look, 'on', !!st.look);
 
     // snacks: won one, ate one
     const h = st.held || [], fed = st.fed || [];

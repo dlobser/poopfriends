@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>The clay menu kit</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- Every part of the kit, in every colour, size and state, then three whole screens made of nothing else. Not linked from anywhere.
+     ?plain leaves the script out (the look with shadows alone); #title, #pause, #settings show one screen by itself. -->
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1">
+<script>if (!/[?&]plain\b/.test(location.search)) document.write('<script src="/menu/clay-ui.js?v=1"><\/script>');</script>
+<style>
+/* the sheet's own things: only where the parts lie */
+html,body{margin:0;min-height:100%}
+body{font-size:16px}
+.sheet{min-height:100vh;padding:14px 14px 60px;display:grid;gap:20px;justify-items:center}
+.part{width:min(1100px,100%);display:grid;gap:12px;justify-items:start}
+.part .pf-row{justify-content:flex-start}
+.frames{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;width:100%}
+.frame{position:relative;width:min(384px,100%);height:720px;overflow:hidden;border-radius:20px}
+/* the three screens */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:12px 14px 16px;overflow:hidden}
+.t-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.7em;width:100%}
+.t-menu{width:min(16em,86%)}
+.t-foot{width:100%}
+.center{justify-content:center}
+.busy{position:absolute;inset:0;background:conic-gradient(from 40deg at 30% 40%,#e27b3a,#f8bc34,#3d9dc8,#f0307f,#6cc08c,#e27b3a),#fff;background-blend-mode:multiply}
+.busy::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#fff 0 12px,transparent 13px) 0 0/58px 58px,repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 9px,transparent 9px 34px)}
+.p-slab{width:min(18em,92%)}.s-slab{width:min(27em,100%)}
+body.one .part,body.one .frame:not(.show){display:none}
+body.one .sheet{padding:0;display:block}
+body.one .frame{position:fixed;inset:0;width:auto;height:auto;border-radius:0}
+</style>
+</head>
+<body>
+<div class="pf-table sheet" id="sheet">
+  <section class="part"><div id="homespot"></div>
+    <h1 class="pf-title yel">Clay menu kit</h1>
+    <div class="pf-row wrap"><h2 class="pf-plate big">A big plate</h2><h3 class="pf-plate pink">Pink plate</h3><h3 class="pf-plate sky" style="--pf-tilt:1deg">Sky plate</h3></div>
+  </section>
+
+  <section class="part"><h3 class="pf-plate">Buttons</h3>
+    <div class="pf-row wrap" id="colours"></div>
+    <div class="pf-row wrap"><button class="pf-btn sm">Small</button><button class="pf-btn">Default</button><button class="pf-btn lg pink">Large</button><a class="pf-btn mint" href="#x">A link</a><button class="pf-btn" style="--pf-c:#2f3a5c">Own dark</button><button class="pf-btn" style="--pf-c:#bfe3c4">Own light</button></div>
+    <div class="pf-row wrap" id="states"></div>
+    <div class="pf-row wrap" id="icons"></div>
+  </section>
+
+  <section class="part"><h3 class="pf-plate">On a slab</h3>
+    <div class="pf-row wrap" style="align-items:flex-start">
+      <div class="pf-slab pf-col" style="width:min(24em,100%)">
+        <label class="pf-field"><span class="pf-label">Slider</span><input class="pf-slider" type="range" value="70"></label>
+        <label class="pf-field"><span class="pf-label">Yellow</span><input class="pf-slider yel" type="range" value="30"></label>
+        <label class="pf-field"><span class="pf-label">Disabled</span><input class="pf-slider" type="range" value="50" disabled></label>
+        <div class="pf-field"><span class="pf-label">Toggles</span><span class="pf-row"><button class="pf-toggle" aria-pressed="true" aria-label="on"></button><button class="pf-toggle" aria-pressed="false" aria-label="off"></button></span></div>
+        <div class="pf-field"><span class="pf-label">Checkbox</span><span class="pf-row"><input class="pf-toggle pink" type="checkbox" checked aria-label="a"><input class="pf-toggle" type="checkbox" aria-label="b"><input class="pf-toggle" type="checkbox" checked disabled aria-label="c"></span></div>
+        <div class="pf-seg"><button class="pf-btn on">Easy</button><button class="pf-btn">Medium</button><button class="pf-btn">Hard</button></div>
+        <div>Press <kbd class="pf-key">Space</kbd> or <kbd class="pf-key yel">E</kbd> to go</div>
+        <div class="pf-slab sunk pf-row"><span class="pf-stat"><b class="pf-num">1,240</b><span class="pf-label">Score</span></span><span class="pf-stat"><b class="pf-num">0:42</b><span class="pf-label">Time</span></span></div>
+      </div>
+      <div class="pf-slab teal" style="width:min(19em,100%)">
+        <div class="pf-list"><button class="pf-item">1. Behind the Wall</button><button class="pf-item on">2. The Laundry</button><button class="pf-item mint">3. A mint one</button><button class="pf-item" disabled>4. Disabled</button><button class="pf-item locked" aria-disabled="true">5. The Bathroom</button></div>
+      </div>
+      <div class="pf-slab yel" style="width:min(19em,100%)">
+        <div class="pf-list grid"><button class="pf-item">1</button><button class="pf-item">2</button><button class="pf-item on">3</button><button class="pf-item">4</button><button class="pf-item locked" aria-disabled="true" aria-label="5, locked"></button><button class="pf-item locked" aria-disabled="true" aria-label="6, locked"></button></div>
+      </div>
+    </div>
+    <div class="pf-row wrap"><div class="pf-seg"><button class="pf-btn">On the</button><button class="pf-btn on">table</button><button class="pf-btn">too</button></div>
+      <span class="pf-toast">Saved. A toast</span><span class="pf-toast mint">A mint toast</span><span class="pf-toast pur">A purple toast</span></div>
+    <div class="pf-row wrap" id="slabs"></div>
+  </section>
+
+  <div class="frames">
+    <!-- A TITLE SCREEN: the way back, the name, one pink main action, the other choices, the small things -->
+    <div class="frame" id="title"><div class="pf-table screen" style="--pf-table:#6E3A76">
+      <script>if (window.pfClay) document.currentScript.replaceWith(pfClay.home());</script>
+      <div class="t-mid">
+        <h1 class="pf-title yel">Poo Something</h1>
+        <div class="pf-col t-menu"><button class="pf-btn lg pink">Play</button><button class="pf-btn">Levels</button><button class="pf-btn">How to play</button><button class="pf-btn">Settings</button></div>
+      </div>
+      <div class="pf-row t-foot"><button class="pf-btn icon sky" aria-label="Sound"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16.5 8.500q2.5 3.5 0 7M19.5 6q4 6 0 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="pf-btn icon tan" aria-label="Full screen"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    </div></div>
+    <!-- A PAUSE MENU over the game: Resume, Restart, Settings, How to play, Quit to title -->
+    <div class="frame" id="pause"><div class="busy"></div><div class="pf-table veil screen center">
+      <div class="pf-slab pf-col p-slab" style="--pf-c:var(--pf-lil)"><h2 class="pf-plate big">Paused</h2><button class="pf-btn lg pink">Resume</button><button class="pf-btn">Restart</button><button class="pf-btn">Settings</button><button class="pf-btn">How to play</button><button class="pf-btn">Quit to title</button></div>
+    </div></div>
+    <!-- SETTINGS: Music, Effects, then the game's own -->
+    <div class="frame" id="settings"><div class="pf-table screen center">
+      <div class="pf-slab pf-col s-slab"><h2 class="pf-plate big yel">Settings</h2>
+        <label class="pf-field"><span class="pf-label">Music</span><input class="pf-slider" type="range" value="60"></label>
+        <label class="pf-field"><span class="pf-label">Effects</span><input class="pf-slider" type="range" value="85"></label>
+        <div class="pf-field"><span class="pf-label" id="shake">Screen shake</span><button class="pf-toggle" aria-pressed="true" aria-labelledby="shake"></button></div>
+        <div class="pf-col" style="gap:.4em"><span class="pf-label" id="spd">Speed</span><div class="pf-seg" role="group" aria-labelledby="spd"><button class="pf-btn" aria-pressed="false">Slow</button><button class="pf-btn" aria-pressed="true">Normal</button><button class="pf-btn" aria-pressed="false">Fast</button></div></div>
+        <button class="pf-btn mint">Done</button></div>
+    </div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, C = ['', 'pink', 'yel', 'mint', 'sky', 'pur', 'tan', 'teal'], star = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 9l7 .7-5.3 4.7 1.5 6.900L12 17.700l-6.1 3.6 1.5-6.900L2.1 9.700l7-.7z" fill="currentColor"/></svg>';
+  if (window.pfClay) $('homespot').append(pfClay.home());
+  $('colours').innerHTML = C.map(function (c) { return '<button class="pf-btn ' + c + '">' + (c || 'paper') + '</button>'; }).join('');
+  $('states').innerHTML = '<button class="pf-btn on">Paper on</button><button class="pf-btn pink on">Pink on</button><button class="pf-btn mint on">Mint on</button><button class="pf-btn" disabled>Disabled</button><button class="pf-btn pink" disabled>Pink disabled</button><a class="pf-btn off" aria-disabled="true">Off</a><button class="pf-btn yel">' + star + 'With a picture</button>';
+  $('icons').innerHTML = C.map(function (c) { return '<button class="pf-btn icon ' + c + '" aria-label="' + (c || 'paper') + '">' + star + '</button>'; }).join('') + '<button class="pf-btn icon pink on" aria-label="on">' + star + '</button><button class="pf-btn icon" disabled aria-label="disabled">' + star + '</button><button class="pf-btn icon sm" aria-label="small">' + star + '</button><button class="pf-btn icon lg yel" aria-label="large">' + star + '</button>';
+  $('slabs').innerHTML = C.map(function (c) { return '<div class="pf-slab ' + c + '">' + (c || 'paper') + ' slab</div>'; }).join('') + '<div class="pf-slab sunk">sunk</div>';
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('.pf-toggle[aria-pressed],.pf-seg .pf-btn'); if (!t) return;
+    if (t.classList.contains('pf-toggle')) return t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true');
+    [].forEach.call(t.parentNode.children, function (b) { if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', b === t); else b.classList.toggle('on', b === t); });
+  });
+  function one() { var f = /^#(title|pause|settings)$/.test(location.hash) && $(location.hash.slice(1)); document.body.classList.toggle('one', !!f); [].forEach.call(document.querySelectorAll('.frame'), function (x) { x.classList.toggle('show', x === f); }); }
+  one(); addEventListener('hashchange', one);
+})();
+</script>
+</body>
+</html>

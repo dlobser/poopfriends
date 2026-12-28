@@ -7,7 +7,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 /* js/main.js sets left, top, width and height (the sheet, fitted in the window; html.is-upright when it stands upright) and --u:
    one world unit in CSS pixels, so ui.css can size things with calc(var(--u) * N) */
 #safe{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}      /* read by layout() */
-#sheet{transform-origin:0 0;position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);border-radius:6px;background:#2a2028;
+#sheet{transform-origin:0 0;position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);border-radius:6px;background:#2a2028;--pf-table:#3f7d52;      /* the menus' sheet of clay (/menu/clay-ui.css): mown grass */
   font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
 #sheet canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #gl{touch-action:none;cursor:grab}
@@ -16,13 +16,13 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 #ui > *{pointer-events:auto}
 
 /* the first thing on screen, until the UI module takes over; also what shows if it never does */
-#veil{position:absolute;inset:0;display:grid;place-items:center;background:#2a2028;transition:opacity .35s;z-index:5}
+#veil{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .35s;z-index:5}
 #veil.gone{opacity:0;pointer-events:none}
 #veilbox{display:grid;gap:calc(var(--u,1px) * 14);justify-items:center;text-align:center}
-#veilbox b{font-size:calc(var(--u,1px) * 84);font-weight:900;letter-spacing:-.02em;color:#f4eee0;text-shadow:0 calc(var(--u,1px) * 6) 0 #6a2a64}
-#veilbox span{font-size:calc(var(--u,1px) * 24);color:#d5c4a8;min-height:1.3em}
-#veilbox i{display:block;width:calc(var(--u,1px) * 420);height:calc(var(--u,1px) * 18);border-radius:99px;background:#46203f;overflow:hidden}
-#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:#f0227a;transition:width .2s}
+#veilbox b{font-size:calc(var(--u,1px) * 84)}
+#veilbox span{font-size:calc(var(--u,1px) * 24);font-weight:900;color:var(--pf-paper);min-height:1.3em}
+#veilbox i{display:block;width:calc(var(--u,1px) * 420);height:calc(var(--u,1px) * 18);border-radius:99px;background:rgba(62,18,50,.36);box-shadow:inset 1px 2px 4px rgba(62,18,50,.5);overflow:hidden}
+#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:var(--pf-pink);transition:width .2s}
 
 /* shown by main if the page cannot start at all */
 .ap-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;

@@ -5,15 +5,15 @@ import { el, btn, num, cap, coarse, setText, setOn, setHidden } from './dom.js';
 import { fillPics, setPic, animalName, picTag } from './art.js';
 
 const COLS = 4, SHARP = ['', 'takes it easy', 'knows a thing or two', 'means it'];
-const card = (p) => `<div class="bu-friend is-p${p}" data-card="${p}"><header></header><i class="bu-pic"></i><h2></h2><h3></h3><div class="bu-attack"><i class="bu-pic"></i><p><b></b><span></span></p></div></div>`;
+const card = (p) => `<div class="bu-friend pf-slab is-p${p}" data-card="${p}"><header class="pf-plate"></header><i class="bu-pic"></i><h2></h2><h3></h3><div class="bu-attack pf-slab sunk"><i class="bu-pic"></i><p><b></b><span></span></p></div></div>`;
 
 export function createSetup(app, keys, go) {
-  const node = el(`<section class="bu-screen bu-setup"><h1></h1>
+  const node = el(`<section class="bu-screen bu-setup"><h1 class="pf-plate big"></h1>
     ${card(0)}
-    <div class="bu-setup-mid"><div class="bu-pick">${ANIMAL_IDS.map((a) => `<button type="button" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div><p class="bu-line"></p></div>
+    <div class="bu-setup-mid pf-slab"><div class="bu-pick">${ANIMAL_IDS.map((a) => `<button type="button" class="pf-item" data-animal="${a}" aria-label="${ANIMALS[a].name}, ${ANIMALS[a].animal}">${picTag('face.' + a)}<b>${ANIMALS[a].name}</b><u>1</u><s>2</s></button>`).join('')}</div><p class="bu-line"></p></div>
     ${card(1)}
-    <div class="bu-ladder"><h3></h3><ol></ol></div>
-    <div class="bu-foot">${btn('title', 'Back', 'ghost')}${btn('fight', 'Play', 'pink is-huge')}</div></section>`);
+    <div class="bu-ladder pf-slab teal"><h3></h3><ol></ol></div>
+    <div class="pf-row bu-foot">${btn('title', 'Back')}${btn('fight', 'Play', 'pink lg')}</div></section>`);
   const q = (s) => node.querySelector(s), cards = [0, 1].map((p) => node.querySelector(`[data-card="${p}"]`)), grid = q('.bu-pick'), list = q('.bu-ladder ol'), fight = q('[data-act=fight]');
   let two = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false], rung = 0;
   const ladder = () => (app.ladderOf ? app.ladderOf(pick[0]) : MATCH.ladder.map((f, i) => ({ friend: f, cpu: MATCH.ladderCpu[i] })).filter((o) => o.friend !== pick[0]));
@@ -26,14 +26,14 @@ export function createSetup(app, keys, go) {
       setText(c.querySelector('header'), two ? (ready[p] ? `Player ${p + 1} is ready` : `Player ${p + 1}`) : ''); setPic(pics[0], 'face.' + a); setText(c.querySelector('h2'), A.name); setText(c.querySelector('h3'), A.title);
       setPic(pics[1], 'attack.' + a); setText(c.querySelector('.bu-attack b'), A.attackName); setText(c.querySelector('.bu-attack span'), A.text);
     }
-    for (const b of grid.children) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
+    for (const b of grid.children) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'on', !two && b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
     const k = (p, a) => cap(keys.of(p, a)), line = q('.bu-setup-mid .bu-line');
     line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${k(p, 'left')}${k(p, 'right')}${k(p, 'drop')}${k(p, 'down')} choose, ${k(p, 'cw')} ready</span>`).join('') : '';
     setHidden(line, !two || coarse()); setHidden(q('.bu-ladder'), two);
     if (!two) {
       const L = ladder(), n = beaten(), done = n >= L.length; rung = Math.min(rung, L.length - 1);
       setText(q('.bu-ladder h3'), done ? 'You have beaten them all. Pick anybody' : n ? `${n} of ${L.length} beaten` : `${L.length} friends to beat`);
-      list.innerHTML = L.map((o, i) => `<li class="${i < n ? 'is-beaten' : i === n ? 'is-next' : 'is-later'} ${i === rung ? 'is-on' : ''}"><button type="button" data-rung="${i}" ${i > n ? 'disabled' : ''} aria-label="${animalName(o.friend)}">${picTag('face.' + o.friend)}<b>${animalName(o.friend)}</b></button></li>`).join(''); fillPics(list);
+      list.innerHTML = L.map((o, i) => `<li class="${i < n ? 'is-beaten' : i === n ? 'is-next' : 'is-later'}"><button type="button" class="pf-item ${i === rung ? 'on' : i > n ? 'locked' : ''}" data-rung="${i}" ${i > n ? 'disabled' : ''} aria-label="${animalName(o.friend)}">${picTag('face.' + o.friend)}<b>${animalName(o.friend)}</b></button></li>`).join(''); fillPics(list);
       const o = L[rung] || {}, A = ANIMALS[o.friend] || {}; fight.innerHTML = `Play ${A.name || ''}<small>${A.attackName || ''}. ${A.name || ''} ${SHARP[o.cpu] || ''}</small>`;
     } else fight.innerHTML = 'Play';
   }

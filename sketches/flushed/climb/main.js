@@ -19,7 +19,7 @@ const note = (f, s) => { $('bar').firstElementChild.style.width = Math.round(f *
 
 /** Something that ends the game, in plain words, with the technical line in small print for whoever has to mend it. It covers whatever else is up. */
 function sorry(what, help, detail) {
-  if ($('sorry')) return; const box = el('div', 'over'), card = el('div', 'card'), b = el('button', '', 'Try again'); box.id = 'sorry'; b.addEventListener('click', () => location.reload());
+  if ($('sorry')) return; const box = el('div', 'over pf-table'), card = el('div', 'card pf-slab'), b = el('button', 'pf-btn lg pink', 'Try again'); box.id = 'sorry'; b.addEventListener('click', () => location.reload());
   card.append(el('p', 'what', what), el('p', '', help), b); if (detail) card.append(el('small', '', String(detail).replace(/WARNING:[^\n]*\n?/g, '').trim().slice(0, 300))); box.append(card); $('stage').append(box);
 }
 
@@ -44,7 +44,7 @@ const keys = new Set();
 const DEFAULT_KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp'], down: ['ArrowDown', 'KeyS'], jump: ['Space', 'KeyW'], eat: ['KeyE', 'KeyJ', 'KeyX', 'ShiftLeft'], fire1: ['KeyK', 'KeyC'], fire2: ['KeyL', 'KeyV'],
   cannons: ['Tab'], pause: ['KeyP'], restart: ['KeyR'], another: ['KeyN'], mute: ['KeyM'], full: ['KeyF'] };
 const KEY_ACTIONS = [['left', 'Move left'], ['right', 'Move right'], ['jump', 'Jump'], ['down', 'Down'], ['up', 'Up (aim with no mouse)'], ['eat', 'Eat'], ['fire1', 'First cannon'], ['fire2', 'Second cannon'],
-  ['cannons', 'Your cannons'], ['pause', 'Pause'], ['restart', 'Start again'], ['another', 'New shaft'], ['mute', 'Sound on and off'], ['full', 'Full screen']];
+  ['cannons', 'Your cannons'], ['pause', 'Pause'], ['restart', 'Restart'], ['another', 'New shaft'], ['mute', 'Sound on and off'], ['full', 'Full screen']];
 const FIXED_KEYS = new Set(['Escape', 'Enter', 'Backspace', 'Delete', 'Backquote', 'F2', 'Digit1', 'Digit2', 'Digit3', 'KeyH', 'MetaLeft', 'MetaRight', 'ContextMenu']);
 const KEYS_SAVE = 'flushed.keys', MAX_KEYS = 4;
 const KEYMAP = {}; for (const n in DEFAULT_KEYS) KEYMAP[n] = [...DEFAULT_KEYS[n]];
@@ -148,9 +148,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** a Music and an Effects slider; there are several copies (title, pause, developer) and they move together */
   function soundRows(host) {
     for (const [bus, label] of [['music', 'Music'], ['sfx', 'Effects']]) {
-      const row = el('label', 'vrow'), out = el('output', '', Math.round(vol[bus] * 100)), inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 1; inp.step = .01; inp.value = vol[bus];
+      const row = el('label', 'pf-field vrow'), out = el('output', '', Math.round(vol[bus] * 100)), inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 1; inp.step = .01; inp.value = vol[bus]; inp.className = bus === 'music' ? 'pf-slider' : 'pf-slider yel';
       inp.addEventListener('input', () => { audio.resume(); setVol(bus, +inp.value); }); inp.addEventListener('change', () => { if (bus === 'sfx') chime('gulp'); });
-      row.append(el('span', '', label), inp, out); host.append(row); volInputs.push([bus, inp, out]);
+      row.append(el('span', 'pf-label', label), inp, out); host.append(row); volInputs.push([bus, inp, out]);
     }
   }
   for (const k in vol) if (audio.setVolume) audio.setVolume(k, vol[k]);
@@ -164,9 +164,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (!themes() || !audio.setTheme) return;
     for (const [kind, label] of [['climb', 'Climb tune'], ['boss', 'Boss tune']]) {
       const list = themes()[kind]; if (!list || list.length < 2) continue;
-      const row = el('label', 'vrow trow'), sel = el('select'); for (const n of list) { const o = el('option', '', nice(n)); o.value = n; sel.append(o); }
+      const row = el('label', 'pf-field vrow trow'), sel = el('select', 'pf-btn sm pick'); for (const n of list) { const o = el('option', '', nice(n)); o.value = n; sel.append(o); }
       sel.value = audio.getTheme ? audio.getTheme(kind) : list[0]; sel.addEventListener('change', () => { audio.resume(); setTheme(kind, sel.value); sel.blur(); });
-      row.append(el('span', '', label), sel); host.append(row); themeSel.push([kind, sel]);
+      row.append(el('span', 'pf-label', label), sel); host.append(row); themeSel.push([kind, sel]);
     }
   }
   let tune_ = null; const music = name => { if (tune_ === name) return; tune_ = name; try { if (audio.music) audio.music(name); } catch (e) { console.warn('music:', e); } };
@@ -215,7 +215,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const show = (id, on) => { $(id).hidden = !on; };
   function setState(s) {
     state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
-    const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', true); $('totitle').textContent = pg ? 'Leave the playground' : 'Back to the title'; show('hud', s === 'play' || s === 'pause' || s === 'cannons');
+    const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', true); $('totitle').textContent = pg ? 'Leave the playground' : 'Quit to title'; show('hud', s === 'play' || s === 'pause' || s === 'cannons');
     if (s === 'cannons') drawPanel();
     touch.update(world, s === 'play' && !busy);
   }
@@ -244,7 +244,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** the title's row of stages: all of them can be picked while the game is being built; a tick on the ones he has beaten */
   function drawStages() {
     const host = $('stages'); if (!host) return; host.textContent = '';
-    for (const st of STAGES) { if (st.wip && st.id !== stage.id) continue; const b = el('button', 'ghost stagebtn' + (st.id === stage.id ? ' on' : ''), `${st.n}. ${st.name}${progress.done[st.id] ? ' ✓' : ''}`); b.title = st.line || ''; b.onclick = () => { if (st.id !== stage.id) toStage(st, false, 'title'); }; host.append(b); }
+    for (const st of STAGES) { if (st.wip && st.id !== stage.id) continue; const b = el('button', 'pf-item stagebtn' + (st.id === stage.id ? ' on' : ''), `${st.n}. ${st.name}${progress.done[st.id] ? ' ✓' : ''}`); b.title = st.line || ''; b.onclick = () => { if (st.id !== stage.id) toStage(st, false, 'title'); }; host.append(b); }
   }
   /** the playground: a simple room, endless food, every power-up, enemies that keep coming */
   function playground() {
@@ -276,7 +276,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
       $('wonbig').textContent = end ? 'Flushed no more!' : 'Out you pop!'; $('won').classList.toggle('ending', end);
       { const names = STAGES.filter(x => x.friend).map(x => friendName(x.friend)); $('wonend').hidden = !end; if (end) $('wonend').innerHTML = `You climbed all the way out, and ${names.slice(0, -1).map(n => `<b>${n}</b>`).join(', ')} and <b>${names[names.length - 1]}</b> came with you.<br>Six rooms, six bosses, one very long way up.`; }
       if (nx) { fetchStage(nx).catch(e => console.warn('next stage:', e)); try { if (renderer.prepare) renderer.prepare(nx); } catch (e) { console.warn('renderer.prepare:', e); } }
-      $('wonstats').innerHTML = `Time <b>${clock(world.time)}</b><br>Eaten <b>${s.eaten | 0}</b> &nbsp; Pooped <b>${s.sprayed | 0}</b> &nbsp; ${say('kills')} <b>${s.kills | 0}</b><br>Flushes <b>${s.deaths | 0}</b> &nbsp; Mode <b>${world.hard ? 'hard' : 'easy'}</b> &nbsp; Shaft <b>${seed}</b>` + (s.boss ? `<br>${bossName()} fell in <b>${clock(s.boss)}</b>` : '') + (s.boss && level.stage && level.stage.friend ? `<br><b>${friendName(level.stage.friend)}</b> is free!` : '');
+      { const st = (n, l) => `<span class="pf-stat"><b class="pf-num">${n}</b><span class="pf-label">${l}</span></span>`;
+        $('wonstats').innerHTML = `<div class="pf-slab sunk pf-row wrap">${st(clock(world.time), 'Time')}${st(s.eaten | 0, 'Eaten')}${st(s.sprayed | 0, 'Pooped')}${st(s.kills | 0, say('kills'))}${st(s.deaths | 0, 'Flushes')}</div><p>${s.boss ? `${bossName()} fell in <b>${clock(s.boss)}</b>` : ''}${s.boss && level.stage && level.stage.friend ? ` &nbsp; <b>${friendName(level.stage.friend)}</b> is free!` : ''}</p><p class="small">Mode ${world.hard ? 'hard' : 'easy'} &nbsp; Shaft ${seed}</p>`; }
     }
   }
 
@@ -341,7 +342,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
       const row = el('div', 'cannon'); row.append(el('b', '', (touch.on ? BTN_TOUCH : BTN)[i]));
       const slots = el('div', 'slots');
       c.forEach((id, k) => {
-        const s = el('button', 'slot' + (picked && picked.from && picked.from[0] === i && picked.from[1] === k ? ' held' : '')); s.draggable = !!id && !touch.on;
+        const s = el('button', 'pf-item slot' + (id ? '' : ' empty') + (picked && picked.from && picked.from[0] === i && picked.from[1] === k ? ' on' : '')); s.draggable = !!id && !touch.on;
         if (id) { const im = el('img'); im.src = iconUrl[id]; im.draggable = false; s.append(im, el('span', '', POWERUPS[id].name)); } else s.append(el('span', 'none', 'empty'));
         s.append(el('small', '', STAGE[k]));
         s.onclick = () => drop(i, k);
@@ -353,7 +354,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     });
     const lib = $('library'); lib.textContent = ''; const used = new Set(cannons().flat().filter(Boolean)), own = library();
     for (const id in POWERUPS) {
-      const have = own.includes(id), b = el('button', 'item' + (have ? '' : ' locked') + (used.has(id) ? ' used' : '') + (picked && !picked.from && picked.id === id ? ' held' : '')); b.disabled = !have; b.draggable = have && !used.has(id) && !touch.on;
+      const have = own.includes(id), b = el('button', 'pf-item item' + (have ? '' : ' locked') + (used.has(id) ? ' used' : '') + (picked && !picked.from && picked.id === id ? ' on' : '')); b.disabled = !have; b.draggable = have && !used.has(id) && !touch.on;
       const im = el('img'); im.src = iconUrl[id]; im.draggable = false; b.append(im, el('span', '', have ? POWERUPS[id].name : '?'), el('small', '', have ? POWERUPS[id].does : 'not found yet'));
       b.onclick = () => { if (used.has(id)) { const c = cannons(); for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) if (c[i][k] === id) picked = { id, from: [i, k] }; } else picked = picked && picked.id === id ? null : { id, from: null }; drawPanel(); };
       b.ondragstart = e => { picked = { id, from: null }; e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; };
@@ -376,7 +377,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   ];
   const BASE = [['size', 'Size'], ['weight', 'Weight'], ['spread', 'Spread'], ['runny', 'Runny'], ['power', 'Power']];
   function slider(host, label, min, max, step, get, set, tag) {
-    const row = el('label', 'drow'), out = el('output', '', (+get()).toFixed(2)), inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+    const row = el('label', 'drow'), out = el('output', '', (+get()).toFixed(2)), inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = get(); inp.className = 'pf-slider';
     inp.addEventListener('input', () => { set(+inp.value); out.textContent = (+inp.value).toFixed(2); saveDev(); });
     row.append(el('span', '', label + (tag ? ' *' : '')), inp, out); host.append(row); return inp;
   }
@@ -400,14 +401,14 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
 
   // ---- the Keys menu: every action, its keys as chips; click one and press the new key ----
   let listen = null;     // { n, i }: the chip waiting for a key
-  const kbd = t => el('kbd', '', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
+  const kbd = t => el('kbd', 'pf-key', t), words = (...parts) => { const f = document.createDocumentFragment(); for (const p of parts) f.append(typeof p === 'string' ? p : p); return f; };
   function drawKeysHint() {
     const h = $('keyshint'); h.textContent = '';
     if (touch.on) { for (const [b, t] of [['Left thumb', ': anywhere on the lower left, drag to walk, up to jump, down to drop or dive'], ['Top of the screen', ': drag to look around'], ['Mouth', ': hold and drag toward food. A tap keeps him eating'], ['1 and 2', ': your cannons. Hold to fire, drag to aim']]) { const p = el('p'); p.append(el('b', '', b), t); h.append(p); } h.append(el('p', 'sideways', 'Turn it sideways for a bigger picture')); return; }
     const sp = ' \u00a0 ', K = n => kbd(keyName(KEYMAP[n][0])), M = n => kbd(mainKey(n));
     const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
     h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),
-      words(M('eat'), ' or ', kbd('middle button'), ' hold to eat toward the cursor, tap to keep eating', sp, K('cannons'), ' load your cannons', sp, K('pause'), ' pause', sp, K('restart'), ' start again', sp, K('another'), ' new shaft'), el('br'),
+      words(M('eat'), ' or ', kbd('middle button'), ' hold to eat toward the cursor, tap to keep eating', sp, K('cannons'), ' load your cannons', sp, K('pause'), ' pause', sp, K('restart'), ' restart', sp, K('another'), ' new shaft'), el('br'),
       words(K('mute'), ' sound', sp, K('full'), ' full screen', sp, kbd('`'), ' developer', sp, 'no mouse: ', K('fire1'), ' ', K('fire2'), ' fire, ', K('up'), ' ', K('down'), ' aim', sp, 'gamepad: A jump, X eat, triggers fire, right stick aims'));
   }
   const KEYNOTE = 'Click a key to change it, or + to add another. The mouse buttons, the gamepad and Esc stay as they are.';
@@ -415,8 +416,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     const box = $('keylist'); box.textContent = '';
     for (const [n, label] of KEY_ACTIONS) {
       box.append(el('b', '', label)); const chips = el('div', 'kchips');
-      KEYMAP[n].forEach((k, i) => { const on = listen && listen.n === n && listen.i === i, c = el('button', 'kchip' + (on ? ' listen' : ''), on ? 'press a key' : keyName(k)); c.onclick = () => { listen = { n, i }; drawKeys('Press the new key. Backspace takes this one away, Esc leaves it.'); }; chips.append(c); });
-      if (KEYMAP[n].length < MAX_KEYS) { const on = listen && listen.n === n && listen.i === KEYMAP[n].length, c = el('button', 'kchip add' + (on ? ' listen' : ''), on ? 'press a key' : '+'); c.onclick = () => { listen = { n, i: KEYMAP[n].length }; drawKeys('Press the key to add. Esc leaves it.'); }; chips.append(c); }
+      KEYMAP[n].forEach((k, i) => { const on = listen && listen.n === n && listen.i === i, c = el('button', 'pf-btn sm kchip' + (on ? ' yel listen' : ''), on ? 'press a key' : keyName(k)); c.onclick = () => { listen = { n, i }; drawKeys('Press the new key. Backspace takes this one away, Esc leaves it.'); }; chips.append(c); });
+      if (KEYMAP[n].length < MAX_KEYS) { const on = listen && listen.n === n && listen.i === KEYMAP[n].length, c = el('button', 'pf-btn sm kchip add' + (on ? ' yel listen' : ''), on ? 'press a key' : '+'); c.onclick = () => { listen = { n, i: KEYMAP[n].length }; drawKeys('Press the key to add. Esc leaves it.'); }; chips.append(c); }
       box.append(chips);
     }
     $('keynote').textContent = note || KEYNOTE;

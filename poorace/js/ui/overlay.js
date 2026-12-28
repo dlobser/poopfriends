@@ -3,13 +3,15 @@
 import { VIEW, THINGS } from '../core/catalog.js';
 import { num, clamp01, clamp } from './dom.js';
 
-const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif', INK = '#2a1026', BONE = '#fbf5e8', GOLD = '#ffc93c', PINK = '#ff5fa2', TEAL = '#4fd6cf', RED = '#ff6a52';
+const FONT = '"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif', INK = '#2a1026', BONE = '#fbf5e8', GOLD = '#ffc93c', PINK = '#ff5fa2', TEAL = '#4fd6cf', RED = '#ff6a52';
 /** kind: [size, colour] */
 const LOOK = { count: [220, BONE], go: [180, GOLD], clean: [38, '#c5f07a'], streak: [54, GOLD], trip: [56, RED], boost: [60, PINK], lead: [44, TEAL], finish: [70, GOLD] };
 
 function word(g, s, x, y, size, fill, al, k, tilt = 0) {
   g.save(); g.translate(x, y); if (tilt) g.rotate(tilt); g.scale(k, k); g.globalAlpha = al; g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.strokeStyle = INK; g.lineWidth = Math.max(5, size * 0.2); g.strokeText(s, 0, size * 0.05); g.fillStyle = fill; g.fillText(s, 0, 0); g.restore();
+  // clay: the letters fattened with their own colour, standing on their own shadow; no ink line round them
+  const w = size * 0.07, d = size * 0.055; g.globalAlpha = al * 0.75; g.strokeStyle = g.fillStyle = INK; g.lineWidth = w * 1.9; g.strokeText(s, d * 0.7, d * 1.3); g.fillText(s, d * 0.7, d * 1.3);
+  g.globalAlpha = al; g.lineWidth = w; g.strokeStyle = g.fillStyle = fill; g.strokeText(s, 0, 0); g.fillText(s, 0, 0); g.restore();
 }
 const pop = (t) => (t < 0.09 ? 0.4 + t / 0.09 * 0.75 : t < 0.2 ? 1.15 - (t - 0.09) / 0.11 * 0.15 : 1);
 
@@ -26,11 +28,11 @@ export function createOverlay(app) {
       // four beads by the gut: the one whose beat it is jumps
       if (L && L.guts && beat > -4.5 && !(race.state && race.state.phase === 'over')) for (const p of people) {
         const G = L.guts[p]; if (!G) continue; const n = Math.floor(beat), f = beat - n, at = ((n % 4) + 4) % 4, r = G.h * 0.3, x0 = G.x + G.w + G.h * 0.9, y = G.y + G.h / 2;
-        for (let i = 0; i < 4; i++) { const hot = i === at ? 1 - f : 0; g.beginPath(); g.arc(x0 + i * r * 3.1, y, r * (1 + 0.75 * hot * hot), 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x0 + i * r * 3.1, y, r * (0.68 + 0.75 * hot * hot), 0, 7); g.fillStyle = hot > 0.15 ? (i ? GOLD : PINK) : 'rgba(251,245,232,.5)'; g.fill(); }
+        for (let i = 0; i < 4; i++) { const hot = i === at ? 1 - f : 0; g.beginPath(); g.arc(x0 + i * r * 3.1 + r * 0.16, y + r * 0.28, r * (0.95 + 0.75 * hot * hot), 0, 7); g.fillStyle = 'rgba(42,16,38,.7)'; g.fill(); g.beginPath(); g.arc(x0 + i * r * 3.1, y, r * (0.85 + 0.75 * hot * hot), 0, 7); g.fillStyle = hot > 0.15 ? (i ? GOLD : PINK) : '#cdbfae'; g.fill(); }
       }
       if (stage) targets.forEach((t, p) => {
         const s = t && spot(stage, p, t, num(race.runners && race.runners[p] && race.runners[p].pos)); if (!s) return; const y = s.y - 8 - 16 * (1 - (beat - Math.floor(beat))), k = up ? 1.1 : 0.9;       // it bounces on the beat, too
-        g.save(); g.translate(s.x, y); g.scale(k, k); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-24, -28); g.lineTo(-9, -28); g.lineTo(-9, -54); g.lineTo(9, -54); g.lineTo(9, -28); g.lineTo(24, -28); g.closePath(); g.strokeStyle = INK; g.lineWidth = 11; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
+        g.save(); g.translate(s.x, y); g.scale(k, k); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-24, -28); g.lineTo(-9, -28); g.lineTo(-9, -54); g.lineTo(9, -54); g.lineTo(9, -28); g.lineTo(24, -28); g.closePath(); g.lineWidth = 7; g.save(); g.translate(3, 5); g.globalAlpha = 0.6; g.strokeStyle = g.fillStyle = INK; g.stroke(); g.fill(); g.restore(); g.strokeStyle = g.fillStyle = GOLD; g.stroke(); g.fill(); g.restore();
       });
       const T = L && L.gap, lead = Math.round(num(T && T.lead, num(race.state && race.state.gap)));          // the lead, on the tag the stage hangs on the slab
       if (T && lead > 0 && num(T.al, 1) > 0.02) word(g, T.text || '+' + lead, T.x, T.y, 40 * num(T.k, 1), T.leader === 1 ? TEAL : T.leader === 0 ? PINK : BONE, num(T.al, 1), 1, num(T.a));

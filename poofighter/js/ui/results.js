@@ -22,15 +22,15 @@ export function headline({ w, l, ws, ls, target, st, cpuWon }) {
 
 export function createResults(app, act, sound) {
   const who = (k) => `<div class="pf-res-who pf-p${k}"><canvas width="440" height="440"></canvas><b></b><em></em></div>`;
-  const node = el(`<section class="pf-screen pf-dim pf-results">
+  const node = el(`<section class="pf-screen pf-table veil pf-results">
     <div class="pf-confetti">${Array.from({ length: 16 }, (_, k) => `<i style="left:${(k * 6.4 + 2).toFixed(1)}%;animation-delay:${((k * 7) % 16) * 0.19}s"></i>`).join('')}</div>
-    <h1></h1>
+    <h1 class="pf-plate big"></h1>
     <div class="pf-res-body">${who(0)}
-      <table><thead><tr><th class="pf-p0"></th><td></td><th class="pf-p1"></th></tr></thead><tbody></tbody></table>${who(1)}</div>
-    <nav class="pf-menu pf-row">
-      <button tabindex="-1" data-act="rematch">Rematch</button>
-      <button tabindex="-1" data-act="change">Change fighters</button>
-      <button tabindex="-1" data-act="leave">Title</button></nav></section>`);
+      <div class="pf-slab pf-res-table"><table><thead><tr><th class="pf-p0"></th><td></td><th class="pf-p1"></th></tr></thead><tbody></tbody></table></div>${who(1)}</div>
+    <nav class="pf-row pf-endrow">
+      <button tabindex="-1" class="pf-btn lg pink" data-act="rematch">Rematch</button>
+      <button tabindex="-1" class="pf-btn" data-act="change">Change fighters</button>
+      <button tabindex="-1" class="pf-btn" data-act="leave">Title</button></nav></section>`);
   const head = node.querySelector('h1'), ths = node.querySelectorAll('th'), tbody = node.querySelector('tbody');
   const whos = [...node.querySelectorAll('.pf-res-who')], menu = menuOf(node, act);
   let open = 0;

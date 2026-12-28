@@ -2,18 +2,18 @@
    is set and nothing here applies. */
 .touchpad, .safeprobe, .touchonly { display: none; }
 .touch, .touch body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
-.touch .touchonly { display: inline-block; } .touch .touchonly[hidden] { display: none; }
+.touch .touchonly { display: inline-flex; } .touch .touchonly[hidden] { display: none; }
 .touch #keysbtn, .touch #keysbtn2, .touch #devbtn, .touch #hud, .touch #auto { display: none; }
 :is(.touch, .upright) .safeprobe { display: block; position: absolute; visibility: hidden; pointer-events: none; width: 0; height: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 
 /* the picture, placed by touch.js */
-:is(.touch, .upright) #stage { display: block; --s: clamp(14px, 2.1vmin, 19px); }
+:is(.touch, .upright) #stage { display: block; --s: clamp(15px, 2.1vmin, 19px); }
 .touch #frame { position: absolute; left: var(--fx); top: var(--fy); width: var(--fw); }
 .touch #clock { font-size: max(1.7cqw, 12px); } .touch.stacked #clock { font-size: max(1.7cqw, 11px); }
-.touch #boss span { font-size: max(1.5cqw, 10px); } .touch #boss div { height: max(1.5cqw, 7px); }
-.touch #hint, .touch #toast { font-size: 14px; line-height: 1.3; white-space: normal; width: max-content; max-width: var(--hintw); box-sizing: border-box; border-radius: 16px; padding: 6px 14px; text-align: center; z-index: 3; }
+.touch #boss span { font-size: max(1.5cqw, 10px); } .touch #boss div { height: max(1.8cqw, 9px); }
+.touch #hint, .touch #toast { font-size: 14px; line-height: 1.3; white-space: normal; width: max-content; max-width: var(--hintw); padding: 6px 14px 8px; text-align: center; z-index: 3; }
 .touch #toast { max-width: 74%; }
-.touch.stacked #hint { bottom: auto; top: calc(100% + 64px); font-size: 15px; background: rgba(255, 255, 255, .08); }
+.touch.stacked #hint { bottom: auto; top: calc(100% + 64px); font-size: 15px; }
 
 /* the controls: thin pale outlines over the game, bright only under a finger. No filled discs: the picture must show through */
 .touch .touchpad { display: block; position: absolute; inset: 0; z-index: 3; touch-action: none; }
@@ -36,7 +36,7 @@
 .tstick { width: 104px; height: 104px; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px #fffaf0, 0 0 0 1px rgba(19, 17, 20, .4); will-change: transform; }      /* not there until a thumb is */
 .tstick i { position: absolute; left: 30px; top: 30px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 250, 240, .35); box-shadow: inset 0 0 0 2px #fffaf0; will-change: transform; }
 .tstick.down { opacity: .5; }
-.touch .tsmall, .touch .tsmall:hover, .touch .tsmall:focus-visible { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: none; border-radius: 50%; box-shadow: none; opacity: .5; --g: #fffaf0; touch-action: manipulation; } .tsmall svg { pointer-events: none; } .tsmall::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.500px solid #fffaf0; box-shadow: 0 0 0 1px rgba(19, 17, 20, .3); }
+.touch .tsmall, .touch .tsmall:hover, .touch .tsmall:focus-visible { width: 48px; height: 48px; padding: 0; border: 0; cursor: pointer; display: grid; place-items: center; background: none; border-radius: 50%; box-shadow: none; opacity: .5; --g: #fffaf0; touch-action: manipulation; } .tsmall svg { pointer-events: none; } .tsmall::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.500px solid #fffaf0; box-shadow: 0 0 0 1px rgba(19, 17, 20, .3); }
 .touch .tsmall:active { opacity: 1; }
 
 /* upright: the picture is the whole screen; what is said goes along the top, the thumbs have the bottom */
@@ -44,44 +44,42 @@
 .upright { --top: env(safe-area-inset-top, 0px); }
 .upright #clock { font-size: 13px; right: 12px; top: calc(var(--top) + 10px); } .touch.upright #clock { top: calc(var(--top) + 52px); }
 .upright #meter { width: 4px; right: 8px; top: calc(var(--top) + 90px); bottom: 48%; opacity: .75; } .upright #meter i { width: 11px; height: 11px; left: -3.500px; margin-top: -5.500px; box-shadow: 0 0 0 1.500px var(--bone); } .upright #meter b { left: -1px; right: -1px; height: 2px; margin-top: -1px; }
-.upright #boss { top: calc(var(--top) + 80px); width: 62%; } .upright #boss span { font-size: 12px; margin-bottom: 2px; } .upright #boss div { height: 9px; border-width: 1.500px; }
-.upright #hint, .upright #toast { font-size: 14px; line-height: 1.3; white-space: normal; width: max-content; max-width: calc(100% - 64px); box-sizing: border-box; border-radius: 14px; padding: 6px 13px; text-align: center; z-index: 3; }
-.upright #hint { bottom: auto; top: calc(var(--top) + 176px); background: rgba(19, 17, 20, .6); } .upright #toast { top: calc(var(--top) + 118px); }
+.upright #boss { top: calc(var(--top) + 80px); width: 62%; } .upright #boss span { font-size: 12px; margin-bottom: 2px; } .upright #boss div { height: 11px; padding: 2px; }
+.upright #hint, .upright #toast { font-size: 14px; line-height: 1.3; white-space: normal; width: max-content; max-width: calc(100% - 64px); padding: 6px 13px 8px; text-align: center; z-index: 3; }
+.upright #hint { bottom: auto; top: calc(var(--top) + 176px); } .upright #toast { top: calc(var(--top) + 118px); }
 .upright #auto { font-size: 11px; padding: 2px 8px; left: 10px; top: calc(var(--top) + 84px); }
-.upright #hud { left: 10px; bottom: 10px; gap: 3px; padding: 5px 7px; border-radius: 10px; } .upright .hrow { gap: 3px; } .upright .hrow i { width: 24px; height: 24px; border-radius: 6px; } .upright .hbtn { width: 15px; font-size: 11px; } .upright #hud small { font-size: 10px; }
+.upright #hud { left: 10px; bottom: 10px; gap: 3px; padding: 6px 8px; } .upright .hrow { gap: 3px; } .upright .hrow i { width: 24px; height: 24px; } .upright .hbtn { width: 15px; font-size: 11px; } .upright #hud small { font-size: 10px; }
 .upright .sideways { display: none; }
 
-/* the menus: the whole screen, sizes for reading at arm's length, and they scroll if they must */
-:is(.touch, .upright) .over { z-index: 6; border-radius: 0; font-size: var(--s); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; place-items: normal; box-sizing: border-box;
-  padding: max(10px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
-:is(.touch, .upright) .shade { background: radial-gradient(ellipse at 50% 45%, rgba(19, 17, 20, .72), rgba(19, 17, 20, .94)); } :is(.touch, .upright) #cannons { background: rgba(19, 17, 20, .95); }
-:is(.touch, .upright) #veil { z-index: 8; } :is(.touch, .upright) #veilnote { font-size: 1.3em; } :is(.touch, .upright) .spin { width: 56px; height: 56px; border-width: 7px; margin-bottom: 16px; }
-:is(.touch, .upright) .card { margin: auto; max-width: 100% !important; }
-:is(.touch, .upright) h1 { font-size: clamp(44px, 14vmin, 120px); text-shadow: 0 .055em 0 var(--plum), 0 .11em .26em rgba(0, 0, 0, .6); } :is(.touch, .upright) h2 { font-size: 1.15em; margin: .3em 0 .7em; }
-:is(.touch, .upright) .big, :is(.touch, .upright) #cannons .big { font-size: 2em !important; margin: 0 0 .4em; text-shadow: 0 .07em 0 var(--plum); }
-:is(.touch, .upright) .row { gap: 10px; margin: 10px 0; }
-:is(.touch, .upright) .over button { font-size: 1.12em; min-height: 48px; padding: .4em 1.3em; box-shadow: 0 3px 0 rgba(0, 0, 0, .45); touch-action: manipulation; } :is(.touch, .upright) .over button small { font-size: .74em; }
-:is(.touch, .upright) .over button.ghost { font-size: 1em; box-shadow: none; }
-:is(.touch, .upright) button:hover, :is(.touch, .upright) button:focus-visible { transform: none; } :is(.touch, .upright) button.alt:hover, :is(.touch, .upright) button.alt:focus-visible { background: var(--pink); } :is(.touch, .upright) button.ghost:hover, :is(.touch, .upright) button.ghost:focus-visible { background: rgba(255, 255, 255, .14); } :is(.touch, .upright) button:active { filter: brightness(1.2); }
-:is(.touch, .upright) .keys { font-size: .95em; line-height: 1.5; margin: 10px auto 0; max-width: 44em; } :is(.touch, .upright) .keys b { color: var(--ink); } :is(.touch, .upright) .keys p { margin: 0; }
-:is(.touch, .upright) .stats { font-size: 1.15em; } :is(.touch, .upright) .small { font-size: .95em; margin: 8px 0 0; } :is(.touch, .upright) #loadnote { font-size: 1em; margin-top: 10px; } :is(.touch, .upright) #bar { width: min(60vw, 420px); height: 10px; margin-top: 14px; }
-:is(.touch, .upright) .sound { margin-top: 8px; } :is(.touch, .upright) .vrow { font-size: .95em; min-height: 40px; max-width: 330px; } :is(.touch, .upright) .vrow input { height: 36px; margin: 0; } :is(.touch, .upright) .trow select { min-height: 36px; font-size: 16px; }
-:is(.touch, .upright) #cannonbox { display: grid; grid-template-columns: auto; gap: 10px; } :is(.touch, .upright) .cannon { display: grid; justify-items: center; gap: 4px; } :is(.touch, .upright) .cannon > b { font-size: 1.05em; text-align: center; }
-:is(.touch, .upright) .slots { gap: 4px; } :is(.touch, .upright) .arrow { font-size: 15px; } :is(.touch, .upright) .does { grid-column: auto; margin: 0; font-size: .92em; width: auto; min-width: 0; text-align: center; max-width: 340px; }
-:is(.touch, .upright) .over .slot, :is(.touch, .upright) .over .item { font-size: 12px; line-height: 1.15; padding: 4px 2px; border-radius: 12px; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .16); overflow: hidden; }
-:is(.touch, .upright) .over .slot { width: min(100px, 26vw); height: 82px; } :is(.touch, .upright) .slot img { width: 34px; height: 34px; } :is(.touch, .upright) .slot .none { padding: 10px 0; }
-:is(.touch, .upright) .over .item { width: min(66px, 17.2vw); height: 74px; font-size: 10.500px; } :is(.touch, .upright) .item img { width: 32px; height: 32px; }
-:is(.touch, .upright) .over .slot small, :is(.touch, .upright) .over .item small { font-size: 10px; } :is(.touch, .upright) .held { box-shadow: inset 0 0 0 3px var(--pink) !important; }
-:is(.touch, .upright) #library { gap: 5px; margin: 12px auto 4px; max-width: 360px; }
-@media (orientation: landscape) {
-  :is(.touch, .upright) #cannonbox { grid-template-columns: auto auto; gap: 24px; align-items: start; } :is(.touch, .upright) #library { max-width: 740px; } :is(.touch, .upright) #cannons .row { margin: 6px 0 0; } :is(.touch, .upright) #cannons .big { font-size: 1.5em !important; margin-bottom: .2em; }
-  :is(.touch, .upright) .sound { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 0 24px; justify-content: center; } :is(.touch, .upright) .vrow { width: 100%; margin: 0 auto; }
-  :is(.touch, .upright) .sideways { display: none; }
+/* the menus (the clay kit, see index.html): the whole screen, sizes for a finger, and they scroll if they must */
+:is(.touch, .upright) .over { --px: max(14px, env(safe-area-inset-left, 0px)); --py: max(10px, env(safe-area-inset-top, 0px)); z-index: 6; border-radius: 0; font-size: var(--s); overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  padding: var(--py) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) var(--px); }
+:is(.touch, .upright) #title > .pf-home { left: var(--px); top: var(--py); }
+:is(.touch, .upright) #veil { z-index: 8; } :is(.touch, .upright) #keysmenu { z-index: 7; }
+:is(.touch, .upright) .pf-btn.kchip { font-size: 1em; }
+:is(.touch, .upright) .keys p + p { margin-top: .25em; }
+:is(.touch, .upright) .vrow { min-height: 44px; } :is(.touch, .upright) .pf-btn.pick { font-size: 16px; min-height: 44px; } :is(.touch, .upright) .trow { min-height: 50px; }      /* 16px: a phone zooms in on anything smaller */
+@media (orientation: portrait) {
+  :is(.touch, .upright) #title > .pf-home { position: relative; left: 0; top: 0; }
+  :is(.touch, .upright) #title .card { display: flex; flex-direction: column; align-items: stretch; width: min(34em, 100%); gap: 1em; }
+  :is(.touch, .upright) .tname .pf-title, :is(.touch, .upright) #load h1 { font-size: min(17vw, 7em); } :is(.touch, .upright) .tplay .pf-btn { max-width: none; padding-left: .4em; padding-right: .4em; }
+  :is(.touch, .upright) #stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.touch, .upright) #pause .card { grid-template-columns: minmax(0, 1fr); width: min(24em, 100%); }
+  :is(.touch, .upright) #cannons .card, :is(.touch, .upright) #keysmenu .card { padding-left: .7em; padding-right: .7em; }
+  :is(.touch, .upright) #cannonbox { grid-template-columns: minmax(0, 1fr); gap: .8em; } :is(.touch, .upright) .cannon { display: grid; justify-items: center; gap: .35em; } :is(.touch, .upright) #cannonbox .does { grid-column: auto; margin: 0; width: auto; min-width: 0; text-align: center; max-width: 24em; }
+  :is(.touch, .upright) .slots { gap: 4px; } :is(.touch, .upright) .arrow { font-size: 1em; }
+  :is(.touch, .upright) .pf-item.slot { font-size: 13px; width: min(8.4em, 26vw); height: 84px; } :is(.touch, .upright) .pf-item.item { font-size: 12px; width: min(68px, 17vw); height: 80px; padding: 4px 1px 6px; } :is(.touch, .upright) #library { gap: 6px; max-width: 370px; }
 }
-@media (orientation: landscape) and (max-height: 430px) { :is(.touch, .upright) h1 { font-size: 44px; } :is(.touch, .upright) h2 { font-size: 1em; margin: .1em 0 .3em; } :is(.touch, .upright) .row { margin: 7px 0; } :is(.touch, .upright) .over .vrow { min-height: 34px; } :is(.touch, .upright) .keys { margin-top: 6px; line-height: 1.4; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  :is(.touch, .upright) .tname .pf-title, :is(.touch, .upright) #load h1 { font-size: 3.4em; } :is(.touch, .upright) .tname { grid-auto-flow: column; justify-content: center; align-items: center; gap: .8em; min-height: 48px; } :is(.touch, .upright) .tname .pf-plate { margin: 0; font-size: 1em; }
+  :is(.touch, .upright) #title .card { gap: .6em 1.2em; grid-template-columns: minmax(0, 1fr) 19em; } :is(.touch, .upright) #load h2 { margin: .2em 0 .8em; } :is(.touch, .upright) .keys { padding: .35em 1em .45em; } :is(.touch, .upright) .keys p, :is(.touch, .upright) .keys p + p { margin: 0; line-height: 1.42; }
+  :is(.touch, .upright) #pause .card, :is(.touch, .upright) #cannons .card, :is(.touch, .upright) #keysmenu .card { gap: .5em 1.2em; padding-top: .7em; padding-bottom: .9em; } :is(.touch, .upright) #pause .pf-col { gap: .45em; } :is(.touch, .upright) .card .pf-plate.big { font-size: 1.4em; }
+  :is(.touch, .upright) .pf-item.slot { font-size: 13px; width: 9em; height: 70px; } :is(.touch, .upright) .slot img { width: 30px; height: 30px; } :is(.touch, .upright) .slot .none { padding: .5em 0; }
+  :is(.touch, .upright) #cannonbox { grid-template-columns: auto auto; gap: .3em 1.6em; align-items: start; } :is(.touch, .upright) .cannon { display: grid; justify-items: center; gap: .2em; } :is(.touch, .upright) #cannonbox .does { grid-column: auto; margin: 0; text-align: center; } :is(.touch, .upright) .slots { gap: 4px; } :is(.touch, .upright) .arrow { font-size: 1em; }
+  :is(.touch, .upright) .pf-item.item { font-size: 12px; width: 70px; height: 76px; padding: 4px 1px 6px; } :is(.touch, .upright) #library { gap: 6px; }
+}
+@media (orientation: landscape) { :is(.touch, .upright) .sideways { display: none; } }
 .touch:not(.stacked):not(.upright) #meter { bottom: 50%; }      /* clear of the right thumb's buttons */
 /* the Keys menu on a tall window: one action a line */
-.upright #keylist { grid-template-columns: auto auto; gap: 5px 12px; margin: 12px 0 4px; } .upright #keylist > b { font-size: 14px; padding: 0; } .upright .kchips { min-width: 0; flex-wrap: wrap; gap: 5px; }
-.upright .over button.kchip { font-size: 13px; min-width: 34px; min-height: 30px; padding: 3px 9px; border-radius: 8px; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .16); } .upright .over button.kchip.listen { box-shadow: inset 0 0 0 3px var(--pink); }
-.upright kbd { border-radius: 4px; padding: 1px 6px; margin: 0 2px; }
-:is(.touch, .upright) #keysmenu { z-index: 7; }
+.upright #keylist { grid-template-columns: auto auto; } .upright #keylist > b { font-size: .92em; padding: 0; } .upright .kchips { min-width: 0; flex-wrap: wrap; }
+.upright .pf-btn.kchip { font-size: 13px; min-width: 34px; min-height: 32px; padding: 3px 9px 5px; }

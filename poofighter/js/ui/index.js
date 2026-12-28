@@ -42,7 +42,7 @@ export function init(app) {
   // the clay bathroom behind title, select and how-to; plain until it has been baked
   const set = el('<div class="pf-set" hidden><canvas width="1280" height="720"></canvas></div>');
   menuRoom().then((cv) => { if (cv) { set.firstElementChild.getContext('2d').drawImage(cv, 0, 0); set.classList.add('is-on'); } });
-  const wait = el('<section class="pf-screen pf-wait" hidden><div><p class="pf-big">Hold it in</p><p>Building the <b data-room>room</b></p></div></section>');
+  const wait = el('<section class="pf-screen pf-table pf-wait" hidden><div class="pf-slab"><p class="pf-plate big">Hold it in</p><p>Building the <b data-room>room</b></p></div></section>');
   root.append(set, hud.node);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
   root.append(wait);

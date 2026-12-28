@@ -1,5 +1,5 @@
 // The house lettering. Every glyph is a centre line that gets drawn as a fat round stroke, so words look
-// squeezed out of a tube. Used for the wordmark and every big title: no font needed.
+// squeezed out of a tube. Used for the wordmark (every other word is the clay menu kit's, /menu/clay-ui.css).
 // Each glyph: [advance, path]. Cap height runs from y=10 to y=90.
 const G = {
   A: [60, 'M8 90L30 10L52 90M17 62H43'],
@@ -35,25 +35,6 @@ const G = {
   '-': [36, 'M8 52H28'],
   ' ': [26, ''],
 };
-const GAP = 9;
-
-/** A title. The word is in aria-label; the drawing is one path in the current text colour. */
-export function title(text, cls = '') {
-  let x = 4, d = '';
-  for (const ch of text.toUpperCase()) {
-    const g = G[ch] || G[' '];
-    if (g[1]) d += `<path transform="translate(${x} 0)" d="${g[1]}"/>`;
-    x += g[0] + GAP;
-  }
-  const s = document.createElement('span');
-  s.className = 'pp-title ' + cls;
-  s.setAttribute('role', 'img');
-  s.setAttribute('aria-label', text);
-  s.innerHTML = `<svg viewBox="0 -4 ${x} 108" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
-  s.style.setProperty('--ar', (x / 108).toFixed(3));
-  return s;
-}
-
 /* The wordmark: tube letters with volume, a toilet seat and a puckered ring for the two Os. */
 const TILT = [-5, 3, -3, 4, -3, 4, -4, 3, -4, 5];
 const DROP = [2, -4, 3, -2, 2, -5, 3, -3, 3, -1];

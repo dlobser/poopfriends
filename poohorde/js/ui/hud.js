@@ -16,16 +16,16 @@ export function createHud(app, act, keys, input) {
   const node = el(`<div class="sk-hud" hidden>${me(0)}${me(1)}
     <u class="sk-low"></u><u class="sk-low is-p1"></u><div class="sk-mid"><p class="sk-wave"></p><b class="sk-time"></b><div class="sk-corn"><i></i><b></b></div><p class="sk-mini"><span class="sk-floor">${picTag('poo')}<b></b></span><span class="sk-banked" hidden></span></p></div>
     <div class="sk-boss" hidden><b></b><div><i></i></div></div>
-    <p class="sk-hint is-p0" hidden></p><p class="sk-hint is-p1" hidden></p><p class="sk-hint is-all" hidden></p><p class="sk-go" hidden></p>
+    <p class="pf-toast sk-hint is-p0" hidden></p><p class="pf-toast sk-hint is-p1" hidden></p><p class="pf-toast sk-hint is-all" hidden></p><p class="pf-toast sk-go" hidden></p>
     ${[0, 1].map((p) => `<button type="button" tabindex="-1" class="sk-bigbtn is-p${p}" data-big="${p}" aria-label="The Big One" hidden><u></u>${picTag('big')}<b>BIG ONE</b></button>`).join('')}
-    <button type="button" tabindex="-1" class="sk-round sk-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
+    <button type="button" tabindex="-1" class="pf-btn icon sk-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], hints = all('.sk-hint'), bigs = all('.sk-bigbtn'), go = q('.sk-go'), over = createOverlay(app, input);
   const mes = all('.sk-me').map((n) => ({ n, face: n.querySelector('.sk-me-face'), hp: n.querySelector('.sk-hp'), gut: n.querySelector('.sk-gut'), holds: n.querySelector('.sk-holds') }));
   const mid = { wave: q('.sk-wave'), time: q('.sk-time'), corn: q('.sk-corn'), floor: q('.sk-floor b'), banked: q('.sk-banked') }, boss = q('.sk-boss');
   let game = {}, run = null, time = 0, bossHp = '', bossName = '';
 
   const two = () => !!(game.two || (run && run.players && run.players.length > 1)), set = (p) => (two() ? p : input.set);
-  const bigKey = (p) => (coarse() ? '' : input.pad ? 'A' : keys.of(set(p), 'big')), bigCap = (p) => (coarse() ? '<b>the big button</b>' : input.pad ? '<kbd>A</kbd>' : keys.cap(set(p), 'big'));
+  const bigKey = (p) => (coarse() ? '' : input.pad ? 'A' : keys.of(set(p), 'big')), bigCap = (p) => (coarse() ? '<b>the big button</b>' : input.pad ? '<kbd class="pf-key">A</kbd>' : keys.cap(set(p), 'big'));
   const name = (p) => animalName(((run && run.players[p]) || {}).friend);
   const words = {
     walk: (p) => (coarse() ? `Drag ${two() ? 'on your half' : 'anywhere'} to walk.` : `${two() ? `<b>${name(p)}:</b> ` : ''}${keys.walk(p)}${two() ? '' : ` or ${keys.walk(1)}`} to walk.`) + (two() ? '' : ' The rest happens by itself.'),
@@ -46,7 +46,7 @@ export function createHud(app, act, keys, input) {
     setHidden(m.n, !P); if (!P) return; const f = clamp01(num(P.hp) / Math.max(1, num(P.hpMax, 100))), g = clamp01(num(P.gut)), full = g >= 1 && !P.down;
     setPic(m.face, 'face.' + P.friend); setOn(m.n, 'is-down', P.down); setOn(m.n, 'is-hurt', num(P.hurtT, 9) < 0.35);
     scale(m.hp.firstElementChild, P.down ? clamp01(num(P.revive)) : f); setOn(m.hp, 'is-low', !P.down && f < 0.3); const h = P.down ? 'Down!' : `${Math.max(P.hp > 0 ? 1 : 0, Math.round(num(P.hp)))}`; setText(m.hp.lastElementChild, h);
-    scale(m.gut.firstElementChild, g); setOn(m.gut, 'is-full', full); const html = full ? `BIG ONE! ${coarse() ? '' : `<kbd>${bigKey(m === mes[1] ? 1 : 0)}</kbd>`}` : 'gut', t = m.gut.lastElementChild; if (t._h !== html) { t._h = html; t.innerHTML = html; }
+    scale(m.gut.firstElementChild, g); setOn(m.gut, 'is-full', full); const html = full ? `BIG ONE! ${coarse() ? '' : `<kbd class="pf-key">${bigKey(m === mes[1] ? 1 : 0)}</kbd>`}` : 'gut', t = m.gut.lastElementChild; if (t._h !== html) { t._h = html; t.innerHTML = html; }
     paintHolds(m.holds, P);
   }
 

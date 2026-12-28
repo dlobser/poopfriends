@@ -47,7 +47,14 @@ export function createTitle(app, act) {
       <button type="button" class="ap-btn is-pink is-huge" data-act="levels">Play<small>Fill every toilet</small></button>
       <button type="button" class="ap-btn is-teal is-huge" data-act="turns">Take Turns<small>2 players, 1 bowl</small></button>
       <button type="button" class="ap-btn is-gold is-huge" data-act="wars">Poo Wars<small>2 players, or the computer</small></button></div>
-    <nav class="ap-links">${btn('how', 'How to play', 'ghost')}${btn('sound', '<span class="ap-ico"></span><span data-sound></span>', 'ghost')}${btn('settings', 'Settings', 'ghost')}<a class="ap-btn is-ghost" href="../">poopfriends.com</a></nav>${FULL}</section>`);
+    <nav class="ap-links">${btn('how', 'How to play', 'ghost')}${btn('sound', '<span class="ap-ico"></span><span data-sound></span>', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav>${FULL}</section>`);
+  if (window.pfClay) {      // the way back to the main page (menu/CLAY-UI.md)
+    const home = window.pfClay.home(); let began = false;
+    // Back sits in the same corner on the other screens and answers when the finger lifts: the late click of that tap would land here and leave the game
+    home.addEventListener('pointerdown', () => { began = true; });
+    home.addEventListener('click', (e) => { if (e.detail && !began) { e.preventDefault(); e.stopImmediatePropagation(); } began = false; });
+    node.prepend(home);
+  }
   node.querySelector('.ap-logo-slot').append(createLogo());
   const who = node.querySelector('.ap-title-who'), poo = node.querySelector('.ap-arc u'), tag = node.querySelector('.ap-tag');
   return {

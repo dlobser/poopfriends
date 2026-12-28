@@ -14,7 +14,7 @@ import { createWipe } from './wipe.js';
 
 const SIDE = ['how', 'settings', 'keys'];
 /* --u, the unit of ui.css. A screen lying down is about 1067 x 600 of them on a phone and 1250 x 703 on anything bigger; standing up it is 580 (a phone) to
-   760 (a tablet) wide and never less than 860 high (.is-squat: under 1080). */
+   760 (a tablet) wide and never less than 860 high (.is-squat: under 1180). */
 const SMALL = 0.625, ROOM = 1.5, WIDE = 1.28;
 
 export function createUI(app) {
@@ -24,6 +24,7 @@ export function createUI(app) {
 
   const keys = createKeys(app), input = createInput(app, keys, { pad: (p, what) => padPress(p, what), pause: () => act('pause') }), hud = createHud(app, (what) => act(what), keys, input), wipe = createWipe(), back = createBackdrop();
   const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app, keys, (what) => act(what)), break: createBreak(app, keys), pause: createPause(app, keys), result: createResult(app), how: createHow(app, keys), settings: createSettings(app), keys: createKeysScreen(app, keys) };
+  root.classList.add('pf-label');          // any class of the kit will do: its shadows are then known everywhere in #ui, the HUD too
   root.textContent = ''; root.append(back, hud.node);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
   root.append(wipe.node);
@@ -64,7 +65,7 @@ export function createUI(app) {
     if (name === 'play') { hud.setGame(gameData); if (busy && !opened) { opened = true; ui.wipe(false); } }
     for (const k in screens) screens[k].node.hidden = k !== name;
     const overGame = name === 'pause' || name === 'break' || name === 'result' || (SIDE.includes(name) && from === 'pause');
-    back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; root.classList.toggle('is-over-game', overGame);
+    back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; for (const k of SIDE) for (const c of ['pf-table', 'veil']) screens[k].node.classList.toggle(c, overGame);          // over a game they bring their own see-through sheet; from the title they lie on the backdrop
     input.setOn(name === 'play', !!(gameData && gameData.two) || !!(app.run && app.run.players && app.run.players.length > 1));
     if (screens[name]) safely(() => screens[name].enter && screens[name].enter(data));
   }
@@ -104,7 +105,7 @@ export function createUI(app) {
     resize() {
       const v = app.view || {}, k = num(v.scale, 1), tall = !!v.upright, W = num(v.width, 1600 * k), H = num(v.height, 900 * k), small = tall || k < SMALL;
       const u = tall ? Math.min(W / Math.min(760, Math.max(580, W / 0.9)), H / 860) : small ? k * ROOM : k * WIDE, high = H / u;
-      root.style.setProperty('--u', u + 'px'); root.classList.toggle('is-small', k < SMALL); root.classList.toggle('is-upright', tall); root.classList.toggle('is-squat', tall && high < 1080);
+      root.style.setProperty('--u', u + 'px'); root.classList.toggle('is-small', k < SMALL); root.classList.toggle('is-upright', tall); root.classList.toggle('is-squat', tall && high < 1180);
     },
     update(run, stage, dt) { input.tick(); if (!run) return; if (screen === 'play') hud.update(run, stage, dt); else if (screen === 'break') screens.break.paint(); },
     overlay(ctx, run, stage) { if (run && screen === 'play') hud.overlay(ctx, run, stage); },

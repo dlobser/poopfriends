@@ -17,14 +17,15 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 #overlay{pointer-events:none}
 
 /* the first thing on screen, until everything is loaded */
-#veil{position:absolute;inset:0;display:grid;place-items:center;background:#2a2028;transition:opacity .35s;z-index:5}
+#veil{position:absolute;inset:0;display:grid;place-items:center;--pf-table:#2f2231;font-size:calc(var(--u,1px) * 24);transition:opacity .35s;z-index:5}
 #veil.gone{opacity:0;pointer-events:none}
 #veil[hidden]{display:none}
 #veilbox{display:grid;gap:calc(var(--u,1px) * 14);justify-items:center;text-align:center;padding:0 6%}
-#veilbox b{font-size:calc(var(--u,1px) * 64);font-weight:900;letter-spacing:-.02em;color:#f4eee0;text-shadow:0 calc(var(--u,1px) * 5) 0 #6a2a64}
-#veilbox span{font-size:calc(var(--u,1px) * 24);color:#d5c4a8;min-height:1.3em}
-#veilbox i{display:block;width:calc(var(--u,1px) * 420);max-width:80%;height:calc(var(--u,1px) * 18);border-radius:99px;background:#46203f;overflow:hidden}
-#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:#f0227a;transition:width .2s}
+#veilbox b{font-size:calc(var(--u,1px) * 76)}
+#veilbox span{min-height:1.3em;font-weight:700}
+/* a groove, and yellow clay along it */
+#veilbox i{display:block;width:calc(var(--u,1px) * 420);max-width:80%;height:calc(var(--u,1px) * 28);border-radius:1em .9em 1em .85em;background:rgba(24,8,26,.5);overflow:hidden;box-shadow:inset 2px 3px 4px rgba(24,8,26,.6),inset -1px -1px 1.5px rgba(255,250,232,.3)}
+#veilbox u{display:block;height:100%;width:0;border-radius:inherit;background:var(--pf-m-skin) 0 0/200px 200px var(--pf-yel);box-shadow:inset 1px 2px 2px rgba(255,250,232,.6),inset -2px -3px 3px rgba(62,18,50,.3);transition:width .2s}
 
 /* shown by main if the page cannot start at all */
 .ap-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;

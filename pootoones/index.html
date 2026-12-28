@@ -7,6 +7,7 @@
 <title>PooToones</title>
 <link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><!-- only for the way back (below): nothing else here wears a pf- class -->
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute. ?stamp forces it on there, ?fresh turns it off anywhere. -->
 <script>
@@ -65,8 +66,15 @@ for (const f of ['app', 'stage', 'tools', 'studio', 'chain']) document.write('<l
   </div>
 </div>
 
-<!-- The way back to the other games: in the top corner, away from everything that plays (icon: js/ui/transport.js) -->
-<a id="home" class="home" href="../" aria-label="All the games"></a>
+<!-- The way back to the other games: the same lump as on every page (pfClay.home() in /menu/clay-ui.js), in the top corner, away from
+     everything that plays. Under the pop-ups (z-index 3, as the old button was) and gone in the music video. -->
+<style>body.movie .pf-home{display:none}
+/* The lump is wider than the old round button, and the backdrop dots run along the top of the stage (down its left side on a phone
+   held sideways). Upright phone: the lump gets a strip of its own above the stage. Sideways phone: it sits beside the dots. */
+@media (max-width:599px) and (max-aspect-ratio:1/1){ body:not(.movie) #app{padding-top:calc(max(10px,env(safe-area-inset-top)) + 50px)} }
+@media (min-aspect-ratio:1/1) and (max-height:579px), (min-aspect-ratio:1/1) and (max-width:999px) and (max-height:740px){ .pf-home.fixed{left:calc(max(10px,env(safe-area-inset-left)) + 122px)} }
+</style>
+<script>try { const h = window.pfClay.home(); h.classList.add('fixed'); h.style.zIndex = 3; document.body.appendChild(h); } catch (e) { /* no way back is better than no page */ }</script>
 
 <!-- els.overlay: full-screen layer for feature pop-ups (the my-animals studio, instrument card).
      It ignores taps and takes no space while empty; whatever a feature appends gets pointer events. -->

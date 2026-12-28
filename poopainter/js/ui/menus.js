@@ -1,5 +1,5 @@
 // Pop-ups: everything else, who did it, where, and starting over.
-import { h, css } from './dom.js';
+import { h, css, home } from './dom.js';
 import { icon } from './icons.js';
 import { animalArt, roomArt } from './art.js';
 import { slider } from './controls.js';
@@ -9,17 +9,18 @@ export function createMenus(ui) {
   const { app, brush, over } = ui, { store, actions, catalog } = app;
 
   /* ── everything else ── */
-  const item = (id, label, fn, o = {}) => h('button', { type: 'button', class: 'pp-item', 'aria-pressed': o.on, onclick: () => { ui.sfx('click'); over.closePops(); fn(); }, html: icon(o.icon || id) }, h('span', null, label));
+  const item = (id, label, fn, o = {}) => h('button', { type: 'button', class: 'pf-item pp-item', 'aria-pressed': o.on, onclick: () => { ui.sfx('click'); over.closePops(); fn(); }, html: icon(o.icon || id) }, h('span', null, label));
   function openMenu(anchor) {
     const s = store.state, act = (id) => () => actions.run(id);
     const vol = slider(ui, { label: 'Volume', get: () => (store.state.audio.muted ? 0 : store.state.audio.volume), set: (v) => store.patch('audio', { volume: v, muted: v === 0 }), say: (v) => (v === 0 ? 'Silent but deadly' : v < 0.4 ? 'Library' : v < 0.8 ? 'Normal' : 'Whole house') });
-    const mute = h('button', { type: 'button', class: 'pp-tile', 'aria-label': 'Sound on or off', 'data-tip': 'Sound on / off', 'data-key': 'M', onclick: () => { actions.run('mute'); ui.sfx('click'); } });
+    const mute = h('button', { type: 'button', class: 'pf-btn pp-tile', 'aria-label': 'Sound on or off', 'data-tip': 'Sound on / off', 'data-key': 'M', onclick: () => { actions.run('mute'); ui.sfx('click'); } });
     const sound = () => { mute.innerHTML = icon(store.state.audio.muted ? 'muted' : 'sound'); mute.setAttribute('aria-pressed', store.state.audio.muted); vol.refresh(); };
     sound();
     const off = store.on('audio', sound);
     over.open({
       id: 'menu', title: 'Plumbing', anchor, cls: 'pp-menu', onClose: off,
       body: [
+        home(), // shown only where the top bar has no room for it (ui.css)
         h('div', { class: 'pp-items' },
           item('new', 'New painting', openNew),
           item('open', 'Open', act('open')),
@@ -31,8 +32,7 @@ export function createMenus(ui) {
           item('pause', s.paused ? 'Let time go' : 'Freeze time', act('pause'), { on: s.paused, icon: s.paused ? 'play' : 'pause' }),
           item('museum', 'Museum mode', act('museum')),
           ui.canFullscreen && item('fullscreen', ui.isFullscreen() ? 'Leave full screen' : 'Full screen', act('fullscreen')),
-          item('hide-ui', 'Hide the buttons', act('hide-ui')),
-          item('home', 'All the games', () => { location.href = '../'; })),
+          item('hide-ui', 'Hide the buttons', act('hide-ui'))),
         h('div', { class: 'pp-sound' }, mute, vol.el),
       ],
     });
@@ -44,7 +44,7 @@ export function createMenus(ui) {
     over.open({
       id: 'animals', title: 'Who did it?', anchor, cls: 'pp-animals',
       body: h('div', { class: 'pp-lineup' }, catalog.ANIMALS.map((a) => h('button', {
-        type: 'button', class: 'pp-suspect', 'aria-pressed': !!now && now.id === a.id, html: animalArt(a.id),
+        type: 'button', class: 'pf-item pp-suspect', 'aria-pressed': !!now && now.id === a.id, html: animalArt(a.id),
         onclick: () => { ui.sfx('squish', { gain: 0.6 }); brush.pickAnimal(a.id); over.closePops(); if (!ui.is('desk')) ui.panel.setOpen(false); over.fact(a.fact, { name: a.name, art: animalArt(a.id) }); },
       }, h('span', null, a.name)))),
     });
@@ -54,13 +54,13 @@ export function createMenus(ui) {
   function openRooms(anchor) {
     const rooms = catalog.ENV_ORDER.map((id) => {
       const e = catalog.ENVS[id];
-      return h('button', { type: 'button', role: 'radio', class: 'pp-room', 'data-id': id, html: roomArt(id), onclick: () => { ui.sfx('click'); actions.run('env', id); } }, h('b', null, e.name), h('span', null, e.blurb));
+      return h('button', { type: 'button', role: 'radio', class: 'pf-item pp-room', 'data-id': id, html: roomArt(id), onclick: () => { ui.sfx('click'); actions.run('env', id); } }, h('b', null, e.name), h('span', null, e.blurb));
     });
-    const surf = catalog.SURFACE_ORDER.map((id) => h('button', { type: 'button', role: 'radio', class: 'pp-surf s-' + id, 'data-id': id, 'aria-label': catalog.SURFACES[id].name, onclick: () => { ui.sfx('click'); mix.hidden = true; actions.run('surface', id); } }, h('i'), h('span', null, catalog.SURFACES[id].name)));
+    const surf = catalog.SURFACE_ORDER.map((id) => h('button', { type: 'button', role: 'radio', class: 'pf-item pp-surf s-' + id, 'data-id': id, 'aria-label': catalog.SURFACES[id].name, onclick: () => { ui.sfx('click'); mix.hidden = true; actions.run('surface', id); } }, h('i'), h('span', null, catalog.SURFACES[id].name)));
     const picker = createPicker(ui, { get: () => store.state.surfaceColor, set: (c) => { actions.run('surface', { color: c }); } });
     const mix = h('div', { class: 'pp-surfmix', hidden: true }, picker.el);
-    const any = h('button', { type: 'button', role: 'radio', class: 'pp-surf s-color', 'data-id': 'color', onclick: () => { ui.sfx('click'); mix.hidden = false; actions.run('surface', { color: store.state.surfaceColor }); mix.scrollIntoView({ block: 'nearest' }); layer && layer.place(); } }, h('i'), h('span', null, 'Any colour'));
-    const photo = h('button', { type: 'button', role: 'radio', class: 'pp-surf s-image', 'data-id': 'image', html: icon('photo'), onclick: () => { ui.sfx('click'); over.closePops(); actions.run('open'); } }, h('span', null, 'Your photo'));
+    const any = h('button', { type: 'button', role: 'radio', class: 'pf-item pp-surf s-color', 'data-id': 'color', onclick: () => { ui.sfx('click'); mix.hidden = false; actions.run('surface', { color: store.state.surfaceColor }); mix.scrollIntoView({ block: 'nearest' }); layer && layer.place(); } }, h('i'), h('span', null, 'Any colour'));
+    const photo = h('button', { type: 'button', role: 'radio', class: 'pf-item pp-surf s-image', 'data-id': 'image', html: icon('photo'), onclick: () => { ui.sfx('click'); over.closePops(); actions.run('open'); } }, h('span', null, 'Your photo'));
     const all = [...surf, any, photo];
     const refresh = () => {
       for (const r of rooms) r.setAttribute('aria-checked', r.dataset.id === store.state.env.id);
@@ -84,7 +84,7 @@ export function createMenus(ui) {
     const layer = over.open({
       id: 'new', title: 'New sheet', cls: 'pp-new',
       body: [h('p', null, 'How much paper do you need?'), h('div', { class: 'pp-shapes' }, S.map(([id, name]) => h('button', {
-        type: 'button', class: 'pp-shape', onclick: async () => {
+        type: 'button', class: 'pf-item pp-shape', onclick: async () => {
           ui.sfx('click');
           if (app.dirty && !(await over.confirm('This one goes down the pipes, and undo cannot reach it there. Start a new one?', { yes: 'Start fresh', no: 'Keep it', art: icon('new') }))) return;
           layer.close();

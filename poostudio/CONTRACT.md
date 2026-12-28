@@ -468,3 +468,6 @@ URL: `?manual` (no loop: `app.step(n)` advances the film n steps), `?play` (star
   the parser knows can be reached by choices from an empty line. "and camera ..." and "while camera ..." now play together with
   the line. New starter `small-step` (space); `dance-off` plays on `set: stage`. Main: a set's picture is no longer thrown away
   when typing goes on while it bakes.
+- **The clay menus (2026-12-28).** The editor wears the site's kit (`/menu/clay-ui.css`, contract `menu/CLAY-UI.md`): buttons, slabs, sliders and
+  the way back to the main page (`pfClay.home()`, first in the head) are `pf-*`; `css/ui.css` keeps the layout and what the kit has not got.
+  `is-twin` is the head in two rows, where one has no room.

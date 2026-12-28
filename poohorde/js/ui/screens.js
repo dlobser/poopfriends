@@ -11,14 +11,13 @@ import { clock } from './hud.js';
 const SILLY = ['Mopping one last time', 'Rolling out the clay', 'Lining up the soap', 'Polishing the marble', 'Cooking the beans', 'Making the sponge angry', 'Counting the sheets. Two-ply', 'Unwrapping the corn', 'Hiding the air freshener', 'Winding up the ducks', 'Buttering the muffins',
   'Reading the label on the bleach', 'Holding it in', 'Not holding it in'];
 
-/** Behind the menus: a tiled wall and a floor that was clean this morning. Plain shapes, so there is nothing to wait for. */
-export const createBackdrop = () => el(`<div class="sk-back" hidden><i class="sk-tiles"></i>
-  <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40H1600V300H0z" fill="#ecd3cd"/><path d="M0 26H1600V46H0z" fill="#8a3f58"/><g stroke="#8fb7b2" stroke-width="4" opacity=".7"><path d="M0 104H1600M0 186H1600M60 46-60 300M300 46 220 300M540 46 490 300M780 46 770 300M1020 46 1050 300M1260 46 1330 300M1500 46 1610 300"/></g>
-  <g stroke-linecap="round" fill="none"><path d="M-20 236q210-60 430-34t420-22 330 24 460-40" stroke="#4d2a14" stroke-width="44"/><path d="M-20 230q210-60 430-34t420-22 330 24 460-40" stroke="#7a4524" stroke-width="37"/><path d="M40 210q180-44 360-24M860 168q160 0 280 18" stroke="#c98d5e" stroke-width="6" opacity=".6"/></g><g fill="#7a4524"><ellipse cx="190" cy="120" rx="34" ry="13"/><ellipse cx="980" cy="262" rx="46" ry="15"/><ellipse cx="1420" cy="96" rx="28" ry="10"/><ellipse cx="620" cy="270" rx="26" ry="10"/></g></svg></div>`);
+/** Behind the menus: a sheet of clay, and a floor that was clean this morning. Plain shapes, so there is nothing to wait for. */
+export const createBackdrop = () => el(`<div class="sk-back pf-table" hidden><i class="sk-ground"></i>
+  <svg viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke-linecap="round" fill="none"><path d="M-20 230q210-60 430-34t420-22 330 24 460-40" stroke="#7a4524" stroke-width="37"/><path d="M40 210q180-44 360-24M860 168q160 0 280 18" stroke="#c98d5e" stroke-width="6" opacity=".6"/></g><g fill="#7a4524"><ellipse cx="190" cy="120" rx="34" ry="13"/><ellipse cx="980" cy="262" rx="46" ry="15"/><ellipse cx="1420" cy="96" rx="28" ry="10"/><ellipse cx="620" cy="270" rx="26" ry="10"/></g></svg></div>`);
 
 export function createLoading() {
-  const node = el(`<section class="sk-screen sk-loading"><div>
-    <h1>Skid Marks</h1><p class="sk-silly">${SILLY[0]}...</p>
+  const node = el(`<section class="sk-screen sk-loading pf-table"><div>
+    <h1 class="pf-title yel">Skid Marks</h1><p class="sk-silly">${SILLY[0]}...</p>
     <div class="sk-load"><u><i></i></u><b>${pooSVG('cow')}</b></div><p class="sk-loadnote"></p></div></section>`);
   const line = node.querySelector('.sk-silly'), bar = node.querySelector('u i'), poo = node.querySelector('b'), note = node.querySelector('.sk-loadnote');
   let at = 0, turn = 0, f0 = 0, timer = 0;
@@ -32,20 +31,21 @@ export function createLoading() {
 }
 
 /** Only where the browser can, and only for fingers (index.js shows it). */
-const FULL = `<button type="button" class="sk-round sk-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
+const FULL = `<button type="button" class="pf-btn icon sky sk-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
 /** the wave a saved run goes on with (1..12), or 0 */
 export const savedWave = (app) => { const s = app.save && app.save.run; if (!s) return 0; return Math.max(1, Math.min(WAVES.length, (num(s.wave) | 0) + (s.phase === 'break' ? 2 : 1))); };          // (kept in a break: the wave it is about to be)
 
 export function createTitle(app) {
   const node = el(`<section class="sk-screen sk-title"><div class="sk-title-name"></div>
-    <div class="sk-title-go">${btn('carry', '', 'gold is-huge', 'hidden')}${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="sk-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
-    <div class="sk-title-pic"></div>
-    <a class="sk-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}</section>`);
-  node.querySelector('.sk-title-name').append(createLogo()); const pic = node.querySelector('.sk-title-pic'), carry = node.querySelector('[data-act=carry]');
+    <div class="sk-title-go">${btn('carry', '', 'pink lg', 'hidden')}${btn('one', 'One player', 'pink lg')}${btn('two', 'Two players', 'teal lg')}<nav class="sk-links">${btn('how', 'How to play')}${btn('settings', 'Settings')}</nav></div>
+    <div class="sk-title-pic"></div>${FULL}</section>`);
+  if (window.pfClay) node.prepend(window.pfClay.home());          // the way back to the main page: the kit's own, here and nowhere else
+  node.querySelector('.sk-title-name').append(createLogo()); const pic = node.querySelector('.sk-title-pic'), carry = node.querySelector('[data-act=carry]'), one = node.querySelector('[data-act=one]');
   return {
     node, get primary() { return carry.hidden ? 'one' : 'carry'; },
     enter() {
-      const w = savedWave(app), L = (app.save && app.save.last) || {}, s = app.save && app.save.run; carry.hidden = !w; setOn(node, 'has-run', w); if (w) { const f = ((s.players || []).map((p) => (typeof p === 'string' ? p : p && p.friend)).filter((id) => ANIMALS[id])); carry.innerHTML = `Carry on (wave ${w})<small>${(f.length ? f : L.friends || []).map(animalName).join(' and ')}</small>`; }
+      const w = savedWave(app), L = (app.save && app.save.last) || {}, s = app.save && app.save.run; carry.hidden = !w; setOn(node, 'has-run', w); one.classList.toggle('pink', !w); one.classList.toggle('yel', !!w);          // one pink thing on a screen: what Enter does
+      if (w) { const f = ((s.players || []).map((p) => (typeof p === 'string' ? p : p && p.friend)).filter((id) => ANIMALS[id])); carry.innerHTML = `Carry on (wave ${w})<small>${(f.length ? f : L.friends || []).map(animalName).join(' and ')}</small>`; }
       pic.replaceChildren(picture([ANIMALS[(L.friends || [])[0]] && w ? L.friends[0] : any(ANIMAL_IDS)], 'run'));
     },
   };
@@ -59,17 +59,16 @@ export function hands(keys, p, two) {
 
 /* ------------------------------------------------------------------ pause */
 export function createPause(app, keys) {
-  const node = el(`<section class="sk-screen sk-shade sk-pause"><div class="sk-box"><h1>Hold it!</h1>
-    <div class="sk-col">${btn('resume', 'Carry on', 'pink is-huge')}<div class="sk-pair">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
-    <div class="sk-sides2"></div>
-    <div class="sk-pair">${btn('again', 'Start again', 'ghost')}${btn('title', 'Leave', 'ghost')}</div><p class="sk-line"></p></div>${FULL}</section>`);
+  const node = el(`<section class="sk-screen sk-pause pf-table veil"><div class="sk-box pf-slab"><h1 class="pf-plate big">Hold it!</h1>
+    <div class="sk-col">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
+    <div class="sk-who"><div class="sk-sides2"></div><p class="sk-line"></p></div></div>${FULL}</section>`);
   const sides = node.querySelector('.sk-sides2');
   return {
     node, primary: 'resume', back: 'resume',
     enter(g) {
       g = g || app.game || {}; const P = (app.run && app.run.players) || [], two = P.length > 1 || !!g.two, F = P.length ? P : (g.players || []).map((friend) => ({ friend }));
-      sides.innerHTML = F.map((p, i) => `<div class="sk-side2 is-p${i}">${picTag('face.' + p.friend)}<div><b>${animalName(p.friend)}${two ? `, player ${i + 1}` : ''}</b><p class="sk-keyline">${hands(keys, i, two)}</p><div class="sk-holds">${holdsHTML(p, false)}</div></div></div>`).join('');
-      fillPics(sides); const w = savedWave(app); setText(node.querySelector('.sk-line'), w ? `If you leave, you can carry on from wave ${w}.` : 'If you leave now, this run is gone.');
+      sides.innerHTML = F.map((p, i) => `<div class="sk-side2 pf-slab sunk is-p${i}">${picTag('face.' + p.friend)}<div><b>${animalName(p.friend)}${two ? `, player ${i + 1}` : ''}</b><p class="sk-keyline">${hands(keys, i, two)}</p><div class="sk-holds">${holdsHTML(p, false)}</div></div></div>`).join('');
+      fillPics(sides); const w = savedWave(app); setText(node.querySelector('.sk-line'), w ? `If you quit, you can carry on from wave ${w}.` : 'If you quit now, this run is gone.');
     },
   };
 }
@@ -79,7 +78,7 @@ const WON = ['Nobody will ever eat off that floor again.', 'The marble will neve
   LOST = ['Spotless. How awful.', 'You have been tidied away.', 'It smells of lemons in here.', 'They even did the corners.'];
 const OTHER = { mess: ['The Trail', 'poo'], trail: ['The Trail', 'poo'], big: ['The Big One', 'big'] };
 export function createResult(app) {
-  const node = el(`<section class="sk-screen sk-shade sk-result"><div class="sk-result-pic"></div><div class="sk-result-say"><h1></h1><p class="sk-line"></p><div class="sk-chips"></div><div class="sk-did"></div><div class="sk-foot"></div></div></section>`), q = (s) => node.querySelector(s);
+  const node = el(`<section class="sk-screen sk-result pf-table veil"><div class="sk-result-pic"></div><div class="sk-result-say"><h1 class="pf-plate big"></h1><p class="sk-line"></p><div class="sk-chips"></div><div class="sk-did pf-slab"></div><div class="sk-foot"></div></div></section>`), q = (s) => node.querySelector(s);
   return {
     node, primary: 'again', back: 'title',
     enter(r) {
@@ -91,7 +90,7 @@ export function createResult(app) {
       const lvl = (id) => builds.map((b, p) => { const w = (b.weapons || []).find((x) => x.id === id); return w ? `<em class="${r.two ? 'is-p' + p : ''}">${w.level}</em>` : ''; }).join('');
       q('.sk-did').innerHTML = `<h3>What did the damage</h3>` + (ids.length ? ids.map((id) => { const o = OTHER[id], n = WEAPONS[id] ? WEAPONS[id].name : o ? o[0] : id; return `<div class="sk-bar">${picTag(WEAPONS[id] ? 'w.' + id : o ? o[1] : 'poo')}<span>${n}${lvl(id)}</span><i><u style="width:${Math.max(3, by[id] / top * 100).toFixed(1)}%"></u></i><b>${Math.round(by[id] / sum * 100)}%</b></div>`; }).join('') : '<p>Nothing much, to be honest.</p>')
         + `<div class="sk-ate">${builds.map((b, p) => { const has = Object.values(b.foods || {}).some((n) => n > 0); return `<div class="is-p${p}">${picTag('face.' + b.friend)}<span>${r.two ? `<b>${many(num(b.kills) | 0, 'cleaner')}</b>` : ''}${has ? '' : '<small>ate nothing</small>'}</span>${has ? `<div class="sk-holds">${holdsHTML({ foods: b.foods }, false)}</div>` : ''}</div>`; }).join('')}</div>`;
-      q('.sk-foot').innerHTML = btn('again', won ? 'Do it again!' : 'Try again', 'pink is-huge') + btn('setup', r.two ? 'Other friends' : 'Another friend', 'ghost') + btn('title', 'Menu', 'ghost'); fillPics(node);
+      q('.sk-foot').innerHTML = btn('again', won ? 'Do it again!' : 'Try again', 'pink lg') + btn('setup', r.two ? 'Other friends' : 'Another friend') + btn('title', 'Quit to title'); fillPics(node);
     },
   };
 }
@@ -112,7 +111,7 @@ const PADS = [
   ['They clean it up', () => 'Sponges, mops, robots. Get those first: a dirty floor pays corn.', S(`${TRAIL('M-10 112Q90 96 170 110', 40)}${foeAt('sponge', 150, 48, 92)}<path d="M262 66l8 18 18 8-18 8-8 18-8-18-18-8 18-8zM296 38l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="#fff"/>${pooAt('cow', 24, 46, 46)}`)],
 ];
 export function createHow(app, keys) {
-  const node = el(`<section class="sk-screen sk-how"><h1>How to play</h1><div class="sk-pads">${PADS.map(([t, , p]) => `<article><div class="sk-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
+  const node = el(`<section class="sk-screen sk-how"><h1 class="pf-plate big">How to play</h1><div class="sk-pads">${PADS.map(([t, , p]) => `<article class="pf-slab"><div class="sk-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
     <div class="sk-foot"><p class="sk-line">Two players: if your friend goes down, stand by them and they get up.</p>${btn('back', 'Got it', 'pink')}</div></section>`);
   const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, say], i) => { lines[i].innerHTML = say(keys); });
   onCoarse(() => { if (!node.hidden) paint(); });
@@ -121,15 +120,15 @@ export function createHow(app, keys) {
 
 /* ------------------------------------------------------------------ settings */
 export function createSettings(app) {
-  const row = (k, name) => `<div class="sk-set"><b>${name}</b><button type="button" class="sk-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="sk-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
-  const node = el(`<section class="sk-screen sk-settings"><div class="sk-panel"><h1>Settings</h1>
-    ${row('music', 'Music')}${row('fx', 'Rude noises')}
-    <div class="sk-set" data-row="q"><b>Picture</b><div class="sk-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
-    <div class="sk-pair">${btn('keys', 'Change the keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></div></section>`);
+  const row = (k, name) => `<div class="sk-set pf-field"><b class="pf-label">${name}</b><button type="button" class="pf-btn icon" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input class="pf-slider" type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="pf-btn icon" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
+  const node = el(`<section class="sk-screen sk-settings"><div class="sk-panel pf-slab"><h1 class="pf-plate big yel">Settings</h1>
+    ${row('music', 'Music')}${row('fx', 'Effects')}
+    <div class="sk-set pf-field" data-row="q"><b class="pf-label">Picture</b><div class="pf-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="sk-pair">${btn('keys', 'Change the keys')}${btn('back', 'Done', 'pink')}</div></div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7), rude = () => { if (app.audio && app.audio.play) app.audio.play('card'); };
   const paint = () => {
-    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.sk-set').querySelector('output').textContent = v || 'off'; }
-    const quality = num(app.save && app.save.quality, 1); node.querySelector('[data-row=q]').hidden = !app.setQuality; for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('is-on', +b.dataset.q === quality);
+    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.sk-set').querySelector('output').textContent = v || 'off'; }
+    const quality = num(app.save && app.save.quality, 1); node.querySelector('[data-row=q]').hidden = !app.setQuality; for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('on', +b.dataset.q === quality);
   };
   const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
   node.addEventListener('input', (e) => { const k = e.target.dataset.range; if (k) set(k, e.target.value / 10); });
@@ -145,10 +144,10 @@ export function createSettings(app) {
 /** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
 export function createKeysScreen(app, keys) {
   const HEAD = [['Player 1', 'and one player'], ['Player 2', 'and one player']], HELLO = 'Choose one, then press its new key.';
-  const node = el(`<section class="sk-screen sk-keyset"><h1>Keys</h1><div class="sk-binds">${Array.from({ length: SETS }, (_, i) => `<div class="sk-bind is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd></kbd></button>`).join('')}</div>`).join('')}</div>
-    <p class="sk-line" aria-live="polite">${HELLO}</p><div class="sk-foot">${btn('usual', 'The usual keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></section>`);
+  const node = el(`<section class="sk-screen sk-keyset"><h1 class="pf-plate big">Keys</h1><div class="sk-binds">${Array.from({ length: SETS }, (_, i) => `<div class="sk-bind pf-slab is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" class="pf-item" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd class="pf-key"></kbd></button>`).join('')}</div>`).join('')}</div>
+    <p class="sk-line" aria-live="polite">${HELLO}</p><div class="sk-foot">${btn('usual', 'The usual keys')}${btn('back', 'Done', 'pink')}</div></section>`);
   const note = node.querySelector('.sk-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
-  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'is-on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
+  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
   const who = (i, a) => `${HEAD[i][0]}, ${a === 'big' ? ACT_NAME.big : ACT_NAME[a].toLowerCase()}`;
   keys.onChange(() => { if (!node.hidden) paint(); });
   node.addEventListener('click', (e) => {

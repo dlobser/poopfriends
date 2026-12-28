@@ -6,10 +6,13 @@
 <title>clayCraft loading</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/ui.css">
-<script src="/menu/inapp.js"></script><!-- the way back to the main page (and the Android app's flag) -->
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><!-- only for the way back to the main page: nothing else here wears a pf- class -->
+<script src="/menu/inapp.js"></script><!-- the Android app's flag, and the main page's full-screen frame -->
 </head>
 <body>
 <header id="topbar"><span class="brand">clayCraft</span></header>
+<!-- the way back to the main page: the same lump as on every page, small enough for a tool's bar, first thing in it -->
+<script>try { const h = window.pfClay.home(); h.style.setProperty('--pf-home-size', '10.5px'); document.getElementById('topbar').prepend(h); } catch (e) { /* the tool matters more than the link */ }</script>
 <div id="layout">
   <nav id="toolbar" aria-label="Tools"></nav>
   <aside id="left" aria-label="Layers"></aside>

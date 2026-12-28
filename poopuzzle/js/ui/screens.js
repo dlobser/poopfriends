@@ -9,13 +9,13 @@ import { duel } from './duel.js';
 const SILLY = ['Holding it in', 'Rolling out the clay', 'Icing the donuts', 'Counting the peas', 'Teaching the corn to come back', 'Bending the pipes', 'Counting the sheets. Two-ply', 'Putting the lid down. Putting it up again',
   'Asking the hippo to face the other way', 'Unblocking something. Do not ask', 'Lighting a match', 'Hiding the plunger', 'Washing hands. Briefly'];
 
-/** Behind the menus: a tiled wall, two fat pipes and what has got out of them. Plain shapes, so there is nothing to wait for. */
-export const createBackdrop = () => el(`<div class="bu-back" hidden><i class="bu-tiles"></i><i class="bu-pipe"></i><i class="bu-pipe is-right"></i>
-  <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130Q140 60 300 120T640 110 1000 130 1330 100 1600 130V300H0z" fill="#4a2a18"/><path d="M0 150Q140 80 300 140T640 130 1000 150 1330 120 1600 150V300H0z" fill="#7a4a2a"/><path d="M60 128q80-34 170 2M700 138q90-22 180 2M1240 130q60-20 130-4" stroke="#b57c4e" stroke-width="10" stroke-linecap="round" fill="none"/></svg></div>`);
+/** Behind the menus: a sheet of clay, two fat pipes and what has got out of them. Plain shapes, so there is nothing to wait for. */
+export const createBackdrop = () => el(`<div class="bu-back pf-table" hidden><i class="bu-pipe pf-slab"></i><i class="bu-pipe pf-slab is-right"></i>
+  <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 138Q140 68 300 128T640 118 1000 138 1330 108 1600 138V300H0z" fill="#a06a40"/><path d="M0 150Q140 80 300 140T640 130 1000 150 1330 120 1600 150V300H0z" fill="#7a4a2a"/></svg></div>`);
 
 export function createLoading() {
-  const node = el(`<section class="bu-screen bu-loading"><div>
-    <h1>Backed Up</h1><p class="bu-silly">${SILLY[0]}...</p>
+  const node = el(`<section class="bu-screen bu-loading pf-table"><div>
+    <h1 class="pf-title">Backed Up</h1><p class="bu-silly">${SILLY[0]}...</p>
     <div class="bu-load"><u><i></i></u><b>${pooSVG('cow')}</b></div><p class="bu-loadnote"></p></div></section>`);
   const line = node.querySelector('.bu-silly'), bar = node.querySelector('u i'), poo = node.querySelector('b'), note = node.querySelector('.bu-loadnote');
   let at = 0, turn = 0, f0 = 0, timer = 0;
@@ -29,13 +29,13 @@ export function createLoading() {
 }
 
 /** Only where the browser can, and only for fingers (index.js shows it). */
-const FULL = `<button type="button" class="bu-round bu-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
+const FULL = `<button type="button" class="pf-btn icon sky bu-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
 
 export function createTitle(app) {
   const node = el(`<section class="bu-screen bu-title"><div class="bu-title-name"></div>
-    <div class="bu-title-go">${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="bu-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
-    <div class="bu-title-pic"></div>
-    <a class="bu-home" href="../">${window.IN_APP ? 'All games' : 'poopfriends.com'}</a>${FULL}</section>`);
+    <div class="bu-title-go">${btn('one', 'One player', 'pink lg')}${btn('two', 'Two players', 'lg')}<nav class="pf-row bu-links">${btn('how', 'How to play')}${btn('settings', 'Settings')}</nav></div>
+    <div class="bu-title-pic"></div>${FULL}</section>`);
+  if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the kit's own, first thing in the menu
   node.querySelector('.bu-title-name').append(createLogo()); const pic = node.querySelector('.bu-title-pic');
   const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
   return {
@@ -50,16 +50,15 @@ export function keyRow(keys, i) { const k = (a) => cap(keys.of(i, a)); return `<
 export const THUMB = '<span><b>Drag</b> to move</span><span><b>Tap</b> to turn</span><span><b>Flick down</b> to drop</span>';
 
 export function createPause(app, keys) {
-  const node = el(`<section class="bu-screen bu-shade bu-pause"><div class="bu-box"><h1>Paused</h1>
-    <div class="bu-col">${btn('resume', 'Carry on', 'pink is-huge')}<div class="bu-pair">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
-    <div class="bu-sides"></div>
-    <div class="bu-pair">${btn('again', 'Start again', 'ghost')}${btn('title', 'Leave the match', 'ghost')}</div></div>${FULL}</section>`);
+  const node = el(`<section class="bu-screen bu-pause"><div class="bu-box pf-slab"><h1 class="pf-plate big">Paused</h1>
+    <div class="pf-col bu-menu">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
+    <div class="bu-sides"></div></div>${FULL}</section>`);
   const sides = node.querySelector('.bu-sides');
   return {
     node, primary: 'resume', back: 'resume',
     enter(g) {
       g = g || app.game || {}; const two = g.mode === 'two', f = g.friends || [];
-      sides.innerHTML = f.map((a, p) => `<div class="bu-side is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, ${handsOf(p)}` : p ? '' : ', you'}</b><small>${(ANIMALS[a] || {}).attackName || ''}. ${(ANIMALS[a] || {}).text || ''}</small>${two ? `<p class="bu-keyline">${keyRow(keys, p)}</p>` : p ? '' : `<p class="bu-keyline">${coarse() ? THUMB : keyRow(keys, 2)}</p>`}</div></div>`).join('');
+      sides.innerHTML = f.map((a, p) => `<div class="bu-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, ${handsOf(p)}` : p ? '' : ', you'}</b><small>${(ANIMALS[a] || {}).attackName || ''}. ${(ANIMALS[a] || {}).text || ''}</small>${two ? `<p class="bu-keyline">${keyRow(keys, p)}</p>` : p ? '' : `<p class="bu-keyline">${coarse() ? THUMB : keyRow(keys, 2)}</p>`}</div></div>`).join('');
       fillPics(sides);
     },
   };
@@ -68,8 +67,8 @@ export function createPause(app, keys) {
 /* ------------------------------------------------------------------ the result of a match */
 const WON = ['Flushed with success.', 'Somebody fetch a mop.', 'A clean win. Sort of.', 'That will take some scrubbing.'], LOST = ['It happens to everybody.', 'Hold your nose and try again.', 'You will want a towel.', 'It washes out. Mostly.'];
 export function createResult(app) {
-  const node = el(`<section class="bu-screen bu-shade bu-result"><div class="bu-result-pic"></div><div class="bu-result-say"><h1></h1><p class="bu-line"></p>
-    <div class="bu-table"></div><div class="bu-foot"></div></div></section>`);
+  const node = el(`<section class="bu-screen bu-result"><div class="bu-result-pic"></div><div class="bu-result-say"><h1 class="pf-plate big yel"></h1><p class="bu-line"></p>
+    <div class="bu-table pf-slab"></div><div class="pf-row wrap bu-foot"></div></div></section>`);
   const q = (s) => node.querySelector(s); let first = 'menu';
   return {
     node, get primary() { return first; }, back: 'menu',
@@ -82,7 +81,7 @@ export function createResult(app) {
       q('.bu-table').innerHTML = `<div role="row" class="is-head"><b>${picTag('face.' + f[0])}</b><span>${two ? 'Player 1 and player 2' : `You and ${name(1)}`}</span><b>${picTag('face.' + f[1])}</b></div>${row('Rounds', wins, rolls)}${row('Longest chain', pair('best'))}${row('Bites digested', pair('cleared'))}${row('Poop sent', pair('sent').map((v) => Math.round(v / 4)), (v) => many(v, 'square'))}`;
       const next = !two && r.hasNext && r.ladder && r.ladder[r.rung + 1];
       first = next ? 'next' : won && !two && r.top ? 'setup' : 'again';
-      q('.bu-foot').innerHTML = (next ? btn('next', `Next: ${animalName(next.friend)}`, 'pink is-huge') : '') + btn('again', two ? 'Again!' : won ? 'Play that again' : 'Try again', first === 'again' ? 'pink is-huge' : 'ghost') + btn('setup', two ? 'Change friends' : first === 'setup' ? 'Pick another friend' : 'Change friend', first === 'setup' ? 'pink' : 'ghost') + btn('menu', 'Menu', 'ghost');
+      q('.bu-foot').innerHTML = (next ? btn('next', `Next: ${animalName(next.friend)}`, 'pink lg') : '') + btn('again', two ? 'Again!' : won ? 'Play that again' : 'Try again', first === 'again' ? 'pink lg' : '') + btn('setup', two ? 'Change friends' : first === 'setup' ? 'Pick another friend' : 'Change friend', first === 'setup' ? 'pink' : '') + btn('menu', 'Menu');
       fillPics(node);
     },
   };
@@ -94,7 +93,7 @@ const C = 34, X = (c, x0) => x0 + c * C, Y = (r) => 150 - (r + 1) * C;
 /** a bit of a well: columns from the left, each a string from the floor up. r red, y corn, g pea, b berry, k crust */
 const LET = { r: 'chili', y: 'corn', g: 'pea', b: 'berry', d: 'donut', k: 'crust', q: 'cube' };
 const well = (cols, x0) => `<path d="M${x0 - 7} -30V${152}q0 8 8 8H${x0 + cols.length * C - 1}q8 0 8-8V-30" fill="#2c1c2b" stroke="#e9ddc6" stroke-width="8"/>${cols.map((s, c) => [...s].map((ch, r) => (LET[ch] ? foodAt(LET[ch], X(c, x0) + 1, Y(r) + 1, C - 2) : '')).join('')).join('')}`;
-const ARROW = (d, c = '#ffe28a') => `<path d="${d}" stroke="#2a1026" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const ARROW = (d, c = '#ffd566') => `<path d="${d}" transform="translate(2.500 4)" stroke="#300e28" stroke-opacity=".62" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 const BURST = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-34l8 20 20-10-10 20 22 8-22 7 10 20-20-9-8 21-8-21-20 9 10-20-22-7 22-8-10-20 20 10z" fill="#ffe28a" opacity=".85"/>`;
 const WET = (d) => `<path d="${d}" fill="#8a5a34"/>`, SHINE = (d) => `<path d="${d}" stroke="#d9a06a" stroke-width="5" stroke-linecap="round" fill="none"/>`;
 const RINGS = (list) => list.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="19" fill="none" stroke="#fff" stroke-width="4"/>`).join('');
@@ -104,12 +103,12 @@ const PADS = [
   ['Four of a colour go', 'Touching side by side or one on top of the other.', S(`${well(['ggy', 'gb', 'g', 'yb', 'b'], 74)}${RINGS([mid(0, 0, 74), mid(0, 1, 74), mid(1, 0, 74), mid(2, 0, 74)])}`.replace('gb', 'gb'))],
   ['Chains send more', 'What falls makes another four? Each step sends far more next door.', S(`${well(['yr', 'yr', 'b'], 10)}${BURST(44, 100, 0.9)}${ARROW('M128 60Q158 14 190 44m-1-17 1 17-17 1')}${well(['bg', 'g', 'yb'], 206)}${WET('M203 50q12-10 34-6t34 0 37 2v52h-34v-34q-20 8-34 4v32h-34v-34q-5-8-3-16z')}${SHINE('M212 52q12-5 24-2')}<text x="150" y="96" class="bu-pad-x">x3</text>`)],
   ['Flush the puddle', 'Drop bites in it. A four in the wet pulls the plug.', S(`${well(['yg', 'r', 'rr', 'bg'], 92)}${WET('M126 72q16-8 34 0t34-1V116h-34V116h-34z')}${foodAt('chili', 127, 46, 33)}${SHINE('M134 78q9-4 16 0')}${ARROW('M143 -6V34m-11-12 11 12 11-12')}<path d="M206 96a26 14 0 1 1 40 12 18 9 0 1 1-28-10 9 5 0 1 1 14 6" transform="translate(28 -20)" stroke="#5fd6d0" stroke-width="8" stroke-linecap="round" fill="none"/>`)],
-  ['Too late? It dries', 'Crust stays put until a four goes right next to it.', S(`${well(['k', 'k', 'kbb', 'gbb'], 92)}${BURST(177, 100, 0.8)}<circle cx="42" cy="66" r="28" fill="#fbf5e8" stroke="#2a1026" stroke-width="6"/><path d="M42 48v18l12 9" stroke="#2a1026" stroke-width="6" stroke-linecap="round" fill="none"/>`)],
+  ['Too late? It dries', 'Crust stays put until a four goes right next to it.', S(`${well(['k', 'k', 'kbb', 'gbb'], 92)}${BURST(177, 100, 0.8)}<circle cx="42" cy="66" r="28" fill="#fbf5e8" stroke="#c9b48e" stroke-width="6"/><path d="M42 48v18l12 9" stroke="#2a1026" stroke-width="6" stroke-linecap="round" fill="none"/>`)],
   ['Full to the top? You lose', 'Best of three. The winner sits on your box. You know the rest.', '<div class="bu-pad-duel"></div>'],
 ];
 export function createHow(app, keys) {
-  const node = el(`<section class="bu-screen bu-how"><h1>How to play</h1><div class="bu-pads">${PADS.map(([t, s, p]) => `<article><div class="bu-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
-    <div class="bu-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
+  const node = el(`<section class="bu-screen bu-how"><h1 class="pf-plate big">How to play</h1><div class="bu-pads">${PADS.map(([t, s, p]) => `<article class="pf-slab"><div class="bu-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
+    <div class="pf-row bu-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
   const line = node.querySelector('article p'), paint = () => { line.className = 'bu-keyline'; line.innerHTML = coarse() ? THUMB : keyRow(keys, 2); };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { paint(); const h = node.querySelector('.bu-pad-duel'), g = app.game && app.game.friends; h.replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit', 0.5)); } };
@@ -117,16 +116,16 @@ export function createHow(app, keys) {
 
 /* ------------------------------------------------------------------ settings */
 export function createSettings(app) {
-  const row = (k, name) => `<div class="bu-set"><b>${name}</b><button type="button" class="bu-round" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="bu-round" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
-  const node = el(`<section class="bu-screen bu-settings"><div class="bu-panel"><h1>Settings</h1>
-    ${row('music', 'Music')}${row('fx', 'Rude noises')}
-    <div class="bu-set" data-row="q"><b>Picture</b><div class="bu-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
-    <div class="bu-pair">${btn('keys', 'Change the keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></div></section>`);
+  const row = (k, name) => `<div class="bu-set"><b class="pf-label">${name}</b><button type="button" class="pf-btn icon" data-vol="${k} -1" aria-label="${name} down">${ICON.minus}</button><label><input class="pf-slider" type="range" min="0" max="10" step="1" data-range="${k}" aria-label="${name}"></label><button type="button" class="pf-btn icon" data-vol="${k} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
+  const node = el(`<section class="bu-screen bu-settings"><div class="bu-panel pf-slab"><h1 class="pf-plate big yel">Settings</h1>
+    ${row('music', 'Music')}${row('fx', 'Effects')}
+    <div class="bu-set" data-row="q"><b class="pf-label">Picture</b><div class="bu-seg pf-seg" role="group" aria-label="Picture">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="pf-row wrap">${btn('keys', 'Change the keys')}${btn('back', 'Done', 'mint')}</div></div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7);
   const paint = () => {
-    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.style.setProperty('--f', v * 10 + '%'); r.closest('.bu-set').querySelector('output').textContent = v || 'off'; }
+    for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.bu-set').querySelector('output').textContent = v || 'off'; }
     const quality = num(app.save && app.save.quality, 1); node.querySelector('[data-row=q]').hidden = !app.setQuality;
-    for (const b of node.querySelectorAll('[data-q]')) b.classList.toggle('is-on', +b.dataset.q === quality);
+    for (const b of node.querySelectorAll('[data-q]')) { const on = +b.dataset.q === quality; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   };
   const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
   node.addEventListener('input', (e) => { const k = e.target.dataset.range; if (k) set(k, e.target.value / 10); });
@@ -142,10 +141,10 @@ export function createSettings(app) {
 /** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
 export function createKeysScreen(app, keys) {
   const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.';
-  const node = el(`<section class="bu-screen bu-keyset"><h1>Keys</h1><div class="bu-binds">${Array.from({ length: SETS }, (_, i) => `<div class="bu-bind is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd></kbd></button>`).join('')}</div>`).join('')}</div>
-    <p class="bu-line" aria-live="polite">${HELLO}</p><div class="bu-foot">${btn('usual', 'The usual keys', 'ghost')}${btn('back', 'Done', 'pink')}</div></section>`);
+  const node = el(`<section class="bu-screen bu-keyset"><h1 class="pf-plate big">Keys</h1><div class="bu-binds">${Array.from({ length: SETS }, (_, i) => `<div class="bu-bind pf-slab is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" class="pf-item" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd class="pf-key"></kbd></button>`).join('')}</div>`).join('')}</div>
+    <p class="bu-line pf-toast" aria-live="polite">${HELLO}</p><div class="pf-row bu-foot">${btn('usual', 'The usual keys')}${btn('back', 'Done', 'mint')}</div></section>`);
   const note = node.querySelector('.bu-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
-  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'is-on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
+  const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
   const who = (i, a) => `${HEAD[i][0]}, ${ACT_NAME[a].toLowerCase()}`;
   keys.onChange(() => { if (!node.hidden) paint(); });
   node.addEventListener('click', (e) => {

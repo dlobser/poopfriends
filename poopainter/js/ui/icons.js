@@ -1,14 +1,20 @@
-// Every tool and button icon, one hand: 48 x 48, thick dark outline, flat fills, one white highlight.
-export const INK = '#2b160b';
+// Every tool and button icon, one hand: 48 x 48, no ink outline: each piece has an edge in a darker shade of its own colour, and one light highlight.
+export const INK = '#432536';
 const C = {
   brown: '#9a5a2a', dark: '#643616', white: '#fffdf6', pink: '#f58fa8', rose: '#d9597c', mint: '#8ed6c5',
   brass: '#eab23f', blue: '#7cc9e6', deep: '#3f9cc4', green: '#a9d14f', red: '#e4472f', grey: '#c4bfb2', wood: '#e2b377',
   skin: '#f9c79b', black: '#4a3a30',
 };
+/** the edge of a lump of this colour: the same clay in the shade */
+function edge(col) {
+  const c = /^#[0-9a-f]{6}$/i.test(col) ? [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)) : (/^rgb\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/.exec(col) || []).slice(1).map(Number);
+  if (c.length !== 3) return 'rgb(67 37 54 / .55)';
+  return `rgb(${c.map((v, i) => Math.round(v * 0.56 + [67, 37, 54][i] * 0.12)).join(' ')})`;
+}
 /** white highlight stroke */
 const hi = (d, w = 2.4) => `<path d="${d}" stroke="#fff" stroke-width="${w}" fill="none"/>`;
-/** a fat coloured line with the outline around it */
-const fat = (d, col, w = 5) => `<path d="${d}" stroke-width="${w + 5}" fill="none"/><path d="${d}" stroke="${col}" stroke-width="${w}" fill="none"/>`;
+/** a fat coloured line with its edge around it */
+const fat = (d, col, w = 5) => `<path d="${d}" stroke="${edge(col)}" stroke-width="${w + 4}" fill="none"/><path d="${d}" stroke="${col}" stroke-width="${w}" fill="none"/>`;
 const dot = (x, y, r, col) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`;
 const bead = (x, y, r = 1.8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="none"/>`;
 
@@ -18,6 +24,10 @@ const SWIRL_LINES = 'M15 21.500C20 24 28 23 33 18.500M8 31.500C16 35 31 35 38.50
 export const swirl = (fill, defs = '') => wrap(`${defs}<path d="${SWIRL}" fill="${fill}"/><path d="${SWIRL_LINES}" fill="none" stroke-width="2"/>${hi('M8.500 37c0-1.200.8-2 2-2.300M17 18.500c1-1.500 2.300-2 3.800-2.400')}`);
 
 export function wrap(inner, vb = '0 0 48 48') {
+  inner = inner.replace(/<(?:path|circle|ellipse|rect)\b[^>]*>/g, (m) => {
+    const f = / stroke=/.test(m) ? null : / fill="([^"]+)"/.exec(m);
+    return f && f[1] !== 'none' ? m.replace(' fill=', ` stroke="${edge(f[1])}" fill=`) : m;
+  });
   return `<svg viewBox="${vb}" aria-hidden="true" focusable="false"><g stroke="${INK}" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round" fill="none">${inner}</g></svg>`;
 }
 
@@ -37,14 +47,14 @@ const I = {
   fart: `<path d="M12 38C3 38 1 27 9 24.500C7 15 18 10 23 15C27 7 41 10 39 20C48 21 47 34 38 34C37 41 27 43 23 38C20 41 15 41 12 38Z" fill="${C.green}"/>
     <path d="M17 29C17 23 25 21 28 25C31 30 24 33 22 29"/><path d="M33 24c3-.5 4.500 1.500 4 4"/>${hi('M12.500 23.500c0-3.500 3-5.500 6-5')}`,
   /* ── mess ── */
-  finger: `<path d="M3 40C10 34 17 43 26 38C33 34 39 37 45 41" stroke="${INK}" stroke-width="10"/><path d="M3 40C10 34 17 43 26 38C33 34 39 37 45 41" stroke="${C.brown}" stroke-width="5"/>
+  finger: `<path d="M3 40C10 34 17 43 26 38C33 34 39 37 45 41" stroke="${edge(C.brown)}" stroke-width="9"/><path d="M3 40C10 34 17 43 26 38C33 34 39 37 45 41" stroke="${C.brown}" stroke-width="5"/>
     <path d="M18 35C13 37 10 32 13 28L24 13L21 6L33 2L45 14L40 25L30 24Z" fill="${C.skin}"/><path d="M14.500 30.500l4 3M30 24l4-6"/>${hi('M20.500 23l5-6.800')}`,
   fan: `<path d="M20 12C30 8 44 14 44 27S28 45 19 38C14 35 14 32 9 32L4 34V18L9 20C14 20 14 15 20 12Z" fill="${C.pink}"/><path d="M14 18.500v14.800" stroke="${C.rose}"/>
     <path d="M30 20l3 3m0-3l-3 3M36 28c-3 4-8 4-11 1" stroke-width="2.400"/>${hi('M22 16c2.500-1 5-1.200 7-.8')}<path d="M2 11C5 8 7 11 10 8M2 42c3-3 5 0 8-3" stroke-width="2.400"/>`,
   plunger: `${fat('M24 4V24', C.wood, 5)}<path d="M10 40C9 28 15 22 24 22S39 28 38 40Z" fill="${C.rose}"/><path d="M6 39H42V44.500H6Z" fill="${C.pink}"/>${hi('M15 34c.5-4 2.200-6 5-7.200')}`,
-  hose: `<path d="M12 46C12 38 13 34 15 30" stroke-width="12"/><path d="M12 46C12 38 13 34 15 30" stroke="${C.green}" stroke-width="6.500"/>
+  hose: `<path d="M12 46C12 38 13 34 15 30" stroke="${edge(C.green)}" stroke-width="11"/><path d="M12 46C12 38 13 34 15 30" stroke="${C.green}" stroke-width="6.500"/>
     <path d="M9 14L30 11V25L18 27L16 33L8 31Z" fill="${C.brass}"/><path d="M30 9L35 7.500V28L30 26.500Z" fill="${C.white}"/>${hi('M13 18l9-1.400')}
-    <path d="M40 18H45M39.500 10L44 7M39.500 26L44 29" stroke="${INK}" stroke-width="5.500"/><path d="M40 18H45M39.500 10L44 7M39.500 26L44 29" stroke="${C.blue}" stroke-width="2.600"/>`,
+    <path d="M40 18H45M39.500 10L44 7M39.500 26L44 29" stroke="${edge(C.blue)}" stroke-width="5.500"/><path d="M40 18H45M39.500 10L44 7M39.500 26L44 29" stroke="${C.blue}" stroke-width="2.600"/>`,
   dryer: `<path d="M20 27H31L33 43C33 46 24 46 23.500 43Z" fill="${C.white}"/><path d="M14 12H4V25H14C17 30 34 33 40 26C46 18 41 6 31 6C24 6 18 8 14 12Z" fill="${C.pink}"/><circle cx="31" cy="18" r="6.500" fill="${C.white}"/><path d="M28 18h6M31 15v6M14 12v13"/>${hi('M20 13c2-1.600 3.600-2.300 5.500-2.600')}`,
   zap: `<path d="M3 9H45V40H3Z" fill="${C.white}"/><path d="M8 14H32V35H8Z" fill="#ffd766"/><path d="M12 32C10 32 10 28.500 13 28C12.500 25 16 24 17.500 23.500C19.500 22.500 20 21 19 19C23 20 25 23 23.500 25.500C26 26 26.500 27.500 26 28.500C29.500 28.500 29 32 27.500 32Z" fill="${C.brown}"/>
     <circle cx="38.500" cy="18" r="2.500" fill="${C.red}"/><path d="M36.500 27h4M36.500 33h4M9 40v3.500M39 40v3.500"/>${hi('M11.500 21v-3.500h4')}`,
@@ -54,9 +64,9 @@ const I = {
   flies: `<path d="M16 22L6 17M15 28L5 29M17 33L9 40M32 22L42 17M33 28L43 29M31 33L39 40" stroke-width="2.200"/><path d="M22 20C12 20 6 34 11 39C17 43 24 32 24 24ZM26 20C36 20 42 34 37 39C31 43 24 32 24 24Z" fill="#dff1f4" fill-opacity=".95"/>
     <ellipse cx="24" cy="29" rx="6" ry="12" fill="${C.black}"/><path d="M18.500 29h11M19.500 35h9" stroke="#8c7a5e" stroke-width="1.800"/><circle cx="18.500" cy="12" r="5" fill="${C.red}"/><circle cx="29.500" cy="12" r="5" fill="${C.red}"/>${hi('M16.500 11l1.200-1.200M27.500 11l1.200-1.200')}`,
   stink: `${fat('M12 28C6 22 17 17 11 7', C.green, 3.500)}${fat('M24 24C18 18 29 13 23 3', C.green, 3.500)}${fat('M36 28C30 22 41 17 35 7', C.green, 3.500)}<path d="M9 45C4 45 5 37 11 37C11 32 18 30 24 30S37 32 37 37C43 37 44 45 39 45Z" fill="${C.brown}"/>${hi('M15 36.500c1-1.300 2.600-2 4.500-2.200')}`,
-  dripper: `<path d="M4 13H16V11H27V13C38 13 41 18 41 28H31C31 24 29 23 26 23H4Z" fill="${C.grey}"/><path d="M14 4H29M21.500 5V11" stroke-width="5.500"/><path d="M15 4H28" stroke="${C.red}" stroke-width="2.200"/><path d="M36 32C37 36 41 38 41 42A5 4.500 0 0 1 31 42C31 38 35 36 36 32Z" fill="${C.brown}"/>${hi('M8 17h9')}`,
+  dripper: `<path d="M4 13H16V11H27V13C38 13 41 18 41 28H31C31 24 29 23 26 23H4Z" fill="${C.grey}"/><path d="M14 4H29M21.500 5V11" stroke="${edge(C.red)}" stroke-width="5.500"/><path d="M15 4H28" stroke="${C.red}" stroke-width="2.200"/><path d="M36 32C37 36 41 38 41 42A5 4.500 0 0 1 31 42C31 38 35 36 36 32Z" fill="${C.brown}"/>${hi('M8 17h9')}`,
   well: `<path d="M7 33C-1 39 5 43 18 37" stroke-width="2.600"/>${dot(24, 24, 14, C.brown)}<ellipse cx="19" cy="20" rx="3.500" ry="2.800" fill="${C.dark}" stroke-width="1.800"/><circle cx="30" cy="29" r="2.600" fill="${C.dark}" stroke-width="1.800"/><circle cx="29" cy="17" r="1.500" fill="${INK}" stroke="none"/>
-    <path d="M7 33C14 38 41 22 43 13C44 9 40 9 36 13.500" stroke-width="7.500"/><path d="M7 33C14 38 41 22 43 13C44 9 40 9 36 13.500" stroke="${C.brass}" stroke-width="3"/>`,
+    <path d="M7 33C14 38 41 22 43 13C44 9 40 9 36 13.500" stroke="${edge(C.brass)}" stroke-width="7"/><path d="M7 33C14 38 41 22 43 13C44 9 40 9 36 13.500" stroke="${C.brass}" stroke-width="3"/>`,
 
   /* ── buttons ── */
   undo: fat('M10 18H29C44 18 44 38 29 38H17M18 9L9 18L18 27', C.pink, 5),
@@ -76,9 +86,8 @@ const I = {
   muted: `<path d="M5 17H14L25 7V41L14 31H5Z" fill="${C.grey}"/>${fat('M32 18L43 30M43 18L32 30', C.red, 3)}`,
   'hide-ui': `<path d="M4 21C14 35 34 35 44 21" fill="${C.white}"/><path d="M9 28L5 34M18 32L16 39M30 32L32 39M39 28L43 34" stroke-width="3"/>`,
   'show-ui': `<path d="M3 24C13 8 35 8 45 24C35 40 13 40 3 24Z" fill="${C.white}"/>${dot(24, 24, 8, C.brown)}${bead(24, 24, 3.500)}${hi('M20.500 21.500c.8-1.300 1.800-2 3-2.200')}`,
-  home: `<path d="M10 22V43H38V22" fill="${C.white}"/><path d="M4 24L24 6L44 24Z" fill="${C.pink}"/><path d="M19 43V30H29V43Z" fill="${C.brown}"/>${hi('M14 27v8')}`,
   menu: `${fat('M10 11H38', C.brown, 6)}${fat('M9 24H39', C.brown, 6)}${fat('M11 37H37', C.brown, 6)}${hi('M11 9.800h8M11 22.800h5M13 35.800h9', 2)}`,
-  room: `<path d="M11 3H29V20H11Z" fill="${C.white}"/><path d="M15 8h5" stroke-width="3"/><path d="M9 20H40C42 30 36 34 30 35L32 45H15L17 34C11 32 8 27 9 20Z" fill="${C.white}"/><path d="M7 20H42" stroke-width="7"/><path d="M8 20H41" stroke="${C.mint}" stroke-width="2.600"/>${hi('M15 14h2')}`,
+  room: `<path d="M11 3H29V20H11Z" fill="${C.white}"/><path d="M15 8h5" stroke-width="3"/><path d="M9 20H40C42 30 36 34 30 35L32 45H15L17 34C11 32 8 27 9 20Z" fill="${C.white}"/><path d="M7 20H42" stroke="${edge(C.mint)}" stroke-width="7"/><path d="M8 20H41" stroke="${C.mint}" stroke-width="2.600"/>${hi('M15 14h2')}`,
   close: fat('M12 12L36 36M36 12L12 36', C.white, 5),
   check: fat('M8 26L19 37L40 12', C.green, 5),
   trash: `<path d="M10 14H38L35 44H13Z" fill="${C.grey}"/><path d="M6 13H42M19 13V6H29V13M20 21L21 37M28 21L27 37" stroke-width="3"/>`,

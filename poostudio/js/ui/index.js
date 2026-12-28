@@ -8,18 +8,19 @@ import { createPanels } from './panels.js';
 
 export function createUI(app) {
   const host = document.getElementById('ui'), F = app.catalog.FORMATS;
-  const root = el(`<div class="ps-root">
-    <header class="ps-head"><a class="ps-round is-small" href="../" aria-label="Poop Friends: everything else" title="Poop Friends">${ICON.home}</a>
-      <button type="button" class="ps-name" data-act="films" aria-label="My films"><b></b>${ICON.down}</button>
-      <button type="button" class="ps-btn is-plain ps-surprise" data-act="surprise" aria-label="Surprise me">${ICON.dice}<span>Surprise me</span></button>
-      <button type="button" class="ps-btn is-plain ps-helpb" data-act="help" aria-label="How to">${ICON.help}<span>How to</span></button>
-      <button type="button" class="ps-btn is-pink" data-act="share">${ICON.film}<span>Video<em> and link</em></span></button></header>
-    <section class="ps-film" aria-label="The film"><div id="screen"><div class="ps-tap" hidden>${ICON.play}</div></div>
-      <div class="ps-trans">${round('top', 'top', 'From the start')}<button type="button" class="ps-round is-play" data-act="play" aria-label="Play">${ICON.play}</button>
-        <div class="ps-scrub"><input type="range" min="0" max="1" step="0.01" value="0" aria-label="Where the film is"><output>0:00 / 0:00</output></div>
-        <button type="button" class="ps-round ps-hereb" data-act="here" aria-label="Play from this line" title="Play from this line">${ICON.here}</button>${round('full', 'full', 'Full screen')}</div></section>
-    <nav class="ps-tools" aria-label="Around the script">${[['build', 'plus', 'Line'], ['cast', 'cast', 'Cast'], ['set', 'set', 'Set'], ['music', 'music', 'Music'], ['shape', 'shape', 'Shape']].map(([a, i, t]) => `<button type="button" class="ps-tool is-${a}" data-act="${a}" aria-pressed="false">${ICON[i]}<span>${t}</span></button>`).join('')}</nav>
-    <div class="ps-toast" role="status" hidden><span></span><button type="button"></button></div></div>`);
+  const root = el(`<div class="ps-root pf-table">
+    <header class="ps-head">
+      <button type="button" class="pf-btn ps-quiet ps-name" data-act="films" aria-label="My films"><b></b>${ICON.down}</button>
+      <button type="button" class="pf-btn pur ps-btn ps-surprise" data-act="surprise" aria-label="Surprise me">${ICON.dice}<span>Surprise me</span></button>
+      <button type="button" class="pf-btn sky ps-btn ps-helpb" data-act="help" aria-label="How to">${ICON.help}<span>How to</span></button>
+      <button type="button" class="pf-btn yel ps-btn ps-video" data-act="share">${ICON.film}<span>Video<em> and link</em></span></button></header>
+    <section class="ps-film" aria-label="The film"><div id="screen"><div class="pf-btn icon pink ps-tap" hidden>${ICON.play}</div></div>
+      <div class="ps-trans">${round('top', 'top', 'From the start')}<button type="button" class="pf-btn icon pink ps-round is-play" data-act="play" aria-label="Play">${ICON.play}</button>
+        <div class="ps-scrub"><input class="pf-slider yel" type="range" min="0" max="1" step="0.01" value="0" aria-label="Where the film is"><output>0:00 / 0:00</output></div>
+        <button type="button" class="pf-btn icon ps-round ps-quiet ps-hereb" data-act="here" aria-label="Play from this line" title="Play from this line">${ICON.here}</button>${round('full', 'full', 'Full screen')}</div></section>
+    <nav class="ps-tools" aria-label="Around the script">${[['build', 'plus', 'Line'], ['cast', 'cast', 'Cast'], ['set', 'set', 'Set'], ['music', 'music', 'Music'], ['shape', 'shape', 'Shape']].map(([a, i, t]) => `<button type="button" class="pf-btn ps-tool ${a === 'build' ? 'mint' : 'ps-quiet'} is-${a}" data-act="${a}" aria-pressed="false">${ICON[i]}<span>${t}</span></button>`).join('')}</nav>
+    <div class="pf-toast ps-toast" role="status" hidden><span></span><button type="button" class="pf-btn mint ps-btn"></button></div></div>`);
+  if (window.pfClay) root.querySelector('.ps-head').prepend(window.pfClay.home());      // the way back to the main page: the site's own, the same on every page
   host.textContent = ''; host.append(root);
   const $ = (s) => root.querySelector(s), screen = $('#screen'), range = $('.ps-scrub input'), out = $('.ps-scrub output'), playB = $('[data-act=play]'), tap = $('.ps-tap'), tools = $('.ps-tools');
 
@@ -41,7 +42,7 @@ export function createUI(app) {
   const showName = () => { const f = ((app.save && app.save.films) || []).find((q) => q.id === app.save.current); setText($('.ps-name b'), f ? f.name : 'A film'); };
   function showFilm() { pend = null; clearTimeout(pendT); const t = String(app.text || '').replace(/\r\n?/g, '\n'); if (t !== ed.text) ed.load(t); ed.setProgram(app.program); showName(); soon(); }
   const panels = createPanels({ app, ed, root, flush, toast, layout, showFilm, showName, playHere,
-    tools: (n) => { for (const b of tools.children) { const on = b.dataset.act === n; setOn(b, 'is-on', on); if (b._p !== on) { b._p = on; b.setAttribute('aria-pressed', on); } } },
+    tools: (n) => { for (const b of tools.children) { const on = b.dataset.act === n; setOn(b, 'on', on); if (b._p !== on) { b._p = on; b.setAttribute('aria-pressed', on); } } },
     busy(on) { root.classList.toggle('is-rec', on); for (const n of [$('.ps-head'), ed.box, tools, $('.ps-trans')]) n.inert = on; layout(); } });
   root.insertBefore(panels.node, $('.ps-toast'));
 
@@ -94,12 +95,12 @@ export function createUI(app) {
     let fw, fh;
     if (big) { fw = W; fh = H - 76; }
     else if (strip) { fh = kb ? clamp(H * 0.28, 84, 168) : clamp(H * 0.25, 110, 230); fw = fh * ar; if (fw > W * 0.56) { fw = W * 0.56; fh = fw / ar; } }
-    else if (phone) { fh = Math.min(H * 0.47, W / ar); fw = W; }
+    else if (phone) { fh = Math.min(H * (W > 560 ? 0.47 : H < 620 ? 0.36 : H < 720 ? 0.39 : 0.42), W / ar); fw = W; }      // a narrow phone's head has two rows: the film gives way, not the script
     else { fw = clamp(room * ar, 326, W * (dock ? 0.46 : 0.5)); fh = Math.min(room, fw / ar); }
     const chipsOn = chipsMode() && ed.focused() && !panels.busy && !big && !panels.name, k = [W, H, top, phone, kb, dock, big, fw | 0, fh | 0, chipsOn, !!panels.name].join();
     if (k === key) return; key = k;
     root.style.top = top + 'px'; root.style.height = H + 'px'; root.style.setProperty('--fw', Math.floor(fw) + 'px'); root.style.setProperty('--fh', Math.floor(fh) + 'px');
-    root.classList.toggle('is-phone', phone); root.classList.toggle('is-wide', !phone); root.classList.toggle('is-tight', phone || W - fw < 700); root.classList.toggle('is-dock', dock); root.classList.toggle('is-kb', kb); root.classList.toggle('is-strip', strip); root.classList.toggle('is-short', !phone && H < 430); root.classList.toggle('is-low', !phone && H < 270);
+    root.classList.toggle('is-phone', phone); root.classList.toggle('is-wide', !phone); root.classList.toggle('is-tight', phone || W - fw < 800); root.classList.toggle('is-dock', dock); root.classList.toggle('is-twin', phone ? W <= 560 : W - fw < 450); root.classList.toggle('is-kb', kb); root.classList.toggle('is-strip', strip); root.classList.toggle('is-short', !phone && H < 430); root.classList.toggle('is-low', !phone && H < 270);
     setHidden(ed.chips, !chipsOn); panels.setDock(dock); if (was !== phone) ed.mode(); ed.place(); if (ed.focused()) ed.reveal();
   }
   onCoarse(() => { ed.mode(); layout(); });
