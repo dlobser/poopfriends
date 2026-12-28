@@ -80,8 +80,8 @@ export function fighter(w, late = 12, { mouth = true, clumsy = 0 } = {}) {
     const k = L.tick(), x = h.x, y = h.y, g = gut(w), o = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, wait: false, aim: { x: b.x, y: Y - 80 } };
     past.push({ state: b.state, leg: b.state === 'lunge' ? boss.leg() : -1, x: b.x, maw: boss.maw(), waves: b.waves.map(q => ({ ...q })), shots: D.shots.filter(s => !s.spent).concat(boss.bits.filter(s => s.vy > -250)).map(s => ({ ...s })) }); if (past.length > late) past.shift(); const p = past[0]; if (p.state !== was) { was = p.state; slow = roll() < clumsy; }
     if (y > Y + 2) {                              // in the water: to the nearest lowest ledge, and up beside it
-      const l = w.level.arena.ledges.filter(q => q.y > Y - 70).sort((a, c) => Math.abs((a.x0 + a.x1) / 2 - x) - Math.abs((c.x0 + c.x1) / 2 - x))[0], s = l.x0 < 640 ? 1 : -1, e = s > 0 ? l.x1 + 22 : l.x0 - 22; if (Math.abs(x - e) > 8 && h.vy > -60) { o.x = Math.sign(e - x); return o; } if (h.vy < -60) o.x = -s; o.jump = h.vy < -40 || k % 12 < 6; return o; }
-    if (!h.onGround && h.vy < 0 && y > Y - 90 && b.state !== 'ache') { const l = w.level.arena.ledges.find(q => q.y > Y - 70 && x > q.x0 - 40 && x < q.x1 + 40); if (l && y > l.y - 6 && y < Y) { o.jump = true; o.x = (l.x0 + l.x1) / 2 > x ? 1 : -1; return o; } }
+      const l = w.level.arena.ledges.filter(q => q.y > Y - 110).sort((a, c) => Math.abs((a.x0 + a.x1) / 2 - x) - Math.abs((c.x0 + c.x1) / 2 - x))[0], s = l.x0 < 640 ? 1 : -1, e = s > 0 ? l.x1 + 22 : l.x0 - 22; if (Math.abs(x - e) > 8 && h.vy > -60) { o.x = Math.sign(e - x); return o; } if (h.vy < -60) o.x = -s; o.jump = h.vy < -40 || k % 12 < 6; return o; }
+    if (!h.onGround && h.vy < 0 && y > Y - 90 && b.state !== 'ache') { const l = w.level.arena.ledges.find(q => q.y > Y - 110 && x > q.x0 - 40 && x < q.x1 + 40); if (l && y > l.y - 6 && y < Y) { o.jump = true; o.x = (l.x0 + l.x1) / 2 > x ? 1 : -1; return o; } }
     if (L.flying(o)) return o; const here = L.map.at(x, y);
     const post = (tx, ty, r) => (s) => { let v = null; for (let q = s.x0 + 6; q <= s.x1 - 6; q += 12) if (Math.abs(q - tx) < 420 && Math.abs(q - tx) > 60 && lob(D.occ, q, s.y, tx, ty, r) && (v == null || Math.abs(q - x) < Math.abs(v - x))) v = q; return v; };
     // waves: over them
@@ -94,7 +94,7 @@ export function fighter(w, late = 12, { mouth = true, clumsy = 0 } = {}) {
     if (m && p.state === 'gulp') { const s = here, d = Math.sign(m.x - x); if (s && (d > 0 ? s.x1 - x : x - s.x0) < 30) o.x = -d; }       // he leans against the pull
     if (mouth && m && g) { const a = lob(D.occ, x, y, m.x, m.y, Math.min(m.w, m.h) * .8); if (a) { o.fire1 = true; o.aim = a; return o; } if (p.state === 'gulp' && L.go(o, post(m.x, m.y, m.h * .8), 'maw')) return o; }
     if (mouth && b.state === 'ache' && p.state === 'ache') {
-      const fx = b.x + boss.at('tx'), fy = Y + boss.at('ty'), l = w.level.arena.ledges.find(q => q.y > Y - 70 && Math.abs((q.x0 + q.x1) / 2 - fx) < 160);
+      const fx = b.x + boss.at('tx'), fy = Y + boss.at('ty'), l = w.level.arena.ledges.find(q => q.y > Y - 110 && Math.abs((q.x0 + q.x1) / 2 - fx) < 160);
       if (D.M.bites < 6 && l) { if (Math.abs(y - l.y) < 6 && Math.abs(x - fx) < 74) { o.eat = true; o.aim = { x: x + (Math.sign(fx - x) || 1) * 80, y: y - 26 }; return o; } if (L.go(o, s => Math.abs(s.y - l.y) < 9 && s.x1 > fx - 60 && s.x0 < fx + 60 ? Math.max(s.x0, Math.min(s.x1, fx)) : null, 'fin' + Math.round(fx))) return o; }
       if (g) { const a = lob(D.occ, x, y, b.x, Y - 50, 44); if (a) { o.fire1 = true; o.aim = a; return o; } }
     }

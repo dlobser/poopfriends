@@ -1925,8 +1925,8 @@ export function createWorld(level) {
     if (scorch(p.x0 - CELL, p.y0 - up * CELL, p.x1 + CELL, p.y1 + CELL)) fog((p.x0 + p.x1) / 2, p.y0 - 8, up > 1 ? 30 : 16);
   }
   /** all poop that lies in this box is gone: the heat takes it. Returns how many cells there were */
-  function scorch(x0, y0, x1, y1) {
-    const a = Math.max(0, x0 / CELL | 0), b = Math.min(GW, x1 / CELL), c = Math.max(0, y0 / CELL | 0), d = Math.min(GH, y1 / CELL); let n = 0; for (let r = c; r < d; r++) for (let q = a; q < b; q++) { const i = r * GW + q; if (amt[i] && mat[i] >= MAT.SET) { burnt += amt[i] / 255; inFall[i] = 0; setAmt(i, 0); n++; } }
+  function scorch(x0, y0, x1, y1, food = false) {                // food: what fell there to eat goes, too
+    const a = Math.max(0, x0 / CELL | 0), b = Math.min(GW, x1 / CELL), c = Math.max(0, y0 / CELL | 0), d = Math.min(GH, y1 / CELL); let n = 0; for (let r = c; r < d; r++) for (let q = a; q < b; q++) { const i = r * GW + q; if (amt[i] && (mat[i] >= MAT.SET || (food && /^Food/i.test((level.materials[mat[i]] || {}).name || '')))) { burnt += amt[i] / 255; inFall[i] = 0; setAmt(i, 0); n++; } }
     if (n) addCheck(x0 - 8, y0 - 28, x1 + 8, y1 + 8); return n;
   }
   /** is he touching a hot cell, or a sharp one (they are the same thing to him; a blade never cools)? Half a heart, and it throws him off */

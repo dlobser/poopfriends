@@ -13,13 +13,14 @@ import { CELL, HERO } from './consts.js';
 const HW = HERO.w / 2, HH = HERO.h;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, toward = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 // by phase (whole, below two thirds, below a third): seconds between moves, how fast he does things, coals in a shovel
-const REST = [2.3, 1.95, 1.6], PACE = [1, 1.08, 1.16], COALS = [3, 4, 5], QUICKER = 1.12, FASTEST = 1.7;
+const REST = [3.1, 2.63, 2.16], PACE = [1, 1.08, 1.16], COALS = [3, 4, 5], QUICKER = 1.12, FASTEST = 1.7;
 const RUN = 190, CRAWL = 150;                     // px/s: on all fours, and when he is cold
-const TELL = { fling: .8, valve: 1.15, lash: .58 }, BLAST = 1.6, JET_V = 1500, JET_H = 60;       // seconds of warning at pace 1 (never under LEAST); the steam: seconds, how fast it fills the row, how high it stands
+const TELL = { fling: 1.08, valve: 1.55, lash: .78 }, BLAST = 1.6, JET_V = 1500, JET_H = 60;       // seconds of warning at pace 1 (never under LEAST); the steam: seconds, how fast it fills the row, how high it stands
 const LEAST = { fling: .6, valve: .9, lash: .5 };
-const COLD = 1.5, DOZE = 5, POPS = [.5, .9, 1.3], WAKE = 1.7;       // relight: when each plug pops, and all of it
-const WORTH = 1.6, BAKED = .25, EASE = .1, SOFTEST = .8, ASLEEP = 3, SHARE = .36, BOMB = 5, SINGE = 1, SMEAR = .92;       // what poop is worth on him (against the monkey's 1), then while the fire burns and while he dozes (each time he has flushed the player, on easy, the fire bakes off EASE less, down to SOFTEST: who never finds the flues still gets there); SHARE: the most he loses in one doze
+const COLD = 1.5, DOZE = 9, POPS = [.5, .9, 1.3], WAKE = 1.7;       // relight: when each plug pops, and all of it
+const WORTH = 1.6, BAKED = .25, EASE = .1, SOFTEST = .8, ASLEEP = 3, SHARE = .52, BOMB = 5, SINGE = 1, SMEAR = .92;       // what poop is worth on him (against the monkey's 1), then while the fire burns and while he dozes (each time he has flushed the player, on easy, the fire bakes off EASE less, down to SOFTEST: who never finds the flues still gets there); SHARE: the most he loses in one doze
 const BITE = 6, BITE_T = .3, BITES = 3, MOUTHFUL = 680;       // a bite of tail: off his health (of 100), seconds between two, how many till it comes off, cells of gut it fills
+const TIDY = 2;                                   // seconds between two breaths of an open flue that bake its mouth clear
 const PLUG = 40, MOUTH = 44;                      // default chunks that plug a flue (three quarters of a second of a plain cannon that all goes in); how near the middle of the mouth counts as in
 const GLOW = 3, COAL_R = 20, COAL_T = 16, COAL_MAX = 7, MEAL = 520;       // a coal: seconds it is hot, size, how long it lies about, how many cool ones at most, cells of gut
 // Where things are in his pictures when a level comes without any (the tests in node); with pictures every number is read from the frame. The same as stokerAt in sprites.js gives:
@@ -36,7 +37,7 @@ export function stoker(A) {
   const coals = [];                               // { x, y, vx, vy, t, hot (seconds left; -1 in the air), down, gone }
   const B = { kind: 'stoker', name: 'The Stoker', hp: 100, max: 100, x: level.boss.x, y: AR.floor, state: 'sleep', phase: 0, awake: false, heat: 1, flues, coals, door: { x: DOOR.x, y: DOOR.y }, jet: null };       // jet: { y, on, reach } while a row is hissing or blowing
   const BE = { kind: 'boss', x: 0, y: 0, dead: -1, proof: true, inv: 0, slip: 0, grip: 0, glue: 0, air: true };
-  const M = { t: 0, T: 1, dir: 1, flash: 0, hurt: 0, sum: 0, hitT: 0, hitV: 0, hx: 0, hy: 0, singeT: 0, time: 0, out: 0, foodT: 0, tick: 0, shutIn: false, moves: 0, last: '', next: '', x1: 0, done: 0, on: false, power: 0, spells: 0, lost: 0, bites: 0, biteT: 0, falls: 0, told: false, met: false, bakedN: 0, side: 1, gone: 0 };
+  const M = { t: 0, T: 1, dir: 1, flash: 0, hurt: 0, sum: 0, hitT: 0, hitV: 0, hx: 0, hy: 0, singeT: 0, time: 0, out: 0, foodT: 0, tick: 0, shutIn: false, moves: 0, last: '', next: '', x1: 0, done: 0, on: false, power: 0, spells: 0, lost: 0, bites: 0, biteT: 0, falls: 0, told: false, met: false, bakedN: 0, side: 1, gone: 0, tidy: 0 };
   const stageB = level.stage && level.stage.boss || {}; if (stageB.name) B.name = stageB.name;
 
   // ---- how he is
@@ -122,7 +123,7 @@ export function stoker(A) {
   // ---- him against it
   /** touching him hurts while the fire burns, but only his lower half: who stands on the furnace is out of his way */
   function touch() {
-    if (!B.awake || cold() || B.state === 'wake' || B.state === 'out') return; const w = Math.min(at('bw'), 260) / 2 - 14 + HW, h = Math.min(at('bh'), 165) - 12, a = hero.x - B.x;
+    if (!B.awake || cold() || B.state === 'wake' || B.state === 'out') return; const w = Math.min(at('bw'), 260) / 2 - 14 + HW, h = Math.min(at('bh'), 165) - 16, a = hero.x - B.x;
     if (Math.abs(a) < w && A.py > B.y - h && A.py - HH < B.y) strike(.5, a < 0 ? -1 : 1, null);
   }
 
@@ -153,6 +154,8 @@ export function stoker(A) {
   function chillDown() { B.jet = null; act('cold', COLD); M.lost = M.bites = 0; M.side = nearSide(); M.x1 = clamp(F.x + M.side * (F.w / 2 + 45), AR.x0 + 130, AR.x1 - 130); ev('cold', B.x, B.y - 160, 1); }
   let swept = 0; /** the fire comes back with a breath that bakes the old poop off his room, from the floor up: it would be full of heaps by the third time */
   function sweep(u) { const y = AR.floor - (AR.floor - AR.y0) * u; if (u <= 1 / flues.length + 1e-6) swept = AR.floor + 4; A.scorch(AR.x0, y, AR.x1, swept); swept = y; }
+  /** while it burns, an open flue breathes: old poop is baked away round its mouth, and off the iron under the chimney. Shots that miss, or a fish that falls on the chimney, would wall a mouth up till nothing hits it any more */
+  function clean() { A.scorch(F.x - F.w / 2, Math.min(F.y - F.h, ...flues.filter((f) => f.dy).map((f) => f.y)) - 130, F.x + F.w / 2, F.y - 60); for (const f of flues) if (!f.shut) A.scorch(f.x - MOUTH - 50, f.y - MOUTH - 50, f.x + MOUTH + 50, f.y + MOUTH + 50, true); }
   /** asleep again, the door open. The flues stay as they are, unless all of them were shut: then he has had time to clear them */
   function calm() { B.awake = false; B.x = level.boss.x; B.y = AR.floor; B.jet = null; act('sleep', 1); M.power = M.moves = M.lost = M.bites = M.out = 0; M.last = M.next = ''; coals.length = 0; if (flues.length && plugged() === flues.length) for (const f of flues) { f.fill = 0; f.shut = false; } B.heat = cap(); M.dir = B.x < F.x ? 1 : -1; M.side = B.x < F.x ? -1 : 1; bar(false); block(); }
   function reset() { A.lockUp(); B.max = B.hp = 100 * Math.max(.05, A.world.tune.bossHealth * (stageB.health || 1)); B.phase = 0; for (const k in M) M[k] = typeof M[k] === 'string' ? '' : typeof M[k] === 'boolean' ? false : 0; M.T = 1; for (const f of flues) { f.fill = 0; f.shut = false; } calm(); }
@@ -172,6 +175,7 @@ export function stoker(A) {
     M.time += dt; M.out = !inside && play && A.py > AR.floor + 40 ? M.out + dt : 0; if (M.out > 1.5) { calm(); return; }
     const p = grade(); if (p > B.phase) { B.phase = p; ev('bossroar', B.x, B.y - 260, p); } if (play) cater(dt);
     const top = cap(); if (!cold()) { B.heat = B.heat > top ? Math.max(top, B.heat - .8 * dt) : Math.max(Math.min(top, .3), B.heat - .012 * dt); if (flues.length && plugged() === flues.length && B.state !== 'wake') { chillDown(); return; } } else if (B.state !== 'relight') B.heat = Math.max(0, B.heat - 1.4 * dt);
+    if (!cold() && B.heat > .04 && (M.tidy += dt) > TIDY) { M.tidy = 0; clean(); }
     stepJet(dt, play); const speed = Math.max(.1, A.world.tune.bossSpeed), q = dt * speed; M.t -= q; const over = M.t <= 0, since = M.T - M.t;
     switch (B.state) {
       case 'wake': if (over) act('idle', .9); break;

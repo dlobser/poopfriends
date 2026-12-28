@@ -27,7 +27,7 @@ function readyKit() {   // the kit without its pictures, as in level-test.mjs
 
 export function play(createWorld, level, { limit = 900, loud = false, wall = 600, miss = false, wait = 0 } = {}) {
   const w = createWorld({ ...level, cells: level.cells.slice(), sprites: null, far: [], front: [] }), h = w.hero, D = w.debug, occ = D.occ, GH = level.H / CELL, P = level.info.pads, solid = new Uint8Array(occ.length), springs = level.materials.map(m => m && m.bounce ? 1 : 0), C = climber(solid), TW = 7, ROOF = level.arena ? level.arena.floor + 80 : level.H - 3600;
-  const look = C.look; C.look = (...a) => { const m = w.grid.mat; for (let i = 0; i < occ.length; i++) solid[i] = occ[i] ? springs[m[i]] ? 2 : 1 : 0; return look(...a); }; C.bounce = springs.includes(1) ? [0, 0, 1] : null; C.hot = level.pipes || null;      // caps are no place to stand
+  const look = C.look; C.look = (...a) => { const m = w.grid.mat; for (let i = 0; i < occ.length; i++) solid[i] = occ[i] ? springs[m[i]] ? 2 : 1 : 0; return look(...a); }; C.bounce = springs.includes(1) ? [0, 0, 1] : null; C.hot = level.pipes || level.blades || null;      // caps are no place to stand
   w.hard = false; const log = [], hurts = [], bans = new Map(), secs = {}, mins = { bottom: 0, middle: 0, top: 0 }, tally = { jumps: 0, missed: 0, bored: 0, piled: 0, meals: 0, shots: 0, boosts: 0 };
   let steps = 0, deaths = 0, best = 0, bestAt = 0, task = 'walk', lastHurt = '';
   const say = s => { log.push(`${(steps / 60).toFixed(1)}s ${s}`); if (loud) console.log('   ', log[log.length - 1]); };
@@ -155,12 +155,18 @@ export function play(createWorld, level, { limit = 900, loud = false, wall = 600
     side = Math.abs(h.x - x0) < 12 && Math.abs(h.y - y0) < 12 ? -d : tally.lost % 6 === 5 ? -d : side;
   }
 
+  /** a washing line has caught him: along it toward the next platform, and off with a jump when that is near; if that leads nowhere, Down lets him through */
+  let hung = 0; function ride() {
+    task = 'line'; const q = P[Math.min(P.length - 1, best + 1)], y0 = h.y; hung++; if (hung % 3) for (let k = 0; k < 300 && w.state === 'play'; k++) { const near = Math.max(q.x0 + 14, Math.min(q.x1 - 14, h.x)), d = near - h.x, L = h.line, end = L && (d > 0 ? L.x1 - h.x : h.x - L.x0) < 46; step({ x: Math.abs(d) > 6 ? Math.sign(d) : 0, jump: k > 14 && (Math.abs(d) < 90 || end || !L) && k % 44 < 28 }); if (k > 20 && h.onGround && !h.line) return; if (foe(120) && h.line) guard(); }
+    for (let k = 0; k < 30 && h.line; k++) step({ y: 1 }); settle();
+  }
+
   // ---- the climb
   for (let k = 0; k < wait; k++) step();
   let home = false, trouble = '', atStep = -9, numb = 0, forgiven = -1e9, bank = 0, sunk = 0, snack = -1e9; const end = P[P.length - 1], F = level.arena.flag, T0 = performance.now(); while (!home && w.state !== 'won' && steps < limit * 60) {
     if (steps < atStep + 3) { step({ x: steps % 90 < 45 ? 1 : -1 }); if (++numb > 12) { numb = 0; wander(P[Math.min(P.length - 1, best + 1)]); } } else numb = 0; atStep = steps;   // a plan that leads to nothing, again and again: do something else if (performance.now() - T0 > wall * 1000) { trouble = 'the test ran out of real time; ' + trouble; break; }
     if (w.state !== 'play') { task = 'dead'; step(); if (w.state === 'play') { failed.clear(); bans.clear(); } continue; }
-    if (!h.onGround && !h.swim) { settle(); continue; } task = 'walk';
+    if (!h.onGround && !h.swim) { settle(); continue; } if (h.line) { ride(); continue; } task = 'walk';
     if (h.swim) { bank = -bank || ((P[best].x0 + P[best].x1) / 2 > h.x ? 1 : -1); for (let k = 0; k < 420 && w.state === 'play'; k++) { step({ x: bank, jump: k % 36 < 24 }); if (k > 5 && h.onGround && !w.pools.some(p => h.x > p.x0 && h.x < p.x1 && h.y > p.y0)) break; } if (h.swim) { if (++sunk > 2) for (let k = 0; k < 4; k++) wander(P[best]); continue; } bank = sunk = 0; }   // out of the pond first if (!guard()) continue;
     const r = explore(); if (!r) { if (h.y > level.H - 8) { say('at the very bottom'); if (gut()) for (let k = 0; k < 60; k++) step({ fire1: true, aim: { x: h.x, y: h.y + 200 } }); else wander(P[2]); } step({ x: steps & 32 ? 1 : -1, jump: steps % 40 < 20 }); continue; }
     const c = padAt(r.from); if (Math.max(c, r.k) > best) { best = Math.max(c, r.k); bestAt = steps; failed.clear(); hungry = 0; barren.clear(); }

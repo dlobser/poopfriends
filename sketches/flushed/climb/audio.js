@@ -47,7 +47,10 @@ const HABITS = {
   shark: [[/^sleep/, 'swish', 3.4, 1], [/^swim/, 'swish', 1.7, .5], [/^ache/, 'moan', 1.5, 1.3]],
   hand: [[/^(wait|sleep|idle)/, 'drumming', 1.9, .6], [/^wipe/, 'scrub', .42, .15]],
 };
-const RAIN = .45;             // the shower's bed at its loudest
+// WATER IS KEPT DOWN (2026-12-28, the owner: "the water sound effects are too loud"): it lies under the music, the hero and the enemies.
+// Everything wet goes through here, the old levels' and the new ones' alike; LEVEL is what each came to before.
+const WET = .5, WATER = new Set(['splash', 'glug', 'wade', 'shower', 'drip', 'drain', 'surgewarn', 'surge', 'flushwarn', 'flush', 'flushend', 'washed', 'wave', 'swish', 'slosh', 'dive', 'thrash', 'soapjet']), HEAVY = new Set(['flush', 'flushwarn', 'glug']);   // happenings: half; the heaviest ones a little less than that (they were up against the limiter)
+const STREAMS = .05, RAIN = .19, FIZZ = .09, BOIL = .15, SLIDE = .25;     // what goes on and on, at its loudest: all the streams on screen TOGETHER, standing under one, bleach, boiling water, sliding on slime
 const ANYWHERE = new Set(['win', 'boss', 'bossdown', 'unlock', 'bossroar', 'lock', 'respawn', 'die', 'friendfree', 'jar', 'slam', 'jet', 'cold', 'relight', 'flue', 'valveturn', 'bosshint', 'flush', 'flushwarn', 'flushend', 'windup', 'hose', 'dooropen', 'circle', 'lunge', 'gulp', 'suck', 'cheeks', 'thrash', 'row', 'bosseat', 'slap', 'grab', 'reach', 'pull', 'wipe', 'lidopen']);        // heard however far away
 
 export function createAudio(opts = {}) {
@@ -156,9 +159,10 @@ export function createAudio(opts = {}) {
       const far = away(w.y0[i], w.y1[i], top); if (!(far < 260)) continue;
       const x = (w.x0[i] + w.x1[i]) / 2, size = w.dir[i] ? .25 * Math.min(1, (w.x1[i] - w.x0[i]) / 140) : .35 + .65 * Math.min(1, (w.y1[i] - w.y0[i]) / 400), k = size * (1 - far / 260) * (1 - far / 260), a = acc[x < VW / 2 ? 0 : 1]; a[0] += k; a[1] += k * x;
     }
-    for (let i = 0; i < 2; i++) { const a = acc[i]; glide(N.water[i].g, a[0] ? .12 * (1 - Math.exp(-a[0] * .9)) : 0, .2); if (a[0] && N.water[i].pan) glide(N.water[i].pan, place(a[1] / a[0]), .12); }
+    const sum = acc[0][0] + acc[1][0], all = STREAMS * (1 - Math.exp(-sum * .9)) * (rain ? .5 : 1);       // however many there are, they share one loudness (and make room for the one he stands under)
+    for (let i = 0; i < 2; i++) { const a = acc[i]; glide(N.water[i].g, a[0] ? all * Math.sqrt(a[0] / sum) : 0, .2); if (a[0] && N.water[i].pan) glide(N.water[i].pan, place(a[1] / a[0]), .12); }
     let fz = 0, fx = 0; for (const q of world.pools || []) if (lookOf(q.kind) === 'bleach' && q.y1 - q.y0 > 6) { const far = away(q.y0, q.y1, top), dx = world.hero ? Math.max(0, q.x0 - world.hero.x, world.hero.x - q.x1) : 0, k = Math.max(0, 1 - far / 200) * Math.max(0, 1 - dx / 380) * Math.min(1, (q.x1 - q.x0) / 200 + .4); if (k > fz) { fz = k; fx = (q.x0 + q.x1) / 2; } }
-    glide(N.fizz.g, .2 * fz, .2); if (fz && N.fizz.pan) glide(N.fizz.pan, place(fx), .12);
+    glide(N.fizz.g, FIZZ * fz, .2); if (fz && N.fizz.pan) glide(N.fizz.pan, place(fx), .12);
   }
 
   /** what goes on for as long as it does: steam out of a vent (and hissing from the walls before a blast), boiling pools, the furnace */
@@ -169,13 +173,13 @@ export function createAudio(opts = {}) {
     if (hot && hot.jet && !hot.jet.on) { k += .55; x += .55 * hx; }                             // the tell
     for (const q of world.pools || []) if (lookOf(q.kind) === 'boil' && q.y1 - q.y0 > 6) { const far = away(q.y0, q.y1, top); if (far >= 240) continue; const g = (1 - far / 240) * Math.min(1, .35 + (q.x1 - q.x0) / 500) * (.4 + .6 * Math.max(0, 1 - Math.max(0, q.x0 - hx, hx - q.x1) / 500)); r += g; rx += g * (q.x0 + q.x1) / 2; }
     if (hot && hot.state !== 'out') { const d = hot.door || hot, far = away(d.y, d.y, top), g = far < 300 ? .8 * clamp01(hot.heat) * (1 - far / 300) : 0; r += g; rx += g * d.x; }
-    glide(N.steam.g, k ? .30 * (1 - Math.exp(-k * 1.1)) : 0, k ? .09 : .16); if (k && N.steam.pan) glide(N.steam.pan, place(x / k) * .8, .12); glide(N.boil.g, r ? .34 * (1 - Math.exp(-r)) : 0, .22); if (r && N.boil.pan) glide(N.boil.pan, place(rx / r) * .7, .15);
+    glide(N.steam.g, k ? .30 * (1 - Math.exp(-k * 1.1)) : 0, k ? .09 : .16); if (k && N.steam.pan) glide(N.steam.pan, place(x / k) * .8, .12); glide(N.boil.g, r ? BOIL * (1 - Math.exp(-r)) : 0, .22); if (r && N.boil.pan) glide(N.boil.pan, place(rx / r) * .7, .15);
   }
 
   /** what is under his feet: slime hisses while he slides on it, oil glugs while he wades in it */
   function wet(world, dt) {
     const h = world.hero; pools = world.pools; if (!h) return; const v = Math.abs(num(h.vx, 0)), on = h.slick && h.onGround ? clamp01((v - 40) / 380) : 0;
-    glide(N.slide.g, .5 * on, on ? .07 : .09); if (on) { glide(N.slideTone.frequency, 480 + 620 * on, .1); if (N.slide.pan) glide(N.slide.pan, place(h.x), .1); }
+    glide(N.slide.g, SLIDE * on, on ? .07 : .09); if (on) { glide(N.slideTone.frequency, 480 + 620 * on, .1); if (N.slide.pan) glide(N.slide.pan, place(h.x), .1); }
     const oil = inOil(h.x, h.y - 6); wadeT -= dt; if (oil && wasIn && wadeT <= 0 && Math.hypot(num(h.vx, 0), num(h.vy, 0)) > 45) { wadeT = R(.32, .5); const top = num(world.cam && world.cam.y, 0); sound('wade', h.x, 1, {}, Math.max(0, top - h.y, h.y - top - VH)); } if (oil && !wasIn) wadeT = .45; wasIn = oil;
   }
   const inOil = (x, y) => { for (const q of pools || []) if (lookOf(q.kind) === 'oil' && x > q.x0 - 6 && x < q.x1 + 6 && y > q.y0 - 16 && y < q.y1 + 16 && q.y1 - q.y0 > 4) return true; return false; };
@@ -498,7 +502,7 @@ export function createAudio(opts = {}) {
   const OWN = new Set(['boom', 'jump', 'gulp', 'bosshit', 'shroomhit', 'stokerhit', 'bounce', 'squeak', 'stoke', 'flue', 'fling', 'washerhit', 'sharkhit', 'handhit', 'dirt', 'doorshut', 'teethback', 'spinup', 'spitwash', 'spittrash', 'row', 'finger', 'finbite', 'toothback', 'flush', 'flushwarn', 'flushend']), HIT = new Set(['bosshit', 'shroomhit', 'stokerhit', 'washerhit', 'sharkhit', 'handhit']);
   function sound(type, x, v, e, dy = 0, later = 0) {
     const far = clamp01(dy / 500), hard = OWN.has(type) ? type === 'boom' ? .55 + .45 * clamp(v / 64, 0, 1) : HIT.has(type) ? .6 + .4 * clamp01(v / 8) : 1 : .35 + .65 * clamp(v, .1, 1);
-    const o = voice(place(x), num(LEVEL[type], 1) * hard * gain * (1 - far) * (1 - .4 * far), far, num(SEND[type], .38)); o.t += later; SOUNDS[type](o, HIT.has(type) ? clamp01(v / 8) : clamp(v, .1, 1), e);
+    const o = voice(place(x), num(LEVEL[type], 1) * (HEAVY.has(type) ? .37 : WATER.has(type) ? WET : 1) * hard * gain * (1 - far) * (1 - .4 * far), far, num(SEND[type], .38)); o.t += later; SOUNDS[type](o, HIT.has(type) ? clamp01(v / 8) : clamp(v, .1, 1), e);
   }
 
   const voiceOf = (type, e) => { const k = bossKind || (stage && stage.boss && stage.boss.kind), v = Object.hasOwn(VOICES, k || '') && VOICES[k]; let n = v && Object.hasOwn(v, type) ? v[type] : null; if (typeof n === 'function') n = n(e || {}, boss); return n || (Object.hasOwn(SOUNDS, type) || !Object.hasOwn(ALIAS, type) ? type : ALIAS[type]); };
