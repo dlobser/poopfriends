@@ -12,7 +12,7 @@ const hump = (u) => (u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0);
 export class Runner {
   constructor(p, id, stage) {
     this.p = p; this.id = id; this.st = stage; this.poo = pooOf(id); this.state = ''; this.since = 0; this.vp = 0; this.lane = 1; this.dir = 0; this.movedAt = -99; this.bumpAt = -99; this.landAt = -99; this.boostFor = RACE.boost; this.full = 0; this.gas = 0; this.smoke = 0; this.last = 0; this.ahead = 0; this.at = { x: 0, y: 0 }; this.act = false;
-    this.fig = { id, player: p, x: 0, y: 0, face: 1, pose: 'wait', poseT: 0, scale: 1, strip: p, layer: 2, lean: 0, air: 0, squash: 0, mood: 'calm', look: 0, lookY: 0, full: 0, gut: 0, streak: 0, tint: 0, glow: 0, al: 1 };
+    this.fig = { id, player: p, x: 0, y: 0, face: 1, pose: 'wait', poseT: 0, scale: 1, strip: p, layer: 2, lean: 0, air: 0, squash: 0, mood: 'calm', look: 0, lookY: 0, full: 0, gut: 0, streak: 0, smear: 0, pace: 1, tint: 0, glow: 0, al: 1 };
   }
   get S() { return this.st.strips[this.p]; }
   /** units along the track, for particles */
@@ -24,7 +24,7 @@ export class Runner {
 
   /** Before the cameras: which lane, how long in this state. */
   read(r) {
-    const s = r.state || 'run', B = this.st.beat; if (s !== this.state) { this.was = this.state; this.state = s; this.since = B; }
+    const s = r.state || 'run', B = this.st.beat; this.fig.smear = clamp(num(r.smear), 0, 1); this.fig.pace = num(this.st.pace, 1); if (s !== this.state) { this.was = this.state; this.state = s; this.since = B; }
     this.t = Number.isFinite(r.stateT) ? r.stateT * this.st.bps : B - this.since;                      // beats in this state
     const lane = num(r.lane, 1), from = num(r.from, lane), to = num(r.to, lane), u = clamp(num(r.laneT, 1), 0, 1); this.u = u; this.lane = clamp(from === to ? lane : mix(from, to, ease(u)), 0, 2);
     if (from !== to && u < 1 && (this.key !== from * 4 + to || u < this.u0)) { this.dir = Math.sign(to - from); this.movedAt = B - u * RACE.switch; this.key = from * 4 + to; } if (u >= 1 || from === to) this.key = -1; this.u0 = u;
@@ -50,6 +50,8 @@ export class Runner {
       const n = t / RACE.slip; f.mood = 'scared'; grounded = n > 0.24;
       if (n < 0.24) { const u = n / 0.24; this.pose('slip', u * 0.6); f.y -= hump(u) * 58 * k; f.air = hump(u) * 0.5; } else if (n < 0.36) this.pose('slip', 0.6 + 0.4 * (n - 0.24) / 0.12); else if (n < 0.76) { this.pose('down', (n - 0.36) * RACE.slip / st.bps, 'sad'); this.stars(k); } else this.pose('getup', clamp((n - 0.76) / 0.22, 0, 1), 'angry');
       f.x += 95 * k * ease(n / 0.36) * (1 - ease((n - 0.7) / 0.3));
+    } else if (s === 'splat') {                                                                         // feet from under them, flat in it, up again, all inside the stop
+      const down = Math.max(0.4, num(r.down) || RACE.splat), n = clamp(t / down, 0, 1); f.mood = 'scared'; grounded = n > 0.24; if (n < 0.24) { const u = n / 0.24; this.pose('slip', u * 0.6); f.y -= hump(u) * 50 * k; f.air = hump(u) * 0.45; f.squash = -0.5 * (1 - u); } else if (n < 0.36) this.pose('slip', 0.6 + 0.4 * (n - 0.24) / 0.12); else if (n < 0.72) { this.pose('down', (n - 0.36) * down / st.bps, 'sad'); this.stars(k); } else this.pose('getup', clamp((n - 0.72) / 0.26, 0, 1), 'angry');
     } else if (s === 'boost') {
       const e = Math.min(ease(t * 7), ease((num(r.boostBeats, 0) || this.boostFor) * 6 - t * 6)); this.pose('boost', t / st.bps, 'manic'); f.air = 0.35 * e; f.y -= (38 + 7 * Math.sin(B * TAU * 2)) * k * e; f.glow = 0.35; grounded = false; f.squash = 0.25 * e;
     } else {
@@ -69,9 +71,10 @@ export class Runner {
       if (ahead <= -1.6 || (this.act && s === 'run')) { const q = this.point('top'); fx.part(p, 'sweat', this.un(q.x) - 12 * k, q.y + 14 * k, -150 * k, -120 * k, 0.5, 0.5 * k, 0.35 * k, 0, 600 * k, 0, 1, 4); }
       if (gut >= 0.999) { const q = this.point('butt'); fx.part(p, PUFF[R.int(3)], this.un(q.x), q.y, -90 * k, -20 * k, 0.6, 0.2 * k, 0.75 * k, GAS[R.int(3)], -30, 2, 0.6, ly); }
     }
+    if (foot && f.smear > 0 && R.next() < 0.1 + 0.4 * f.smear) { const q = this.point('top'); fx.part(p, 'stink', this.un(q.x) - R.range(0, 30) * k, q.y + 20 * k, -30 * k, -70 * k, 0.9, 0.45 * k, 0.85 * k, 0, 0, 0, 0.8, 4).av = 0; }      // they smell of it for the rest of the race
     if (s === 'boost') {
       const q = this.point('butt'), x = this.un(q.x); this.gas += h * 62; let n = 0;
-      while (this.gas >= 1 && n++ < 8) { this.gas--; fx.part(p, PUFF[R.int(3)], x - R.range(0, 26) * k, q.y + R.range(-9, 9) * k, -R.range(60, 330) * k, R.range(-50, 40) * k, R.range(0.45, 0.95), 0.36 * k, 1.35 * k, GAS[R.int(3)], -40, 2.2, 0.72, ly); if (R.next() < 0.22) fx.part(p, DROP[R.int(2)], x, q.y, -R.range(100, 420) * k, -R.range(20, 220) * k, 0.6, 0.9 * k, 0.5 * k, rgb(this.poo), 1300 * k, 0.4, 1, ly).floor = y0; }
+      while (this.gas >= 1 && n++ < 8) { this.gas--; fx.part(p, PUFF[R.int(3)], x - R.range(0, 26) * k, q.y + R.range(-9, 9) * k, -R.range(60, 330) * k, R.range(-50, 40) * k, R.range(0.45, 0.95), 0.36 * k, 1.35 * k, GAS[R.int(3)], -40, 2.2, 0.72, ly); if (R.next() < 0.5) fx.part(p, DROP[R.int(2)], x, q.y, -R.range(100, 520) * k, -R.range(20, 260) * k, 0.65, 1.3 * k, 0.6 * k, rgb(this.poo), 1300 * k, 0.4, 1, ly).floor = y0; }
     } else this.gas = 0;
   }
   /** Carried along behind a leader who is too far ahead: no rocket, only legs. The cycle goes by the track instead of the beat: twice as fast, and in step again at the end, because it is a whole number of beats. */
@@ -97,6 +100,8 @@ export class Runner {
       case 'boostend': this.landAt = st.beat; fx.burst(p, PUFF, wx, y - 3 * k, 6, 190, 0.38, 0.3, 0.9, DUST, 0, 4, 0.8, 0, k, ly); break;
       case 'trip': fx.text(bx, Math.max(S.top + 60, up), 'Oof!', 'trip', p, 60 * k + 10, 0.9, p); fx.burst(p, SPARK, wx + 20 * k, y - 50 * k, 7, 330, 0.5, 0.9, 0.3, GOLD, 500, 1, 1, 120, k); fx.burst(p, PUFF, wx, y - 10 * k, 8, 240, 0.5, 0.4, 1.2, DUST, 0, 3, 0.8, 0, k); st.emit('tumble', p, { kind: e.kind }); break;
       case 'slip': fx.text(bx, Math.max(S.top + 60, up), 'Splat!', 'trip', p, 60 * k + 10, 1.1, p); st.emit('skid', p, { long: true }); st.emit('tumble', p, { kind: 'poo' }); break;
+      case 'splat': fx.text(bx, Math.max(S.top + 60, up), e.lob ? 'SPLAT!' : 'Sprayed!', 'trip', p, 66 * k + 10, 1.1, p); st.emit('skid', p, { long: true }); st.emit('tumble', p, { kind: e.lob ? 'lob' : 'jet' }); break;
+      case 'miss': fx.text(tx, Math.max(S.top + 60, up), 'Missed!', 'streak', p, 44 * k + 10, 0.8, p); break;
       case 'boost': this.boostFor = Math.max(0.25, num(e.beats, RACE.boost)); fx.text(bx + 30 * k, Math.max(S.top + 56, up - 24 * k), e.judge === 'clean' ? 'PFFFFFT!' : 'Pfft!', 'boost', p, 70 * k + 10, 0.9, p); fx.burst(p, PUFF, wx - 30 * k, y - 45 * k, 14, 420, 0.7, 0.6, 1.9, GAS[0], 0, 3, 0.8, 0, k, ly); break;
       case 'snack': fx.burst(p, SPARK, wx + 20 * k, y - 60 * k, 5, 200, 0.4, 0.6, 0.2, GOLD, 0, 2, 1, 40, k); break;
       case 'gut': if (e.full) { fx.burst(p, SPARK, wx, y - 70 * k, 10, 300, 0.6, 0.8, 0.2, 0xff7ab8, 0, 2, 1, 40, k); fx.burst(p, PUFF, wx - 20 * k, y - 50 * k, 5, 150, 0.6, 0.3, 1, GAS[1], 0, 3, 0.7, 0, k, ly); } break;
@@ -104,6 +109,8 @@ export class Runner {
       case 'drop': { const q = this.point('butt'), x = this.un(q.x); fx.burst(p, DROP, x, q.y, 6, 200, 0.5, 0.9, 0.3, rgb(this.poo), 1200, 0.4, 1, 40, k, ly, y); fx.burst(p, PUFF, x, q.y, 5, 140, 0.5, 0.3, 1, GAS[0], 0, 3, 0.7, 0, k, ly); break; }
     }
   }
+  /** What they threw came down on the other one. */
+  gotThem() { const f = this.fig, k = this.K(), S = this.S, y = this.Y(); this.st.fx.text(Math.max(S.x + 150, f.x + 20), Math.max(S.top + 60, y - (HEAD[this.id] || 120) * f.scale - 80 * k), 'Direct hit!', 'streak', this.p, 54 * k + 10, 1.1, this.p); this.st.fx.burst(this.p, SPARK, this.W(this.vp), y - 80 * k, 8, 320, 0.6, 0.9, 0.2, GOLD, 200, 1.5, 1, 100, k); }
   /** Where a part of him is on the sheet: asked of the figure module, or guessed. */
   point(name, out = this.at) {
     const f = this.fig, s = f.scale, h = HEAD[this.id] || 120; let q = null; try { q = this.st.ask ? this.st.ask(f, name) : null; } catch { q = null; }

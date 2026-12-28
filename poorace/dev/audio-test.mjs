@@ -15,7 +15,7 @@ const wav = (chs) => { const n = chs[0].length, c = chs.length, b = Buffer.alloc
 /** seconds until it has fallen 40 dB under its loudest 10 ms for good */
 export const length = (x) => { const w = SR / 100, e = []; for (let i = 0; i + w <= x.length; i += w) { let s = 0; for (let j = 0; j < w; j++) s += x[i + j] ** 2; e.push(s); } const top = Math.max(...e); let i = e.length - 1; while (i > 0 && e[i] < top * 1e-4) i--; return (i + 1) / 100; };
 const centroid = (x) => { let a = 0, b = 0; for (let i = 1; i < x.length; i++) { a += (x[i] - x[i - 1]) ** 2; b += x[i] ** 2; } return Math.sqrt(a / b) * SR / 2 / Math.PI; };
-let bad = 0, total = 0, secs = 0, ms = 0;
+const LOUD = {}, PEAK = {}; let bad = 0, total = 0, secs = 0, ms = 0;
 console.log('sound           step takes  peak  loud(40ms)  length  bright Hz  steps>.15  worst  corner  ends');
 for (const [name, [make, takes, steps]] of Object.entries({ ...RAW, ...SOUNDS, ...Object.fromEntries(Object.entries(LOOPS).map(([k, f]) => ['~' + k, [f, 1, 1]])) })) for (let s = 0; s < steps; s++) {
   const m = { peak: 0, loud: 9, len: 9, steps: 0, worst: 0, lone: 0, ends: 0, hz: 0 }, n = Math.max(takes, name === 'boost' ? 15 : 4);
@@ -26,8 +26,12 @@ for (const [name, [make, takes, steps]] of Object.entries({ ...RAW, ...SOUNDS, .
     if (name[0] === '~') { const x = chs[0]; m.ends = Math.abs(x[0] - x[x.length - 1]); if (m.ends > .05) bad++; }      // a loop: the step over its seam
   }
   if (m.steps || (name[0] !== '~' && m.ends > 1e-4) || m.loud < .02 || m.lone > 9) bad++;
+  LOUD[`${name} ${s}`] = m.loud; PEAK[`${name} ${s}`] = m.peak;
   console.log(name.padEnd(16), String(s).padStart(2), String(takes).padStart(4), m.peak.toFixed(2).padStart(7), m.loud.toFixed(3).padStart(9), m.len.toFixed(2).padStart(9), String(Math.round(m.hz)).padStart(9), String(m.steps).padStart(9), m.worst.toFixed(3).padStart(9), m.lone.toFixed(0).padStart(6), m.ends.toFixed(4).padStart(8));
 }
+// round 2: every new sound is there, does not clip, and is no louder than the two things that were loudest in a race before it (a trip and a slip), nor lost under a jump
+const REF = { jump: LOUD['jump 0'], trip: LOUD['trip 0'], slip: LOUD['slip 0'] }; console.log(`round 2, next to jump ${REF.jump.toFixed(3)}, trip ${REF.trip.toFixed(3)}, slip ${REF.slip.toFixed(3)}:`);
+for (const n of ['warn', 'splat', 'miss', 'whistle', 'fly', '~roll', '~spray']) for (let s = 0; s < (SOUNDS[n] ? SOUNDS[n][2] : 1); s++) { const v = LOUD[`${n} ${s}`], ok = v && PEAK[`${n} ${s}`] < .75 && v <= REF.slip * 1.25 && v >= REF.jump * .6; if (!ok) bad++; console.log(' ', n.padEnd(9), s, v ? `${v.toFixed(3)}  ${(20 * Math.log10(v / REF.trip)).toFixed(1)} dB against a trip` : 'MISSING', ok ? 'ok' : 'WRONG'); }
 console.log(`${total} takes, ${secs.toFixed(0)} s of sound in ${ms.toFixed(0)} ms; ${bad} problems`); process.exitCode = bad ? 1 : 0;
 
 if (process.argv.includes('--alike')) {      // which two are closest to each other? (mean dB apart; two takes of one sound are the yardstick)

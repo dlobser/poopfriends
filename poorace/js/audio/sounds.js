@@ -152,6 +152,19 @@ export const SOUNDS = {
   boost: [boost, 5, 2],
   drop: [(r, _, take) => { const o = buf(1); mix(o, stroke(r, take % 2 ? 1 : 0, take)[0], 1); mix(o, whoosh(r, .3, 1300, 900, 340, 1.3, .2), .16, .12); return finish(o, .13, .6, .1); }, 6, 1],
   plop: [(r) => { const o = buf(.6), k = rand(r, .94, 1.08); drop(o, 0, 230 * k, 95, .05, .04, .6, .003); bubble(o, .035, 250 * k, 1, 1.5, 2.5); mix(o, splat(r, 1), .6, .01); return finish(o, .13, .62, .08); }, 4, 1],
+  // ---- what comes at you (round 2)
+  /** something is behind you: two knocks on a pipe, the second one lower, and the pipe hums */
+  warn: [(r) => { const o = buf(.55); for (const [t, f, a] of [[0, 392, .8], [.13, 330, 1]]) { ring(o, t, [[f, .1, 1], [f * 2.01, .06, .5], [f * 3.02, .03, .25]], a, 1, .003); drop(o, t, 170, 110, .03, .03, a * .5, .003); puff(o, r, t, a * .3, .002, .006, 1500, 900, 1); } return finish(o, .09, .5, .1); }, 2, 1],
+  /** covered: 0 by the spray, which goes on for a while; 1 by one that came down on you */
+  splat: [(r, s) => { const T = [.95, 1][s], L = buf(T), R = buf(T), a = splat(r, 2), b = splat(r, 1); mix(L, a, 1); mix(R, a, .9, .002); mix(L, b, .3, .13); mix(R, b, .55, .11);
+    if (s) for (const o of [L, R]) { drop(o, 0, 140, 52, .06, .09, 1, .003); KNOCK.clay(o, r, 0, .7, .6); } else { const w = squelch(r, .6, 700, 1500, 500, 2.4, 34); mix(L, w, .9, .03); mix(R, w, .75, .035); }
+    flecks(L, r, 9, .22, .55, 420, 1500, .22); flecks(R, r, 9, .25, .55, 420, 1500, .22); return finish([L, R], [.14, .155][s], [.64, .68][s], .1); }, 4, 2],
+  /** it came down beside you */
+  miss: [(r) => { const o = buf(.6), k = rand(r, .94, 1.08); mix(o, splat(r, 1), .8); bubble(o, .05, 230 * k, .5, 1.5, 2.4); flecks(o, r, 5, .14, .3, 500, 1500, .16); return finish(o, .1, .55, .08); }, 4, 1],
+  /** one in the air, seen from under it: a slide whistle going down, 1 s long (index.js plays it as long as the flight) */
+  whistle: [(r) => { const o = buf(1.02), w = wander(r, 9, 1.1); let ph = 0; for (let i = 0; i < o.length; i++) { const k = i / o.length; ph += glide(1500, 520, smooth(k)) * (1 + .014 * w(i / SR) + .01 * Math.sin(TAU * 7 * k)) / SR; o[i] = (Math.sin(TAU * ph) + .16 * Math.sin(2 * TAU * ph)) * smooth(k / .12) * (1 - smooth((k - .86) / .14)) * (.45 + .55 * k); } mix(o, whoosh(r, 1, 2200, 1500, 600, 1.2, .3), .25); return finish(o, .05, .32, .04); }, 3, 1],
+  /** something flies past your head; the middle of it, .25 s in, is when it is there */
+  fly: [(r) => { const T = .62, L = buf(T), R = buf(T), up = rand(r, .92, 1.1), a = whoosh(r, T - .06, 520 * up, 1700 * up, 360, 1.5, .42), b = parp(r, T - .1, (k) => 118 * up * (1 - .38 * smooth((k - .3) / .3)), { lo: 420, hi: 1000, rough: .06, breath: .3 }); each(b, (i, t) => b[i] * Math.pow(Math.sin(Math.PI * clamp(t / (T - .1), 0, 1)), 2)); mix(R, a, 1); mix(L, a, .7, .02); mix(R, b, .22, .02); mix(L, b, .2, .035); return finish([L, R], .085, .5, .08); }, 5, 1],
   // ---- the race
   count: [(r) => { const o = buf(.45); mallet(o, 0, 783.99, .9); chime(o, 0, 783.99, .4, .16); KNOCK.wood(o, r, 0, 1.1, .35); return finish(o, .1, .55, .1); }, 1, 1],
   go: [(r) => { const o = buf(.8); for (const [f, a] of [[523.25, .5], [659.26, .5], [783.99, .6], [1046.5, .7]]) { mallet(o, 0, f, a * .8); chime(o, 0, f, a * .5, .3); } brassy(o, r, 0, 523.25, .4, .4); brassy(o, r, 0, 783.99, .4, .35); return finish(o, .125, .62, .15); }, 1, 1],
@@ -173,6 +186,10 @@ export const SOUNDS = {
 export const LOOPS = {
   /** a gut with nowhere to put it */
   rumble(r) { const d = 3, o = noise(d + .4, r), w = wander(r, 7, d + .4), v = wander(r, 4, d + .4); sweep(o, 'bp', (t) => 135 * Math.pow(2, .5 * w(t)), 4); each(o, (i, t) => o[i] * (.5 + .5 * v(t))); for (let i = 0; i < 16; i++) bubble(o, .1 + i / 16 * (d - .1) + rand(r, 0, .1), rand(r, 80, 210), rand(r, .15, .4), 1.2, 2.4); return loop(o, d, .13); },
+  /** something round and heavy coming along the floor, over the joins between the tiles */
+  roll(r) { const d = 2.4, o = noise(d + .3, r), w = wander(r, 9, d + .3), q = 8; sweep(o, 'lp', (t) => 210 * Math.pow(2, .4 * w(t)), 1.1); each(o, (i, t) => o[i] * (.7 + .3 * Math.sin(TAU * q / d * t))); for (let i = 0; i < q; i++) { const t = .06 + i * d / q, a = rand(r, .25, .45); drop(o, t, 150, 84, .03, .035, a, .004); puff(o, r, t, a * .5, .004, .014, 700, 300, .7, 'lp'); } return loop(o, d, .13); },
+  /** a burst pipe: a broad wet hiss with a splutter in it */
+  spray(r) { const d = 2.2, o = noise(d + .3, r), low = o.slice(), w = wander(r, 16, d + .3), v = wander(r, 6, d + .3); sweep(o, 'bp', (t) => 1500 * Math.pow(2, .35 * w(t)), .8); sweep(low, 'bp', (t) => 520 * Math.pow(2, .4 * v(t)), 1.6); each(o, (i, t) => (o[i] * .55 + low[i]) * (.72 + .28 * w(t + .01))); for (let i = 0; i < 26; i++) bubble(o, .03 + i / 26 * (d - .05), rand(r, 260, 900), rand(r, .05, .16), 1, 1.8); sweep(o, 'lp', 2600, .6); sweep(o, 'lp', 3400, .6); return loop(o, d, .1); },
 };
 /** sounds made with recordings: they wait for them */
 export const RECORDED = new Set(['boost', 'drop', 'accident']);

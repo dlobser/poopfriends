@@ -18,7 +18,8 @@ export function createHud(app, act, keys, input) {
   const words = {
     block: (p) => (touch() ? '<b>Swipe up or down</b> to go round it' : `${k(p, 'up')}${k(p, 'down')} go round it`), low: (p) => (touch() ? '<b>Tap</b> to jump it' : `${k(p, 'jump')} jumps it`), wall: (p) => `All three lanes. ${touch() ? '<b>Tap</b> to jump' : k(p, 'jump') + ' jump!'}`,
     poo: (p) => `From ${other(p)}, with love. Jump it or go round`, snack: () => 'Get in its lane and eat it. It fills your gut', full: (p) => `Your gut is full! ${touch() ? '<b>Swipe right</b>' : k(p, 'boost')} to blast off`,
-    half: (p) => `${touch() ? '<b>Swipe left</b>' : k(p, 'drop')} leaves a poo for ${other(p)}`, beat: () => 'Do everything <b>on the beat</b>',
+    jet: () => 'Keep out of the spray', flyer: () => 'Change lane: it is flying', roller: () => 'It is coming up behind you!', lob: () => 'Incoming! Change lane',
+    throw: (p) => `Throw one at them: ${touch() ? '<b>swipe left</b>' : k(p, 'drop')}`, beat: () => 'Do everything <b>on the beat</b>',
   };
   const lessons = createLessons(app, input, words);
   let game = {}, race = null, placed = '', busyT = 0, waitT = 0, targets = [null, null], cardOn = false, readyKey = '';

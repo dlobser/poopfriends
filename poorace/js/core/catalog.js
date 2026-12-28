@@ -32,6 +32,10 @@ export const RACE = Object.freeze({
   dropAhead: 2,         // it lands on their track at least this many beats ahead of them, in the lane the dropper is in
   streak: 8,            // clean presses in a row for a "streak" call-out; each further one counts double towards the score
   maxGap: 16,           // beats: the lead is capped here (the one behind is carried along)
+  // ROUND 2 (CONTRACT.md section 9)
+  lobHit: 2,            // beats stopped by the other runner's poo landing ON them (a `splat`); it flies for `dropAhead` beats and they can see it coming
+  splat: 1,             // beats stopped by running into a `jet` (a `splat` too: they come out of it brown)
+  smear: 0.34,          // how much browner a splat leaves a runner (runner.smear, 0..1; it never comes off before the finish)
 });
 
 // What can lie on the track. lane: one lane, or 'all' (right across). jump: can be jumped. Sizes in units for a lane 110 units deep.
@@ -41,15 +45,37 @@ export const THINGS = {
   wall:  { lane: 'all', jump: true,  w: 80,  h: 70,  hurts: 'trip', name: 'a pipe across all three lanes' },      // jump it
   snack: { lane: 'one', jump: false, w: 60,  h: 60,  hurts: null,   name: 'a snack: beans, chili or a donut (fills the gut)' },
   poo:   { lane: 'one', jump: true,  w: 80,  h: 50,  hurts: 'slip', name: 'what the other runner left for you' },
+  // ROUND 2. rate: how fast a thing closes on the runner, as a multiple of a standing thing's (1 when absent): it is drawn at
+  // (beat - pos) * rate beats from the runner, so 2.2 flies in from the front and a negative one comes up from BEHIND and carries on
+  // ahead. It still meets the runner exactly at `beat`, and is judged there like anything else. len: it lies along the lane for that
+  // many beats, from `beat` on (the chart gives each one its own `len` within this range). warn: beats before `beat` that a sign
+  // shows in its lane at the edge of the floor it comes from. high: units above the lane it travels at.
+  jet:    { lane: 'one', jump: false, w: 150, h: 210, len: [1.5, 3], hurts: 'splat', name: 'a burst pipe spraying poo down one lane for a few beats: stay out of that lane' },
+  flyer:  { lane: 'one', jump: false, w: 96,  h: 76,  rate: 2.2, high: 96, hurts: 'trip', name: 'something flying at you head-high from the front: change lane' },
+  roller: { lane: 'one', jump: true,  w: 96,  h: 84,  rate: -0.9, warn: 2, hurts: 'trip', name: 'something rolling up from behind: jump it or change lane' },
+  lob:    { lane: 'one', jump: false, w: 80,  h: 80,  hurts: 'splat', name: "the other runner's poo in the air, coming down on your lane: change lane" },
 };
+// ROUND 2: what a thing looks like. The chart gives every thing a `look` (an index into its kind's list); the rules do not care.
+// Sprite names: look 0 is the old name ('thing.block', 'thing.block.hit'); the others 'thing.<kind>.<look>' and '... .hit'. See spriteOf.
+export const LOOKS = {
+  block:  ['rolls', 'mop', 'sign', 'basket', 'cactus', 'barrel'],      // a stack of toilet rolls; a mop in its bucket; a yellow wet-floor sign; a piled laundry basket; a potted cactus; a barrel
+  low:    ['plunger', 'soap', 'duck', 'peel', 'brush'],                // a plunger; a bar of soap in suds; a rubber duck; a banana peel; a toilet brush
+  wall:   ['pipe', 'hose', 'ducks', 'tape'],                           // a fat pipe; a humped garden hose; a row of rubber ducks; low striped tape between two little posts
+  flyer:  ['pigeon', 'brush', 'plane'],                                // a pigeon; a flung toilet brush, spinning; a toilet-paper aeroplane
+  roller: ['roll', 'ball', 'vac'],                                     // a runaway toilet roll trailing paper; a big rolling poo ball; a robot vacuum
+  jet:    ['pipe', 'drain'],                                           // a burst pipe overhead; a floor drain blowing upwards
+  lob:    ['poo'], poo: ['poo'], snack: ['snack'],
+};
+export const spriteOf = (kind, look = 0, hit = false) => { const l = LOOKS[kind] || [], n = l[look] && look > 0 ? `thing.${kind}.${l[look]}` : `thing.${kind}`; return hit ? n + '.hit' : n; };
 export const THING_IDS = Object.keys(THINGS);
 
 /* ------------------------------------------------------------------ the songs (the audio module makes them, with the exact times) */
 // level: how busy the track is (1 gentle .. 3 a handful). beats: the length of the race's song, without the count-in.
+// pace (ROUND 2): how long a beat of track is drawn, as a multiple of the usual: the faster songs RUN faster and their things stand further apart.
 export const SONGS = {
-  trot:   { name: 'The Trot',   bpm: 100, beats: 112, level: 1, theme: 'garden',   text: 'Gentle. Learn the ropes.' },
-  dash:   { name: 'The Dash',   bpm: 120, beats: 144, level: 2, theme: 'bathroom', text: 'Brisk. Things in pairs.' },
-  sprint: { name: 'The Sprint', bpm: 138, beats: 176, level: 3, theme: 'sewer',    text: 'Urgent. You know the feeling.' },
+  trot:   { name: 'The Trot',   bpm: 100, beats: 112, level: 1, pace: 1,    theme: 'garden',   text: 'Gentle. Learn the ropes.' },
+  dash:   { name: 'The Dash',   bpm: 120, beats: 144, level: 2, pace: 1.15, theme: 'bathroom', text: 'Brisk. Things in pairs.' },
+  sprint: { name: 'The Sprint', bpm: 138, beats: 176, level: 3, pace: 1.35, theme: 'sewer',    text: 'Urgent. You know the feeling.' },
 };
 export const SONG_IDS = Object.keys(SONGS);
 
@@ -106,4 +132,15 @@ export const SPRITES = [
   'puff.0', 'puff.1', 'puff.2',                    // dust / gas, white
   'spark.0', 'spark.1', 'star',                    // a little clay star and a ring, white; a toilet roll (the game's star)
   'note', 'sweat', 'stink',                        // little effects, about 50 across
+  // ROUND 2 (section 9). Every look of every kind, in its kind's box (THINGS w x h), anchored like the others; `.hit` for each where it says so
+  'thing.block.mop', 'thing.block.mop.hit', 'thing.block.sign', 'thing.block.sign.hit', 'thing.block.basket', 'thing.block.basket.hit',
+  'thing.block.cactus', 'thing.block.cactus.hit', 'thing.block.barrel', 'thing.block.barrel.hit',
+  'thing.low.soap', 'thing.low.soap.hit', 'thing.low.duck', 'thing.low.duck.hit', 'thing.low.peel', 'thing.low.peel.hit', 'thing.low.brush', 'thing.low.brush.hit',
+  'thing.wall.hose', 'thing.wall.hose.hit', 'thing.wall.ducks', 'thing.wall.ducks.hit', 'thing.wall.tape', 'thing.wall.tape.hit',      // one lane's length each, drawn once in every lane like the pipe
+  'thing.flyer', 'thing.flyer.hit', 'thing.flyer.brush', 'thing.flyer.brush.hit', 'thing.flyer.plane', 'thing.flyer.plane.hit',      // facing LEFT (they come from the right); 96 x 76, anchor the middle
+  'thing.roller', 'thing.roller.hit', 'thing.roller.ball', 'thing.roller.ball.hit', 'thing.roller.vac', 'thing.roller.vac.hit',      // 96 x 84, anchor the middle of the bottom; the stage spins the round ones
+  'thing.jet', 'thing.jet.drain',                  // the SOURCE only (a burst pipe end hanging over the lane, 150 x 90, anchor its mouth; a drain grate flat on the lane, 150 x 50): the stage makes the spray from drops
+  'thing.lob',                                     // a poo in the air, 80 x 80, pale so the thrower's colour tints it, anchor the middle
+  'warn', 'target',                                // a clay "!" tab, 70 x 90, anchor the middle (something is coming up from behind in this lane); a ring lying flat on a lane, 130 x 50, anchor the middle (where a lob will land)
+  'smear.0', 'smear.1', 'smear.2',                 // what stays on the floor: long smears and puddles lying flat on a lane, about 200 x 50, white
 ];

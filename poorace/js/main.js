@@ -85,7 +85,7 @@ function createFallbackStage({ race, theme }) {
 }
 
 function createDebugRenderer() {
-  const T = catalog.THINGS, COL = { block: '#e9ddc6', low: '#c9584c', wall: '#56c8c2', poo: '#8a5a2c', snack: '#f6c434', beat: '#6d5a68', finish: '#f0227a', divider: '#46203f' };
+  const T = catalog.THINGS, COL = { block: '#e9ddc6', low: '#c9584c', wall: '#56c8c2', poo: '#8a5a2c', snack: '#f6c434', jet: '#7a4a1e', flyer: '#b98cf0', roller: '#f08a3c', lob: '#a06a34', beat: '#6d5a68', finish: '#f0227a', divider: '#46203f' };
   const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
   return {
     isStandIn: true, stats: { ms: 0 }, figures: null,
@@ -256,7 +256,7 @@ async function boot() {
       for (const k in now) { fresh[k] = now[k] > was[k]; b.solo[k] = Math.max(was[k], now[k]); } solo = { best: b.solo, fresh }; app.saveNow();
     }
     app.screen = 'result';
-    app.result = { mode: g.mode, players: g.players, friends: g.friends, song: g.song, cpu: g.cpu, winner: st.winner, won, gap: st.gap, runners: r.runners.map((q) => ({ clean: q.clean | 0, near: q.near | 0, off: q.off | 0, best: q.best | 0, trips: q.trips | 0, slips: q.slips | 0, snacks: q.snacks | 0, score: q.score | 0, finishBeat: q.finishBeat })), best: b, ...(solo && { solo }) };
+    app.result = { mode: g.mode, players: g.players, friends: g.friends, song: g.song, cpu: g.cpu, winner: st.winner, won, gap: st.gap, runners: r.runners.map((q) => ({ clean: q.clean | 0, near: q.near | 0, off: q.off | 0, best: q.best | 0, trips: q.trips | 0, slips: q.slips | 0, splats: q.splats | 0, thrown: q.thrown | 0, hits: q.hits | 0, snacks: q.snacks | 0, score: q.score | 0, finishBeat: q.finishBeat })), best: b, ...(solo && { solo }) };
     ui('show', 'result', app.result); music('result', won || g.mode === 'two' ? 'won' : 'lost');
   }
 

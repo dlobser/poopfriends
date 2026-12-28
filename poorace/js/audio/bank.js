@@ -25,7 +25,7 @@ export function createBank({ fixed = false } = {}) {
   }
   const ask = (name, step) => { const n = SOUNDS[name][1], k = `${name}/${step}`; for (let i = (have.get(k) || []).length; i < n; i++) want(`${k}/${i}`); };
   return {
-    stock() { for (const n in SOUNDS) if (!VOICED.includes(n)) for (let s = 0; s < SOUNDS[n][2]; s++) ask(n, s); want('~rumble/0/0'); },
+    stock() { for (const n in SOUNDS) if (!VOICED.includes(n)) for (let s = 0; s < SOUNDS[n][2]; s++) ask(n, s); for (const n in LOOPS) want(`~${n}/0/0`); },
     cast(who) { for (const n of VOICED) ask(n, who); },
     /** a take, never the same one twice running. If the larder has none yet it is made now (a few ms). */
     take(ctx, name, step = 0) {

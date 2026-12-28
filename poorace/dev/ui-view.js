@@ -15,13 +15,14 @@ function makeRace(o = {}, a = {}, b = {}) {
   const R = (friend, x) => ({ friend, state: 'run', lane: 1, from: 1, to: 1, laneT: 1, y: 0, pos: Math.max(0, beat), gut: 0.4, streak: 3, clean: 12, near: 4, off: 2, best: 8, trips: 1, snacks: 3, ...x });
   return { track: { id: 'dash', bpm: 120, beats: 144 }, time: beat / 2, beat, length: 136, runners: [R(app.game.friends[0], a), R(app.game.friends[1], b)], things: [o.things || T, T], state: { phase: beat < 0 ? 'count' : 'run', leader: -1, gap: 0, ...o.state } };
 }
-const only = (kind, lane = 1) => [THING(1, 11, lane, kind, 'beans')], text = (x, y, t, kind, player = 0) => ({ x, y, text: t, kind, t: 0.3, player });
+const LESSONS = ['block', 'low', 'wall', 'poo', 'snack', 'full', 'throw', 'beat', 'jet', 'flyer', 'roller', 'lob'], only = (kind, lane = 1, beat = 11) => [{ ...THING(1, beat, lane, kind, 'beans'), rate: THINGS[kind].rate, len: THINGS[kind].len && 2 }], text = (x, y, t, kind, player = 0) => ({ x, y, text: t, kind, t: 0.3, player });
 let texts = [], busy = false;
 /** what is on: [race, the lessons to clear, texts] */
 const STATES = {
   count: () => [makeRace({ beat: -2.7 }, { state: 'wait' }, { state: 'wait' }), [], (l) => [text(l.count ? l.count.x : 800, l.count ? l.count.y : 450, '3', 'count', -1)]], play: () => [makeRace()],
   words: () => [makeRace({ state: { leader: 0, gap: 3 } }, { pos: 11.3 }), [], (l) => [text(500, l.strips[0].y + 130, 'clean!', 'clean'), text(700, l.strips[0].y + 90, '8 in a row!', 'streak'), text(500, l.strips[1].y + 130, 'Oof!', 'trip', 1)]],
-  full: () => [makeRace({}, { gut: 1 }, { gut: 1 })], 'l beat': () => [makeRace({ beat: 2.2, things: [] }), ['beat']], 'l block': () => [makeRace({ things: only('block') }), ['block']], 'l low': () => [makeRace({ things: only('low') }), ['low']], 'l wall': () => [makeRace({ things: only('wall', -1) }), ['wall']], 'l snack': () => [makeRace({ things: only('snack', 2) }), ['snack']], 'l poo': () => [makeRace({ things: only('poo') }), ['poo']], 'l full': () => [makeRace({ things: [] }, { gut: 1 }), ['full']], 'l half': () => [makeRace({ things: [] }, { gut: 0.6 }), ['half']],
+  full: () => [makeRace({}, { gut: 1 }, { gut: 1 })], 'l beat': () => [makeRace({ beat: 2.2, things: [] }), ['beat']], 'l block': () => [makeRace({ things: only('block') }), ['block']], 'l low': () => [makeRace({ things: only('low') }), ['low']], 'l wall': () => [makeRace({ things: only('wall', -1) }), ['wall']], 'l snack': () => [makeRace({ things: only('snack', 2) }), ['snack']], 'l poo': () => [makeRace({ things: only('poo') }), ['poo']], 'l full': () => [makeRace({ things: [] }, { gut: 1 }), ['full']], 'l throw': () => [makeRace({ things: [] }, { gut: 0.6 }), ['throw']],
+  'l jet': () => [makeRace({ things: only('jet', 0) }), ['jet']], 'l flyer': () => [makeRace({ things: only('flyer', 1, 10) }), ['flyer']], 'l roller': () => [makeRace({ things: only('roller', 2, 9.6) }), ['roller']], 'l lob': () => [makeRace({ things: only('lob', 1, 10.2) }), ['lob']],
   finish: () => [makeRace({ state: { phase: 'over', winner: 0, gap: 3, leader: 0 } })],
 };
 const MENUS = ['loading', 'title', 'one', 'two', 'pause', 'won', 'lost', 'two won', 'offer', 'how', 'settings', 'keys', 'timing', 'wipe .7'];
@@ -36,7 +37,7 @@ const app = {
 window.app = app;
 function game(mode = Q.has('two') ? 'two' : 'one', a = 'rabbit', b = 'goose') { const cpu = mode === 'two' ? 0 : 2; app.game = { mode, players: [{ friend: a, name: a, cpu: 0 }, { friend: b, name: b, cpu }], friends: [a, b], cpu, song: 'dash', theme: 'bathroom', track: null }; }
 function play(name) {
-  const [r, learn, words] = STATES[name](); save.seen = learn || fresh ? {} : { block: 9, low: 9, wall: 9, poo: 9, snack: 9, full: 9, half: 9, beat: 9 }; if (learn) for (const k of ['block', 'low', 'wall', 'poo', 'snack', 'full', 'half', 'beat']) if (!learn.includes(k)) save.seen[k] = 9;
+  const [r, learn, words] = STATES[name](); save.seen = learn || fresh ? {} : Object.fromEntries(LESSONS.map((k) => [k, 9])); if (learn) for (const k of LESSONS) if (!learn.includes(k)) save.seen[k] = 9;
   busy = name === 'finish'; app.race = r; app.paused = false; const at = [0, 1].map((p) => ({ ...L.strips[p], get scroll() { return r.runners[p].pos * L.strips[p].beatPx - L.strips[p].runnerX; } }));
   app.stage = { get layout() { return L; }, strips: at, state: { get busy() { return busy; } }, fx: { texts: [] } }; if (L.gap) Object.assign(L.gap, { al: r.state.gap ? 1 : 0, lead: r.state.gap, text: '+' + r.state.gap, leader: r.state.leader, k: 1 });
   ui.show('title'); ui.show('play', app.game); app.stage.fx.texts = texts = words ? words(L) : []; if (name !== 'count') { ui.update(r, app.stage, 0); for (const p of [0, 1]) ui.input.did[p].jump = 1; } for (let i = 0; i < (busy ? 120 : 2); i++) ui.update(r, app.stage, 1 / 60); frame(0.016);
@@ -63,7 +64,7 @@ addEventListener('resize', () => { layout(); frame(0); });
 function scene(r) {
   const T = THEMES.bathroom; L.strips.forEach((S, p) => {
     bg.fillStyle = `rgb(${T.sky[p]})`; bg.fillRect(S.x, S.y, S.w, S.h); bg.fillStyle = `rgb(${T.dirt})`; bg.fillRect(S.x, S.laneY[0] - 40, S.w, S.y + S.h); bg.strokeStyle = '#8d4552'; bg.lineWidth = 4; for (const y of S.laneY) { bg.beginPath(); bg.moveTo(0, y + 8); bg.lineTo(S.w, y + 8); bg.stroke(); }
-    const q = r.runners[p], X = (b) => S.runnerX + (b - q.pos) * S.beatPx; for (const t of r.things[p]) for (const l of t.lane < 0 ? [0, 1, 2] : [t.lane]) { const k = THINGS[t.kind]; bg.fillStyle = t.kind === 'snack' ? '#fabc34' : '#f4eee0'; bg.fillRect(X(t.beat) - k.w / 2, S.laneY[l] - k.h, k.w, k.h); }
+    const q = r.runners[p], X = (t) => S.runnerX + (t.beat - q.pos) * (t.rate || 1) * S.beatPx; for (const t of r.things[p]) for (const l of t.lane < 0 ? [0, 1, 2] : [t.lane]) { const k = THINGS[t.kind]; bg.fillStyle = t.kind === 'snack' ? '#fabc34' : '#f4eee0'; bg.fillRect(X(t) - k.w / 2, S.laneY[l] - k.h - (k.high || 0), k.w * (t.len || 1), k.h); }
     bg.fillStyle = p ? '#289a9c' : '#f0227a'; bg.fillRect(S.runnerX - 30, S.laneY[q.lane] - 150, 60, 150);
   });
 }

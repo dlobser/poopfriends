@@ -27,14 +27,15 @@ const num = (v, d) => (v === undefined || v !== v || v === null ? d : +v);
 /* how each thing takes light: rough, shine, clear coat, light creeping round inside. By the longest matching start of its name */
 const MATS = Object.entries({
   '': [0.6, 0.35, 0.05, 0.3], 'thing.block': [0.85, 0.12, 0, 0.45], 'thing.low': [0.24, 0.7, 0.42, 0.3], 'thing.wall': [0.22, 0.75, 0.5, 0.2], 'thing.poo': [0.24, 0.7, 0.42, 0.4], snack: [0.24, 0.7, 0.42, 0.45], finish: [0.3, 0.6, 0.3, 0.2], divider: [0.5, 0.4, 0.1, 0.25], gap: [0.4, 0.5, 0.2, 0.3],
+  'thing.flyer': [0.6, 0.35, 0.05, 0.4], 'thing.roller': [0.7, 0.25, 0.05, 0.4], 'thing.jet': [0.26, 0.7, 0.45, 0.2], 'thing.lob': [0.24, 0.7, 0.42, 0.4], warn: [0.3, 0.6, 0.3, 0.35], target: [0.4, 0.5, 0.2, 0.4], smear: [0.22, 0.85, 0.55, 0.35],
   beat: [0.5, 0.3, 0, 0.6], shadow: [1, 0, 0, 0], splat: [0.25, 0.8, 0.5, 0.35], drop: [0.18, 0.9, 0.8, 0.4], puff: [1, 0, 0, 1], spark: [0.3, 0.6, 0.3, 0.6], star: [0.85, 0.12, 0, 0.45], stink: [1, 0, 0, 1],
 }).sort((a, b) => b[0].length - a[0].length);
 const matOf = (name) => (MATS.find((m) => name.startsWith(m[0])) || MATS[MATS.length - 1])[1].map((v) => Math.round(v * 255));
 
 /** size of a thing the art does not know */
-const SIZES = { 'thing.block': [90, 190], 'thing.low': [110, 60], 'thing.wall': [80, 70], 'thing.poo': [80, 50], snack: [60, 60], 'finish.arch': [260, 520], 'finish.stall': [300, 420], 'finish.door': [140, 300], 'finish.sign': [90, 40], beat: [26, 26], 'beat.bar': [110, 14], divider: [1700, 56], gap: [150, 60], shadow: [160, 40], splat: [80, 80], drop: [12, 14], puff: [50, 50], spark: [36, 36], fig: [80, 150] };
-const STANDS = /^(thing|finish.arch|finish.stall)/;           // these are held by the middle of their bottom edge
-const boxOf = (name) => SIZES[name] || SIZES[name.replace(/.hit$/, '')] || SIZES[name.split('.')[0]] || [40, 40];
+const SIZES = { 'thing.block': [90, 190], 'thing.low': [110, 60], 'thing.wall': [80, 70], 'thing.poo': [80, 50], 'thing.flyer': [96, 76], 'thing.roller': [96, 84], 'thing.jet': [150, 90], 'thing.jet.drain': [150, 50], 'thing.lob': [80, 80], warn: [70, 90], target: [130, 50], smear: [200, 50], snack: [60, 60], 'finish.arch': [260, 520], 'finish.stall': [300, 420], 'finish.door': [140, 300], 'finish.sign': [90, 40], beat: [26, 26], 'beat.bar': [110, 14], divider: [1700, 56], gap: [150, 60], shadow: [160, 40], splat: [80, 80], drop: [12, 14], puff: [50, 50], spark: [36, 36], fig: [80, 150] };
+const STANDS = /^(thing\.(block|low|wall|poo|roller)|finish\.arch|finish\.stall)/;           // these are held by the middle of their bottom edge
+const boxOf = (name) => { for (let n = name; n; n = n.slice(0, Math.max(0, n.lastIndexOf('.')))) if (SIZES[n]) return SIZES[n]; return [40, 40]; };
 const NOBODY = { items: [], itemN: 0, figures: [], fluids: [], fx: {}, theme: 'bathroom', strips: [{ x: 0, y: 0, w: 1600, h: 900, scroll: 0, beatPx: 180, laneY: [0, 0, 0], beat: 0.9 }] };      // drawn while there is no stage: an empty corridor going slowly by
 function nobody(theme, time) { const n = NOBODY, s = n.strips[0], h = s.h = VIEW.h; s.w = VIEW.w; s.scroll = time * 60 % 1e5; for (let i = 0; i < 3; i++) s.laneY[i] = h - 255 + i * 90; n.theme = theme || n.theme; return n; }
 
@@ -49,7 +50,7 @@ export function createRenderer(canvas, opts = {}) {
   // everything on the card; made again if the browser takes the context away and gives it back
   let H, P, wet, timer, vao, vbo, atlasA, atlasR, still, blank, screen, figures = null;
   let atlasW = 1, atlasH = 1, cap = 0, F32, U8, way = null, aniso = null, stills = null, world = null, back = null, theme = null, cols = null, hung = null;      // way: the corridor on the card, hung: whose it is
-  const frames = new Map(), missing = new Set();             // name -> how to draw it; names nobody painted
+  const frames = new Map(), missing = new Set();             // name -> how to draw it; names nobody painted (they are skipped)
   const queries = []; let running = null, figFails = 0;
 
   function init() {
@@ -123,7 +124,7 @@ export function createRenderer(canvas, opts = {}) {
       const W = fig ? still.w : atlasW, Hh = fig ? still.h : atlasH, k = src.s || 1;
       f = { mode: fig ? 1 : 0, u: src.x / W, v: src.y / Hh, du: src.w / W, dv: src.h / Hh, w: src.w * k, h: src.h * k, ax: num(src.ax, src.w / 2) * k, ay: num(src.ay, src.h / 2) * k, mat: matOf(s) };
     } else {
-      const b = boxOf(s); f = { mode: fig ? -1 : 6, u: 0, v: 0, du: 1, dv: 1, w: b[0], h: b[1], ax: b[0] / 2, ay: STANDS.test(s) ? b[1] : b[1] / 2, mat: matOf('') }; missing.add(s); // a still nobody painted is left out
+      const b = boxOf(s); f = { mode: fig || atlasA !== blank ? -1 : 6, u: 0, v: 0, du: 1, dv: 1, w: b[0], h: b[1], ax: b[0] / 2, ay: STANDS.test(s) ? b[1] : b[1] / 2, mat: matOf('') }; missing.add(s); // a name (or a still) nobody painted is left out and noted in `missing`; only with no art at all are there boxes
     }
     f.r = Math.hypot(Math.max(f.ax, f.w - f.ax), Math.max(f.ay, f.h - f.ay)); frames.set(name, f); return f;
   }

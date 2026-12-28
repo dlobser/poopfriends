@@ -44,9 +44,9 @@ export function createTitle(app) {
   };
 }
 
-/* ------------------------------------------------------------------ what the hands do, in one line. drop: false in a fun run, where there is nobody to drop one on */
-export function keyRow(keys, i, drop = true) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span>${drop ? `<span>${k('drop')} drop a poo</span>` : ''}`; }
-export const thumb = (drop = true) => '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span>' + (drop ? '<span><b>Swipe left</b> drop a poo</span>' : '');
+/* ------------------------------------------------------------------ what the hands do, in one line. drop: false in a fun run, where there is nobody to throw one at */
+export function keyRow(keys, i, drop = true) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span>${drop ? `<span>${k('drop')} throw a poo</span>` : ''}`; }
+export const thumb = (drop = true) => '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span>' + (drop ? '<span><b>Swipe left</b> throw a poo</span>' : '');
 
 /* ------------------------------------------------------------------ pause */
 export function createPause(app, keys) {
@@ -75,7 +75,7 @@ export function createResult(app, input) {
   function solo(r, me) {
     const x = (r.runners || [])[0] || {}, { best = {}, fresh = {} } = r.solo || {}, n = (k) => Math.round(num(x[k])), row = (label, v, k) => `<div role="row"><span>${label}</span><b>${v}</b><b class="${k && fresh[k] ? 'is-best' : ''}">${k ? (fresh[k] ? 'New best!' : Math.round(num(best[k]))) : ''}</b></div>`;
     setText(q('h1'), 'Made it!'); setText(q('.ru-line'), `${fresh.score ? 'Your best run yet. ' : ''}${any(WON)}`);
-    q('.ru-table').innerHTML = `<div role="row" class="is-head"><span>${animalName(me)}, ${(SONGS[r.song] || {}).name || ''}</span><span>This run</span><span>Best run</span></div>${row('Score', n('score'), 'score')}${row('Clean presses', n('clean'), 'clean')}${row('Near, and off', `${n('near')}, ${n('off')}`)}${row('Best streak', n('best'), 'streak')}${row('Trips', n('trips'))}${row('Snacks', n('snacks'))}`;
+    q('.ru-table').innerHTML = `<div role="row" class="is-head"><span>${animalName(me)}, ${(SONGS[r.song] || {}).name || ''}</span><span>This run</span><span>Best run</span></div>${row('Score', n('score'), 'score')}${row('Clean presses', n('clean'), 'clean')}${row('Near, and off', `${n('near')}, ${n('off')}`)}${row('Best streak', n('best'), 'streak')}${row('Trips', n('trips'))}${row('Splats', n('splats'))}${row('Snacks', n('snacks'))}`;
   }
   return {
     node, primary: 'again', back: 'title',
@@ -87,7 +87,7 @@ export function createResult(app, input) {
       setText(q('h1'), two || w ? `${name(w)} got the toilet!` : 'You got the toilet!');
       setText(q('.ru-line'), `${gap >= 1 ? `By ${many(gap, 'beat')}.` : 'By a whisker: more clean presses.'} ${any(two || !w ? WON : LOST)}`);
       const row = (label, k, less) => { const v = R.map((x) => Math.round(num(x[k]))), best = (p) => (less ? v[p] < v[1 - p] : v[p] > v[1 - p]); return `<div role="row"><b class="${best(0) ? 'is-best' : ''}">${v[0]}</b><span>${label}</span><b class="${best(1) ? 'is-best' : ''}">${v[1]}</b></div>`; };
-      q('.ru-table').innerHTML = `<div role="row" class="is-head"><b>${picTag('face.' + f[0])}</b><span>${two ? 'Player 1 and player 2' : `You and ${name(1)}`}<br>${(SONGS[r.song] || {}).name || ''}</span><b>${picTag('face.' + f[1])}</b></div>${row('Clean presses', 'clean')}${row('Best streak', 'best')}${row('Falls', 'trips', true)}${row('Snacks', 'snacks')}`;
+      q('.ru-table').innerHTML = `<div role="row" class="is-head"><b>${picTag('face.' + f[0])}</b><span>${two ? 'Player 1 and player 2' : `You and ${name(1)}`}<br>${(SONGS[r.song] || {}).name || ''}</span><b>${picTag('face.' + f[1])}</b></div>${row('Clean presses', 'clean')}${row('Best streak', 'best')}${row('Falls', 'trips', true)}${row('Splats', 'splats', true)}${row('Direct hits', 'hits')}${row('Snacks', 'snacks')}`;
       }
       // once ever, and only if the presses were steadily off to one side: perhaps it is the headphones and not the player
       if (r !== shown) { shown = r; const h = !two && input && input.habit, seen = app.save && (app.save.seen ||= {}), offer = h && h.steady && Math.abs(h.ms) > 45 && seen && !seen.timing; q('.ru-offer').hidden = !offer; setOn(node, 'has-offer', offer);
@@ -108,20 +108,27 @@ const RUN = (id, x, y, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a}
 const ROLLS = (x, y) => [0, 1, 2].map((i) => `<rect x="${x - 17}" y="${y - 20 * (i + 1)}" width="34" height="19" rx="7" fill="#fbf5e8" stroke="${INK}" stroke-width="3"/><ellipse cx="${x}" cy="${y - 20 * (i + 1) + 5}" rx="6" ry="2.500" fill="#b98a58"/>`).join('');
 const PIPE = (x) => `<path d="M${x + 14} 50L${x - 12} 152" stroke="${INK}" stroke-width="27" stroke-linecap="round"/><path d="M${x + 14} 50L${x - 12} 152" stroke="#2ba3a2" stroke-width="20" stroke-linecap="round"/><path d="M${x + 9} 52L${x - 16} 148" stroke="#9fe6df" stroke-width="5" stroke-linecap="round"/>`;
 const GAS = (x, y) => [[0, 0, 15], [-22, 6, 12], [-14, -13, 11], [-38, -4, 8]].map(([a, b, r]) => `<circle cx="${x + a}" cy="${y + b}" r="${r}" fill="#c9cf7a" opacity=".9"/>`).join('');
+const TARGET = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="${INK}" stroke-width="9"/><ellipse cx="${x}" cy="${y}" rx="34" ry="12" fill="none" stroke="#e8282e" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="15" ry="5" fill="none" stroke="#fbf5e8" stroke-width="4"/>`;
+const PLANE = (x, y) => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-40 4L34-20 26 2z" fill="#fff"/><path d="M-40 4L26 2 32 20z" fill="#e6d9c0"/></g>${line(`M${x + 44} ${y - 14}h24M${x + 40} ${y + 2}h36M${x + 44} ${y + 18}h22`, 4, '#fbf5e8')}`;
+const SPRAY = (x, y) => `<path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="${INK}" stroke-width="25"/><path d="M${x - 30} ${y - 74}H${x + 30}M${x} ${y - 74}V${y - 58}" stroke="#2ba3a2" stroke-width="18"/><ellipse cx="${x}" cy="${y}" rx="40" ry="10" fill="#7a4a2a"/>${line(`M${x - 9} ${y - 44}q-3 20-10 40M${x} ${y - 44}v42M${x + 9} ${y - 44}q3 20 10 40`, 8, '#7a4a2a')}`;
+const BALL = (x, y) => `<circle cx="${x}" cy="${y}" r="25" fill="#7a4a2a" stroke="${INK}" stroke-width="4"/><path d="M${x - 10} ${y + 5}q-4-17 9-16t7 13-9 3" stroke="#a5703f" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="${x + 13}" cy="${y - 13}" r="3.500" fill="#ffe28a"/><circle cx="${x - 15}" cy="${y - 9}" r="3.500" fill="#ffe28a"/>`;
+const TAB = (x, y) => `<rect x="${x - 17}" y="${y - 22}" width="34" height="44" rx="9" fill="#e8282e" stroke="#fbf5e8" stroke-width="4"/>${line(`M${x} ${y - 12}v13M${x} ${y + 12}v0`, 7, '#ffe28a')}`;
 const PADS = [
   ['Change lane', ['up', 'down'], '<b>Swipe up or down</b>', S(`${ROLLS(206, 112)}${RUN('rabbit', 92, 108)}${ARROW('M122 92Q150 88 160 66m-14 5 14-5 6 14')}`)],
   ['Jump', ['jump'], '<b>Tap</b>', S(`${PIPE(190)}${RUN('goose', 186, 78, -8)}${ARROW('M92 118Q116 40 158 34m-14-9 14 9-10 13')}`)],
   ['Do it on the beat', null, 'A clean press fills your gut.', S(`${[40, 100, 160, 220, 280].map((x, i) => `<circle cx="${x}" cy="104" r="${i === 2 ? 27 : 14}" fill="${i === 2 ? '#f0227a' : '#ffe28a'}" stroke="${INK}" stroke-width="5"/>`).join('')}<text x="160" y="58" class="ru-pad-x">clean!</text>`)],
   ['Gut full? Blast off', ['boost'], '<b>Swipe right</b>', S(`${foodAt('beans', 14, 78, 34)}${foodAt('chili', 50, 78, 34)}${GAS(150, 96)}${RUN('elephant', 192, 118, 16)}${ARROW('M232 92H292m-14-12 14 12-14 12')}`)],
-  ['Leave them a present', ['drop'], '<b>Swipe left</b>. Half a gut each.', S(`${pooAt('cow', 176, 66, 52)}${RUN('penguin', 82, 116)}${ARROW('M250 20Q240 44 214 58m4-17-4 17 17 2')}${faceAt('cow', 256, 2, 48)}`)],
+  ['Flying or spraying?', ['up', 'down'], '<b>Swipe up or down</b>. No jumping these!', S(`${SPRAY(252, 76)}${PLANE(196, 94)}${RUN('cow', 78, 116)}${ARROW('M106 104Q128 112 132 140m-13-9 13 9 9-13')}`)],
+  ['! It is behind you', ['jump', 'up', 'down'], 'Jump it or change lane.', S(`${TAB(26, 62)}${BALL(92, 106)}${line('M46 92h16M40 108h20M46 124h16', 4, '#fbf5e8')}${RUN('bird', 206, 78, -8)}${ARROW('M126 108H252m-14-12 14 12-14 12')}`)],
+  ['Throw one at them', ['drop'], '<b>Swipe left</b>. Half a gut each.', S(`${TARGET(246, 122)}${RUN('penguin', 66, 118)}${RUN('cow', 250, 118)}${ARROW('M92 62Q150-22 226 38m-1-19 1 19-19-1')}${pooAt('penguin', 128, -2, 44)}`)],
   ['One toilet. First one in wins', null, 'The other one does not make it.', '<div class="ru-pad-duel"></div>'],
 ];
 export function createHow(app, keys) {
   const node = el(`<section class="ru-screen ru-how"><h1>How to play</h1><div class="ru-pads">${PADS.map(([t, , , p]) => `<article><div class="ru-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
     <div class="ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
-  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : '') : touch; });
+  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : k.length > 2 ? ' Jump it or change lane.' : i === 4 ? ' Change lane. No jumping these.' : '') : touch; });
   onCoarse(() => { if (!node.hidden) paint(); });
-  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 3; });      // from a fun run: not the two about somebody else
+  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 5; });      // from a fun run: not the two about somebody else
     if (!alone) node.querySelector('.ru-pad-duel').replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit')); } };
 }
 

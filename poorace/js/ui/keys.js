@@ -3,7 +3,7 @@
 import { KEYS, KEYS_SOLO } from '../core/catalog.js';
 
 export const ACTS = ['up', 'down', 'jump', 'boost', 'drop'];
-export const ACT_NAME = { up: 'Lane up', down: 'Lane down', jump: 'Jump', boost: 'Blast off', drop: 'Drop a poo' };
+export const ACT_NAME = { up: 'Lane up', down: 'Lane down', jump: 'Jump', boost: 'Blast off', drop: 'Throw' };
 export const SETS = 3;          // 0 player one, 1 player two, 2 the arrows (one player only)
 const FIXED = /^(Escape|KeyP|Enter|NumpadEnter|Tab|F\d+|Meta.*|Control.*|Alt.*|ContextMenu|PrintScreen)$/;
 export const isFixed = (code) => !code || FIXED.test(code);

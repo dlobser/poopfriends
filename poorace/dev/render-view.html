@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8"><title>The Runs: the renderer</title>
 <style>body{margin:0;background:#241a24;color:#fff;font:13px system-ui}#bar{position:fixed;z-index:2;right:6px;top:6px;background:#241a24cc;padding:4px}canvas{display:block}</style><div id="bar"></div><canvas id="c"></canvas>
 <script type="module">
-// The renderer alone on a made-up stage. ?theme= &split &many &up &a= &b= &pose= &q= &finish &noart &nofig &manual. window.view: { set(more), step(n), at(beat), bench(n), R }
+// The renderer alone on a made-up stage. ?theme= &split &many &up &a= &b= &pose= &q= &finish &noart &nofig &manual &look= (one look only) &smear= (0..1) &smears= (how many on a floor) &moving=0. window.view: { set(more), step(n), at(beat), bench(n), R }
 import { VIEW, THEMES } from '../js/core/catalog.js'; import { bakeArt } from '../js/art/index.js'; import { createRenderer } from '../js/render/index.js'; import { madeUpStage } from './render-stage.js';
-const Q = new URLSearchParams(location.search), o = Object.fromEntries(Q), c = document.getElementById('c'); for (const k of ['split', 'many', 'finish', 'odd']) if (k in o) o[k] = o[k] !== '0';
+const Q = new URLSearchParams(location.search), o = Object.fromEntries(Q), c = document.getElementById('c'); for (const k of ['split', 'many', 'finish', 'odd', 'moving']) if (k in o) o[k] = o[k] !== '0';
 const figs = Q.has('nofig') ? null : await import('../js/figure/index.js').catch((e) => (console.error(e), null)), art = Q.has('noart') ? { atlas: null, frames: {}, backdrop: async () => null } : await bakeArt();
 const size = () => { VIEW.w = o.up !== undefined ? 900 : 1600; VIEW.h = o.up !== undefined ? 1600 : 900; const q = [0.6, 0.8, 1][+(o.q ?? 1)]; c.width = VIEW.w * q; c.height = VIEW.h * q; const k = Math.min(innerWidth / VIEW.w, innerHeight / VIEW.h); c.style.width = VIEW.w * k + 'px'; };
 size(); const R = createRenderer(c, { art, quality: +(o.q ?? 1), preserve: true, figures: figs && ((gl) => figs.createFigures(gl)) }); let S, beat = +(o.beat || 8), time = 0;

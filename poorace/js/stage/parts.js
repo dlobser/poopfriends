@@ -12,7 +12,7 @@ export const rgb = (c) => ((c[0] << 16) | (c[1] << 8) | c[2]);
 export const shade = (c, t) => { const e = t < 0 ? 0 : 255, k = Math.abs(t); return (Math.round(mix(c[0], e, k)) << 16) | (Math.round(mix(c[1], e, k)) << 8) | Math.round(mix(c[2], e, k)); };
 export const pooOf = (id) => ((ANIMALS[id] || ANIMALS.cow).poo.color);
 
-export const DROP = ['drop.0', 'drop.1'], PUFF = ['puff.0', 'puff.1', 'puff.2'], SPLAT = ['splat.0', 'splat.1', 'splat.2', 'splat.3'], SPARK = ['spark.0', 'spark.1'];
+export const DROP = ['drop.0', 'drop.1'], PUFF = ['puff.0', 'puff.1', 'puff.2'], SPLAT = ['splat.0', 'splat.1', 'splat.2', 'splat.3'], SMEAR = ['smear.0', 'smear.1', 'smear.2'], SPARK = ['spark.0', 'spark.1'];
 const LAYERS = 5, MAXP = 360;
 
 /** Repeatable chance for the picture only (the rules have their own). */

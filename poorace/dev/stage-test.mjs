@@ -1,7 +1,10 @@
 // node dev/stage-test.mjs [real]     whole races through the stage: names, numbers, the beat, the split, both shapes, the end scene. Under half a minute.
 import { VIEW, SPRITES, SONG_IDS, ANIMAL_IDS, RACE, SONGS } from '../js/core/catalog.js';
 import { createStage } from '../js/stage/index.js';
+import { Track } from '../js/stage/track.js';
 import { fakeRace } from './stage-fake.mjs';
+// what is spilt on a floor, and what kinds of thing the stage was given to draw
+const spilt = { most: 0, all: 0 }, met = {}; { const P = Track.prototype, smear = P.smear, step = P.step; P.smear = function (...a) { smear.apply(this, a); spilt.all++; spilt.most = Math.max(spilt.most, this.smears.length); }; P.step = function (list, ...a) { for (const t of list || []) if (t) met[t.kind + '.' + t.state] = true; return step.call(this, list, ...a); }; }
 const NAMES = new Set(SPRITES); let fails = 0, checks = 0; const ok = (c, m) => { checks++; if (!c && fails++ < 25) console.log('FAIL', m); };
 let game = null; try { game = await import('../js/game/index.js'); } catch (e) { console.log('no real rules yet:', String(e.message).split('\n')[0]); }
 let tracks = null; try { tracks = (await import('../js/audio/tracks.js')).TRACKS; } catch { /* the plain ones do */ }
@@ -48,7 +51,7 @@ if (game && game.createRace) for (const song of SONG_IDS) for (const [k, shape] 
   [VIEW.w, VIEW.h] = shape; const tag = `fun ${song} ${shape}`, track = (tracks && tracks[song]) || game.defaultTrack(song), players = [{ friend: ANIMAL_IDS[k + 2], name: 'a', cpu: 0 }], r = game.createRace({ track, players, seed: k + 3, solo: true }), S = createStage({ race: r, players, theme: 'garden' }); r.debug.auto(0, k + 1); let t = 0, busy = 0, over = 0, turned = false; const heard = {}, said = new Set();
   const one = () => {
     const L = S.strips, q = L[0], l = S.layout; ok(L.length === 1 && l.strips.length === 1 && S.figures.length === 1 && l.names.length === 1 && l.guts.length === 1, `${tag} one of each`); ok(q.x === 0 && q.y === 0 && q.w === VIEW.w && q.h === VIEW.h, `${tag} the floor covers ${q.w} x ${q.h} of ${VIEW.w} x ${VIEW.h}`);
-    ok(q.laneY[2] < VIEW.h - 120 && q.laneY[2] > VIEW.h * 0.7 && q.laneY[0] > VIEW.h * 0.4 && q.laneY[0] < q.laneY[1], `${tag} lanes ${q.laneY}`); ok((q.w - q.runnerX) / q.beatPx > 4.3, `${tag} beats ahead`); ok(!l.gap && !l.slab && S.fluids.length === 0 && S.state.split === 0, `${tag} a slab`);
+    ok(q.laneY[2] < VIEW.h - 120 && q.laneY[2] > VIEW.h * 0.7 && q.laneY[0] > VIEW.h * 0.4 && q.laneY[0] < q.laneY[1], `${tag} lanes ${q.laneY}`); ok((q.w - q.runnerX) / q.beatPx > 4.3 / l.pace, `${tag} beats ahead`); ok(!l.gap && !l.slab && S.fluids.length === 0 && S.state.split === 0, `${tag} a slab`);
     for (let i = 0; i < S.itemN; i++) { const o = S.items[i]; if (o.strip !== 0 || /^(divider|gap|thing.poo)/.test(o.s)) ok(false, `${tag} ${o.s} on ${o.strip}`); } for (let i = 0; i < S.fx.partN; i++) if (S.fx.parts[i].strip !== 0) ok(false, `${tag} a bit on ${S.fx.parts[i].strip}`);
     for (const x of S.fx.texts) { said.add(x.text); if (x.player > 0 || x.strip > 0 || x.kind === 'lead' || /first|lead|behind|occupied|oh no/i.test(x.text)) ok(false, `${tag} says ${x.text}`); } for (const e of S.events) { heard[e.type] = (heard[e.type] || 0) + 1; if (e.p > 0 || ['split', 'knock', 'accident'].includes(e.type)) ok(false, `${tag} ${e.type}`); }
     if (r.state.phase === 'run') { const a = S.debug.runners[0], f = q.x + r.runners[0].pos * q.beatPx - q.scroll; ok(Math.abs(f - q.runnerX) < 0.5 * q.beatPx, `${tag} away from his place`); if (r.runners[0].state === 'run' && r.runners[0].gut < 1) ok(Math.abs(S.figures[0].x - f - lx(q, a.lane)) < 1e-6, `${tag} feet off the beat`); }
@@ -63,4 +66,5 @@ for (const at of [0, 0.5, 1.5, 3, 4.6]) { [VIEW.w, VIEW.h] = [1600, 900]; const 
 // rubbish in
 for (const race of [undefined, {}, { runners: [], state: {} }, { runners: [{}, null], things: [[{}, null], undefined], state: { phase: 'run' }, beat: NaN }, { runners: [{ pos: NaN, lane: 9, gut: 'x', state: 'zzz' }, { pos: 1e9 }], things: [], beat: 3, state: { phase: 'over' } }]) { try { const S = createStage({ race }); for (let i = 0; i < 400; i++) { if (race && Number.isFinite(race.beat)) race.beat += 0.03; S.step(i % 5 ? 0.016 : NaN); check(S, race, 'rubbish'); } S.resize(); S.skip(); ok(true, ''); } catch (e) { ok(false, 'rubbish: ' + e.stack); } }
 console.log(`step ${(peak.ms / peak.n).toFixed(4)} ms mean, ${peak.worst.toFixed(2)} worst; peak items ${peak.items}, particles ${peak.parts}, texts ${peak.texts}; end scene ${Math.min(...peak.scene).toFixed(2)}..${Math.max(...peak.scene).toFixed(2)} s; apart, running: at most ${away.toFixed(3)} beats from his place; the one behind is never drawn more than ${(-far).toFixed(2)} beats left of it`);
-console.log('events', JSON.stringify(seen)); console.log(fails ? `${fails} of ${checks} FAILED` : `all ${checks} checks passed`); process.exit(fails ? 1 : 0);
+ok(spilt.most <= 60, `smears: ${spilt.most} on a floor`); if (game) for (const k of ['flyer.hit', 'roller.hit', 'jet.hit', 'lob.there', 'lob.hit', 'poo.there']) ok(met[k], `never drew ${k}`);
+console.log(`spilt ${spilt.all}, at most ${spilt.most} on a floor`); console.log('events', JSON.stringify(seen)); console.log(fails ? `${fails} of ${checks} FAILED` : `all ${checks} checks passed`); process.exit(fails ? 1 : 0);

@@ -1,7 +1,7 @@
 // Everything a hand does in a race, as app.press(p, key, timeStamp): the down edge only, with the moment it really happened, so that a press is
 // judged by when it was made and not by when a frame got round to it. Keys come from index.js (main hands it every keydown), fingers it
 // listens for itself. A key or a tap in the finish scene ends it (app.skip()).
-//   One thumb, anywhere: tap = jump, swipe up / down = a lane, swipe right = blast off, swipe left = drop a poo.
+//   One thumb, anywhere: tap = jump, swipe up / down = a lane, swipe right = blast off, swipe left = throw a poo.
 //   As soon as the finger is WAY px from where it went down that is a swipe. If it has hardly moved (STILL px) after WAIT ms, or lifts, it is
 //   a tap. In between it gets a little longer. Either way the game is told the moment the finger went DOWN.
 import { num, safely } from './dom.js';

@@ -4,6 +4,7 @@
 // What hurts and what is good must tell apart in a quarter of a second: a block is tall and striped, a low thing is red and flat, a wall has warning
 // stripes right across, a snack has a gold rim and a happy face, a poo scowls.
 import { C, EN, en } from './clay.js';
+import { THING2, REACH2 } from './things2.js';      // round 2's
 const K = Math.cos, S = Math.sin, D = Math.PI / 180, TAU = Math.PI * 2;
 export const TILT = 35;                                    // how far we look down on the floor, degrees: a lane 110 deep is 63 high on the sheet
 const EYE = [26, 17, 25], MOUTH = [58, 16, 30], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -108,6 +109,7 @@ const spark = (k) => { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + TAU
 /* the doormat: clay rolls side by side, each a little further left than the one behind it, as the floor slants */
 const mat = (k) => { for (let i = -3; i <= 3; i++) k.rod([-94 - i * 4.2, -i * 8, 0], [94 - i * 4.2, -i * 8, 0], 5.4, 5.4, i % 3 === 0 ? C.white : C.pink, { k: 1 }); };
 const THING = {
+  ...THING2,
   'thing.block': block, 'thing.block.hit': blockHit, 'thing.low': plunger, 'thing.low.hit': plungerHit, 'thing.wall': pipeWall(false), 'thing.wall.hit': pipeWall(true), 'thing.poo': poo(PALE, [120, 84, 66]), 'thing.poo.hit': pooHit, 'icon.poo': poo([134, 82, 46], [60, 32, 20]),
   'snack.beans': (k) => { token(k); SNACK.beans(k); }, 'snack.chili': (k) => { token(k); SNACK.chili(k); }, 'snack.donut': (k) => { token(k); SNACK.donut(k); },
   'finish.arch': arch, 'finish.stall': stall, 'finish.door': door, 'finish.sign': sign, 'finish.mat': mat, divider, 'gap.tag': tag, star,
@@ -124,6 +126,7 @@ export function thingOf(name) {
 }
 /** how far a sprite reaches from its anchor: [left, up, right, down], units. By the longest name that fits */
 const REACH = {
+  ...REACH2,
   'thing.block': [48, 196, 48, 6], 'thing.block.hit': [84, 214, 156, 10], 'thing.low': [66, 62, 62, 4], 'thing.low.hit': [66, 98, 66, 20], 'thing.wall': [58, 124, 66, 66], 'thing.wall.hit': [76, 140, 84, 72], 'thing.poo': [48, 58, 48, 10], 'thing.poo.hit': [56, 30, 112, 32],
   snack: [34, 34, 34, 34], 'finish.arch': [136, 530, 136, 4], 'finish.stall': [156, 422, 156, 16], 'finish.door': [6, 153, 144, 153], 'finish.sign': [47, 22, 47, 22], 'finish.mat': [114, 32, 114, 32], divider: [851, 30, 851, 30], 'gap.tag': [76, 31, 76, 31], shadow: [82, 22, 82, 22],
   beat: [15, 15, 15, 15], 'beat.bar': [58, 10, 58, 10], splat: [54, 54, 54, 54], drop: [10, 14, 10, 12], puff: [36, 32, 36, 32], spark: [21, 21, 21, 21], star: [32, 32, 32, 34], note: [20, 23, 20, 24], sweat: [20, 16, 20, 12], stink: [24, 25, 24, 25],

@@ -2,7 +2,7 @@
 // The modelling is poofighter/js/clay/figure.js (limbs, neck, trunk and tail are hoses: no elbows, no knees, one smooth bend), rebuilt so that
 // he can turn right round: x is the picture's own right, and facing left is simply other numbers for the same springs.
 import { C, LOOK, SIZE, SCALE } from './cast.js';
-import { MAT, STRIDE, basis, turn, qrot, dot, cross, unit, at, add } from './lumps.js';
+import { MAT, STRIDE, mixc, basis, turn, qrot, dot, cross, unit, at, add } from './lumps.js';
 import { sculptHead } from './heads.js';
 import { strike, mirror, blank, KEYS, clamp, num } from './poses.js';
 const S = Math.sin, K = Math.cos, PI = Math.PI, N = KEYS.length;
@@ -61,7 +61,7 @@ export function recall(m, f, i, T, dt, snap = false) {
     r.lagX = clamp((m.ux - vx) * 0.03, -13, 13); r.lagY = clamp((vy - m.uy) * -0.026, -14, 14);
   } else r.lagX = r.lagY = 0;
   m.T = T; m.x = x; m.pose = pose; r.dt = first ? -1 : dt;
-  r.eyes = m.eyes; r.mouth = m.mouth; r.eo = m.eo; r.x = x; r.mo = m.mo; r.steam = M.steam; r.flies = M.flies;
+  r.eyes = m.eyes; r.mouth = m.mouth; r.eo = m.eo; r.x = x; r.mo = m.mo; r.steam = M.steam; r.flies = M.flies; const sm = clamp(num(f.smear), 0, 1); m.sm = first || m.sm === undefined ? sm : m.sm + (sm - m.sm) * (1 - Math.exp(-dt * 14)); r.smear = m.sm;
   r.trunk = r.trunk || new Float32Array(12); for (let j = 0; j < 12; j++) r.trunk[j] = r['t' + j];
   return r;
 }
@@ -143,6 +143,19 @@ function extras(k, r, T, H, hr) {
   }
 }
 
+/* ------------------------------------------------------------------ what has hit him (f.smear, 0..1: it stays) */
+const MUCK = [mixc(C.choc, C.muck, 0.35), mixc(C.muck, C.wal, 0.3)], WET = { k: 1.4, mat: MAT.wet }, WET1 = { k: 0.05, mat: MAT.wet };      // (blends are measured in the frame: a head radius, on the head)
+// on the hood, in head radii, and round the face, never on it: [way out of the head, size, how long it runs, when it comes]
+const ON_HEAD = [[[-0.52, 0.78, 0.40], 0.38, 0.36, 0], [[0.90, 0.22, 0.38], 0.30, 0.32, 0.26], [[0.40, 0.90, 0.30], 0.30, 0, 0.44], [[-0.93, -0.06, 0.34], 0.27, 0.28, 0.62]];
+const come = (sm, from) => clamp((sm - from) / 0.24, 0, 1);
+/** one dab: flat on what is under it (n: the way out), and it runs down a little */
+function dab(k, p, n, q, run, i, W = WET) {
+  if (q < 0.02) return; const rot = basis(Math.abs(n[1]) > 0.93 ? [1, 0, 0] : [0, 1, 0], n), c = MUCK[i & 1], X = bodyX(rot); k.ball(p, [q, q * 0.84, q * 0.42], c, { ...W, rot }).ball(add(add(p, X, q * (i & 1 ? 0.72 : -0.72)), [0, 1, 0], q * 0.42), [q * 0.5, q * 0.46, q * 0.34], c, { ...W, rot });
+  if (run > 0) { const e = add([p[0], p[1] - q * 0.7 - run, p[2]], n, q * 0.05); k.coil(p, add([p[0], p[1] - (q * 0.7 + run) * 0.5, p[2]], n, q * 0.16), e, q * 0.34, q * 0.26, c, W); }
+}
+/** on the body: `at` = [place, way out, size, run, when] */
+const splashes = (k, sm, list) => list.forEach(([p, n, q, run, from], i) => { const u = come(sm, from); if (u > 0.05) dab(k, p, n, q * u, run * u, i); });
+
 /* ------------------------------------------------------------------ the figure */
 /** Sculpt the numbers r into the lump list k. Returns { head: [x, y, radius], bum: [x, y], feet: [x, y], eyes: [x, y], top: [x, y] (of the hood: no ears), butt: [x, y] (where it comes out) } in the model's units, y up. */
 export function sculpt(k, id, r, T, extra = true) {
@@ -187,11 +200,11 @@ export function sculpt(k, id, r, T, extra = true) {
   const n0 = k.n; tail(k, id, L, r, o, V, up, lat, rr, wag); const n1 = k.n;
 
   /* legs */
-  const legR = L.leg * m, bird = L.kind === 'bird';
+  let shin = null; const legR = L.leg * m, bird = L.kind === 'bird';
   for (const s of [1, -1]) {
     const g = s > 0 ? 'nf' : 'ff', fx = r[g + 'x'], fy = Math.max(0, r[g + 'y']) + lift, fz = r[g + 'z'];
     const hip = [R[0] - lat[0] * s * rr * 0.5 + axis[0] * rr * 0.1, R[1] - rr * 0.35, -lat[2] * s * rr * 0.52], lx = fx - hip[0], ankle = [fx, fy + Math.max(L.footL * m * 0.42, legR * 0.90), fz];
-    hose(k, hip, ankle, L.legL * H, [lx / (Math.abs(lx) + 5) + side * 0.35, 0.25, 0.4], legR * (bird ? 1.35 : 1.18), legR * (bird ? 1 : 0.92), bird ? L.foot : L.suit, { k: bird ? 1 : 4 });
+    const knee = hose(k, hip, ankle, L.legL * H, [lx / (Math.abs(lx) + 5) + side * 0.35, 0.25, 0.4], legR * (bird ? 1.35 : 1.18), legR * (bird ? 1 : 0.92), bird ? L.foot : L.suit, { k: bird ? 1 : 4 }); if (s > 0) shin = at(at(hip, knee, 0.5), at(knee, ankle, 0.5), 0.5);
     foot(k, L, m, [fx, fy, fz], r[g + 'p'], r[g + 'a']);
   }
 
@@ -222,7 +235,11 @@ export function sculpt(k, id, r, T, extra = true) {
   const ha = r.ha - clamp(r.lagX * 0.010, -0.16, 0.16), stc = clamp(-r.lagY * 0.006, -0.08, 0.08);
   const hq = turn(Math.abs(ha) * 0.2 + r.hp, r.yh, -ha * 0.85), ey = qrot(hq, 0, -0.05 * hr * r.hsy, 0.95 * hr), tp = qrot(hq, 0, 0.95 * hr * r.hsy, 0); k.on(head, hq, [hr * r.hsx * (1 + stc), hr * r.hsy * (1 - stc), hr]);
   const n2 = k.n; sculptHead(k, id, L, r, T, {});
+  const sm = r.smear || 0; if (sm > 0.01) for (let i = 0; i < ON_HEAD.length; i++) { const [d, q, run, from] = ON_HEAD[i], u = come(sm, from), n = unit(d); if (u > 0.05) dab(k, [n[0] * 0.97, n[1] * 0.97, n[2] * 0.97], n, q * u, run * u, i, WET1); }
   k.on();
+  if (sm > 0.01) { const w = bodyX(bq), on = (a, b, d) => unit([w[0] * a + axis[0] * b + n[0] * d, w[1] * a + axis[1] * b + n[1] * d, w[2] * a + axis[2] * b + n[2] * d]), put = (a, b, d, q, run, from) => { const e = on(a, b, d), g = 1 / Math.hypot((e[0] * w[0] + e[1] * w[1] + e[2] * w[2]) / 0.72, (e[0] * axis[0] + e[1] * axis[1] + e[2] * axis[2]) / (0.66 + al * 0.22 / rr), (e[0] * n[0] + e[1] * n[1] + e[2] * n[2]) / 0.63); return [add(nb, e, rr * gx * g * 0.98), e, rr * q, rr * run, from]; };
+    splashes(k, sm, [put(-0.45, 0.35, 0.8, 0.32, 0.26, 0), put(0.62, -0.25, 0.75, 0.27, 0.15, 0.2), [add(bum, lat, q * 0.62).map((v, i) => v + o[i] * q * 0.86), o, q * 0.34, 0, 0.36], put(0.1, 0.75, 0.6, 0.2, 0.2, 0.52), put(-0.6, -0.6, 0.6, 0.2, 0, 0.72)]);
+    const u = come(sm, 0.1); if (shin && u > 0.05) dab(k, [shin[0], shin[1], shin[2] + legR * (bird ? 0.7 : 0.9)], [0, 0, 1], legR * (bird ? 0.8 : 0.72) * u, legR * 0.8 * u, 1); }
   // turned over, he lies on whatever is lowest (no tail, ears or trunk: those give way); upright, he stands on his feet
   let up_ = 0; if (rq) { let y0 = qrot(rq, head[0] - mx, head[1] - my, 0)[1] + my - hr * 0.9; for (let i = 0; i < n2; i++) if (k.data[i * STRIDE + 17] < 0.5 && (i < n0 || i >= n1)) { const t = k.data[i * STRIDE + 3], j = i * STRIDE; if (t === 0) y0 = Math.min(y0, k.data[j + 1] - ballDown(k.data, j)); else for (let c = 0; c < k.discN[i]; c++) y0 = Math.min(y0, k.discs[i * 12 + c * 3 + 1] - k.discs[i * 12 + c * 3 + 2]); } const e = clamp(Math.abs(roll) / 0.45, 0, 1); up_ = (lift - y0) * e * e * (3 - 2 * e); }
   r.up = up_ = r.up === undefined || r.dt < 0 ? up_ : r.up + (up_ - r.up) * (1 - Math.exp(-r.dt * 20)); if (Math.abs(up_) > 0.01) k.raise(up_);      // softly: a hand coming down must not kick him up

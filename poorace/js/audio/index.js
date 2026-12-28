@@ -15,15 +15,15 @@ export { TRACKS };
 
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d), R = (a, b) => a + Math.random() * (b - a);
 /** seconds that must pass before the same sound may start again, and who gives way when there are too many (higher stays) */
-const GAP = { step: .05, lane: .04, jump: .05, land: .08, bump: .1, note: .02, trip: .2, slip: .3, skid: .1, up: .1, gulp: .1, full: .5, boost: .3, drop: .2, plop: .1, count: .2, go: .5, door: .5, knock: .06, accident: 2, flush: 1, cheer: .5, groan: .5, strain: .8, yum: .08 };
-const PRIO = { step: 0, skid: 0, land: 1, lane: 2, jump: 2, up: 2, bump: 3, note: 5, gulp: 5, plop: 5, drop: 6, trip: 7, slip: 7, full: 7, knock: 7, boost: 9, door: 9, accident: 9, flush: 8, count: 9, go: 9 };
+const GAP = { step: .05, lane: .04, jump: .05, land: .08, bump: .1, note: .02, trip: .2, slip: .3, skid: .1, up: .1, gulp: .1, full: .5, boost: .3, drop: .2, plop: .1, count: .2, go: .5, door: .5, knock: .06, accident: 2, flush: 1, cheer: .5, groan: .5, strain: .8, yum: .08, warn: .3, splat: .2, miss: .15, whistle: .2, fly: .12 };
+const PRIO = { step: 0, skid: 0, land: 1, lane: 2, jump: 2, up: 2, bump: 3, note: 5, gulp: 5, plop: 5, drop: 6, trip: 7, slip: 7, full: 7, knock: 7, boost: 9, door: 9, accident: 9, flush: 8, count: 9, go: 9, fly: 3, whistle: 5, miss: 5, warn: 6, splat: 8 };
 /** how big he is: the same fart comes lower out of an elephant */
 const SIZE = { rabbit: 1.1, wombat: .97, penguin: 1.03, goose: 1.05, cow: .92, hippo: .88, bird: 1.12, elephant: .86 };
 
 export function createAudio({ context = null, music: withMusic = !context } = {}) {
   const volumes = { music: .6, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context }), can = typeof AudioBuffer !== 'undefined', band = withMusic && can ? createMusic() : null, song = can ? createSong(() => desk) : null, check = can ? createSong(() => desk) : null;
   const last = {}, cast = new Set(), stats = { events: 0, handleMs: 0 }; let tune = null, back = 0, known = null, oops = 0, foot = -1e9, flushed = false, dread = 0;
-  const gut = [0, 1].map(() => desk.held((c) => bank.loop(c, 'rumble')));
+  const held = (name) => [0, 1].map(() => desk.held((c) => bank.loop(c, name))), gut = held('rumble'), roll = held('roll'), spray = held('spray'); let passed = new Set();
   if (!context) setTimeout(() => bank.stock(), 200);
 
   /** make one noise. at: { pan }; o: { step, gain, rate, when (audio time) or delay, most, spread (random detune), lane, gap } */
@@ -58,6 +58,19 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     }
   }
 
+  const things = (p) => (M && M.things && M.things[p]) || [], pos = (p) => num(runner(p).pos, num(M && M.beat));
+  /** what moves on a floor, by how near it is: one from behind grows until it is past, a spray is there while you are beside it, what flies goes by once */
+  function around(p, play) {
+    const k = near(p, 0), x = pos(p), bpm = num(track().bpm, 120), pan = where(p).pan; let a = 0, side = 0, b = 0, off = 0;
+    if (play && k) for (const t of things(p)) {
+      const d = t.beat - x; if (d > 4) { if (d > 12) break; continue; }
+      if (t.kind === 'roller') { const v = d > 0 ? 1 - d / 2.4 : 1 + d / 1.6; if (v > a) { a = v; side = clamp(-d * .3, -.5, .5); } }
+      else if (t.kind === 'jet') { const v = d > 0 ? 1 - d / 2.5 : d > -num(t.len, 1) ? 1 : 1 + (d + num(t.len, 1)) / 1; if (v > b) { b = v; off = clamp(d * .25, 0, .5); } }
+      else if (t.kind === 'flyer' && d > -.1 && d * 60 / bpm < .27 && !passed.has(t.id + '/' + p)) { passed.add(t.id + '/' + p); make('fly', { pan }, { delay: Math.max(0, d * 60 / bpm - .25), gain: .85, lane: p }); }
+    }
+    roll[p].set(a > 0 ? .55 * a * a : 0, .8 + .35 * a, pan + side); spray[p].set(b > 0 ? .4 * b * b : 0, 1, pan + off);
+  }
+
   const ON = {
     // ---- the race clock: with a song the count-in and the beat are in it
     count: () => { if (!song || !song.playing) make('count', {}, { rate: tuned(), spread: 0 }); }, go: () => { if (!song || !song.playing) make('go', {}, { rate: tuned(), spread: 0 }); },
@@ -76,7 +89,13 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     snack: (e, p, at) => { make('gulp', at, { gain: near(p), lane: p, rate: { beans: 1.06, chili: .95, donut: 1 }[e.snack] || 1 }); if (near(p) === 1) make('yum', at, { step: voice(p), delay: .2, gain: .6, lane: p }); },
     gut: (e, p, at) => { if (!e.full) return; make('full', at, { gain: near(p, .3), lane: p, spread: 0, rate: tuned() }); if (near(p) === 1) make('strain', at, { step: voice(p), delay: .3, gain: .55, lane: p }); },
     boost: (e, p, at) => { make('boost', at, { step: e.judge === 'clean' ? 1 : 0, gain: near(p, .45), rate: Math.sqrt(size(p)), lane: p, most: 2 }); judged(e, p, at); if (near(p) === 1) desk.duck(.6, .8); },
-    drop: (e, p, at) => { make('drop', at, { gain: near(p, .4), rate: size(p), lane: p }); judged(e, p, at); const to = e.to === 0 || e.to === 1 ? e.to : 1 - p; make('plop', where(to), { delay: .28, gain: near(to, .6), lane: to }); },
+    drop: (e, p, at) => { make('drop', at, { gain: near(p, .4), rate: size(p), lane: p }); judged(e, p, at); const to = e.to === 0 || e.to === 1 ? e.to : 1 - p; const t = things(to).find((x) => x.id === e.id) || {};
+      // a thrown one whistles for as long as it is in the air and is heard to land when it does (splat, miss); one that is simply there (no flight) plops
+      if (t.kind === 'lob') make('whistle', where(to), { rate: num(track().bpm, 120) / 60 / Math.max(.5, num(t.beat) - pos(to)), spread: 0, gain: near(to, .45), lane: to }); else make('plop', where(to), { delay: .28, gain: near(to, .6), lane: to }); },
+    // ---- what comes at you: the rolling, the spray and what flies past are heard by how near they are (around, below)
+    warn: (e, p, at) => make('warn', { pan: at.pan - .35 }, { gain: near(p, .15), lane: p, spread: 0, rate: tuned() }),
+    splat: (e, p, at) => { make('splat', at, { step: e.lob ? 1 : 0, gain: near(p, .5), lane: p }); make('groan', at, { step: voice(p), delay: .3, gain: near(p, .3) * .5, lane: p }); if (near(p) === 1) desk.duck(.68, .6); },
+    miss: (e, p, at) => make('miss', at, { gain: near(p, .5), lane: p }),
     lead: (e, p, at) => { if (p < 0 || num(M.beat) < 4) return; const mine = one < 0 || p === one; [0, 1].forEach((i) => make('note', at, { ...pitch(mine ? 2 + 2 * i : 2 - 2 * i), gain: .4, delay: .05 + .09 * i, lane: 'l' })); },
     // ---- the finish: the rules' events, then the stage's
     finish: (e, p, at) => { if (e.place === 1) { make('go', at, { rate: tuned(), spread: 0, gain: near(p, .6) }); make('cheer', at, { step: voice(p), delay: .2, gain: near(p, .7) }); } else make('groan', at, { step: voice(p), delay: .1, gain: near(p, .7), lane: p }); },
@@ -112,14 +131,14 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
 
     /** once a step: the events of the race and then the stage's (one array), and both of them to look at */
     handle(events, race, stage) {
-      if (!race || !desk.ctx) return; if (race !== known) { known = race; foot = -1e9; flushed = false; }
+      if (!race || !desk.ctx) return; if (race !== known) { known = race; foot = -1e9; flushed = false; passed = new Set(); }
       if (song) song.catch(num(race.time)); if (!desk.live) return; const t0 = performance.now();
       try {
         M = race; const who = race.players || race.runners || [], cpu = [0, 1].map((p) => !!(who[p] && who[p].cpu)); one = cpu[0] === cpu[1] ? (cpu[0] ? 0 : -1) : cpu[0] ? 1 : 0; two = one < 0; solo = !!race.solo; if (solo) { one = 0; two = false; }
         if (stage && stage.theme) desk.place(stage.theme.id || stage.theme); for (let p = 0; p < 2; p++) { const i = ANIMALS.indexOf(friend(p)); if (i >= 0 && !cast.has(i)) { cast.add(i); if (!context) bank.cast(i); } }
         for (const e of events || []) if (e && Object.hasOwn(ON, e.type)) { const p = e.p === 1 ? 1 : e.p === 0 ? 0 : -1; stats.events++; ON[e.type](e, p, where(p)); }
         feet(race); const play = !race.state || race.state.phase === 'run';
-        for (let p = 0; p < 2; p++) { const r = runner(p); gut[p].set(play && num(r.gut) >= 1 && near(p) === 1 ? .3 : 0, size(p) * (1 + .06 * Math.sin(num(race.time) * 5)), where(p).pan); }
+        for (let p = 0; p < 2; p++) { const r = runner(p); gut[p].set(play && num(r.gut) >= 1 && near(p) === 1 ? .3 : 0, size(p) * (1 + .06 * Math.sin(num(race.time) * 5)), where(p).pan); around(p, play && !r.finished); }
       } catch (err) { if (!oops++) console.warn('sound:', err); }
       stats.handleMs += (performance.now() - t0 - stats.handleMs) * .05;
     },

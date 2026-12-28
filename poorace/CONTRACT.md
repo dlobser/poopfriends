@@ -377,3 +377,126 @@ URL: `?manual` (no loop, no song clock: `app.step(n)` advances n sixtieths), `?s
     dropping (card, pause, lessons, How to play from inside a fun run). The result shows this run beside the best.
   - **main**: `start({ mode: 'solo', friends: [id], song })`, `?start&mode=solo`. `save.best[song].solo = { score, clean, streak }`,
     each the highest so far; `result.solo = { best, fresh }`, `fresh` true for each number this run has just raised.
+
+## 9. ROUND 2 (2026-12-28): more poop, more kinds of thing, a hard mode you can read. Overrides anything above that disagrees.
+
+**The owner, after playing:** "the racing game is ok - but i wish there were more poop dynamics, and it would be cool if i could maybe
+poop on the other person or if things were spraying poo from outside the race ... it's a little dry gameplay wise - and in hard mode,
+the way it reads when it's really dense - it just seems impossible - i think that the running needs to be faster and things need to be
+a little more spread out and maybe some things can come flying toward you from the front or behind." And: "there's a lot of toilet
+paper towers - more variety in obstacles please".
+
+What main picked (all in `catalog.js` already: `THINGS`, `LOOKS`, `spriteOf`, `SONGS[..].pace`, `RACE.lobHit / splat / smear`, new `SPRITES`).
+The trick of section 1.1 still holds for every one of these: do not break it.
+
+### 9.1 Faster, and further apart (the Sprint above all)
+- `SONGS[id].pace`: a beat of track is drawn `pace` times as long (1, 1.15, 1.35). STAGE: `beatPx = usual * pace` lying down;
+  upright use `1 + (pace - 1) * 0.5` (a phone sees too little ahead otherwise). Nothing else scales: runners, things and lanes keep
+  their size, so things stand further apart and the floor goes by faster. The run cycle may lengthen its stride with pace.
+- RULES thins the charts so density never reads as a wall: level 3 at most about 5.6 things to do in any 8 beats (it was 7.9) and
+  level 2 about 5.4; never more than three things needing a press inside any 2 beats; half-beats only as a pair that is ONE idea
+  (the same move twice, or lane then jump), never three half-beats running. The difficulty that density used to give now comes from
+  the moving things of 9.2. Measure before and after with `dev/game-tune.mjs` and say what a level-2 and a level-3 computer and
+  your "novice / child / good player" bots do on each song (trips, win rates). The Sprint must be hard and fair, not a wall:
+  target a good player finishing it with 3 to 8 trips, and the level-3 computer still beating a middling one.
+
+### 9.2 Three new kinds of thing (`THINGS.jet`, `flyer`, `roller`)
+- **`rate`** (new): a thing is drawn `(beat - pos) * rate` beats from its floor's runner (absent = 1, standing still). It meets the
+  runner at `beat` and is judged there exactly as a standing thing is, in that lane, with the same jump rule. So `flyer` (2.2) comes
+  in fast from the front, and `roller` (-1.6) comes up from BEHIND, passes through the runner's place at `beat` and carries on ahead
+  until it leaves the floor. `race.things[p]` items carry `rate` (copied from THINGS) so STAGE need not look it up.
+- **`flyer`**: head-high, one lane, cannot be jumped (a jump puts you in its way): change lane. Seen for less time than a standing
+  thing, so the chart always leaves a free neighbouring lane the runner can reach and nothing else to do within a beat of it.
+- **`roller`**: from behind, one lane, low: jump it or change lane. `warn` beats before it arrives a `warn` sign shows in its lane at
+  the LEFT edge of that floor and RULES sends `warn { p, id, lane, kind }`; it is never the first thing of a song and never within
+  2 beats after a wall. Rule for tripped runners: a thing that reaches `beat` while the runner is down or safe passes harmlessly, as now.
+- **`jet`**: poo sprayed into the race from outside it: a burst pipe (or a floor drain) fills ONE lane from `beat` for `len` beats
+  (each chart item has its own `len`, a multiple of 0.5 within `THINGS.jet.len`). In that lane on the ground or in the air at any
+  moment of it, and not safe: a `splat` (stopped `RACE.splat` beats, pushed back to the jet's start as a trip does, `runner.smear`
+  up by `RACE.smear`, then safe as after a trip, and that jet cannot hurt them again). A jet never has blocks beside its whole length
+  on both sides, and its lane is never the only free lane at any beat it covers.
+- How often (RULES decides, these are the aim): level 1 none of the three in the first half and then a few rollers and one jet;
+  level 2 some of each; level 3 about a quarter of everything is one of the three. The first of each kind in a song stands alone
+  with 2 quiet beats before it (it is a lesson: FRONT shows a hint the first time, `save.seen`).
+- The computer reads them like a person: level 1 is often caught by flyers and rollers, level 3 hardly ever.
+- The solver that proves every chart passable must know all three (200 seeds, every song).
+
+### 9.3 Poop on the other runner (`drop` becomes a throw; `THINGS.lob`)
+- `drop` (half a gut, as before) now THROWS: the poo leaves the thrower, flies over the slab and comes down on the OTHER floor in
+  the lane the other runner counts as in at the moment of the throw, `dropAhead` beats ahead of where they are (a whole beat; moved
+  on by a beat, at most `dropTries`, until it is fair: a neighbouring lane they can reach is free there, and no wall, flyer or
+  roller meets them within a beat of it). While it flies it is a `lob` in `race.things[other]` (`state: 'there'`, `by`, `beat`,
+  `lane`, `from: the beat of track it was thrown at`), and a `target` ring lies where it will land.
+- When the other runner reaches that beat: in that lane (ground or air) and not safe = a direct hit, `splat { p, id, by, lob: true }`:
+  stopped `RACE.lobHit` beats, `smear` up, then safe. Otherwise it lands beside them and stays as an ordinary `poo` on the floor
+  (the lob item turns into `kind: 'poo'`, `state: 'there'`) for anyone who comes that way again (nobody does, but it is seen), with
+  `miss { p, id, by }`. Events: `drop { p, to, id, beat, lane }` as before at the throw.
+- A fun run has nobody to throw at: `drop` does nothing there, as now.
+- The computer throws more often than it dropped (it is the fun of the thing): level 1 now and then, level 3 when it hurts; and it
+  dodges throws at it the way it dodges anything else it notices late (`react`).
+
+### 9.4 Poop that stays (STAGE and LOOK)
+The game should end with both floors and both runners in a state. All of this is looks, none of it changes the rules:
+- A boost sprays poo out of the back in the booster's colour; it lands on the lane behind and STAYS (`smear.*` on the floor, at
+  track beats, scrolled away like anything else).
+- Every splat, slip, trip into a poo and landed lob leaves a smear or a puddle where it happened, and a burst of drops.
+- A jet is a readable brown curtain the whole `len` of its lane: STAGE makes it from `drop.*` parts streaming from the source
+  sprite (`thing.jet` hangs over the lane at the jet's start and every beat along it, or `thing.jet.drain` on the floor), with a
+  puddle the length of it. It must be obvious at a glance which lane it is in and where it ends.
+- `runner.smear` (0..1) shows on the runner for the rest of the race: `figures[p].smear` for LOOK to dab brown over the figure
+  (LOOK: any way that is cheap; dabs that follow the body are enough), plus `stink` rising now and then.
+- Flyers bob and flap or spin; rollers spin and squash; a warn sign pulses on the beat; the target ring shrinks as the lob comes down.
+- Budget: no more than 60 smears kept per floor (the oldest go), and the frame cost of section 0 still holds on the Sprint.
+
+### 9.5 More looks (`LOOKS`, `spriteOf`)
+- Every chart item carries `look` (an index into `LOOKS[kind]`). RULES deals them so that no look comes twice running for a kind,
+  no look is more than a third of its kind over a song, and each song leans to its place (garden: cactus, hose, gnome-free; hallway:
+  mop, sign, basket, soap, duck; sewer: barrel, brush, vac, drain) without ever using fewer than three looks of a kind that has them.
+- STAGE draws `spriteOf(kind, look, hit)`. LOOK makes every new name in `SPRITES` in the house clay style, each plainly readable
+  as its KIND at a glance by its silhouette: tall and narrow = go round; low = jump; right across = jump; a `flyer` has motion
+  lines and faces left; a `roller` is round. The toilet-roll stack is now one look in six.
+
+### 9.6 Who does what (two agents this round)
+- **RUN-GAME** owns `js/game/*`, `js/stage/*`, `dev/game-*`, `dev/stage-*`: 9.1 (charts, beatPx), 9.2, 9.3 rules, the stage side of
+  9.4 and 9.5. Tests: the old ones still pass; add the grid test for rate things, the solver over all kinds, lob fairness, jets,
+  looks dealing, fun run unchanged, `stage-test` whole races with no NaN and only catalog names.
+- **RUN-SHOW** owns `js/art/*`, `js/figure/*`, `js/render/*`, `js/ui/*`, `css/ui.css`, `js/audio/*`, `sounds/`, `dev/art-*`,
+  `dev/figure-*`, `dev/render-*`, `dev/ui-*`, `dev/audio-*`: every new sprite, `figures[p].smear`, the first-time hints
+  ("It is coming up behind you!", "Change lane: it is flying", "Keep out of the spray", "Incoming! Change lane", and on the first
+  full half-gut "Throw one at them" with the key or swipe), the how-to-play page, the drop button's name ("Throw"), and a sound
+  for each new event (`warn`, `splat`, `miss`, a flyer's whoosh, a roller's rumble, a jet's hiss, the throw's whistle and landing),
+  proved offline: NOTHING may sound on the owner's machine (`?mute`, never click into a page that could start audio).
+- Until the other's work exists: RUN-GAME's stage must draw with names that may not exist yet (the renderer skips unknown names,
+  check that it does and say so), RUN-SHOW must work from the names in the catalog alone.
+- main: `catalog.js`, `main.js`, `index.html`, this file. Ask in your report for anything there.
+- Everything in section 0 holds: your files only, side copy then swap, the page loads at every moment, heavy node runs one at a
+  time (many other agents are busy on this machine, so timings wobble), your own browser tab and never the tab called `seed`, set the
+  pane's size BEFORE loading a page and reload after any size change (otherwise screenshots can be a 1.5x crop of the top-left),
+  never push or commit, keep helpers in your own scratch subfolder and delete nothing outside it, characters are work in
+  progress (add poses, redesign nobody).
+
+### 9.7 From RUN-SHOW (2026-12-28)
+- **Pictures.** Every name of round 2 is made (`js/art/things2.js`). A roller's middle is 40 units above its lane: spin `thing.roller.roll` and
+  `thing.roller.dung` about that point (`a`), never `thing.roller.vac` (it glides). `thing.jet` hangs from its mouth, `thing.jet.drain` sits on its middle.
+  `dev/render-stage.js` places all of them, with a jet, a lob, a ring and a warn sign, as an example.
+- **Smears on a runner.** `figures[p].smear` 0..1, every frame, read by `js/figure`; it eases by itself and more dabs come out as it grows. Leave it out for none.
+- **Renderer.** A name it does not know is skipped, never an error, and listed in `renderer.missing` (a Set).
+- **Hints** (`js/ui/lessons.js`) read `race.things[p]`: `kind`, `beat`, `lane`, `state`, `len`, `rate` (from THINGS if absent). `save.seen` has `jet`, `flyer`,
+  `roller`, `lob` and `throw` (which replaces `half`), one time each.
+- **Sound** (`js/audio/index.js`) takes `warn`, `splat` (`lob: true` is the heavier one), `miss` and `drop`. The whistle needs the lob to be in
+  `race.things[to]` with the event's `id` when `drop` is handled; without it the old plop plays. Rolling, spray and fly-past have NO events: they are
+  read off `race.things[p]` (`kind`, `beat`, `len`) against `runners[p].pos`, and only for a floor a person plays. They stop looking at the first thing more than 12 beats ahead.
+
+### 9.8 From RUN-GAME (2026-12-28)
+- **Things** (`race.things[p]`) also carry `look`, `rate` (if not 1) and `len` (jets). A lob is a thing: `{ kind: 'lob', beat, lane, by, from, born, id }` (`from`: where they
+  were when it was thrown; `born`: the song beat). It is in the list, with its id, before `drop` is sent. It ends as `state: 'hit'`, or its `kind` becomes `'poo'` and it stays.
+- **Runners** have `splats`, `smear` 0..1, `down` (beats this stop lasts), `thrown`, `hits`. New state `'splat'`, `down` beats long. A jet washes them back to where it begins.
+- **Events**: `warn { p, id, lane, kind }`; `splat { p, id, kind: 'jet'|'lob', beats, by, lob }` (`by` -1 for a jet); `miss { p, id, by, beat, lane }` (p: whose floor);
+  `drop { p, to, id, beat, lane, judge }` is sent at the throw.
+- **Aim**: a throw goes for the lane they are in, or already changing to, `dropAhead` beats on; it is moved further on, at most `dropTries` times, until the track there stays fair.
+- **Debug** (`race.debug`): `put(p, { kind, beat, lane, len, look })`, `clear(p, from, to)`, `drop(p)` (a throw whatever the gut holds), `splat(p)`.
+- **Stage.** No new kinds of fx or text. `createLayout(solo, pace)`. Upright, `beatPx` grows by half as much as `pace`. Spilt poo is a list on each floor, 60 at most.
+  After a flyer or roller has been met it goes by the song, not by the runner. The stage flies things LOWER than `THINGS.flyer.high` where lanes are shallow (at most .62 of a
+  lane's depth) and gives them a black shadow: at 96 they looked a lane further away. A jet is lower than `THINGS.jet.h` for the same reason (at most 1.75 lanes), always comes out
+  of the floor in the far lane, and goes thin in front of whatever stands behind it.
+- **Never asked for**: `.hit` pictures of `thing.jet`, `thing.jet.drain`, `thing.lob`; there are none.

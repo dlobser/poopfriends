@@ -10,7 +10,8 @@
 //   poseT 0..1: jump, trip, slip, getup, accident (the dance to .45, then it happens). In seconds: down, boost, squat, win, lose, idle. Anything else is idle.
 //   down looks at what came before: on his back after a slip, else on his front.
 // Over any of them: lean -1 (away from us) .. 1 (toward us), full 0..1. look -1..1: which way he looks, in the picture. mood, for the face in run, wait and idle:
-//   happy smug sad scared manic angry. scale. What the stage calls squash, glow, tint and al is the renderer's.
+//   happy smug sad scared manic angry. scale. smear 0..1: how much poo sticks to him: wet dabs on the hood, belly, seat and shin, that come one after another and move with him; the face stays
+//   clean, and it goes up softly but never away unless told to. What the stage calls squash, glow, tint and al is the renderer's.
 import { createCamera } from './gpu.js';
 import { createLumps, STRIDE } from './lumps.js';
 import { recall, sculpt, memory, dims } from './figure.js';

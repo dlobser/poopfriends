@@ -2,10 +2,10 @@
 //
 // THE CAMERAS (1.7). Together, both floors use one camera, the leader's: the leader is at runnerX, the other as far to the left of it as he is behind.
 //   Apart (`split` 1), each floor has its own runner at runnerX. In between the camera of the one behind slides from the first to the second; the leader's never does.
-//   Comes apart when the gap passes APART, together again when it is under JOIN, not within REST beats of coming apart. The slide is a critically damped spring in beats.
+//   Comes apart when the gap passes APART, together again when it is under JOIN (both nearer to 1 in a song with a faster pace, where a beat is longer: he must not leave the picture), not within REST beats of coming apart. The slide is a critically damped spring in beats.
 //   Both cameras take a change of speed softly (a trip, a boost): the runner drifts at most a quarter of a beat from his place and back. A thing and a runner are always placed with
 //   the same camera, so whatever the camera does a thing at beat q is at the feet when `pos` is q.
-import { VIEW, THEMES, ANIMALS } from '../core/catalog.js';
+import { VIEW, THEMES, ANIMALS, SONGS } from '../core/catalog.js';
 import { createLayout } from './layout.js';
 import { DrawList, Fx, Spring, createChance, clamp, num, pooOf, PUFF, SPARK } from './parts.js';
 import { Runner } from './runner.js';
@@ -17,16 +17,16 @@ const APART = 1.3, JOIN = 1.2, REST = 2, SLIDE = 3, SOFT = 3.2, PUSH = 0.18, NON
 
 export function createStage({ race, players, theme = 'bathroom', point = null } = {}) {
   race = race || {}; const who = players || race.players || [], rs = () => race.runners || NONE, idOf = (p) => { const a = (who[p] && who[p].friend) || (rs()[p] && rs()[p].friend); return ANIMALS[a] ? a : p ? 'cow' : 'rabbit'; }, N = race.solo ? 1 : 2, both = N < 2 ? [0] : [0, 1], ids = both.map(idOf);
-  const track = race.track || {}, seed = num(race.seed, 1) * 7919 + 17, fx = new Fx(seed), D = new DrawList();
+  const track = race.track || {}, pace = clamp(num((SONGS[track.id] || {}).pace, 1), 0.5, 3), seed = num(race.seed, 1) * 7919 + 17, fx = new Fx(seed), D = new DrawList();
   const S = {
     W: VIEW.w, H: VIEW.h, theme: THEMES[theme] ? theme : 'bathroom', cam: { x: VIEW.w / 2, y: VIEW.h / 2, zoom: 1 }, strips: [], items: D.items, itemN: 0, fx: fx.out, figures: [], fluids: [], events: [], state: { busy: false, scene: 'count', split: 0 }, layout: null,
   };
   // what the parts below share
-  const I = { race, strips: S.strips, D, fx, R: createChance(seed), ask: point, time: 0, beat: num(race.beat, -4), bps: clamp(num(track.bpm, 120), 40, 260) / 60, length: num(race.length, num(track.beats, 100) - 8), pulse: 0, runners: null, n: N,
+  const I = { race, strips: S.strips, D, fx, R: createChance(seed), ask: point, time: 0, beat: num(race.beat, -4), bps: clamp(num(track.bpm, 120), 40, 260) / 60, length: num(race.length, num(track.beats, 100) - 8), pulse: 0, runners: null, n: N, pace,
     emit(type, p, more) { S.events.push({ type, p, ...more }); }, jolt(p) { shake[p] = 1; }, cheer };
   const shake = [0, 0], runners = I.runners = both.map((p) => new Runner(p, ids[p], I)), tracks = both.map((p) => new Track(p, I, ids)), fin = new Finale(I);
   S.figures = runners.map((r) => r.fig);
-  const split = new Spring(0), tilt = new Spring(0), soft = [new Spring(), new Spring(), new Spring()], lastTop = [0, 0, 0], lastV = [0, 0, 0]; let settle = false, apart = false, changed = -99, first = true, lastRace = NaN, lost = 0, phase = '', counted = 0, half = -1e9, oops = 0, leader = -1, lead = 0, slabJolt = 0;
+  const split = new Spring(0), tilt = new Spring(0), soft = [new Spring(), new Spring(), new Spring()], lastTop = [0, 0, 0], lastV = [0, 0, 0]; let settle = false, apart = false, changed = -99, first = true, lastRace = NaN, lost = 0, phase = '', counted = 0, half = -1e9, oops = 0, leader = -1, lead = 0, slabJolt = 0, wide = 1;
 
   function cheer(p, big) {
     const L = S.strips[p], r = runners[p], x = big ? r.fig.x : L.x + I.length * L.beatPx - L.scroll, k = L.laneK[1]; for (let i = 0; i < (big ? 26 : 34); i++) { const q = fx.part(p, i % 3 ? SPARK[0] : 'star', x - L.x + L.scroll + I.R.range(-60, 60) * k, L.laneY[0] - I.R.range(60, 170) * k, I.R.range(-260, 260) * k, -I.R.range(60, 420) * k, 1.4, (i % 3 ? 0.9 : 0.45) * k, 0.4 * k, i % 3 ? [0xffd24a, 0xf0227a, 0x56c8c2][i % 9 % 3] : 0, 700 * k, 0.6, 1, 4); q.floor = L.laneY[i % 3]; }
@@ -40,7 +40,7 @@ export function createStage({ race, players, theme = 'bathroom', point = null } 
       case 'finish': if (p >= 0) fin.finish(p, e.place); return;
       case 'lead': if (p >= 0 && I.beat > 2) { const L = S.strips[p]; fx.text(L.w / 2, Math.max(L.top + 60, L.laneY[0] - 130 * L.laneK[0]), `${ANIMALS[ids[p]].name} leads!`, 'lead', p, 50 * L.laneK[2] + 10, 1.1, p); } return;
     }
-    if (p >= 0 && !fin.on) runners[p].handle(e);
+    if (p >= 0 && !fin.on) { runners[p].handle(e); if (e.type === 'splat' && e.lob && N > 1) runners[1 - p].gotThem(); }
   }
   function count(n) { const C = S.layout.count; counted = n; fx.text(C.x, C.y, String(n), 'count', -1, C.size, 0.9 / I.bps, -1); }
 
@@ -69,13 +69,14 @@ export function createStage({ race, players, theme = 'bathroom', point = null } 
 
   function cameras(db, dt, list) {
     const a = Math.min(runners[0].vp, I.length), b = N < 2 ? a : Math.min(runners[1].vp, I.length), top = Math.max(a, b), gap = Math.abs(a - b), at = [a, b, top]; lead = gap; leader = gap < 0.5 ? -1 : a > b ? 0 : 1; runners[0].ahead = a - b; if (N > 1) runners[1].ahead = b - a;
-    if (!apart && gap > APART) { apart = true; changed = I.beat; S.events.push({ type: 'split', p: leader, on: true }); burstSlab(); } else if (apart && gap < JOIN && I.beat - changed > REST) { apart = false; changed = I.beat; S.events.push({ type: 'split', p: leader, on: false }); }
+    if (!apart && gap > 1 + (APART - 1) * wide * wide) { apart = true; changed = I.beat; S.events.push({ type: 'split', p: leader, on: true }); burstSlab(); } else if (apart && gap < 1 + (JOIN - 1) * wide * wide && I.beat - changed > REST) { apart = false; changed = I.beat; S.events.push({ type: 'split', p: leader, on: false }); }
     if (settle) { settle = false; if (apart) S.events.push({ type: 'split', p: leader, on: false }); apart = false; split.set(0); tilt.set(0); for (let i = 0; i < 3; i++) { soft[i].set(0); lastTop[i] = at[i]; lastV[i] = 0; } }      // a skip: everything is at once where it would have come to rest
-    const s = clamp(split.step(apart ? 1 : 0, SLIDE, db), 0, 1); S.state.split = s < 0.002 ? 0 : s > 0.998 ? 1 : s;                  // what others read; the cameras go by the spring itself, so nothing snaps
+    const s = clamp(split.step(apart ? 1 : 0, SLIDE / wide, db), 0, 1); S.state.split = s < 0.002 ? 0 : s > 0.998 ? 1 : s;                  // what others read; the cameras go by the spring itself, so nothing snaps
     const front = a >= b ? 0 : 1, push = (p) => (list[p] && list[p].state === 'boost' && !fin.on ? PUSH : 0);
     for (let i = 0; i < 3; i++) {
       if (first) { lastTop[i] = at[i]; lastV[i] = 0; soft[i].set(0); continue; }
-      if (db > 1e-6) { const d = at[i] - lastTop[i], v = clamp(d / db, -1, 4), rest = d - v * db; soft[i].v += v - lastV[i]; soft[i].x += Math.abs(rest) > 1e-9 ? clamp(rest, -3, 3) : 0; lastV[i] = v; lastTop[i] = at[i]; soft[i].step(push(i === 2 ? front : i), SOFT, db); }
+      if (db > 1e-6) { const d = at[i] - lastTop[i], v = clamp(d / db, 0, 4), rest = d < 0 && d > -1 ? 0 : d - v * db;      // washed back by a jet: the camera goes back with him
+        soft[i].v += v - lastV[i]; soft[i].x += Math.abs(rest) > 1e-9 ? clamp(rest, -3, 3) : 0; lastV[i] = v; lastTop[i] = at[i]; soft[i].step(push(i === 2 ? front : i), SOFT, db); }
     }
     for (let p = 0; p < N; p++) { const L = S.strips[p], sp = split.x, cam = (top - soft[2].x) * (1 - sp) + (at[p] - soft[p].x) * sp; L.cam = cam; L.scroll = cam * L.beatPx - L.runnerX; }
     if (N < 2) return; const up = S.strips[0].y < S.strips[1].y ? 0 : 1; tilt.step(apart && leader >= 0 ? (leader === up ? 1 : -1) : 0, 2.6, db || dt);
@@ -89,7 +90,7 @@ export function createStage({ race, players, theme = 'bathroom', point = null } 
   }
 
   S.resize = () => {
-    S.W = VIEW.w; S.H = VIEW.h; S.cam.x = VIEW.w / 2; S.cam.y = VIEW.h / 2; const L = S.layout = createLayout(N < 2); fx.clear();
+    S.W = VIEW.w; S.H = VIEW.h; S.cam.x = VIEW.w / 2; S.cam.y = VIEW.h / 2; const L = S.layout = createLayout(N < 2, pace); wide = 1 / S.layout.pace; fx.clear();
     for (let p = 0; p < N; p++) { const q = L.strips[p], o = S.strips[p] || (S.strips[p] = {}); Object.assign(o, q); o.theme = S.theme; o.beat = I.beat; o.scroll = num(o.cam) * o.beatPx - o.runnerX; }
     if (!first) step(0, true);
   };

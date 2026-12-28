@@ -14,10 +14,10 @@ function word(g, s, x, y, size, fill, al, k, tilt = 0) {
 const pop = (t) => (t < 0.09 ? 0.4 + t / 0.09 * 0.75 : t < 0.2 ? 1.15 - (t - 0.09) / 0.11 * 0.15 : 1);
 
 export function createOverlay(app) {
-  /** just over the thing a lesson is about, on player p's floor */
-  function spot(stage, p, t) {
-    const S = stage.strips && stage.strips[p]; if (!S || !S.laneY) return null; const l = t.lane < 0 ? 1 : t.lane, k = num(S.laneK && S.laneK[l], 1), h = num((THINGS[t.kind] || {}).h, 60);
-    const x = S.x + t.beat * S.beatPx - num(S.scroll) + num(S.laneX && S.laneX[l]); return x < S.x + 20 || x > S.x + S.w - 20 ? null : { x, y: Math.max(S.y + 84, S.laneY[l] - h * k - (t.kind === 'snack' ? 40 : 8)) };
+  /** just over the thing a lesson is about, on player p's floor. One that moves is (beat - pos) * rate beats from the runner; one still out of sight on the left is pointed at where its sign comes up */
+  function spot(stage, p, t, pos) {
+    const S = stage.strips && stage.strips[p]; if (!S || !S.laneY) return null; const l = t.lane < 0 ? 1 : t.lane, k = num(S.laneK && S.laneK[l], 1), T = THINGS[t.kind] || {}, rate = num(t.rate, num(T.rate, 1)), h = t.kind === 'lob' ? 70 : T.high ? T.high + num(T.h) / 2 : num(T.h, 60);
+    let x = S.x + (pos + (t.beat - pos) * rate) * S.beatPx - num(S.scroll) + num(S.laneX && S.laneX[l]); if (rate < 0 && t.beat > pos) x = Math.max(x, S.x + 48); return x < S.x + 20 || x > S.x + S.w - 20 ? null : { x, y: Math.max(S.y + 84, S.laneY[l] - h * k - (t.kind === 'snack' ? 40 : 8)) };
   }
   return {
     /** people: the players somebody is playing */
@@ -29,7 +29,7 @@ export function createOverlay(app) {
         for (let i = 0; i < 4; i++) { const hot = i === at ? 1 - f : 0; g.beginPath(); g.arc(x0 + i * r * 3.1, y, r * (1 + 0.75 * hot * hot), 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x0 + i * r * 3.1, y, r * (0.68 + 0.75 * hot * hot), 0, 7); g.fillStyle = hot > 0.15 ? (i ? GOLD : PINK) : 'rgba(251,245,232,.5)'; g.fill(); }
       }
       if (stage) targets.forEach((t, p) => {
-        const s = t && spot(stage, p, t); if (!s) return; const y = s.y - 8 - 16 * (1 - (beat - Math.floor(beat))), k = up ? 1.1 : 0.9;       // it bounces on the beat, too
+        const s = t && spot(stage, p, t, num(race.runners && race.runners[p] && race.runners[p].pos)); if (!s) return; const y = s.y - 8 - 16 * (1 - (beat - Math.floor(beat))), k = up ? 1.1 : 0.9;       // it bounces on the beat, too
         g.save(); g.translate(s.x, y); g.scale(k, k); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-24, -28); g.lineTo(-9, -28); g.lineTo(-9, -54); g.lineTo(9, -54); g.lineTo(9, -28); g.lineTo(24, -28); g.closePath(); g.strokeStyle = INK; g.lineWidth = 11; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
       });
       const T = L && L.gap, lead = Math.round(num(T && T.lead, num(race.state && race.state.gap)));          // the lead, on the tag the stage hangs on the slab

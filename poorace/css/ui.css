@@ -122,14 +122,14 @@
 /* how to play */
 .ru-how{display:flex;flex-direction:column;padding:calc(var(--u) * 8) calc(var(--u) * 78) calc(var(--u) * 24)}
 .ru-how h1{font-size:calc(var(--u) * 42);text-align:center}
-.ru-pads{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:calc(var(--u) * 12);margin:calc(var(--u) * 6) 0 calc(var(--u) * 14)}
+.ru-pads{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(4,minmax(0,1fr));gap:calc(var(--u) * 12);margin:calc(var(--u) * 6) 0 calc(var(--u) * 14)}
 .ru-pads article{display:flex;flex-direction:column;min-height:0;padding:calc(var(--u) * 9) calc(var(--u) * 12) calc(var(--u) * 10);border-radius:calc(var(--u) * 26);background:rgba(27,16,26,.84);box-shadow:inset 0 0 0 calc(var(--u) * 2) var(--rim)}
 .ru-pad-pic{flex:1;min-height:0;border-radius:calc(var(--u) * 18);overflow:hidden;background:linear-gradient(180deg,#58c4be,#9fd2c4 50%,#b8646e 50%);display:grid;place-items:center}.ru-pad-pic>svg{display:block;width:100%;height:100%;min-height:0}
 .ru-pad-x{font:900 38px "Trebuchet MS",system-ui,sans-serif;fill:#ffe28a;stroke:#2a1026;stroke-width:8;paint-order:stroke;text-anchor:middle}
 
 .ru-pads h3{margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 22);line-height:1.15;font-weight:900;color:var(--gold)}.ru-pads p{font-size:calc(var(--u) * 17.5);line-height:1.2;font-weight:700;min-height:2.4em}.ru-pads .ru-keyline{font-size:calc(var(--u) * 15.5);gap:.35em .7em}.ru-pads .ru-keyline b{color:var(--gold)}
 
-.ru-how.is-solo .ru-pads{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+.ru-how.is-solo .ru-pads{grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr))}
 
 /* one toilet, two friends */
 .ru-panel,.ru-friend,.ru-setup-mid,.ru-bind{border-radius:calc(var(--u) * 34);background:var(--panel);box-shadow:inset 0 0 0 calc(var(--u) * 2) var(--rim)}
@@ -216,7 +216,7 @@
 .is-upright .ru-result{grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:calc(var(--u) * 26);padding:calc(var(--u) * 30) calc(var(--u) * 28) calc(var(--u) * 40);justify-items:center;align-items:end}.is-upright .ru-result-say{width:100%}.is-upright .ru-result h1{font-size:calc(var(--u) * 54)}
 .is-upright .ru-set{flex-wrap:wrap;gap:calc(var(--u) * 8) calc(var(--u) * 14);margin-bottom:calc(var(--u) * 24)}.is-upright .ru-set>b{width:100%;text-align:center}.is-upright .ru-settings .ru-panel{padding:calc(var(--u) * 22) calc(var(--u) * 24) calc(var(--u) * 38)}.is-upright .ru-seg{flex-basis:100%}
 .is-upright .ru-keyset{padding:calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 28)}.is-upright .ru-binds{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u) * 10);width:100%}.is-upright .ru-bind{padding:calc(var(--u) * 12) calc(var(--u) * 6)}#ui.is-upright .ru-bind button{flex-direction:column;justify-content:center;gap:calc(var(--u) * 4);min-height:calc(var(--u) * 78);padding:calc(var(--u) * 4);font-size:calc(var(--u) * 18)}
-.is-upright .ru-how{padding:calc(var(--u) * 20) calc(var(--u) * 16) calc(var(--u) * 30)}.is-upright .ru-pads{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}.is-upright .ru-how.is-solo .ru-pads{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}#ui.is-upright :is(.ru-how,.ru-keyset) .is-pink{min-width:calc(var(--u) * 300);min-height:calc(var(--u) * 76);font-size:calc(var(--u) * 30)}
+.is-upright .ru-how{padding:calc(var(--u) * 20) calc(var(--u) * 16) calc(var(--u) * 30)}.is-upright .ru-pads{grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr))}.is-upright .ru-how.is-solo .ru-pads{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}#ui.is-upright :is(.ru-how,.ru-keyset) .is-pink{min-width:calc(var(--u) * 300);min-height:calc(var(--u) * 76);font-size:calc(var(--u) * 30)}
 
 .is-upright .ru-title-pic{width:auto;height:100%;max-height:calc(var(--u) * 440);max-width:100%;aspect-ratio:1/.94}
 .is-upright .ru-result-pic{justify-self:center;align-self:center;width:auto;height:100%;max-height:calc(var(--u) * 440);max-width:100%;aspect-ratio:1/.94}.is-upright .ru-offer{flex-direction:column;text-align:center}
