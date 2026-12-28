@@ -170,7 +170,8 @@ function build(look, wideSheet, H) {
       if (look.cab) buttons.push({ d: round(cx, cy, r), m: M, c, t: r * 0.75, r: r * 0.82, gloss: 0.65, glow: glow * 0.8, lump: 0.1, box: b });
       else { buttons.push({ d: slab(cx - r, cy - r, r * 2, r * 2, r * 0.4, R), m: M, c, t: r * 0.5, r: r * 0.36, lump: 0.4, box: b }); buttons.push({ d: slab(cx - r * 0.4, cy - r * 0.4, r * 0.8, r * 0.8, r * 0.2, R), m: M, c: inkOn(c) === K.ink ? K.ink : K.paper, t: r * 0.3, r: r * 0.2, lump: 0.2, box: b }); } };
     if (shape === 'wide') {      // the screen on the left, the name beside it, the icon and a row of buttons under the name
-      sh = h - pad * 2; sw = sh * 4 / 3; sx = pad; nx = sx + sw + 4; ns = Math.min(1.25, (w - nx - 4) / nameW, (h - 16) / 6); ny = pad + 1.5;
+      sh = h - pad * 2; sw = sh * 4 / 3; sx = pad; nx = sx + sw + 4; ns = Math.min(1.25, (w - nx - 6 - plW) / nameW, (h - 16) / 6); ny = pad + 1.5;
+      pieces.push(word(g.p, w - pad - plW - 0.6, ny + 6 * ns - 3.2, 0.5, ink, M, { fat: 1.5 }));
       const qx = nx, qy = ny + 6 * ns + 2, qw = w - nx - pad, qh = h - qy - pad, s = Math.min((qh - 0.4) / ic.h, 1.6);
       ibox = stamp(icons, ic, M, qx, qy + (qh - ic.h * s) / 2, s, lean, glow);
       const r = Math.min(qh * 0.3, 3.2), bx = qx + ic.w * s + 3, n = Math.max(0, Math.min(ic.max, Math.floor((qx + qw - bx) / (r * 2.6))));

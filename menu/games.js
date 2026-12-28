@@ -11,7 +11,7 @@ export const CATS = [
 export const GAMES = [
   { id: 'flushed', cat: 'adventure', name: 'Flushed', say: 'Eat your way up and out.', href: '/flushed/', p: '1P' },
   { id: 'skid', cat: 'adventure', name: 'Skid Marks', say: 'Never stop going.', href: '/poohorde/', p: '1-2P', tag: 'NEW' },
-  { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '2P' },
+  { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '1-2P' },
   { id: 'puzzle', cat: 'versus', name: 'Backed Up', say: 'Clear your pipe. Clog theirs.', href: '/poopuzzle/', p: '1-2P' },
   { id: 'runs', cat: 'versus', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: '1-2P' },
   { id: 'angry', cat: 'shots', name: 'Angry Poop', say: 'Pull back. Hit the toilet.', href: '/angrypoop/', p: '1P' },
