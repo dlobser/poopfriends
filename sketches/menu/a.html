@@ -3,107 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#120a22">
-<title>Poop Friends: mockup A, the game centre floor</title>
+<meta name="theme-color" content="#3a1c6e">
+<title>Poop Friends: clay mockup A, the arcade on the table</title>
 <style>
-/* A: THE GAME CENTRE FLOOR. A dark room, a loud carpet, rows of upright cabinets under hanging neon signs. Each game is a cabinet
-   with its own screen running. */
+/* A: THE ARCADE ON THE TABLE. A game centre somebody modelled out of clay and set down by hand: cabinets of different sizes at
+   different angles, each kind of game on its own rug. No grid, no screen effects. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;color:#fff;overflow-x:hidden;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  background-color:#120a22;
-  background-image:
-    radial-gradient(ellipse 100% 46vh at 50% 0, #47177c 0, rgba(71,23,124,0) 72%),
-    radial-gradient(circle at 22% 30%, #ff2d95 0 3px, transparent 4px),
-    radial-gradient(circle at 72% 64%, #19e3d2 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 46% 86%, #ffd400 0 3px, transparent 4px),
-    linear-gradient(60deg, transparent 47%, rgba(160,112,255,.2) 48% 52%, transparent 53%),
-    linear-gradient(-30deg, transparent 48%, rgba(255,122,0,.16) 49% 51%, transparent 52%);
-  background-size:100% 100%, 96px 96px, 132px 132px, 114px 114px, 190px 60px, 230px 74px;
-  background-attachment:fixed, scroll, scroll, scroll, scroll, scroll}
-main{max-width:1180px;margin:0 auto;padding:14px 8px 70px}
-@keyframes chase{to{background-position:20px 0}}
-@keyframes blink{50%{opacity:0}}
-@keyframes buzzz{0%,19%,23%,60%,64%,100%{opacity:1}21%,62%{opacity:.55}}
+html{overflow-x:hidden}
+body{margin:0;min-height:100vh;overflow-x:hidden;color:#2a1436;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:8px 10px 90px;position:relative}
+a{color:inherit;text-decoration:none;outline:none}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-5px) rotate(var(--r,0deg))}}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:.45}}
 
-/* the sign over the door: a ring of chasing bulbs round the logo */
-.sign{width:min(94vw,520px);margin:6px auto 4px;padding:13px;border-radius:34px;
-  background:#3a0d14 radial-gradient(circle, #fffbd0 0 3.2px, #ffb300 4.2px 5.4px, transparent 6.4px) 0 0/20px 20px;animation:chase .45s steps(2) infinite;
-  box-shadow:0 0 0 4px #1a0d2e, 0 10px 30px #000, 0 0 46px rgba(255,180,0,.45)}
-.sign div{border-radius:22px;background:linear-gradient(#2b1150,#160a2a);padding:10px 14px 12px;text-align:center}
-.sign img{width:min(52vw,250px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 0 10px rgba(255,220,120,.7))}
-.neon{--c:#ff2d95;font:italic 900 clamp(18px,5.2vw,34px)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#fff;
-  text-shadow:0 0 3px #fff, 0 0 9px var(--c), 0 0 20px var(--c), 0 0 42px var(--c);animation:buzzz 5s linear infinite}
-.sign .neon{--c:#19e3d2;margin-top:4px;font-size:clamp(15px,4.4vw,26px)}
+/* the sign: a lumpy board with clay bulbs round it */
+.sign{position:relative;width:min(92vw,470px);margin:14px auto 0;padding:26px 24px 22px;text-align:center;transform:rotate(-2deg)}
+.sign img{position:relative;width:min(52vw,250px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(20,5,30,.5))}
+.sign .ct{position:relative;margin-top:6px;font-size:clamp(20px,5.6vw,30px);color:#19e3d2}
+.bulbs{position:absolute;inset:-9px;pointer-events:none}
+.bulbs i{position:absolute;width:19px;height:19px;border-radius:50%;background:#ffd400;filter:url(#clayS) drop-shadow(0 0 7px #ffd400)}
+.bulbs i:nth-child(odd){background:#fff6c8;animation:glow 1.1s steps(1) infinite}
+.bulbs i:nth-child(even){animation:glow 1.1s steps(1) -.55s infinite}
 
-/* a category: a neon sign hanging on two chains, then its row of cabinets */
-section{margin-top:clamp(22px,5vw,44px)}
-.hang{width:max-content;max-width:94vw;margin:0 auto clamp(10px,2.6vw,20px);padding:9px 22px 11px;border-radius:14px;position:relative;text-align:center;
-  background:rgba(10,5,20,.82);border:2px solid var(--c);box-shadow:0 0 16px var(--c), inset 0 0 14px rgba(255,255,255,.08)}
-.hang::before,.hang::after{content:"";position:absolute;top:-22px;width:2px;height:22px;background:repeating-linear-gradient(#8d86a0 0 3px,#3b3550 3px 6px)}
-.hang::before{left:16%}.hang::after{right:16%}
-.hang small{display:block;margin-top:6px;font:700 clamp(11px,2.9vw,14px)/1 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;text-transform:none;text-shadow:none;color:#e6defa;letter-spacing:.03em}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(12px,3.2vw,30px) clamp(8px,2.6vw,26px)}
+/* the floor plan: rugs set down where they fell */
+.plan{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(26px,5vw,50px) clamp(10px,3vw,40px);margin-top:clamp(26px,5vw,46px)}
+.zone{position:relative;padding:clamp(40px,8vw,60px) clamp(10px,2.6vw,30px) clamp(26px,5vw,40px);transform:translateY(var(--dy,0)) rotate(var(--zr,0deg))}
+.zone > .m{inset:6px -2px 0}
+.zone h2{position:absolute;left:50%;top:-16px;margin:0;transform:translateX(-50%) rotate(var(--hr,-4deg));white-space:nowrap;z-index:2;padding:9px 20px 11px}
+.zone h2 .ct{position:relative;font-size:clamp(21px,5.6vw,31px);color:#fff}
+.zone h2 small{position:relative;display:block;margin-top:3px;font-size:clamp(10px,2.7vw,12.5px);font-weight:700;color:#fff;opacity:.92;text-align:center}
+.cabs{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:clamp(12px,3vw,26px) clamp(6px,2vw,20px)}
 
-/* a cabinet */
-.cab{--w:clamp(138px,44vw,226px);width:var(--w);display:block;position:relative;color:#fff;text-decoration:none;outline:none;
-  filter:drop-shadow(0 14px 9px rgba(0,0,0,.65));transition:transform .18s cubic-bezier(.3,1.7,.5,1)}
-.cab:hover,.cab:focus-visible{transform:translateY(-7px) scale(1.03)}
-.mq{height:calc(var(--w) * .2);display:grid;place-items:center;border:3px solid #150c22;border-radius:12px 12px 0 0;white-space:nowrap;overflow:hidden;
-  background:linear-gradient(#fffbd2,#ffd23a 45%,#ff7a00);box-shadow:inset 0 0 14px rgba(255,255,255,.9);
-  font:italic 900 calc(var(--w) * .118)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#e0002c;
-  text-shadow:1px 1px 0 #fff, 2.5px 2.5px 0 #150c22}
-.grille{height:calc(var(--w) * .05);margin:0 4%;background:repeating-linear-gradient(90deg,#07040c 0 3px,#2c2338 3px 5px)}
-.bz{position:relative;padding:calc(var(--w) * .045) calc(var(--w) * .04);background:#0a0610;border:solid var(--c);border-width:0 calc(var(--w) * .065)}
-.crt{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:11% / 14%;background:#000;box-shadow:0 0 0 3px #2b2336, 0 0 16px var(--c)}
-.crt img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(1.3) contrast(1.06)}
-.crt::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:repeating-linear-gradient(rgba(0,0,0,.3) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.07), transparent 46%, rgba(0,0,0,.6))}
-.coin{position:absolute;left:0;right:0;bottom:7%;z-index:1;text-align:center;font:900 calc(var(--w) * .064)/1 "Courier New",monospace;letter-spacing:.08em;
-  text-shadow:0 0 5px #000, 0 0 2px #000, 1px 1px 0 #000;animation:blink 1.1s steps(1) infinite}
-.cab:hover .coin,.cab:focus-visible .coin{color:#ffd400;animation-duration:.35s}
-.tag{position:absolute;right:-5%;top:-7%;z-index:2;padding:.2em .5em;border-radius:6px;background:#ff2d95;border:2px solid #fff;font:900 calc(var(--w) * .07)/1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;transform:rotate(9deg);box-shadow:0 0 12px #ff2d95}
-/* the control panel: a stick and three buttons */
-.cp{position:relative;height:calc(var(--w) * .2);background:linear-gradient(#4a3d60,#231930);clip-path:polygon(5% 0,95% 0,100% 100%,0 100%)}
-.cp i{position:absolute;border-radius:50%}
-.cp .st{left:20%;bottom:24%;width:5%;height:62%;border-radius:3px;background:linear-gradient(90deg,#eee,#888)}
-.cp .ball{left:15%;top:2%;width:15%;aspect-ratio:1;background:radial-gradient(circle at 34% 30%,#ffb3b3,#e0002c 46%,#7a0018)}
-.cp .b{top:36%;width:12%;aspect-ratio:1;box-shadow:0 3px 0 rgba(0,0,0,.5), inset 0 -3px 4px rgba(0,0,0,.35), inset 0 2px 3px rgba(255,255,255,.6)}
-.cp .b1{left:50%;background:#ffd400}.cp .b2{left:65%;top:22%;background:#19e3d2}.cp .b3{left:80%;background:#ff2d95}
-.pl{position:absolute;left:36%;top:30%;font:900 calc(var(--w) * .062)/1 "Courier New",monospace;color:#cfc6e6}
-/* the body: what it says on the side, and the coin door */
-.body{padding:calc(var(--w) * .05) calc(var(--w) * .09) calc(var(--w) * .06);text-align:center;border-radius:0 0 8px 8px;
-  background:linear-gradient(90deg,var(--c) 0 6.5%,#191021 6.5% 93.5%,var(--c) 93.5%)}
-.say{min-height:2.3em;font-size:calc(var(--w) * .066);line-height:1.15;color:#eee6ff}
-.door{width:46%;height:calc(var(--w) * .16);margin:calc(var(--w) * .04) auto 0;display:flex;justify-content:center;align-items:center;gap:16%;background:#09050f;border:2px solid #3b3050;border-radius:5px}
-.door i{width:20%;height:56%;border-radius:3px;background:linear-gradient(#ff9d00,#ff4a00);box-shadow:0 0 8px #ff7a00}
+/* a cabinet, made by hand */
+.cab{--w:clamp(132px,40vw,196px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-bottom:var(--up,0);
+  padding:calc(var(--w) * .06) calc(var(--w) * .07) calc(var(--w) * .08);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.cab:hover,.cab:focus-visible{transform:rotate(calc(var(--r,0deg) * -.5)) translateY(-8px) scale(1.05);z-index:3}
+.top{position:relative;display:grid;place-items:center;height:calc(var(--w) * .25);margin:0 -4% calc(var(--w) * .05)}
+.top .ct{position:relative;font-size:calc(var(--w) * .125 * var(--fs,1));color:#e4002b;white-space:nowrap}
+.scr{aspect-ratio:4/3;border-radius:13% / 16%;margin:0 2%}
+.deck{position:relative;display:block;height:calc(var(--w) * .25);margin:calc(var(--w) * .05) -3% 0}
+.deck .m i{position:absolute;border-radius:50%}
+.say{position:relative;display:block;margin-top:calc(var(--w) * .04);padding:.4em .4em .5em;text-align:center;font-size:calc(var(--w) * .066);line-height:1.15;font-weight:700;color:#3a2410}
+.say .m{border-radius:9px;background:#fff3d2}
+.say span{position:relative}
+.pl{position:absolute;right:-6%;top:-5%;z-index:2;width:calc(var(--w) * .26);aspect-ratio:1;display:grid;place-items:center;transform:rotate(12deg)}
+.pl .m{border-radius:50%;background:#fff}
+.pl b{position:relative;font-size:calc(var(--w) * .075);font-weight:900;color:#e4002b}
+.new{position:absolute;left:-7%;top:16%;z-index:2;padding:.25em .6em .3em;transform:rotate(-14deg)}
+.new .m{border-radius:40% 60% 50% 50% / 60% 50% 50% 40%;background:#19e3d2}
+.new b{position:relative;font-size:calc(var(--w) * .075);font-weight:900;color:#12303a}
 
-/* the way to the original: a door at the back nobody looks at */
-footer{margin:46px auto 0;display:flex;justify-content:center;align-items:flex-end;gap:16px;color:#6f6790;font-size:12px}
-.staff{display:grid;place-items:center;width:54px;height:78px;border:2px solid #2d2545;border-bottom:0;border-radius:4px 4px 0 0;background:#0d0818;color:#4f4770;text-decoration:none;font:700 8px/1.2 system-ui,sans-serif;text-align:center;letter-spacing:.05em;position:relative}
-.staff::after{content:"";position:absolute;right:7px;top:50%;width:5px;height:5px;border-radius:50%;background:#4f4770}
-.staff:hover,.staff:focus-visible{color:#ffd400;border-color:#ffd400}
+/* clay friends standing about */
+.pal{position:absolute;width:clamp(70px,17vw,120px);height:auto;pointer-events:none;filter:drop-shadow(0 8px 5px rgba(20,5,30,.5));animation:bob 2.6s ease-in-out infinite;z-index:2}
+
+/* the original: a crumb of old clay by the skirting board */
+footer{position:relative;margin-top:60px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:12px;font-weight:700;color:#d9c8f4}
+.crumb{position:relative;display:block;width:30px;height:24px}
+.crumb .m{border-radius:60% 40% 55% 45% / 50% 60% 40% 50%;background:#8a5a2b}
+.crumb:hover .m,.crumb:focus-visible .m{background:#ffd400}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <header class="sign"><div><img src="/menu/logo.png" alt="Poop Friends"><p class="neon" style="margin:0">Game Center</p></div></header>
-  <div id="floor"></div>
-  <footer><span>© Poop Friends</span><a class="staff" href="/legacy/" title="The original Poop Friends">STAFF<br>ONLY</a><span>Open all night</span></footer>
+  <header class="sign"><i class="m b" style="background:#2b1150;border-radius:44px 60px 38px 54px"></i><span class="bulbs" id="bulbs"></span>
+    <img src="/menu/logo.png" alt="Poop Friends"><b class="ct">GAME CENTER</b></header>
+  <div class="plan" id="plan"></div>
+  <footer><span>© Poop Friends</span><a class="crumb" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Mind the floor</span></footer>
 </main>
 <script type="module">
 import { groups, shot, switcher } from './games.js';
-document.getElementById('floor').innerHTML = groups().map((c) => `
-  <section style="--c:${c.c}">
-    <h2 class="hang neon" style="--c:${c.c};margin-top:0">${c.name}<small>${c.sub}</small></h2>
-    <div class="row">${c.games.map((g) => `
-      <a class="cab" href="${g.href}" style="--c:${c.c}">
-        ${g.tag ? `<b class="tag">${g.tag}!</b>` : ''}
-        <div class="mq">${g.name}</div><div class="grille"></div>
-        <div class="bz"><div class="crt"><img src="${shot(g)}" alt="" loading="lazy"><span class="coin">INSERT COIN</span></div></div>
-        <div class="cp"><i class="st"></i><i class="ball"></i><span class="pl">${g.p}</span><i class="b b1"></i><i class="b b2"></i><i class="b b3"></i></div>
-        <div class="body"><div class="say">${g.say}</div><div class="door"><i></i><i></i></div></div>
-      </a>`).join('')}
+import { clayInit, clayTile, sprinkles, jit, blob } from './clay.js';
+clayInit();
+document.body.style.background = `${clayTile('#4a2a86', 760, 4, sprinkles(26, 760, ['#ff2d95', '#ffd400', '#19e3d2', '#7a4fd0', '#ff7a00', '#8f63e6'], 2, 8))} #4a2a86`;
+// bulbs round the sign, a little unevenly
+{ const n = 26, out = []; for (let i = 0; i < n; i++) { const t = i / n, per = t * 4, side = per | 0, f = per - side;
+    const x = side === 0 ? f : side === 1 ? 1 : side === 2 ? 1 - f : 0, y = side === 0 ? 0 : side === 1 ? f : side === 2 ? 1 : 1 - f;
+    out.push(`<i style="left:calc(${(x * 100).toFixed(1)}% - 9px + ${(jit(i, 3) * 3).toFixed(1)}px);top:calc(${(y * 100).toFixed(1)}% - 9px + ${(jit(i, 4) * 3).toFixed(1)}px)"></i>`); }
+  document.getElementById('bulbs').innerHTML = out.join(''); }
+const BODY = ['#ff2d95', '#ff7a00', '#19c8e3', '#a070ff', '#2fd06b', '#ffd400', '#ff5a5a', '#19e3d2', '#ff8ad0', '#7ad0ff'];
+const PALS = ['/menu/runs-rabbit.png', '/menu/skid-cow.png', '/menu/studio-wombat.png', '/menu/runs-rabbit.png'];
+let n = 0;
+document.getElementById('plan').innerHTML = groups().map((c, ci) => `
+  <section class="zone" style="--zr:${(jit(ci, 1) * 2.2).toFixed(1)}deg;--dy:${ci % 2 ? 34 : 0}px;--hr:${(jit(ci, 2) * 6).toFixed(1)}deg">
+    <i class="m b" style="background:${c.c};border-radius:${blob(ci, 9)};opacity:.96"></i>
+    <h2><i class="m" style="background:#2b1150;border-radius:${blob(ci + 9, 7)}"></i><span class="ct">${c.name}</span><small>${c.sub}</small></h2>
+    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'left:-26px' : 'right:-22px'};bottom:-30px;--r:${ci % 2 ? -8 : 7}deg;animation-delay:${-ci * .7}s${ci % 2 ? ';transform:scaleX(-1)' : ''}">
+    <div class="cabs">${c.games.map((g) => { const i = n++, s = (1 + jit(i, 5) * .13).toFixed(2), tall = i % 3 === 1;
+      return `<a class="cab" href="${g.href}" style="--r:${(jit(i, 6) * 5.5).toFixed(1)}deg;--s:${s};--up:${Math.round((jit(i, 7) + 1) * 13)}px;--fs:${g.name.length > 9 ? .82 : 1}">
+        <i class="m" style="background:${BODY[i]};border-radius:${tall ? '26% 22% 9% 12% / 14% 12% 6% 7%' : '15% 19% 11% 8% / 10% 12% 7% 6%'}"></i>
+        <span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}
+        <span class="top"><i class="m" style="background:#ffe14a;border-radius:${blob(i + 20, 5).replace(/(\d+)%/g, (m, v) => Math.round(v * .4) + '%')}"></i><b class="ct">${g.name}</b></span>
+        <span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span>
+        <span class="deck"><i class="m s" style="filter:url(#clayS) drop-shadow(0 3px 2px rgba(20,5,30,.5))">
+          <i style="left:0;top:22%;width:100%;height:78%;border-radius:12px 16px 10px 14px;background:#3a2456"></i></i>
+          <i class="m s"><i style="left:13%;top:4%;width:21%;aspect-ratio:1;background:#e4002b"></i><i style="left:50%;top:44%;width:14%;aspect-ratio:1;background:#ffd400"></i><i style="left:66%;top:34%;width:14%;aspect-ratio:1;background:#19e3d2"></i><i style="left:81%;top:48%;width:14%;aspect-ratio:1;background:#ff2d95"></i></i></span>
+        <span class="say"><i class="m s"></i><span>${g.say}</span></span>
+      </a>`; }).join('')}
     </div>
   </section>`).join('');
 switcher('a');

@@ -3,103 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0624">
-<title>Poop Friends: mockup C, the neon street</title>
+<meta name="theme-color" content="#1d1648">
+<title>Poop Friends: clay mockup C, the crooked street</title>
 <style>
-/* C: THE NEON STREET. Night. One narrow building that is all game centre, a floor for each kind of game, every window a screen and
-   every game a lit sign. You read it like the floor guide by the lift. */
+/* C: THE CROOKED STREET. An arcade street at dusk, built out of clay by somebody without a ruler: four buildings of different
+   heights leaning on each other, one for each kind of game, every window a game, signs stuck on at any angle. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;color:#fff;overflow-x:hidden;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  background:#0a0624;
-  background-image:
-    radial-gradient(circle at 12% 9%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 64% 4%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 86% 16%, #ffd6f0 0 1.2px, transparent 1.8px),
-    linear-gradient(#0a0624 0, #1d0b4d 46%, #63117a 78%, #ff3d7f 100%);
-  background-size:260px 240px, 310px 280px, 220px 300px, 100% 100%;background-attachment:fixed}
-@keyframes buzzz{0%,18%,22%,58%,62%,100%{opacity:1}20%,60%{opacity:.5}}
-@keyframes chase{to{background-position:22px 0}}
-@keyframes blink{50%{opacity:.25}}
-.tower{max-width:1000px;margin:0 auto;padding:0 0 0;position:relative}
+html{overflow-x:hidden}
+body{margin:0;min-height:100vh;overflow-x:hidden;color:#fff;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:8px 8px 0;position:relative}
+a{color:inherit;text-decoration:none;outline:none}
+@keyframes sway{0%,100%{transform:rotate(var(--r,0deg))}50%{transform:rotate(calc(var(--r,0deg) + 3deg))}}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:.5}}
 
-/* the roof sign */
-.roof{position:relative;margin:16px clamp(8px,3vw,30px) 0;padding:14px 12px 16px;text-align:center;border-radius:18px 18px 0 0;background:rgba(14,8,40,.86);
-  border:3px solid #19e3d2;border-bottom:0;box-shadow:0 0 22px #19e3d2, inset 0 0 26px rgba(25,227,210,.28)}
-.roof img{width:min(54vw,270px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 0 12px rgba(255,61,127,.9))}
-.neon{--c:#ff2d95;margin:0;font:italic 900 clamp(18px,5.4vw,36px)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;
-  text-shadow:0 0 3px #fff, 0 0 9px var(--c), 0 0 20px var(--c), 0 0 44px var(--c);animation:buzzz 6s linear infinite}
-.blade{position:absolute;top:8px;display:none;flex-direction:column;gap:2px;padding:8px 7px;border-radius:10px;background:#0e0828;border:2px solid var(--c);box-shadow:0 0 14px var(--c);
-  font:900 20px/1 Impact,"Arial Black",sans-serif;color:#fff;text-shadow:0 0 8px var(--c),0 0 16px var(--c)}
-.blade.l{--c:#ffd400;left:10px}.blade.r{--c:#ff2d95;right:10px}
-@media (min-width:720px){.blade{display:flex}}
+.moon{position:absolute;right:6%;top:26px;width:clamp(54px,12vw,96px);aspect-ratio:1}
+.moon .m{border-radius:50%;background:#ffe9a8}
+.roof{position:relative;width:min(88vw,420px);margin:22px auto 0;padding:24px 20px 20px;text-align:center;transform:rotate(-1.5deg)}
+.roof img{position:relative;width:min(50vw,236px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(10,5,30,.55))}
+.roof .ct{position:relative;margin-top:4px;font-size:clamp(20px,5.6vw,30px);color:#ffd400}
 
-/* the building: a floor per category */
-.wall{margin:0 clamp(8px,3vw,30px);border:solid #2b2356;border-width:0 6px;
-  background:#15102e repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 2px, transparent 2px 46px), repeating-linear-gradient(rgba(255,255,255,.03) 0 2px, transparent 2px 22px);background-color:#15102e}
-.ledge{height:18px;background:#2b2356 radial-gradient(circle, #fffbd0 0 3px, #ffb300 4px 5px, transparent 6px) 0 50%/22px 18px;animation:chase .5s steps(2) infinite;box-shadow:0 6px 10px rgba(0,0,0,.5)}
-.floor{display:grid;grid-template-columns:1fr;gap:10px;padding:clamp(12px,3vw,22px) clamp(8px,2.4vw,20px) clamp(16px,3.6vw,26px)}
-@media (min-width:720px){.floor{grid-template-columns:150px 1fr;align-items:center;gap:18px}}
-.plate{display:flex;align-items:center;gap:12px}
-@media (min-width:720px){.plate{flex-direction:column;text-align:center;gap:6px}}
-.plate b{flex:none;display:grid;place-items:center;width:clamp(54px,14vw,84px);aspect-ratio:1;border-radius:14px;background:#0a0624;border:3px solid var(--c);box-shadow:0 0 14px var(--c), inset 0 0 12px var(--c);
-  font:900 clamp(24px,6.6vw,40px)/1 Impact,"Arial Black",sans-serif;color:#fff;text-shadow:0 0 8px var(--c)}
-.plate h2{margin:0;font-size:clamp(20px,5.4vw,30px)}
-.plate small{display:block;margin-top:5px;font:700 clamp(11px,2.9vw,13px)/1.15 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;text-transform:none;text-shadow:none;letter-spacing:.02em;color:#cfc8ee}
-.wins{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(12px,2.6vw,18px) clamp(8px,2.4vw,18px)}
+/* the street: buildings stand on one pavement but agree on nothing else */
+.street{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:clamp(34px,7vw,20px) clamp(4px,1.2vw,14px);margin-top:clamp(40px,8vw,70px)}
+.house{position:relative;width:calc(var(--bw) * 1px);max-width:94vw;padding:clamp(46px,9vw,64px) clamp(12px,3vw,20px) clamp(20px,4vw,28px);transform:rotate(var(--lean,0deg));transform-origin:50% 100%}
+.house > .m{border-radius:var(--top)}
+.board{position:absolute;left:50%;top:-22px;z-index:2;padding:9px 20px 11px;white-space:nowrap;transform:translateX(-50%) rotate(var(--r,-4deg));transform-origin:50% 50%}
+.board .ct{position:relative;font-size:clamp(21px,5.4vw,30px)}
+.board small{position:relative;display:block;margin-top:2px;font-size:clamp(10px,2.7vw,12px);font-weight:700;text-align:center;color:#2a1436}
+.wins{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(14px,3.4vw,22px) clamp(8px,2.4vw,16px)}
 
-/* a window with a game in it, and the lit sign under it */
-.win{display:block;width:min(41vw,220px);position:relative;color:#fff;text-decoration:none;outline:none;transition:transform .18s cubic-bezier(.3,1.7,.5,1)}
-.win:hover,.win:focus-visible{transform:scale(1.05)}
-.pane{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:6px;background:#000;border:3px solid var(--c);box-shadow:0 0 12px var(--c), 0 0 30px var(--c), inset 0 0 14px rgba(0,0,0,.8)}
-.pane img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(1.3) contrast(1.05)}
-.pane::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg, rgba(255,255,255,.22) 0 12%, transparent 13% 40%, rgba(255,255,255,.1) 41% 46%, transparent 47%)}
-.box{display:block;margin:7px auto 0;padding:.26em .5em .3em;width:max-content;max-width:100%;border-radius:5px;white-space:nowrap;
-  font:italic 900 clamp(15px,4.3vw,21px)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.03em;text-transform:uppercase;
-  background:#fffdf0;color:#e0002c;box-shadow:0 0 12px rgba(255,253,220,.9), 0 0 0 2px #0a0624}
-.win:nth-child(3n+2) .box{background:#ffd400;color:#1a0d5e;box-shadow:0 0 12px #ffd400, 0 0 0 2px #0a0624}
-.win:nth-child(3n) .box{background:#ff2d95;color:#fff;box-shadow:0 0 12px #ff2d95, 0 0 0 2px #0a0624}
-.say{display:block;margin-top:5px;text-align:center;font-size:clamp(11px,2.9vw,13px);color:#d9d2f4;line-height:1.2}
-.pp{position:absolute;left:6px;top:6px;z-index:1;padding:.15em .4em;border-radius:4px;background:#0a0624;border:1.5px solid var(--c);font:900 11px/1 "Courier New",monospace;letter-spacing:.06em}
-.new{position:absolute;right:-6px;top:-8px;z-index:1;padding:.2em .5em;border-radius:5px;background:#19e3d2;color:#0a0624;font:900 12px/1 Impact,"Arial Black",sans-serif;letter-spacing:.08em;transform:rotate(8deg);box-shadow:0 0 12px #19e3d2;animation:blink .8s steps(1) infinite}
+.win{--w:clamp(128px,39vw,188px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-top:var(--dy,0);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.win:hover,.win:focus-visible{transform:rotate(0deg) scale(1.07);z-index:3}
+.frame{position:relative;display:block;padding:9% 8% 10%}
+.frame > .m{border-radius:14% 18% 12% 16% / 16% 14% 18% 12%}
+.scr{aspect-ratio:4/3;border-radius:9% / 12%}
+.awn{position:absolute;left:-5%;right:-5%;top:-9%;height:24%;z-index:1}
+.awn .m{border-radius:12px 14px 46% 44% / 12px 14px 80% 90%}
+.tag{position:relative;display:block;width:max-content;max-width:112%;margin:-6% 0 0 50%;transform:translateX(-50%) rotate(calc(var(--r,0deg) * -1.8));padding:.3em .8em .4em;z-index:2}
+.tag .m{border-radius:10px 14px 9px 13px;background:#fffdf0}
+.tag .ct{position:relative;font-size:calc(var(--w) * .1);color:#e4002b;white-space:nowrap}
+.say{display:block;margin-top:5px;text-align:center;font-size:calc(var(--w) * .066);font-weight:700;line-height:1.15;color:#2a1436;text-shadow:0 1px 0 rgba(255,255,255,.45)}
+.pl{position:absolute;left:-5%;bottom:20%;z-index:2;width:27%;aspect-ratio:1;display:grid;place-items:center;transform:rotate(-10deg)}
+.pl .m{border-radius:50%;background:#2b1150}
+.pl b{position:relative;font-size:calc(var(--w) * .068);font-weight:900;color:#ffd400}
+.new{position:absolute;right:-6%;top:12%;z-index:3;padding:.25em .6em .3em;transform:rotate(13deg)}
+.new .m{border-radius:50% 50% 45% 55% / 55% 45% 55% 45%;background:#19e3d2}
+.new b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#12303a}
+.lamp{position:absolute;top:-10px;width:18px;height:18px;border-radius:50%;background:#ffd400;filter:url(#clayS) drop-shadow(0 0 8px #ffd400);animation:glow 1.3s steps(1) infinite}
+.pal{position:absolute;bottom:-12px;width:clamp(62px,15vw,104px);height:auto;pointer-events:none;filter:drop-shadow(0 6px 4px rgba(10,5,30,.5));z-index:3}
 
-/* street level: the doors, and a drinks machine nobody has restocked (the original) */
-.street{display:flex;justify-content:center;align-items:flex-end;gap:clamp(14px,5vw,40px);padding:22px 10px 0}
-.doors{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:min(46vw,190px);height:clamp(84px,24vw,120px);padding:4px 4px 0;background:#2b2356;border-radius:6px 6px 0 0;position:relative}
-.doors i{background:linear-gradient(160deg, rgba(255,214,120,.9), rgba(255,120,60,.55));border-radius:3px 3px 0 0}
-.doors b{position:absolute;left:50%;top:-16px;transform:translateX(-50%);padding:.2em .6em;border-radius:5px;background:#0a0624;border:2px solid #ffd400;white-space:nowrap;font:900 13px/1 "Courier New",monospace;color:#ffd400;box-shadow:0 0 12px #ffd400;animation:buzzz 4s linear infinite}
-.vend{display:block;width:clamp(44px,12vw,60px);height:clamp(72px,20vw,100px);padding:6px 5px;border-radius:5px 5px 0 0;background:#3a3470;border:2px solid #5a52a0;text-decoration:none;
-  background-image:radial-gradient(circle, #8c84c8 0 3px, transparent 4px);background-size:12px 14px;background-position:50% 8px;background-repeat:repeat;opacity:.75}
-.vend:hover,.vend:focus-visible{opacity:1;border-color:#ffd400;box-shadow:0 0 14px #ffd400}
-.road{height:60px;margin-top:0;background:linear-gradient(rgba(10,6,36,.9), rgba(255,61,127,.25)), repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 3px, transparent 3px 60px);border-top:5px solid #2b2356;display:grid;place-items:center;color:#8f86c0;font-size:12px}
+/* the pavement, and a mouse hole in the kerb (the original) */
+.pave{position:relative;height:74px;margin:0 -8px;display:flex;justify-content:center;align-items:center;gap:16px;font-size:12px;font-weight:700;color:#cfc6ee}
+.pave > .m{inset:0 -20px -20px;background:#3b3466;border-radius:30px 44px 0 0}
+.pave span{position:relative}
+.hole{position:relative;display:block;width:30px;height:26px}
+.hole .m{border-radius:50% 50% 8% 8% / 70% 70% 8% 8%;background:#150f2c}
+.hole:hover .m,.hole:focus-visible .m{background:#ffd400}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<div class="tower">
-  <header class="roof">
-    <span class="blade l"><span>G</span><span>A</span><span>M</span><span>E</span></span>
-    <img src="/menu/logo.png" alt="Poop Friends"><p class="neon">Game Plaza</p>
-    <span class="blade r"><span>O</span><span>P</span><span>E</span><span>N</span></span>
-  </header>
-  <div class="wall" id="wall"></div>
-  <div class="street">
-    <div class="doors"><b>COME IN</b><i></i><i></i></div>
-    <a class="vend" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"></a>
-  </div>
-  <div class="road">© Poop Friends</div>
-</div>
+<main>
+  <span class="moon"><i class="m"></i></span>
+  <header class="roof"><i class="m b" style="background:#2b1150;border-radius:36px 58px 40px 50px"></i><img src="/menu/logo.png" alt="Poop Friends"><b class="ct">GAME STREET</b></header>
+  <div class="street" id="street"></div>
+  <div class="pave"><i class="m b"></i><span>© Poop Friends</span><a class="hole" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Open all night</span></div>
+</main>
 <script type="module">
 import { groups, shot, switcher } from './games.js';
-document.getElementById('wall').innerHTML = groups().map((c) => `
-  <div class="ledge"></div>
-  <section class="floor" style="--c:${c.c}">
-    <div class="plate"><b>${c.floor}</b><div><h2 class="neon" style="--c:${c.c}">${c.name}</h2><small>${c.sub}</small></div></div>
-    <div class="wins">${c.games.map((g) => `
-      <a class="win" href="${g.href}">
-        ${g.tag ? `<b class="new">${g.tag}</b>` : ''}
-        <span class="pane"><span class="pp">${g.p}</span><img src="${shot(g)}" alt="" loading="lazy"></span>
-        <span class="box">${g.name}</span><span class="say">${g.say}</span>
-      </a>`).join('')}
+import { clayInit, clayTile, sprinkles, jit, blob } from './clay.js';
+clayInit();
+document.body.style.background = `${clayTile('#2a2068', 700, 9, sprinkles(22, 700, ['#fff6c8', '#ffd400', '#ff8ad0', '#fff'], 5, 4))} #2a2068`;
+const WALL = ['#ff2d95', '#ffb300', '#12c4b4', '#8f63e6'], BW = [430, 620, 430, 640], TOP = ['48% 52% 0 0 / 70px 90px 0 0', '34px 60px 0 0', '50% 14% 0 0 / 120px 40px 0 0', '26px 30px 0 0 / 60px 40px 0 0'];
+const AWN = ['#fff', '#e4002b', '#ffd400', '#19e3d2'], PALS = ['/menu/runs-rabbit.png', '/menu/studio-wombat.png', '/menu/skid-cow.png', '/menu/runs-rabbit.png'];
+let n = 0;
+document.getElementById('street').innerHTML = groups().map((c, ci) => `
+  <section class="house" style="--bw:${BW[ci]};--lean:${[-1.4, 1.1, -0.8, 1.6][ci]}deg;--top:${TOP[ci]}">
+    <i class="m b" style="background:${WALL[ci]}"></i>
+    <i class="lamp" style="left:14%"></i><i class="lamp" style="right:12%;animation-delay:-.65s;background:#fff6c8"></i>
+    <h2 class="board" style="margin:0;--r:${[-5, 4, 6, -3][ci]}deg"><i class="m" style="background:#fffdf0;border-radius:${blob(ci + 4, 7)}"></i><span class="ct" style="color:${['#e4002b', '#2b1150', '#e4002b', '#2b1150'][ci]}">${c.name}</span><small>${c.sub}</small></h2>
+    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'left:-18px;transform:scaleX(-1)' : 'right:-20px'}">
+    <div class="wins">${c.games.map((g) => { const i = n++;
+      return `<a class="win" href="${g.href}" style="--r:${(jit(i, 6) * 4.5).toFixed(1)}deg;--s:${(1 + jit(i, 5) * .13).toFixed(2)};--dy:${Math.round((jit(i, 7) + 1) * 15)}px">
+        <span class="frame"><i class="m" style="background:#2b1150"></i><span class="awn"><i class="m s" style="background:repeating-linear-gradient(90deg, ${AWN[(i + ci) % 4]} 0 13px, #fffdf0 13px 26px)"></i></span>
+          <span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span><span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}</span>
+        <span class="tag"><i class="m s"></i><b class="ct">${g.name}</b></span><span class="say">${g.say}</span>
+      </a>`; }).join('')}
     </div>
-  </section>`).join('') + '<div class="ledge"></div>';
+  </section>`).join('');
 switcher('c');
 </script>
 </body>

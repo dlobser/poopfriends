@@ -3,109 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#d4001f">
-<title>Poop Friends: mockup B, the pachinko parlor</title>
+<meta name="theme-color" content="#e4002b">
+<title>Poop Friends: clay mockup B, the pachinko board</title>
 <style>
-/* B: THE PACHINKO PARLOR. Red, gold, chrome and far too many light bulbs. Each game is a pachinko machine: a round field of pins
-   with the game showing in the middle, a tray of steel balls, a knob. Each kind of game has its own aisle. */
+/* B: THE PACHINKO BOARD. The whole page is one pachinko playfield pressed out of red clay: pins pushed in by thumb, steel balls
+   lying about, and every game a round catcher of a different size on the way down. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{overflow-x:hidden}
-body{margin:0;min-height:100vh;color:#2a0508;overflow-x:hidden;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  background:#c4001e repeating-conic-gradient(from 0deg at 50% 150px, #d4001f 0 7.5deg, #ef1838 7.5deg 15deg);background-attachment:fixed}
-main{max-width:1160px;margin:0 auto;padding:0 8px 80px}
-@keyframes chase{to{background-position:24px 0}}
-@keyframes lamp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) saturate(1.3)}}
-@keyframes wob{0%,100%{transform:rotate(-12deg) scale(1)}50%{transform:rotate(-8deg) scale(1.08)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes roll{to{background-position:28px 0}}
+body{margin:0;min-height:100vh;overflow-x:hidden;color:#3a0a12;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:10px 10px 90px;position:relative}
+a{color:inherit;text-decoration:none;outline:none}
+@keyframes wob{0%,100%{transform:rotate(var(--r,0deg))}50%{transform:rotate(calc(var(--r,0deg) + 4deg))}}
+@keyframes drop{0%{transform:translateY(-30px)}60%{transform:translateY(0)}75%{transform:translateY(-7px)}100%{transform:translateY(0)}}
 
-/* the valance: a striped awning with a run of bulbs under it */
-.awn{height:clamp(30px,7vw,52px);background:repeating-linear-gradient(90deg,#fff 0 28px,#ffd400 28px 56px);
-  border-bottom:6px solid #a80016;box-shadow:0 8px 0 #7a0010;
-  -webkit-mask:radial-gradient(circle at 14px 100%, transparent 0 9px, #000 10px) 0 0/28px 100%;mask:radial-gradient(circle at 14px 100%, transparent 0 9px, #000 10px) 0 0/28px 100%}
-.bulbs{height:20px;margin:6px 0 0;background:radial-gradient(circle, #fffde0 0 4px, #ffc400 5px 6.5px, transparent 7.5px) 0 0/24px 20px;animation:chase .4s steps(2) infinite;filter:drop-shadow(0 0 6px #ffd400)}
+.crest{position:relative;width:min(90vw,440px);margin:18px auto 0;padding:30px 20px 24px;text-align:center;transform:rotate(1.5deg)}
+.crest img{position:relative;width:min(50vw,236px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(60,0,10,.5))}
+.crest .ct{position:relative;margin-top:4px;font-size:clamp(20px,5.6vw,30px);color:#e4002b}
+.burst{position:absolute;display:grid;place-items:center;width:clamp(66px,19vw,98px);aspect-ratio:1;animation:wob 1.3s ease-in-out infinite}
+.burst .m{background:#19e3d2;clip-path:polygon(50% 0,61% 16%,79% 10%,79% 29%,98% 35%,84% 50%,98% 65%,79% 71%,79% 90%,61% 84%,50% 100%,39% 84%,21% 90%,21% 71%,2% 65%,16% 50%,2% 35%,21% 29%,21% 10%,39% 16%)}
+.burst b{position:relative;font-size:clamp(11px,3.2vw,15px);font-weight:900;line-height:1;text-align:center;color:#12303a}
 
-/* the crest: the logo on a gold plaque, with stickers */
-.crest{position:relative;width:min(92vw,480px);margin:14px auto 0;padding:10px;border-radius:50% / 46%;
-  background:linear-gradient(160deg,#fff8c4,#f7c93a 30%,#a96b08 52%,#ffe27a 72%,#c98a12);box-shadow:0 0 0 5px #7a0010, 0 10px 0 #7a0010, 0 18px 26px rgba(60,0,8,.6)}
-.crest div{border-radius:50% / 46%;padding:16px 10px 20px;background:radial-gradient(ellipse at 50% 30%,#ff5a78,#c4001e 70%);text-align:center;box-shadow:inset 0 0 0 3px #ffe27a, inset 0 0 26px rgba(0,0,0,.4)}
-.crest img{width:min(50vw,240px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 4px 0 rgba(60,0,8,.5))}
-.crest p{margin:2px 0 0;font:italic 900 clamp(15px,4.4vw,24px)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.14em;color:#ffe27a;text-shadow:2px 2px 0 #7a0010}
-.burst{position:absolute;display:grid;place-items:center;width:clamp(64px,19vw,104px);aspect-ratio:1;color:#d4001f;background:#ffe600;
-  font:italic 900 clamp(13px,3.9vw,21px)/.95 Impact,"Arial Black",sans-serif;text-align:center;animation:wob 1.2s ease-in-out infinite;filter:drop-shadow(0 4px 0 rgba(60,0,8,.55));
-  clip-path:polygon(50% 0,59% 14%,75% 7%,77% 24%,93% 25%,87% 41%,100% 50%,87% 59%,93% 75%,77% 76%,75% 93%,59% 86%,50% 100%,41% 86%,25% 93%,23% 76%,7% 75%,13% 59%,0 50%,13% 41%,7% 25%,23% 24%,25% 7%,41% 14%)}
-.burst.l{left:-2%;top:-6%}.burst.r{right:-2%;bottom:-8%;background:#fff;color:#ff2d95;animation-delay:-.6s}
+/* the way down: lanes of catchers, never level with each other */
+.lane{position:relative;margin-top:clamp(30px,6vw,54px);padding:clamp(34px,7vw,50px) 6px 10px}
+.lane h2{position:relative;width:max-content;max-width:92vw;margin:0 auto clamp(8px,2vw,14px);padding:10px 26px 12px;transform:rotate(var(--hr,-3deg));margin-left:var(--hx,auto)}
+.lane h2 .ct{position:relative;font-size:clamp(22px,6vw,34px);color:#fff}
+.lane h2 small{position:relative;display:block;margin-top:2px;font-size:clamp(10px,2.7vw,12.5px);font-weight:700;color:#fff;text-align:center}
+.pots{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(8px,2.4vw,22px) clamp(4px,2vw,30px)}
 
-/* an aisle: a cloth banner, then its machines */
-section{margin-top:clamp(26px,6vw,48px)}
-.aisle{display:flex;align-items:center;gap:12px;width:max-content;max-width:94vw;margin:0 auto clamp(12px,3vw,22px);padding:7px 20px 8px 8px;border-radius:999px;background:#fff;border:4px solid #7a0010;box-shadow:0 6px 0 #7a0010}
-.aisle b{display:grid;place-items:center;width:clamp(40px,10vw,54px);aspect-ratio:1;border-radius:50%;background:var(--c);border:3px solid #2a0508;font:900 clamp(18px,5vw,28px)/1 Impact,"Arial Black",sans-serif;color:#2a0508}
-.aisle h2{margin:0;font:italic 900 clamp(20px,5.6vw,34px)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#d4001f}
-.aisle small{display:block;margin-top:2px;font-size:clamp(10px,2.8vw,13px);font-weight:700;color:#7a0010}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(14px,3.4vw,30px) clamp(8px,2.6vw,24px)}
+.pot{--w:clamp(132px,41vw,210px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-top:var(--dy,0);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.pot:hover,.pot:focus-visible{transform:rotate(0deg) scale(1.07);z-index:3}
+.ring{position:relative;display:block;aspect-ratio:1;padding:11%}
+.ring > .m{border-radius:50%}
+.petal{position:absolute;inset:-7%;pointer-events:none}
+.petal i{position:absolute;width:15%;aspect-ratio:1;border-radius:50%;background:#fff6c8;filter:url(#clayS) drop-shadow(0 2px 2px rgba(60,0,10,.45))}
+.scr{width:100%;height:100%;border-radius:50%}
+.name{position:relative;display:block;width:max-content;max-width:118%;margin:-9% auto 0;left:50%;transform:translateX(-50%) rotate(calc(var(--r,0deg) * -1.6));padding:.34em .9em .42em;z-index:2;text-align:center}
+.name .m{border-radius:999px;background:#ffe14a}
+.name .ct{position:relative;font-size:calc(var(--w) * .1);color:#e4002b;white-space:nowrap}
+.say{position:relative;display:block;margin-top:7px;text-align:center;font-size:calc(var(--w) * .064);font-weight:700;line-height:1.15;color:#fff;text-shadow:0 2px 0 rgba(90,0,16,.55)}
+.pl{position:absolute;left:-2%;top:2%;z-index:2;width:28%;aspect-ratio:1;display:grid;place-items:center}
+.pl .m{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9c9d2 55%,#8d8d9c)}
+.pl b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#3a0a12}
+.new{position:absolute;right:-4%;top:6%;z-index:2;padding:.25em .6em .3em;transform:rotate(14deg)}
+.new .m{border-radius:50% 50% 45% 55% / 55% 45% 55% 45%;background:#19e3d2}
+.new b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#12303a}
 
-/* a machine */
-.pm{--w:clamp(138px,44vw,222px);width:var(--w);display:block;position:relative;text-decoration:none;color:#2a0508;outline:none;
-  filter:drop-shadow(0 12px 8px rgba(60,0,8,.6));transition:transform .18s cubic-bezier(.3,1.7,.5,1)}
-.pm:hover,.pm:focus-visible{transform:translateY(-6px) rotate(-1.2deg)}
-.top{height:calc(var(--w) * .2);margin:0 12%;border-radius:50% 50% 0 0 / 100% 100% 0 0;display:grid;place-items:end center;padding-bottom:3%;
-  background:radial-gradient(ellipse at 50% 100%, #fff 0, #fff27a 30%, var(--c) 78%);border:4px solid #8c8c8c;border-bottom:0;animation:lamp 1s ease-in-out infinite;
-  font:900 calc(var(--w) * .085)/1 Impact,"Arial Black",sans-serif;color:#2a0508;letter-spacing:.06em}
-.pm:hover .top,.pm:focus-visible .top{animation-duration:.25s}
-.frame{padding:5%;border-radius:16px 16px 10px 10px;background:linear-gradient(135deg,#fdfdfd,#9c9c9c 22%,#fff 44%,#8d8d8d 66%,#f1f1f1 88%);box-shadow:inset 0 0 0 2px #6e6e6e}
-.field{position:relative;aspect-ratio:1/1.04;overflow:hidden;border-radius:50% 50% 9% 9% / 42% 42% 7% 7%;border:3px solid #2a0508;
-  background:radial-gradient(circle, #fff 0 1.4px, #d9d9d9 2px 2.6px, transparent 3.4px) 0 0/13px 13px, radial-gradient(circle at 50% 34%, #fff 0, var(--c) 62%, #2a0508 140%)}
-.lcd{position:absolute;left:13%;top:25%;width:74%;aspect-ratio:4/3;overflow:hidden;border-radius:9px;border:4px solid #f3c53a;background:#000;box-shadow:0 0 0 2px #2a0508, 0 0 14px #fff}
-.lcd img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(1.25)}
-.lcd::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
-.nm{position:absolute;left:8%;right:8%;top:5%;padding:.18em 0 .22em;border-radius:999px;background:#d4001f;border:2px solid #ffe27a;text-align:center;white-space:nowrap;
-  font:italic 900 calc(var(--w) * .1)/1 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#ffe27a;text-shadow:1.5px 1.5px 0 #2a0508}
-.reels{position:absolute;left:25%;right:25%;bottom:5%;display:flex;gap:5%}
-.reels i{flex:1;aspect-ratio:1/1.05;display:grid;place-items:center;border-radius:4px;background:#fff;border:2px solid #2a0508;font:900 calc(var(--w) * .1)/1 Impact,"Arial Black",sans-serif;font-style:normal;color:#d4001f}
-.pm:hover .reels i,.pm:focus-visible .reels i{color:#ff9d00;animation:lamp .2s infinite}
-.star{position:absolute;right:-6%;top:12%;z-index:2;width:30%;aspect-ratio:1;display:grid;place-items:center;background:#ff2d95;color:#fff;font:900 calc(var(--w) * .075)/1 Impact,"Arial Black",sans-serif;animation:wob .9s ease-in-out infinite;
-  clip-path:polygon(50% 0,61% 16%,79% 10%,79% 29%,98% 35%,84% 50%,98% 65%,79% 71%,79% 90%,61% 84%,50% 100%,39% 84%,21% 90%,21% 71%,2% 65%,16% 50%,2% 35%,21% 29%,21% 10%,39% 16%)}
-/* the tray of balls and the knob */
-.tray{position:relative;height:calc(var(--w) * .22);margin:0 3%;border-radius:0 0 14px 14px;background:linear-gradient(#e9e9e9,#8f8f8f);box-shadow:inset 0 0 0 2px #6e6e6e}
-.balls{position:absolute;left:8%;right:34%;top:22%;height:42%;border-radius:999px;border:2px solid #555;overflow:hidden;
-  background:#333 radial-gradient(circle at 36% 34%, #fff 0, #cfcfcf 34%, #777 62%, transparent 66%) 0 50%/14px 14px}
-.pm:hover .balls,.pm:focus-visible .balls{animation:roll .35s linear infinite}
-.knob{position:absolute;right:7%;top:12%;width:22%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 36% 32%, #fff, #cfcfcf 40%, #6e6e6e);border:2px solid #555}
-.knob::after{content:"";position:absolute;left:46%;top:6%;width:8%;height:34%;border-radius:2px;background:#d4001f}
-.pm:hover .knob,.pm:focus-visible .knob{animation:spin .6s linear infinite}
-.say{margin-top:8px;padding:.3em .5em .36em;border-radius:8px;background:#ffe27a;border:2px solid #7a0010;text-align:center;font-size:calc(var(--w) * .066);font-weight:700;line-height:1.15}
+/* loose steel balls and the friends */
+.ball{position:absolute;width:var(--d,26px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfcfd8 50%,#7d7d8c);filter:url(#clayS) drop-shadow(0 4px 3px rgba(60,0,10,.5));pointer-events:none;animation:drop .9s ease-out both}
+.pal{position:absolute;width:clamp(66px,16vw,112px);height:auto;pointer-events:none;filter:drop-shadow(0 8px 5px rgba(60,0,10,.5));z-index:2}
 
-/* the way to the original: one old ball on the floor */
-footer{margin-top:54px;display:flex;justify-content:center;align-items:center;gap:12px;color:#ffd9de;font-size:12px;font-weight:700}
-.old{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 36% 32%, #fff, #bbb 42%, #666);box-shadow:0 3px 0 rgba(60,0,8,.5);display:block}
-.old:hover,.old:focus-visible{outline:3px solid #ffe600}
+footer{position:relative;margin-top:64px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:12px;font-weight:700;color:#ffe3e6}
+.old{position:relative;display:block;width:26px;height:26px}
+.old .m{border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8c9a8,#8a7a58 60%,#5a4c34)}
+.old:hover .m,.old:focus-visible .m{background:#ffd400}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<div class="awn"></div><div class="bulbs"></div>
 <main>
-  <header class="crest">
-    <span class="burst l">GRAND<br>OPEN!</span>
-    <div><img src="/menu/logo.png" alt="Poop Friends"><p>PARLOR</p></div>
-    <span class="burst r">FEVER<br>TIME!</span>
-  </header>
-  <div id="floor"></div>
-  <footer><span>© Poop Friends</span><a class="old" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"></a><span>Balls are not prizes</span></footer>
+  <header class="crest"><i class="m b" style="background:#ffe14a;border-radius:50% 50% 46% 54% / 58% 54% 46% 42%"></i>
+    <span class="burst" style="left:-5%;top:-9%;--r:-14deg"><i class="m s"></i><b>GRAND<br>OPEN!</b></span>
+    <img src="/menu/logo.png" alt="Poop Friends"><b class="ct">PARLOR</b>
+    <span class="burst" style="right:-6%;bottom:-12%;--r:10deg;animation-delay:-.6s"><i class="m s" style="background:#ff8ad0"></i><b>FEVER<br>TIME!</b></span></header>
+  <div id="board"></div>
+  <footer><span>© Poop Friends</span><a class="old" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Balls are not prizes</span></footer>
 </main>
 <script type="module">
 import { groups, shot, switcher } from './games.js';
-document.getElementById('floor').innerHTML = groups().map((c, i) => `
-  <section style="--c:${c.c}">
-    <div class="aisle"><b>${i + 1}</b><div><h2>${c.name}</h2><small>${c.sub}</small></div></div>
-    <div class="row">${c.games.map((g) => `
-      <a class="pm" href="${g.href}">
-        ${g.tag ? `<b class="star">${g.tag}!</b>` : ''}
-        <div class="top">${g.p}</div>
-        <div class="frame"><div class="field"><div class="nm">${g.name}</div><div class="lcd"><img src="${shot(g)}" alt="" loading="lazy"></div><div class="reels"><i>7</i><i>7</i><i>7</i></div></div></div>
-        <div class="tray"><div class="balls"></div><div class="knob"></div></div>
-        <div class="say">${g.say}</div>
-      </a>`).join('')}
+import { clayInit, clayTile, jit, blob } from './clay.js';
+clayInit();
+// the board: red clay with pins pushed in, a few missing, none quite in line
+{ let pins = ''; const S = 560; for (let i = 0; i < 34; i++) { const x = Math.round((jit(i, 31) * .45 + .5) * S), y = Math.round((jit(i, 32) * .45 + .5) * S); pins += `<circle cx="${x}" cy="${y}" r="${i % 5 ? 6 : 9}" fill="${i % 7 === 0 ? '#ffd400' : '#f4f4fa'}"/>`; }
+  document.body.style.background = `${clayTile('#e4183a', S, 6, pins)} #e4183a`; }
+const RING = { adventure: '#ff8ad0', versus: '#ffd400', shots: '#19e3d2', make: '#b48cff' }, PALS = ['/menu/skid-cow.png', '/menu/runs-rabbit.png', '/menu/studio-wombat.png', '/menu/skid-cow.png'];
+let n = 0;
+document.getElementById('board').innerHTML = groups().map((c, ci) => `
+  <section class="lane" style="--hr:${(jit(ci, 1) * 5).toFixed(1)}deg;--hx:${ci % 2 ? '8%' : 'auto'}">
+    <i class="m b" style="background:#c4002a;border-radius:${blob(ci + 3, 10)};opacity:.9;inset:0 ${ci % 2 ? 0 : 3}% 0 ${ci % 2 ? 4 : 0}%"></i>
+    <h2><i class="m" style="background:#2b1150;border-radius:${blob(ci + 9, 8)}"></i><span class="ct">${c.name}</span><small>${c.sub}</small></h2>
+    <i class="ball" style="--d:${22 + ci * 4}px;${ci % 2 ? 'right:7%' : 'left:6%'};top:${18 + ci * 3}px;animation-delay:${ci * .2}s"></i><i class="ball" style="--d:18px;${ci % 2 ? 'left:11%' : 'right:13%'};bottom:8%;animation-delay:${.3 + ci * .2}s"></i>
+    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'right:-8px;transform:rotate(8deg)' : 'left:-10px;transform:scaleX(-1) rotate(8deg)'};bottom:-34px">
+    <div class="pots">${c.games.map((g) => { const i = n++, s = (1 + jit(i, 5) * .17).toFixed(2), k = 5 + (i % 3);
+      const petals = Array.from({ length: k }, (_, j) => { const a = Math.PI * (1.08 + (j / (k - 1)) * .84) + jit(i + j, 9) * .12, x = 50 + Math.cos(a) * 49 - 7.5, y = 50 + Math.sin(a) * 49 - 7.5; return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"></i>`; }).join('');
+      return `<a class="pot" href="${g.href}" style="--r:${(jit(i, 6) * 6).toFixed(1)}deg;--s:${s};--dy:${Math.round((jit(i, 7) + 1) * 26)}px">
+        <span class="ring"><i class="m" style="background:${RING[c.id]}"></i><span class="petal">${petals}</span><span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span>
+          <span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}</span>
+        <span class="name"><i class="m s"></i><b class="ct">${g.name}</b></span><span class="say">${g.say}</span>
+      </a>`; }).join('')}
     </div>
   </section>`).join('');
 switcher('b');
