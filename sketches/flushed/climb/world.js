@@ -2097,10 +2097,10 @@ export function createWorld(level) {
   // level.flush = { period, warn, dur, drop }. `t` runs from flush to flush; state: 'off', 'warn', 'on'. It is off in the boss's room and for good once the boss is beaten.
   // torrents: what the renderer draws, { x0, x1, top, bottom, strength }. The list stays the same one; whoever pours puts his own sheet in and takes it out again
   const flush = level.flush ? { period: 38, warn: 3, dur: 3.2, drop: 420, ...level.flush, state: 'off', t: 0, left: 0, safe: true, n: 0 } : null, sheet = { x0: 0, x1: W, top: 0, bottom: 0, strength: 0 };
-  /** is there clay over every bit of his width, within 150 px of the head of somebody whose feet are at y? His own poop is no roof */
+  /** is there clay over every bit of his width, within 150 px of the head of somebody whose feet are at y? His own poop is a roof once it has set (the renderer keeps it dry there, too): what still flies or drips is chunks and not in the grid, and a piece that has been cut loose is about to fall */
   function covered(x, y, hw = HW, tall = HH) {
     const r1 = Math.min(GH - 1, (y - tall - 1) / CELL | 0), r0 = Math.max(0, (y - tall - FLUSH.cover) / CELL | 0);
-    for (let c = Math.max(0, (x - hw + 1) / CELL | 0), c1 = Math.min(GW - 1, (x + hw - 1) / CELL | 0); c <= c1; c++) { let ok = false; for (let r = r1; r >= r0 && !ok; r--) { const i = r * GW + c; ok = !!occ[i] && mat[i] < MAT.SET; } if (!ok) return false; } return true;
+    for (let c = Math.max(0, (x - hw + 1) / CELL | 0), c1 = Math.min(GW - 1, (x + hw - 1) / CELL | 0); c <= c1; c++) { let ok = false; for (let r = r1; r >= r0 && !ok; r--) { const i = r * GW + c; ok = !!occ[i] && (mat[i] < MAT.SET || !inFall[i]); } if (!ok) return false; } return true;
   }
   /** which way the water goes from the ground at (x, y): to the nearer edge that something hw wide on each side can go over, 0 in a basin. no: a way that did not work */
   function brink(x, y, hw, no) {

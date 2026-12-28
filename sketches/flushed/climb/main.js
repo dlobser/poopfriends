@@ -202,8 +202,8 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
       if (renderer.resize) renderer.resize(); if (world.resize) world.resize(); lean();
     }
     if (up) document.documentElement.style.setProperty('--aim', Math.max(1, Math.min(2.4, 21 / (W * .023))).toFixed(2));
-    if (renderer.hud) renderer.hud.s = up ? Math.min(1, VIEW.w / 640) : 1;   // the same size on the glass however far in the view is
-    if (renderer.hud) renderer.hud.y = up ? Math.round((parseFloat(getComputedStyle(document.querySelector('.safeprobe')).paddingTop) || 0) * VIEW.w / W) : 0;      // hearts and gut clear of a notch
+    if (renderer.hud) { renderer.hud.s = renderer.hud.s0 = up ? Math.min(1, VIEW.w / 640) : 1; renderer.hud.up = up; }   // the same size on the glass however far in the view is
+    if (renderer.hud) renderer.hud.y = renderer.hud.y0 = up ? Math.round((parseFloat(getComputedStyle(document.querySelector('.safeprobe')).paddingTop) || 0) * VIEW.w / W) : 0;      // hearts and gut clear of a notch
     touch.layout(); if (!same && state !== 'boot') { draw(); ui(); }
   }
   /** ?upright with a world that has no upright camera yet: a plain one, so that the shell can be tried */
@@ -521,7 +521,12 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     hearRoom(DT);
     return performance.now() - a;
   };
-  const draw = () => { const a = performance.now(); renderer.draw(world, time); return performance.now() - a; };
+  // The Bathroom's lever hangs in the top left corner of the Hand's room, where the hearts and the gut are drawn: they step aside for it
+  // (he has to see the lever, to soil it). 340 by 118 is the size the renderer draws them at.
+  const hudDodge = () => { const h = renderer.hud, lv = world && world.level && world.level.lever; if (!h) return; const y0 = h.y0 || 0, s0 = h.s0 || 1; let x = 0, y = y0, s = s0;
+    if (lv) { const vx = lv.x - world.cam.x, vy = lv.y - world.cam.y; if (vx > -80 && vx < 340 * s0 + 80 && vy > y0 - 80 && vy < y0 + 118 * s0 + 60) { if (h.up) y = vy + 64; else { s = s0 * .6; x = vx + 70; } } }   // lying down: smaller, between the lever and the boss's bar (below it they covered the ledges he stands on); upright: below it
+    const to = (a, b, near) => a + (b - a) * (Math.abs(b - a) < near ? 1 : .18); h.x = to(h.x, x, 1); h.y = to(h.y, y, 1); h.s = to(h.s, s, .01); };
+  const draw = () => { const a = performance.now(); hudDodge(); renderer.draw(world, time); return performance.now() - a; };
 
   const ema = { frame: 16.7, sim: 0, draw: 0 };
   const numbers = () => {

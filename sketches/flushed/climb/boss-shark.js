@@ -13,18 +13,19 @@ import { CELL, HERO } from './consts.js';
 const HW = HERO.w / 2, HH = HERO.h;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, toward = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 // by phase (rows of teeth gone): seconds between moves, how fast it does things, bits of rubbish
-const REST = [2.1, 1.75, 1.45], PACE = [1, 1.06, 1.12], BITS = [4, 4, 5], QUICKER = 1.12, FASTEST = 1.5;
+const REST = [2.6, 2.2, 1.8], PACE = [1, 1.06, 1.12], BITS = [3, 3, 4], QUICKER = 1.12, FASTEST = 1.5;
 const SWIM = 330, FLEE = 760;                     // px/s under water: between moves, and with a toothache
 const ROWS = 3, ROW = 8, ALL = ROWS * ROW, GUMS = .08;       // GUMS: the share of its health that is left when the last tooth is out
 const TOOTH = 24, HIDE = .25, EASE = .06, SOFTEST = 1;       // default chunks into the mouth that knock out one tooth; what a chunk on its hide is worth against one in its mouth (on easy EASE more each time it has flushed him, up to SOFTEST: who never finds the mouth still gets there; and a tenth more in its mouth)
-const SORE = 3, SHARE = 5, BITE = 1.3, BITE_T = .3, MOUTHFUL = 560, FIN = 6;       // toothache: everything counts so many times, the most teeth it loses in one ache, teeth a bite of fin costs it, seconds between two, cells of gut a bite fills, bites there are in a fin
+const WET = .9;       // so much longer the sea boils when he was swimming as it began: he swims at a third of the pace he runs at
+const SORE = 3, SHARE = 4, BITE = 1.3, BITE_T = .3, MOUTHFUL = 560, FIN = 6;       // toothache: everything counts so many times, the most teeth it loses in one ache, teeth a bite of fin costs it, seconds between two, cells of gut a bite fills, bites there are in a fin
 const STOCK = 1200, HEAP = 150;                   // cells of rich food in the room when no more falls, and about one place when none falls there
 const LIPS = 30;                                  // px round its open mouth where a shot is on its way in and not on its hide
 const BOMB = 1.1, SINGE = 1, SMEAR = .92;         // a chili bomb on its hide, in teeth
 const CIRCLE = .4, BOIL = .56, RISE = .2, HANG = 1.05, SNAP = .55, SURE = .46;       // the lunge: it follows him, it stays where it is (never under SURE), it comes up, it hangs there open, its jaws are shut
 const OPEN = .55, SUCK = 2.4, REACH = 560;        // the gulp: opening up (already soft, not yet pulling), pulling, how far
-const PULL = { ground: 118, air: 100, water: 205 };       // px/s he is pulled at (he runs 240, he swims 85)
-const PUFF = .7, ROLL = .75, WAVE_V = 400, WAVE_GAP = .8, OVER = 30;       // tells of spit and thrash; the wave: px/s, seconds between two, how far over the lowest ledges it reaches
+const PULL = { ground: 118, air: 100, water: 70 };       // px/s he is pulled at (he runs 240, he swims 85)
+const PUFF = .7, ROLL = .75, WAVE_V = 340, WAVE_GAP = .8, OVER = 30;       // tells of spit and thrash; the wave: px/s, seconds between two, how far over the lowest ledges it reaches
 const ACHE = 5.2, DIVE = .9, TEETH_BACK = 4, MEAL = 150;       // seconds of ache; teeth it grows (he was flushed on easy, or its gums got away: then one less each time, and when none came the gums can be hurt at any time); a tooth on the ground: cells of gut
 // Where things are in its pictures when a level comes without any (the tests in node): the numbers of the real ones; with pictures every number is read from the frame.
 // From the waterline under the middle of what shows, y down, facing right: mouth (middle, width, height), back fin (middle, width, height), what can be hit (width, height)
@@ -53,7 +54,7 @@ export function shark(A) {
   const pace = () => Math.min(FASTEST, PACE[B.phase] * QUICKER ** M.spells), under = () => ['sleep', 'swim', 'sore', 'dive'].includes(B.state);
   const since = () => M.T - M.t;
   /** the lunge, by the time it has gone on: 0 it follows him, 1 it stays put, 2 it comes up, 3 it hangs there, 4 its jaws are shut */
-  const boil = () => Math.max(SURE, BOIL / pace());
+  const boil = () => Math.max(SURE, BOIL / pace()) + (M.wet ? WET : 0);
   function leg() { const s = since(), a = CIRCLE / pace(), b = a + boil(); return s < a ? 0 : s < b ? 1 : s < b + RISE ? 2 : s < b + RISE + HANG ? 3 : 4; }
   const risen = () => clamp((since() - CIRCLE / pace() - boil()) / RISE, 0, 1);
   /** which picture it is in */
@@ -117,6 +118,7 @@ export function shark(A) {
   function stepWaves(dt, play) {
     const top = W - LOWEST - OVER; for (let k = waves.length - 1; k >= 0; k--) {
       const q = waves[k], r0 = q.r; q.r += WAVE_V * dt; const x = q.x + q.dir * q.r; if (x < X0 - 40 || x > X1 + 40) { waves.splice(k, 1); continue; }
+      devour(Math.min(q.x + q.dir * r0, x) - 4, W - LOWEST - 60, Math.max(q.x + q.dir * r0, x) + 4, W - LOWEST + 6);       // it washes the lowest ledges clean: with a heap on it nobody gets out of the water onto one
       const d = (hero.x - q.x) * q.dir; if (!play || q.hit || d < r0 - HW - 14 || d > q.r + HW) continue; if (A.py < top || A.py - HH > W + 8) continue;       // over it, or under water
       q.hit = true; if (A.safe > 0 || A.world.debug.god) continue; if (q.hurt) strike(.5, q.dir, null); else { hero.vx = q.dir * 330; hero.vy = Math.min(hero.vy, -170); hero.onGround = false; ev('shove', hero.x, A.py, .6); }
     }
@@ -157,7 +159,8 @@ export function shark(A) {
   function spat(m) { const s = hero.x < MID ? 1 : -1; if (A.safe > 0) return false; ev('chomp', m.x, m.y, 1); strike(1, s, null); hero.vx = s * 430; hero.vy = -470; hero.onGround = false; return true; }
   function touch() {
     if (!B.awake || B.state === 'out') return; const m = maw(), x = hero.x, py = A.py;
-    const lip = B.state === 'gulp' ? -26 : 14; if (m && x + HW > m.x - m.w + lip && x - HW < m.x + m.w - lip && py > m.y - m.h + 10 && py - HH < (B.state === 'gulp' || leg() === 2 ? W + 4 : m.y + m.h - 10)) { if (spat(m) && B.state === 'gulp') { act('snap', SNAP); } return; }
+    const lip = B.state === 'gulp' ? -26 : 34;       // a lunge has him when he is well in its mouth, not at the corner of it
+     if (m && x + HW > m.x - m.w + lip && x - HW < m.x + m.w - lip && py > m.y - m.h + 10 && py - HH < (B.state === 'gulp' || leg() === 2 ? W + 4 : m.y + m.h - 10)) { if (spat(m) && B.state === 'gulp') { act('snap', SNAP); } return; }
     if (under() || B.state === 'ache' || (B.state === 'lunge' && leg() < 2)) return; const h = at('bh') - 20, a = x - B.x, w = at('bw') / 2 - 16 + HW;       // its side pushes him away and does not hurt
     if (Math.abs(a) < w && py > W - h && py - HH < W + 10) { const s = a < 0 ? -1 : 1; hero.x += sweepX(x - HW, py - HH, x + HW, py, s * Math.min(6, w - Math.abs(a))); if (hero.vx * s < 120) hero.vx = s * 120; }
   }
@@ -181,7 +184,7 @@ export function shark(A) {
   }
   function begin(k) {
     M.moves++; M.last = k; M.next = ''; const P = pace(), face = hero.x < B.x ? -1 : 1;
-    if (k === 'lunge') { act(k, CIRCLE / P + boil() + RISE + HANG + SNAP); M.tx = 0; ev('circle', B.x, W, 1); } else if (k === 'gulp') { M.dir = face; act(k, OPEN + SUCK); plume(B.x, .5); ev('gulp', B.x, W - 100, 1); }
+    if (k === 'lunge') { M.wet = A.py > W + 4 ? 1 : 0; act(k, CIRCLE / P + boil() + RISE + HANG + SNAP); M.tx = 0; ev('circle', B.x, W, 1); } else if (k === 'gulp') { M.dir = face; act(k, OPEN + SUCK); plume(B.x, .5); ev('gulp', B.x, W - 100, 1); }
     else if (k === 'spit') { M.dir = face; act(k, PUFF / P + .8); plume(B.x, .4); ev('cheeks', B.x, W - 100, 1); } else if (k === 'thrash') { M.dir = face; act(k, ROLL / P + WAVE_GAP + .5); plume(B.x, .5); ev('thrash', B.x, W - 60, 1); } else act(k, 1.2);
   }
   /** which way it faces so that its fin is toward the wall, where the ledges are */
@@ -190,8 +193,8 @@ export function shark(A) {
   function sting() { M.rowGone = false; waves.length = 0; act('sore', 2.2); M.lost = M.bites = 0; M.side = hero.x < MID ? -1 : 1; M.x1 = M.side < 0 ? X0 + 215 : X1 - 215; ev('row', B.x, W - 120, B.teeth.rows); plume(B.x, .8); }
   function lob() {
     const n = BITS[B.phase], x = B.x + M.dir * 56, y = W - 110, g = 900, enough = larder() > STOCK * 1.3; for (let k = 0; k < n; k++) {
-      const T = 1.25 + k * .12, off = [0, -1, 1, -2, 2, -3][k] * 130, tx = inRoom(hero.x + (k ? off : clamp(hero.vx * T * .4, -90, 90)), 40), ty = A.py - 24, food = k % 2 === 1, vx = (tx - x) / T, vy = (ty - y) / T - g * T / 2;
-      bits.push(food && !enough ? { kind: 'toss', f: k % 4 === 1 ? 'trash.fishbone' : 'trash.core', x, y, vx, vy, g, rot: k, o: { m: foodM(k % 4 === 1 ? /^Food fish/i : /^Food (banana|peel|apple)/i), g, half: true, r: 20 } } : { kind: 'suds', f: k % 4 < 2 ? 'trash.bone' : 'trash.can', x, y, vx, vy, g, rot: k, o: { g, r: 20, hp: 3, life: 1.6 } });
+      const T = 1.25 + k * .12, off = [0, -1, 1, -2, 2, -3][k] * 130, tx = inRoom(hero.x + (k ? off : clamp(hero.vx * T * .4, -90, 90)), 40), ty = A.py - 24, food = k % 2 === 1, fish = (k + M.moves * 2) % 4 === 1, vx = (tx - x) / T, vy = (ty - y) / T - g * T / 2;
+      bits.push(food && !enough ? { kind: 'toss', f: fish ? 'trash.fishbone' : 'trash.core', x, y, vx, vy, g, rot: k, o: { m: foodM(fish ? /^Food fish/i : /^Food (banana|peel|apple)/i), g, half: true, r: 20 } } : { kind: 'suds', f: k % 4 < 2 ? 'trash.bone' : 'trash.can', x, y, vx, vy, g, rot: k, o: { g, r: 20, hp: 3, life: 1 } });
     }
     ev('spit', x, y, n);
   }

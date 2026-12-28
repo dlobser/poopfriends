@@ -115,11 +115,13 @@ export function hand(A) {
   /** the sheet of water the renderer draws, in world.torrents: it goes in and comes out again, the list is the world's */
   const sheet = { x0: X0, x1: X1, top: AR.y0, bottom: AR.y0, strength: 0 };
   function pour(on) { const l = A.world.torrents; if (!l) return; const k = l.indexOf(sheet); if (!on) { if (k >= 0) l.splice(k, 1); return; } const t = FLOOD - B.flood; sheet.bottom = Math.min(FLOOR, AR.y0 + t * 2600); sheet.strength = clamp(Math.min(B.flood * 3, t * 5), 0, 1); if (k < 0) l.push(sheet); }
+  const spared = [], ROOF = 60;       // columns that wait; so far to each side of him
+  function rinse(col) {
+    const GW = A.world.grid.w; let a = 0, b = 0; for (let r = Math.max(0, AR.y0 / CELL | 0) + 1; r < FLOOR / CELL; r++) { const i = r * GW + col; if (!occ[i]) continue; if (mat[i] < 128) break; A.burnt += amt[i] / 255; inFall[i] = 0; setAmt(i, 0); a ||= r; b = r; } if (b) addCheck(col * CELL - 8, a * CELL - 28, col * CELL + 12, b * CELL + 8);
+  }
   function flood(dt, play) {
-    B.flood = Math.max(0, B.flood - dt); pour(B.flood > 0); const GW = A.world.grid.w, t = FLOOD - B.flood;
-    for (let n = 0; n < 6 && M.col < X1 / CELL; n++, M.col++) {        // his piles in the open are washed away, a few columns a step
-      let a = 0, b = 0; for (let r = Math.max(0, AR.y0 / CELL | 0) + 1; r < FLOOR / CELL; r++) { const i = r * GW + M.col; if (!occ[i]) continue; if (mat[i] < 128) break; A.burnt += amt[i] / 255; inFall[i] = 0; setAmt(i, 0); a ||= r; b = r; } if (b) addCheck(M.col * CELL - 8, a * CELL - 28, M.col * CELL + 12, b * CELL + 8);
-    }
+    B.flood = Math.max(0, B.flood - dt); pour(B.flood > 0); const t = FLOOD - B.flood;
+    for (let n = 0; n < 6 && M.col < X1 / CELL; n++, M.col++) if (Math.abs(M.col * CELL + 2 - hero.x) < ROOF && covered(hero.x, A.py)) spared.push(M.col); else rinse(M.col);        // his piles in the open are washed away, a few columns a step; what he shelters under holds until the water stops
     for (let i = 0; i < parts.n; i++) if (!ST[i] && Y[i] < FLOOR && Y[i] > AR.y0 && shot[i] <= 0) VY[i] = Math.min(420, VY[i] + 1500 * dt);
     if (play && t > .25 && B.flood > 0 && !A.world.debug.god && A.py <= FLOOR + 4 && !covered(hero.x, A.py)) {
       if (!M.wash) { M.wash = 1; ev('washed', hero.x, A.py, 1); if (A.safe <= 0) strike(1, 0, null); }
@@ -127,7 +129,7 @@ export function hand(A) {
         hero.vy = Math.max(hero.vy, 300); if (hero.onGround) { let d = 0; for (let k = 8; k < 700 && !d; k += 8) d = !blkAt(hero.x + k, A.py + 3) ? 1 : !blkAt(hero.x - k, A.py + 3) ? -1 : 0; hero.x += sweepX(hero.x - HW, A.py - HH, hero.x + HW, A.py, (d || 1) * 270 * dt); }
       }
     }
-    if (B.flood <= 0) { M.wash = 0; ev('flushend', LV.x, LV.y, 1); }
+    if (B.flood <= 0) { M.wash = 0; for (const c of spared) rinse(c); spared.length = 0; ev('flushend', LV.x, LV.y, 1); }
   }
 
   // ---- it against him
@@ -196,7 +198,7 @@ export function hand(A) {
       case 'flick': B.x = toward(B.x, inX(hero.x + (hero.x < MID ? 210 : -210), 120), 260 * q); B.y = toward(B.y, high + 30, 300 * q); M.dir = (hero.x < B.x ? -1 : 1) * (Math.sign(num('f1', 'flick1')[0]) || 1); while (M.done < 3 && since() > COCK / P + M.done * FLICK) { if (play) toy(M.done); M.done++; } if (over) rest(); break;
       case 'reach': glide(M.tx, M.ty, clamp(since() / (REACH * .75), 0, 1)); if (!over) break; if (B.lever >= 1) { B.lever = 0; act('slip', SLIP); ev('slippery', LV.x, LV.y, 1); ev('shake', B.x, B.y, 1); } else { act('pull', PULL + FLOOD); ev('pull', LV.x, LV.y, 1); } break;
       case 'slip': B.x = M.x0 + Math.sin(A.t * 40) * 3; B.y = toward(B.y, M.y0 + 60, 120 * q); if (over) rest(); break;
-      case 'pull': { const m = middle('pull'); B.x = LV.x - m[0] * M.dir; B.y = LV.y + 26 * clamp(since() / PULL, 0, 1) - m[1]; if (!M.done && since() > PULL) { M.done = 1; B.flood = FLOOD; M.col = Math.ceil(X0 / CELL); M.wash = 0; cam.shake = Math.max(cam.shake, 7); ev('flush', LV.x, LV.y, 1, { dur: FLOOD }); } if (over && B.flood <= 0) rest(); break; }
+      case 'pull': { const m = middle('pull'); B.x = LV.x - m[0] * M.dir; B.y = LV.y + 26 * clamp(since() / PULL, 0, 1) - m[1]; if (!M.done && since() > PULL) { M.done = 1; B.flood = FLOOD; M.col = Math.ceil(X0 / CELL); spared.length = 0; M.wash = 0; cam.shake = Math.max(cam.shake, 7); ev('flush', LV.x, LV.y, 1, { dur: FLOOD }); } if (over && B.flood <= 0) rest(); break; }
       case 'eww': glide(M.tx, FLOOR - lowest('eww0') - 26, clamp(since(), 0, 1)); if (over) { act('wipe', WIPE); ev('wipe', B.x, B.y, 1); } break;
       case 'wipe': B.x = inX(M.x0 + Math.sin(since() * 2.6) * 40, 150); B.y = toward(B.y, FLOOR - lowest('wipe') - 26, 200 * q); if (!over || B.hp <= 0) break; dirt.fill(0); eaten.fill(false); M.lost = 0; M.spells++; B.phase = Math.min(2, M.spells); act('fist', FIST); if (LV) M.next = 'reach'; ev('bossroar', B.x, B.y, B.phase); break;       // clean again, and the next thing it does is flush him
       case 'fist': go(inX(B.x), high + 60, 420); if (over) act('wait', .6); break;

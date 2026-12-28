@@ -53,7 +53,6 @@ export const STAGES = [
   },
   {
     id: 'boiler', name: 'The Boiler Room', n: 3,
-    wip: true,                           // ROUND 8: being built. Not on the title and not led to from a win until this line goes; `?stage=boiler` plays it
     line: 'Steam, hot pipes and somebody shovelling.',
     kit: './kit-boiler.claycraft',
     gen: {
@@ -82,7 +81,6 @@ export const STAGES = [
   },
   {
     id: 'laundry', name: 'The Laundry', n: 4,
-    wip: true,                           // ROUND 9: being built. `?stage=laundry` plays it
     line: 'Suds, washing lines and one very big machine.',
     kit: './kit-laundry.claycraft',
     gen: {
@@ -112,7 +110,6 @@ export const STAGES = [
   },
   {
     id: 'drain', name: 'The Kitchen Drain', n: 5,
-    wip: true,                           // ROUND 9: being built. `?stage=drain` plays it
     line: 'Grease, leftovers and something with teeth.',
     kit: './kit-drain.claycraft',
     gen: {
@@ -142,7 +139,6 @@ export const STAGES = [
   },
   {
     id: 'bath', name: 'The Bathroom', n: 6,
-    wip: true,                           // ROUND 9: being built. `?stage=bath` plays it
     line: 'Nearly out. Somebody keeps flushing.',
     kit: './kit-bath.claycraft',
     gen: {

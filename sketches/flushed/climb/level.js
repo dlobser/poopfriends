@@ -473,13 +473,33 @@ GEN.drain = {      // cutlery and crockery jammed across a pipe, all of it at a 
   pond: 0, hill: .8, footing: 4, lastShare: .42, bowls: { pond: ['* trap', '*', '* trap'], none: ['* trap', '*', '* trap'] }, bowlRise: [46, 82],
   mould: 1.3, motley: true, veins: .036, patches: .5, roomLamp: '#cfe6ff', exitLamp: '#fff0d0',      // motley: the filling is in every colour there is, not two
   low: ['roach', 'roach', 'meatball'], instead: { low: ['roach', 'meatball'], any: ['roach', 'meatball'], last: ['fly'] },      // lastShare: how many of all there may be of the kind that comes last
-  fewer: { fly: .25 }, room: 'shark', exitRight: true, enough: 4.5e5, thrown: { Tooth: ['#fbf6e6', '#ffffff', { tough: 3, shine: .7 }], 'Food noodle': ['#f3e2b0', '#fff6dc', { rich: 2 }] },
+  fewer: { fly: .25 }, room: 'shark', exitRight: true, enough: 9e9, bound: 5e5, thrown: { Tooth: ['#fbf6e6', '#ffffff', { tough: 3, shine: .7 }], 'Food noodle': ['#f3e2b0', '#fff6dc', { rich: 2 }] },
   hints: {
     foes: [['roach', 'Roaches bite, and they are quick! Land on one, or shoot it', 200, 110, 20], ['fly', 'Flies come after you. Shoot them, or land on them', 220, 180, 140], ['meatball', 'Meatballs hop: run under, or land on them', 200, 120, 20]],
     pools: { water: 'You float: jump to climb out', grease: 'Grease is slow going, but it does not hurt' },
     plug: 'No way round, but leftovers are soft: hold E or the middle button and eat your way up, toward the cursor', tough: 'Bones in the way: chew through them, or blast them', tough2: 'Bone is hard. Eating is slow: blasting or acid is quicker',
     rope: 'Press Up to climb a noodle. Jump lets go. You can eat it too', blade: 'The edge of a knife is sharp. The handle is safe', surge: 'Somebody upstairs is doing the dishes: when it gurgles, wait', slick: 'Grease is slippery',
     room: 'Its teeth are its health. Poop in its mouth when it opens wide.', gone: 'When it is done for, jump into the light',
+  },
+};
+GEN.bath = {      // big smooth porcelain: he stands in the bottoms of curves; tiled alcoves in the walls, the only flat ground and the best shelter from the flush. The soil pipe below, the tiled room above
+  sections: {
+    porcelain: { mix: { sweep: 7, dip: 2, wave: 2, soap: 1, rollp: .6, arc: .6 }, w: [220, 760], rise: [58, 90], air: 118 },
+    tiles: { mix: { soap: 3, brush: 1.6, rollp: 1.4, ledge: .4, sweep: 3, dip: 1.4, wave: 1 }, w: [130, 620], rise: [54, 84], air: 96 },
+    toys: { mix: { rollp: 3, soap: 3, brush: 2.4, floatb: 1.6, wave: 1.4, sweep: 2 }, w: [120, 620], rise: [54, 84], air: 62 },
+  },
+  drop: ['toys'], notFirst: 'toys', gap: .95, lift: 80, ramp: [90, 150], again: 12, pipe: 1010, mouth: 900, nook: 270, plain: 'soap', grand: ['sweep', 'sweep', 'wave', 'sweep', 'dip'], grandly: .9,      // plain: what is laid where nothing else fits. mouth: over the last so many px the pipe opens out into the room; nook: after so many px he gets an alcove
+  gates: { always: ['plug', 'build'], one: ['lid', 'plug'], maybe: ['plug', 0], least: 2 }, insist: true, plug: [150, 240], build: [160, 192],
+  pond: 0, hill: .8, footing: 5, bowls: { pond: ['*', '*', '*'], none: ['*', '*', '*'] }, bowlRise: [46, 82],
+  mould: 1.1, motley: true, veins: .036, patches: .5, roomLamp: '#eaf6ff', exitLamp: '#fff6dc',
+  low: ['roll', 'roll', 'plunger'], instead: { low: ['roll', 'plunger'], any: ['roll', 'plunger'], last: ['spray'] },
+  fewer: { spray: .3 }, room: 'hand', exitRight: true, enough: 9e9, bound: 5e5, thrown: {},
+  hints: {
+    foes: [['roll', 'Rolls roll at you. Jump over them, or shoot them', 200, 110, 20], ['spray', 'It smells of flowers, and it stings: shoot it from afar', 220, 180, 140], ['plunger', 'Plungers hop. Run under, or land on them', 200, 120, 20]],
+    pools: { water: 'You float: jump to climb out', blue: 'Toilet cleaner burns: use the stones' },
+    plug: 'No way round, but wet paper is soft: hold E or the middle button and eat your way up, toward the cursor', tough: 'Limescale in the way: chew through it, or blast it', tough2: 'Limescale is hard. Eating is slow: blasting or acid is quicker',
+    flush: 'When it rumbles, somebody flushes: get under something!', nook: 'Under a roof the flush cannot reach you', slick: 'Wet porcelain is slippery',
+    room: 'It hates dirty fingers. Poop on all five.', gone: 'When it is done for, jump into the light',
   },
 };
 const TILTS = { fork: 1, spoon: 1, plate: 1, stick: 1 }, ends = q => { const at = x => { for (let y = 0; y < q.h; y++) if (q.mask[y * q.w + x]) return y; return q.h; }; return Math.abs(Math.min(at(q.x0 + 2), at(q.x0 + 4)) - Math.min(at(q.x1 - 3), at(q.x1 - 5))) * 4; };      // how much higher one end of a piece is than the other, in px
@@ -542,7 +562,7 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   const on = (p, n) => { const gx = n % GW, gy = n / GW | 0; for (let x = gx - 2; x <= gx + 2; x++) if (x >= 0 && x < GW && p.top[x] >= 0 && Math.abs(p.top[x] - gy) <= 2) return true; return false; };
   const starts = p => { const l = []; for (let x = HW; x < GW - HW; x++) if (p.top[x] >= 0) for (let y = p.top[x] - 3; y <= p.top[x] + 1; y++) if (C.stands(x, y)) { l.push(y * GW + x); break; } return l; };
   /** can he get from pad a to pad b? */
-  const joins = (a, b) => { const y0 = (Math.min(a.y, b.y) >> 2) - 48, y1 = Math.max(a.low || a.y, b.y) / 4 + 14 | 0; C.look(y0, y1, pools); const s = (a.here || starts(a)).filter(n => C.stands(n % GW, n / GW | 0)); if (s.length < 3) return false; const away = n => { const x = (n % GW) * 4; return x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : Math.min(x - b.x0, b.x1 - x); }; s.sort((p, q) => away(p) - away(q)); /* where he would jump from comes first: it saves half the work */ let good = 0; const n = C.go(s, (n, k) => on(b, n) && (k === 40 && b.kind === 'lip' || k !== 40 && ++good > 4), true); if (n < 0) return false; /* five landings: not just one lucky jump */ if (g.tilt) { b.way = []; C.trace(n, (x, y) => b.way.push(x, y)); } b.here = along(b, n); return b.here.length > 6; };
+  const joins = (a, b) => { const y0 = (Math.min(a.y, b.y) >> 2) - 48, y1 = Math.max(a.low || a.y, b.y) / 4 + 14 | 0; C.look(y0, y1, pools); const s = (a.here || starts(a)).filter(n => C.stands(n % GW, n / GW | 0)); if (s.length < 3) return false; const away = n => { const x = (n % GW) * 4; return x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : Math.min(x - b.x0, b.x1 - x); }; s.sort((p, q) => away(p) - away(q)); /* where he would jump from comes first: it saves half the work */ let good = 0; const n = C.go(s, (n, k) => on(b, n) && (k === 40 && b.kind === 'lip' || k !== 40 && ++good > 4), true); if (n < 0) return false; /* five landings: not just one lucky jump */ if (g.again) { b.way = []; C.trace(n, (x, y) => b.way.push(x, y)); } b.here = along(b, n); return b.here.length > 6; };
   /** the part of pad p he can walk to from node n: only from there does the way go on */
   const along = (p, n) => { const l = []; let gx = n % GW, gy = n / GW | 0, k = 0; while (k++ < 4 && !C.stands(gx, gy)) gy++; if (!C.stands(gx, gy)) return l; l.push(gy * GW + gx); for (const d of [-1, 1]) { let x = gx + d, y = gy; for (; ; x += d) { let hit = false; for (const e of [0, -1, 1, -2, 2]) if (C.stands(x, y + e)) { y += e; hit = true; break; } if (!hit || !on(p, y * GW + x)) break; l.push(y * GW + x); } } return l; };
   const clear = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (G[y * GW + x]) return false; return true; };
@@ -553,9 +573,22 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   }
   const fits = (p, x, y, flip, foot = 4) => {   // nothing in the way of the piece, room to stand on it, and a little air round it
     const gx = Math.round(x / 4 - p.w / 2), gy = Math.round(y / 4) - p.line; for (let i = p.x0; i < p.x1; i += 2) { let a = -1, b = 0; for (let j = 0; j < p.h; j++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) { if (a < 0) a = j; b = j; } if (a >= 0) for (let j = gy + a - 16; j < gy + b + foot; j++) if (j >= 0 && G[j * GW + gx + i]) return false; } return true; };
+  /** an alcove in the side wall (R9.3): open to the shaft, he stands on its floor, its roof keeps the flush off. null: none is near enough to jump into */
+  function nook(rise) {
+    const a = last(); for (const side of rnd() < .5 ? [-1, 1] : [1, -1]) for (let t = 0; t < 3; t++) {
+      const gap = q => side < 0 ? a.x0 - LEFT + 8 - (q.x1 - q.x0) * 4 : RIGHT + 8 - (q.x1 - q.x0) * 4 - a.x1, l = PIECES.alcove.filter(q => gap(q) > 22 && gap(q) < 104 * g.gap); if (!l.length) continue;
+      const q = pick(l), w = (q.x1 - q.x0) * 4, mid = q.x0 + q.x1 >> 1; let f = q.h - 1; while (f > 0 && !q.mask[f * q.w + mid]) f--; while (f > 0 && q.mask[f * q.w + mid]) f--; f++; const y = a.y - rise * R(.8, 1), roof = Math.round(y / 4) - f + q.line; if (roof * 4 < TOP + 40) continue;
+      const cx = side < 0 ? LEFT - 8 + w / 2 : RIGHT + 8 - w / 2, X = cx - ((q.x0 + q.x1) / 2 - q.w / 2) * 4 * (side > 0 ? -1 : 1), gx = Math.round(X / 4 - q.w / 2); let bad = lids(q, X, roof * 4, side > 0); for (let j = 0; j < q.h && !bad; j++) for (let i = q.x0; i < q.x1; i++) { const c = gx + (side > 0 ? q.w - 1 - i : i); if (c < 13 || c > GW - 14) continue; if (G[(roof - q.line + j) * GW + c]) { bad = true; break; } } if (bad) continue;
+      const r0 = Math.max(0, roof - 4), r1 = Math.min(GH, roof + q.h + 4), was = G.slice(r0 * GW, r1 * GW), ns = stamps.length, undo = () => { G.set(was, r0 * GW); stamps.length = ns; return null; }; stamp(q, X, roof * 4, side > 0);
+      const x0 = side < 0 ? LEFT + 36 : cx - w / 2 + 2, x1 = side < 0 ? cx + w / 2 - 2 : RIGHT - 36, p = padOf(x0, x1, x => { let k = roof + 12; while (k < r1 && !G[k * GW + x]) k++; return k < r1 ? k : -1; }, { kind: 'alcove', dir: -side }); p.low = Math.max(...p.top) * 4;
+      if (!joins(a, p) || !stillOpen(.72)) { undo(); continue; } C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = starts(p).length; p.undo = () => { undo(); pads.pop(); }; pads.push(p); return p;
+    } return null;
+  }
   /** would it hang so low over one of the last platforms that little of that is left to stand on, or in the way of the jumps that lead there? (stillOpen() finds that out too, at a hundred times the cost) */
-  const BODY = [[-4, -1], [4, -1], [0, -7], [-4, -13], [4, -13]], lids = (p, x, y, flip) => { const gx = Math.round(x / 4 - p.w / 2), gy = Math.round(y / 4) - p.line; for (let k = pads.length - 1; k > 0 && k > pads.length - 4; k--) { const a = pads[k]; let n = 0, shut = 0; for (let X = a.x0 >> 2; X < a.x1 >> 2; X += 2) { const t = a.top[X]; if (!(t >= 0)) continue; n++; const i = X - gx; if (i < 0 || i >= p.w) continue; for (let j = Math.max(0, t - 14 - gy); j < Math.min(p.h, t - gy + 2); j++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) { shut++; break; } } if (shut > n * .27) return true;
-    if (a.way) for (let q = 0; q < a.way.length; q += 2) for (const [u, v] of BODY) { const i = a.way[q] + u - gx, j = a.way[q + 1] + v - gy; if (i >= 0 && i < p.w && j >= 0 && j < p.h && p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) return true; } } return false; };
+  const BODY = [[-4, -1], [4, -1], [0, -7], [-4, -13], [4, -13]], lids = (p, x, y, flip) => { const gx = Math.round(x / 4 - p.w / 2), gy = Math.round(y / 4) - p.line; for (const q of pools) for (let X = Math.max(q.x0 >> 2, gx), e = Math.min(q.x1 >> 2, gx + p.w); X < e; X += 2) { const i = X - gx; let air = 44; if (g.nook) { if (X < (q.x0 >> 2) + 13 || X > (q.x1 >> 2) - 14) air = 76; else for (let k = -6; k <= 6; k += 3) if (G[((q.y0 >> 2) + 1) * GW + X + k]) air = 100; }      // more of it over a stepping stone, and where he climbs out
+      for (let j = Math.max(0, (q.y0 - air >> 2) - gy); j < Math.min(p.h, (q.y1 >> 2) - gy); j++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) return true; }      // over a pool he needs air to wade in
+    for (let k = pads.length - 1; k > 0 && k > pads.length - 4; k--) { const a = pads[k]; let n = 0, shut = 0; for (let X = a.x0 >> 2; X < a.x1 >> 2; X += 2) { const t = a.top[X]; if (!(t >= 0)) continue; n++; const i = X - gx; if (i < 0 || i >= p.w) continue; for (let j = Math.max(0, t - 14 - gy); j < Math.min(p.h, t - gy + 2); j++) if (p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) { shut++; break; } } if (shut > n * .27) return true;
+    if (a.way && !(g.nook && (a.pool || a.kind === 'alcove'))) for (let q = 0; q < a.way.length; q += 2) for (const [u, v] of BODY) { const i = a.way[q] + u - gx, j = a.way[q + 1] + v - gy; if (i >= 0 && i < p.w && j >= 0 && j < p.h && p.mask[j * p.w + (flip ? p.w - 1 - i : i)]) return true; } } return false; };
   const PIECES = {}; for (const p of kit.pieces) (PIECES[p.kind === 'stack' && p.x1 - p.x0 > 50 ? 'stairs' : p.kind] ||= []).push(p);      // stairs: a pile of towels in three steps, that goes up to one side as a ramp does
   let style = favourites; const piece = (kind, w) => { let l = PIECES[kind].filter(p => style.includes(p.look)); if (!l.length) l = PIECES[kind]; if (w) { const d = Math.min(...l.map(p => Math.abs((p.x1 - p.x0) * 4 - w))); l = l.filter(p => Math.abs((p.x1 - p.x0) * 4 - w) < d + 30); } return pick(l); };
   const kindsHere = k => PIECES[k] || k === 'shelf' || k === 'isle' ? k : 'ledge', last = () => pads[pads.length - 1];
@@ -563,13 +596,13 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   /** where a platform w wide can go so that it is up and to the side of pad a; returns its left edge, or null */
   let lane = null, hug = 0, hugs = 540;      // [left, right]: a narrower shaft for a while; hug: keep to this side (a trap as wide as half the picture needs him well to one side of it)
   function spot(a, w, rise, dir) {
-    const [LEFT, RIGHT] = lane || SIDES, reach = (rise > 74 ? 104 : rise > 50 ? 128 : 146) * g.gap;
+    const [LEFT, RIGHT] = lane || SIDES, reach = (a.kind === 'alcove' ? 74 : rise > 74 ? 104 : rise > 50 ? 128 : 146) * g.gap;
     for (const d of [dir, -dir]) { const gap = R(28, reach), x0 = d > 0 ? a.x1 + gap : a.x0 - gap - w; if (x0 >= LEFT + 6 && x0 + w <= RIGHT - 6) return [x0, d]; }
     for (const d of [dir, -dir]) { const out = R(76, 130), x0 = d > 0 ? a.x1 - out - w : a.x0 + out; if (x0 >= LEFT + 6 && x0 + w <= RIGHT - 6) return [x0, -d]; }   // over it, leaving him room to jump up past its edge
     return null;
   }
   /** the pipe at height y: [left, right] in px. It wanders */
-  const bend = g.pipe ? [R(0, 90), R(0, 90)] : null, pipeAt = y => { const c = VW / 2 + 260 * (n4(y / 620 + bend[0], bend[1]) - .5), w = g.pipe / 2; return [c - w, c + w]; };
+  const bend = g.pipe ? [R(0, 90), R(0, 90)] : null, pipeAt = y => { const c = VW / 2 + 260 * (n4(y / 620 + bend[0], bend[1]) - .5), w = g.pipe / 2 + (g.mouth ? Math.max(0, 1 - y / g.mouth) * 330 : 0); return [c - w, c + w]; };
   const wavy = (n, k) => { const o = rnd() * 99; return x => n(x / k + o, o * 1.7); };
   /** try one platform; undo it if he cannot get there, or can no longer get along the last stretches */
   function lay(kind, w, rise, dir, extra = {}) {
@@ -584,14 +617,14 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
         for (let j = r; j < b; j++) if (!G[j * GW + x]) G[j * GW + x] = M.soft; top[x] = r;
       }
     } else {
-      if (kind === 'isle') w = Math.max(w, 110) * R(1, 1.7); q = kind === 'isle' ? null : extra.piece || piece(kind, w); if (q) w = (q.x1 - q.x0) * 4; const s = extra.edge != null ? [dir > 0 ? extra.edge : extra.edge - w, dir] : spot(a, w, extra.up ?? rise, dir); if (!s) return null; x0 = s[0]; x1 = x0 + w;      // edge: it begins there and goes on in the direction dir
+      if (kind === 'isle') w = Math.max(w, 110) * R(1, 1.7); q = kind === 'isle' ? null : extra.piece || piece(kind, w); if (q) w = (q.x1 - q.x0) * 4; const s = extra.edge != null ? [dir > 0 ? extra.edge : extra.edge - w, dir] : spot(a, w, extra.up ?? rise, dir); if (!s || extra.only && s[1] !== dir) return null; x0 = s[0]; x1 = x0 + w;      // edge: it begins there and goes on in the direction dir
       if (kind === 'isle') {
         const T = R(44, 128), f = wavy(n1, R(66, 120)), g = wavy(n2, R(34, 70)), amp = R(10, 58); top = []; if (!clear((x0 >> 2) - 4, (y >> 2) - 18, (x1 >> 2) + 4, (y + T >> 2) + 4)) return null;
         for (let x = x0 >> 2; x < x1 >> 2; x++) { const u = Math.abs((x * 4 + 2 - x0) / w * 2 - 1), lip = Math.sqrt(1 - Math.min(1, u) ** 6), Y = y + amp * f(x * 4) + 12 * (1 - lip), r = Math.round(Y / 4), b = Math.round((Y + 12 + (T - 12) * (1 - u ** 2.6) ** .7 * (.45 + .95 * g(x * 4))) / 4); for (let j = r; j < b; j++) G[j * GW + x] = M.hang; if (b > r) top[x] = r; }
       } else if (kind === 'catwalk') {      // the far end goes into the side wall, however long it is
         if (!clear(Math.max(LEFT + 12, x0) >> 2, (y >> 2) - 16, Math.min(RIGHT - 12, x1) >> 2, (y >> 2) + 13)) return null; top = stamp(q, x0 + w / 2, y, rnd() < .5, true); x0 = Math.max(LEFT, x0); x1 = Math.min(RIGHT, x1);
       } else {
-        const cx = x0 + w / 2 - ((q.x0 + q.x1) / 2 - q.w / 2) * 4, gy = Math.round(y / 4); const flip = kind === 'ramp' || kind === 'stairs' || extra.up != null ? s[1] < 0 !== upSide(q) < 0 !== !!extra.down : rnd() < .5; if (!fits(q, cx, y, flip, extra.foot) || g.tilt && lids(q, cx, y, flip)) return null; top = stamp(q, cx, y, flip);
+        const cx = x0 + w / 2 - ((q.x0 + q.x1) / 2 - q.w / 2) * 4, gy = Math.round(y / 4); const flip = kind === 'ramp' || kind === 'stairs' || extra.up != null ? s[1] < 0 !== upSide(q) < 0 !== !!extra.down : rnd() < .5; if (!fits(q, cx, y, flip, extra.foot) || g.again && lids(q, cx, y, flip)) return null; top = stamp(q, cx, y, flip);
       }
     }
     p = padOf(x0, x1, x => top[x] ?? -1, { kind, dir: 0, ...extra.pad }); p.low = Math.max(...p.top) * 4; if (g.sheets && (kind === 'sheet' ? p.low + 24 : q && ['machine', 'stack', 'basket', 'stairs'].includes(kind) ? y + thick(q) * 4 : 0) > FLOOR - hill * 1.5 - 84) return undo();      /* nothing hangs so low over the floor that he cannot walk under it to the wall */ p.dir = (p.x0 + p.x1) / 2 > (a.x0 + a.x1) / 2 ? 1 : -1;
@@ -614,6 +647,7 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   function hump(p) { const w = R(90, 170), h = R(14, 36), c = R(p.x0 + w * .6, p.x1 - w * .6), m = rnd() < .5 ? M.soft : M.soft2; for (let x = (c - w / 2) >> 2; x < (c + w / 2) >> 2; x++) if (p.top[x] >= 0) { const k = Math.round(h * (.5 + .5 * Math.cos((x * 4 - c) / w * 6.283)) / 4); for (let j = 1; j <= k; j++) { const i = (p.top[x] - j) * GW + x; if (!G[i]) G[i] = m; } p.top[x] -= k; } p.y = Math.min(p.y, ...[...p.top].filter(v => v >= 0).map(v => v * 4)); }
   function bowl(a, p, undo, kind) {
     const rim = p.y >> 2, mid = (p.x0 + p.x1) / 2, W = p.x1 - p.x0, pond = pondOf(mid, rim, kind), first = padOf(p.x0, pond.x0 + 4, x => p.top[x], { kind: 'lip', low: p.y }), second = padOf(pond.x1 - 4, p.x1, x => p.top[x], { kind: 'lip', low: p.y }), [near, far] = a.x0 + a.x1 < p.x0 + p.x1 ? [first, second] : [second, first];
+    if (g.nook && (far === second ? RIGHT - p.x1 : p.x0 - LEFT) < 200) return undo();      // there must be a way on beside the far rim: over the water there is none
     if (W < 300 || pond.x1 - pond.x0 < g.pan || pond.y1 - pond.y0 < 24) return undo();
     if (POOLS[kind]?.hurt) { const L = pond.x1 - pond.x0 + 24, n = Math.max(1, Math.round(L / 128) - 1), step = L / (n + 1); for (let i = 1; i <= n; i++) stamp(piece('stone'), pond.x0 - 12 + step * i, p.y - R(8, 22), rnd() < .5); }
     if (g.tilt) for (let y = pond.y0 + pond.y1 >> 3; y < pond.y1 >> 2; y++) for (const [x, d] of [[(pond.x0 >> 2) - 1, 1], [pond.x1 >> 2, -1]]) for (let k = 0; k < 7 && !G[y * GW + x + k * d]; k++) G[y * GW + x + k * d] = M.hang;      // a trap has round corners, and its water is a box: the box's corners are filled up
@@ -656,14 +690,18 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   const nextName = () => { let k = names.find(n => n !== prev && !(n === g.notFirst && !zones.length)) || sorts[0]; names = names.filter(n => n !== k); if (names.length < 2) names = names.concat(shuffle(sorts)); return prev = k; };
   /** one platform further up in the manner of section S; rise given = just that high */
   function step(S, rise, steep) {      // steep: onto something that goes up 80 px and more, so that a pool can hang beside its high end, clear of what lies below
-    const cliffs = steep && kit.pieces.filter(p => (TILTS[p.kind] || p.kind === 'ramp') && ends(p) > 80 && (p.x1 - p.x0) * 4 < 420); if (hug) S = { ...S, mix: { cap: 2, plate: 3, stick: 2.4, ledge: .4 }, w: [90, 240] };
+    const cliffs = steep && kit.pieces.filter(p => (TILTS[p.kind] || p.kind === 'ramp') && ends(p) > 80 && (p.x1 - p.x0) * 4 < 420); if (hug) S = { ...S, mix: g.tilt ? { cap: 2, plate: 3, stick: 2.4, ledge: .4 } : { soap: 4, rollp: 2, floatb: .8, ledge: .3 }, w: [90, 240] };
+    if (g.nook && (last().kind === 'floor' || last().kind === 'mass' || last().pool)) S = { ...S, mix: { soap: 4, brush: 2, wave: 2, ledge: .3 }, rise: last().pool ? [74, 92] : [64, 84], w: hug || last().pool ? [110, 210] : [130, 620] };      // porcelain hangs deep: over broad ground only the shallow ones fit
+    if (g.nook && last().kind === 'alcove') { S = { ...S, mix: { soap: 2, brush: 1.4, wave: 1.4, sweep: 2, dip: 1, ledge: .2 }, rise: [12, 60] }; hug = 0; dir = last().dir; }      // there is a roof over him: out sideways, onto something hardly higher
+    const grand = g.grand && !hug && !rise && !['floor', 'mass', 'alcove'].includes(last().kind) && !last().pool && last().x1 - last().x0 < 340 && last().y - TOP > 300 && rnd() < g.grandly ? g.grand : null;      // the big curves that a stage is made of, tried first wherever there may be room for one
     let kind = '', turned = rnd() > (S.steady || .88); if (turned) dir = -dir;
     for (let t = 0; t < 40; t++) {
-      if (t % 4 === 3) dir = -dir; if (t % 5 === 0) kind = t > 28 ? 'ledge' : kindsHere(weigh(S.mix)); const w = t > 28 ? R(110, 170) : R(...S.w);
-      let r = rise ? rise - (t > 10 && rise < last().y - TOP - 9 ? R(0, 12) : 0) : R(...S.rise) * (t > 28 ? .85 : 1); if (kind === 'ramp' || kind === 'stairs') r = rise || R(...g.ramp); if (rise && (kind === 'ramp' || kind === 'stairs' || kind === 'arc')) kind = 'ledge';
-      let extra; if (g.pipe) { const [a, b] = pipeAt(last().y - 60); lane = hug ? hug < 0 ? [LEFT - 6, LEFT + hugs] : [RIGHT - hugs, RIGHT + 6] : [Math.max(LEFT, a), Math.min(RIGHT, b)]; }
+      if (t % 4 === 3) dir = -dir; if (t % 5 === 0) kind = t > 28 ? g.plain || 'ledge' : kindsHere(weigh(S.mix)); const w = t > 28 ? R(110, 170) : R(...S.w);
+      let r = rise ? rise - (t > 10 && rise < last().y - TOP - 9 ? R(0, 12) : 0) : R(...S.rise) * (t > 28 && !(g.nook && last().pool) ? .85 : 1); if (kind === 'ramp' || kind === 'stairs') r = rise || R(...g.ramp); if (rise && (kind === 'ramp' || kind === 'stairs' || kind === 'arc')) kind = 'ledge';
+      let extra; if (g.pipe) { const [a, b] = pipeAt(last().y - 60); lane = hug && (g.tilt || t < 18) ? hug < 0 ? [LEFT - 6, LEFT + hugs] : [RIGHT - hugs, RIGHT + 6] : [Math.max(LEFT, a), Math.min(RIGHT, b)]; }
       if (g.tilt && TILTS[kind]) { if (rise && t > 6) kind = 'ledge'; else { const q = piece(kind, w), d = ends(q), down = !rise && d > 20 && rnd() < .3; if (down) { r = R(46, 76); extra = { piece: q, up: r, down }; } else { const up = rise ? Math.max(20, rise - d) : R(26, 62); r = rise || d + up; extra = { piece: q, up }; } } }      // up a slope from its low end, or onto its high end and down it
-      if (cliffs && t < 24) { const q = pick(cliffs), up = R(26, 56); kind = q.kind; r = ends(q) + up; extra = { piece: q, up }; if (hug) dir = t & 1 ? hug : -hug; }
+      if (cliffs && t < 24) { const q = pick(cliffs), up = R(26, 56); kind = q.kind; r = ends(q) + up; extra = { piece: q, up }; if (hug) dir = t & 1 && g.tilt ? hug : -hug; if (hug && g.nook) extra.only = true; }      // only: up toward the middle; with its high end at the wall it helps nobody
+      if (grand && t < 26) { kind = grand[t % grand.length]; extra = { piece: pick(PIECES[kind]) }; r = R(76, 94); }
       const p = lay(kind, w, Math.min(r, last().y - TOP), dir, extra); if (p) { dir = p.dir; return p; }
     }
     // a dead end: take the last few platforms away again and go on from there another way
@@ -734,20 +772,24 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   }
   const keep = () => ({ G: G.slice(), noFill: noFill.slice(), pads: pads.map(p => [p, { ...p }]), n: [stamps, gates, pools, quiet, zones, doors].map(l => [l, l.slice()]), prev, dir, firm });
   const back = s => { lane = null; G.set(s.G); noFill.set(s.noFill); pads.length = 0; for (const [p, was] of s.pads) pads.push(Object.assign(p, was)); for (const [l, was] of s.n) { l.length = 0; l.push(...was); } prev = s.prev; dir = s.dir; firm = s.firm; retreats = 0; };
+  /** is it time for an alcove? Then he keeps to the nearer wall till there is one */
+  const nookDue = () => { if (!g.nook || !PIECES.alcove) return false; let y = FLOOR; for (const p of pads) if (p.kind === 'alcove') y = p.y; const due = y - last().y > g.nook || y === FLOOR && FLOOR - last().y > 150; if (due && !hug && y - last().y > g.nook + 130) { hug = last().pool ? last().dir : last().x0 + last().x1 < VW ? -1 : 1; hugs = 560; } return due; };
   const stretch = i => {      // storeys are tall: what one is too tall is taken off the stretches after it
     const S0 = plan[i] === 'door' && prev !== 'cavern' ? prev = 'cavern' : nextName(), S = g.sections[S0], from = last().y, goal = i === plan.length ? TOP : g.storeys ? Math.max(TOP + 200, from - Math.max(60, (from - TOP - plan.slice(i).reduce((s, k) => s + costOf(k), 0)) * share[i] / share.slice(i).reduce((a, b) => a + b, 0))) : Math.max(TOP + 200, from - Math.max(110, spare * share[i] / total)); style = shuffle(favourites).slice(0, 1 + (rnd() * 2 | 0)); const door = plan[i] === 'door';
     lane = null; if (S.lane) { const c = clamp((last().x0 + last().x1) / 2 + J(80), LEFT + S.lane / 2, RIGHT - S.lane / 2); lane = [c - S.lane / 2, c + S.lane / 2]; }
-    const side = g.tilt && plan[i] && plan[i].split(' ')[0] in POOLS ? rnd() < .5 ? -1 : 1 : g.again && i === plan.length && g.exitRight ? 1 : 0; hug = 0; hugs = !plan[i] || plan[i].endsWith(' trap') ? 440 : 540;      // (and up to the way out he comes on the right)
-    while (last().y > goal + (S.storeys && i < plan.length ? 100 : 40) && last().y > TOP + 4) { if (side && last().y < goal + 330 && (last().x0 + last().x1 - VW) * side > -120) hug = side; const left = last().y - TOP; if (S.storeys && left > 470 && last().y < FLOOR - 130 && (S.sling ? sling(S) : storey(S))) { if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } continue; } if (left < 340) { const n = Math.ceil(left / g.lift); if (!step(n === 1 ? { ...S, mix: { ledge: 1 }, w: [220, 320] } : S, left / n)) return null; } else if (!step(S)) return null; if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } }
+    const side = g.again && plan[i] && plan[i].split(' ')[0] in POOLS ? rnd() < .5 ? -1 : 1 : g.again && i === plan.length && g.exitRight ? 1 : 0; hug = 0; hugs = !plan[i] || plan[i].endsWith(' trap') ? 440 : 540;      // (and up to the way out he comes on the right)
+    while (last().y > goal + (S.storeys && i < plan.length ? 100 : 40) && last().y > TOP + 4) { if (side && last().y < goal + 330 && (last().x0 + last().x1 - VW) * side > -120) hug = side; const left = last().y - TOP; if (S.storeys && left > 470 && last().y < FLOOR - 130 && (S.sling ? sling(S) : storey(S))) { if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } continue; } if (left < 340) { const n = Math.ceil(left / g.lift); if (!step(n === 1 ? { ...S, mix: { ledge: 1 }, w: [220, 320] } : S, left / n)) return null; } else if (nookDue() && nook(R(46, 78))) { dir = last().dir; hug = 0; } else if (!step(S)) return null; if (pads.length > 4 && !firm) { firm = true; if (!recovers()) return null; } }
     lane = null; if (i === plan.length) hug = 0; zones.push({ y0: last().y, y1: from, air: S.air * R(.85, 1.15), name: S0 }); if (i === plan.length) return last().y <= TOP + 6 && last().y >= TOP - 34;
     if (door) { doors.push(pads.length - 1); return true; }
-    let done = null; for (let t = 0; t < (g.tilt ? 24 : 9) && !done; t++) {
-      if (g.tilt && t > 1 && plan[i].split(' ')[0] in POOLS) for (let k = 0; k < 2 + t % 2 && !last().gate && last().undo && last().y < from - 90; k++) last().undo();      // no room for the trap: the last few platforms another way, not all of the stretch
+    let done = null; for (let t = 0; t < (g.again ? 24 : 9) && !done; t++) {
+      if (last().kind === 'alcove' && !step(S)) { hug = 0; return null; }      // out from under the roof first: there is no jump from in there onto a pool's rim
+      if (g.again && t > 1 && (g.tilt || t % 4 === 3) && plan[i].split(' ')[0] in POOLS) for (let k = 0; k < 2 + t % 2 && !last().gate && last().undo && last().y < from - 90; k++) last().undo();      // no room for the trap: the last few platforms another way, not all of the stretch
       if (last().y < TOP + 140 + g.plug[1] && plan[i] === 'plug') break; const k = plan[i]; if (last().y < TOP + (costOf(k) < 100 ? 190 : 260)) break;
-      if (k === 'plug') done = plug(R(...g.plug), false); else if (k === 'lid') done = plug(R(56, 84), true); else if (k === 'build') done = build(); else { lane = null; const trap = k.endsWith(' trap') && PIECES.trap; for (let q = 0; q < 14 && !done; q++) done = lay('bowl', k.endsWith(' small') ? 340 : pick([460, 640]), R(...g.bowlRise), g.tilt && q % 3 ? dir : rnd() < .5 ? 1 : -1, { kind: k.split(' ')[0], ...(trap && q < 10 && { piece: pick(trap) }) }); }
-      if (side) hug = done ? 0 : hug || side; if (!done && !(k === 'plug' || k === 'lid') | (g.tilt || t % 3 === 2) && !step(S, 0, g.tilt && t % 3 < 2 && k.split(' ')[0] in POOLS)) { hug = 0; return null; }
+      if (k === 'plug') done = plug(R(...g.plug), false); else if (k === 'lid') done = plug(R(56, 84), true); else if (k === 'build') done = build(); else { lane = null; const trap = k.endsWith(' trap') && PIECES.trap; for (let q = 0; q < 14 && !done; q++) done = lay('bowl', k.endsWith(' small') ? 340 : pick([460, 640]), R(...g.bowlRise), g.again && q % 3 ? dir : rnd() < .5 ? 1 : -1, { kind: k.split(' ')[0], ...(trap && q < 10 && { piece: pick(trap) }) }); }
+      if (side) hug = done ? 0 : hug || side;
+      if (!done && !(k === 'plug' || k === 'lid') | (g.again || t % 3 === 2) && !step(S, 0, g.again && t % 3 < 2 && k.split(' ')[0] in POOLS)) { hug = 0; return null; }
     }
-    hug = 0; if (!done && g.tilt && plan[i].split(' ')[0] in POOLS) return null; if (!done && g.insist && !simple && !(plan[i].split(' ')[0] in POOLS)) return null;   // a short shaft can spare none of its gates: lay the stretch again
+    hug = 0; if (!done && g.again && plan[i].split(' ')[0] in POOLS) return null; if (!done && g.insist && !simple && !(plan[i].split(' ')[0] in POOLS)) return null;   // a short shaft can spare none of its gates: lay the stretch again
     if (done) { dir = done.dir || dir; if (rnd() < .5 && done.x1 - done.x0 < 700) dir = -dir; } return true;
   };
   const sound = k => { if (!clear((spawn.x >> 2) - 7, (spawn.y >> 2) - 26, (spawn.x >> 2) + 8, (spawn.y >> 2) - 3)) return false; for (k = Math.max(2, k); k < pads.length; k++) if (!pads[k].gate && !joins(pads[k - 1], pads[k])) return false; return true; };
@@ -831,7 +873,7 @@ function attempt(kit, seed, no, simple, g, stage) {   // simple: no caverns, two
   for (const p of pads) if (!reached(p)) return null;
 
   if (!sound(2)) return null; everywhere();   // and with all the clay in place every platform still leads to the next
-  const kept0 = g.tilt ? keep() : null; let L = null; for (let k = 0; k < (g.tilt ? 4 : 1) && !L; k++) { if (k) { back(kept0); everywhere(); } L = furnish({ g, no, stage, kit, looks, own, stamps, simple, G, C, D, M, materials, pads, gates: real, pools, spawn, exit, rest, route, zones, vents, R, J, pick, shuffle, rnd, everywhere, reached, joins, starts, on }); }      // where they can be laid again quickly: other things in the same shaft
+  const kept0 = g.again ? keep() : null; let L = null; for (let k = 0; k < (g.again ? 4 : 1) && !L; k++) { if (k) { back(kept0); everywhere(); } L = furnish({ g, no, stage, kit, looks, own, stamps, simple, G, C, D, M, materials, pads, gates: real, pools, spawn, exit, rest, route, zones, vents, R, J, pick, shuffle, rnd, everywhere, reached, joins, starts, on }); }      // where they can be laid again quickly: other things in the same shaft
   if (!L) return null;
   return raise({ ...L, W: VW, H, name: `Shaft ${seed}`, seed, cells: G, materials, pools, spawn, exit, stamps, rnd, info: { tries: no + 1, simple: +simple, pads: pads.map(p => ({ kind: p.kind, x0: p.x0, x1: p.x1, y: p.y, low: p.low, gate: p.gate || null })), gates: real.map(g => ({ kind: g.kind, y0: g.low.y, y1: g.pad.y })), zones: zones.map(z => ({ name: z.name, y0: z.y0, y1: z.y1 })), jumpable: 1 - real.reduce((s, g) => s + Math.max(0, g.rise), 0) / (FLOOR - TOP) } }, { g, stage, M, R, J, rest, n1, kit, looks, own, pick, shuffle, rnd });
 }
@@ -956,11 +998,32 @@ const ROOMS = {
     }
     return null;
   },
+  /** The Hand's (R9.3): the bathroom over the bowl. Three rows of shelves on the walls, one over the other 156 px apart, so that each is the roof of the one below (cover from the flush); a step halfway between every two, further in; one
+   *  more shelf in the middle, for the floor to have cover there too. The rest is open: it hangs in the middle and comes down on whatever row he is on. All of it thin, he must see and shoot past it. The lever is on the wall by the way in, out of reach */
+  hand({ g, stage, L, G, M, R, J, X, S, fl, up, kit, looks, own, pick, shuffle, rnd }) {
+    const C = climber(G), LOOK = kit.looks.findIndex(m => /^Tile/.test(m.name)), cut = (p, n) => ({ ...p, mask: p.mask.map((v, i) => i / p.w < p.line + n ? v : 0) }), of = (kind, w, look) => { let l = kit.pieces.filter(p => p.kind === kind && (look == null || p.look === look)); const d = Math.min(...l.map(p => Math.abs((p.x1 - p.x0) * 4 - w))); return pick(l.filter(p => Math.abs((p.x1 - p.x0) * 4 - w) < d + 10)); };
+    const near = [['step', 385, 78], ['wall', 232, 156], ['step', 385, 234], ['wall', 232, 312], ['step', 385, 390], ['wall', 232, 468], ['step', 385, 546], ['wall', 168, 622]], far = near.map(([k, x, h]) => [k, k === 'step' ? VW - x : x, h, 1]);
+    for (let t = 0; t < 12; t++) {
+      const n = L.stamps.length, was = G.slice(0, up * GW), j = t < 8 ? 1 : 0, lay = l => l.map(([k, v, h, s]) => { const p = cut(k === 'wall' ? of('ledge', v, LOOK) : of('ledge', 112), 5), w = (p.x1 - p.x0) * 4, x = k === 'wall' ? X(s ? RIGHT + 8 - w / 2 : LEFT - 8 + w / 2) : X(v + J(5) * j); return place(G, L.stamps, looks, p, x, S - h, rnd() < .5); }), a = lay(near), b = lay(far), m = place(G, L.stamps, looks, cut(of('ledge', 168), 5), VW / 2, S - 156, false);
+      const on = q => { const l = []; for (let x = (q.x0 >> 2) + 1; x < q.x1 >> 2; x++) for (let y = (q.y >> 2) - 1; y < (q.y >> 2) + 7; y++) if (x > HW && x < GW - HW && C.stands(x, y)) { l.push(y * GW + x); break; } return l; }, leads = (from, q) => { C.anew(); let k = 0; return C.go(from, n => { const x = (n % GW) * 4, y = (n / GW | 0) * 4; return x > q.x0 - 8 && x < q.x1 + 8 && y >= q.y - 4 && y < q.y + 28 && ++k > 4; }) >= 0; };
+      C.look(20, fl + 2); const floor = []; for (let x = 280 >> 2; x < 1000 >> 2; x++) if (C.stands(x, fl)) floor.push(fl * GW + x);
+      if ([a, b].every(l => l.every((q, i) => leads(i ? on(l[i - 1]) : floor, q)))) {
+        const low = shuffle(['peas', 'chip', 'corn', 'carrot', 'sausage', 'peas', 'chip']), mid = q => (q.x0 + q.x1) / 2, eat = (k, x, y, s = .9) => { x = Math.round(x); scrap(G, M, low[k], x, y + (y < S ? 4 : 0), s, k & 1 ? 1 : -1); L.food.push({ kind: low[k], x, y }); };
+        eat(0, 560, S); eat(1, 760, S); eat(2, 660, m.y, .7); eat(3, X(130), a[1].y, .8); eat(4, X(1150), b[1].y, .8); eat(5, X(1150), b[3].y, .8);
+        L.hints.push({ x0: VW / 2 - 360, x1: VW / 2 + 360, y0: S - 330, y1: S + 4, text: g.hints.room }); C.look(20, fl + 2);
+        const spot = (x, q) => { const l = on(q).map(n => ({ x: (n % GW) * 4, y: (n / GW | 0) * 4 })).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)); return l[0] || { x: Math.round(x), y: q.y }; };
+        return { boss: { kind: stage.boss.kind, x: VW / 2, y: 80 }, ledges: [...a, ...b, m], exit: { x: X(1152), y: b[7].y - 130 }, friend: stage.friend ? { kind: stage.friend, ...spot(mid(b[6]) + X(1152) * .1 - mid(b[6]) * .1, b[6]) } : null,
+          fields: { rows: [S, S - 156, S - 312, S - 468], lever: { x: X(80), y: S - 560 }, perches: [spot(mid(a[5]), a[5]), spot(mid(b[5]), b[5]), spot(mid(a[4]), a[4]), spot(mid(b[4]), b[4])] } };
+      }
+      G.set(was); L.stamps.length = n;
+    }
+    return null;
+  },
 };
 /** The arena on top of the climb (R4.1): everything of the climb moves down by ROOM; then the room, the way up into it from the rest, the ledges, where the boss starts and the exit (ROOMS: a room for each kind of boss). Null = the ledges did not work out. */
 function raise(L, { g, stage, M, R, J, rest, n1, kit, looks, own, pick, shuffle, rnd }) {
   const up = ROOM / CELL, G = new Uint8Array((GH + up) * GW), S = ROOM - 80, fl = S / CELL, side = rest.side, X = v => side < 0 ? v : VW - v, box = (x0, x1, y0, y1, m) => { for (let y = y0 >> 2; y < y1 >> 2; y++) for (let x = Math.min(X(x0), X(x1)) >> 2; x < Math.max(X(x0), X(x1)) >> 2; x++) if (!m || !G[y * GW + x]) G[y * GW + x] = m; };   // X: as if the way in were on the left
-  for (const l of [L.checkpoints, L.enemies, L.pickups, L.streams, L.lamps, L.food, [L.spawn], L.steam || [], L.valves || [], L.belts || [], L.chutes || [], L.ropes || []]) for (const o of l) { o.y += ROOM; if (o.anchor) o.anchor.y += ROOM; if (o.to && o.to.y) o.to.y += ROOM; }
+  for (const l of [L.checkpoints, L.enemies, L.pickups, L.streams, L.lamps, L.food, [L.spawn], L.steam || [], L.valves || [], L.belts || [], L.chutes || [], L.ropes || [], L.covers || []]) for (const o of l) { o.y += ROOM; if (o.anchor) o.anchor.y += ROOM; if (o.to && o.to.y) o.to.y += ROOM; }
   for (const l of [L.pools, L.hints, L.info.gates, L.info.zones, L.pipes || [], L.lines || [], L.blades || [], L.surges || []]) for (const o of l) { o.y0 += ROOM; o.y1 += ROOM; } for (const p of L.info.pads) { p.y += ROOM; p.low += ROOM; } for (const s of L.stamps) s.gy += up;
   // the room: brick sides, a ceiling, and a floor nobody eats away in a hurry
   bricks(G, up, { rnd, pick, J, n1, M }); G.set(L.cells, up * GW); for (let x = 0; x < GW; x++) { const h = 17 + 3 * n1(x / 24, 90) | 0; for (let y = 0; y < h; y++) G[y * GW + x] = M.side[0]; for (let y = fl; y < up; y++) G[y * GW + x] = M.floor; }
@@ -992,7 +1055,9 @@ function furnish(o) { const simple = o.simple;
   if (!roomy(spawn, 40, 90)) return null; put(spawn.x, spawn.y - 27, 70, 'spawn'); for (let x = rest.x0; x <= rest.x1; x += 50) put(x, REST - 40, 60, 'rest');
 
   // flags: four, on something wide, two of them just before a gate when that fits
-  const checkpoints = []; for (const t of g.flags === 4 ? [.2, .41, .62, .82] : Array.from({ length: g.flags }, (_, i) => .2 + .64 * i / Math.max(1, g.flags - 1))) { const y = high(t) + J(60), last = checkpoints.length ? checkpoints[checkpoints.length - 1].y : FLOOR, f = best(dry.filter(f => f.here && f.half >= 8 && f.head >= 84 && roomy(f, 48, 80) && f.y < last - 300 && !near(f.x, f.y - 30, 40) && f.x > 80 && f.x < 1200), f => Math.abs(f.y - y) - (gates.some(g => f.y > g.low.y - 30 && f.y < g.low.y + 40 && f.x > g.low.x0 && f.x < g.low.x1) ? 130 : 0) + (f.d > 60 ? 80 : 0)); if (!f) return null; checkpoints.push({ x: f.x, y: f.y }); put(f.x, f.y - 30, 34, 'flag'); }
+  /** cover from the flush, as world.js has it: clay over all his width within 150 px of his head */
+  const roofed = (x, y) => { for (let c = x - HW - 1; c <= x + HW; c++) { let k = 0, q = y - HT - 1; while (k < 36 && !at(c, q)) { k++; q--; } if (k === 36) return false; } return true; };
+  const checkpoints = []; for (const t of g.flags === 4 ? [.2, .41, .62, .82] : Array.from({ length: g.flags }, (_, i) => .2 + .64 * i / Math.max(1, g.flags - 1))) { const y = high(t) + J(60), last = checkpoints.length ? checkpoints[checkpoints.length - 1].y : FLOOR, f = best(dry.filter(f => f.here && f.half >= 8 && f.head >= 84 && roomy(f, 48, 80) && (!stage || !stage.gen || !stage.gen.flush || roofed(f.gx, f.gy)) && f.y < last - 300 && !near(f.x, f.y - 30, 40) && f.x > 80 && f.x < 1200), f => Math.abs(f.y - y) - (gates.some(g => f.y > g.low.y - 30 && f.y < g.low.y + 40 && f.x > g.low.x0 && f.x < g.low.x1) ? 130 : 0) + (f.d > 60 ? 80 : 0)); if (!f) return null; checkpoints.push({ x: f.x, y: f.y }); put(f.x, f.y - 30, 34, 'flag'); }
 
   // water: from a flat roof, falling across his way
   const streams = [], water = []; C.heavy = (x, y) => { for (const f of water) if (x > f[0] - 3 && x < f[2] + 3 && y > f[1] && y < f[3]) return true; return false; };
@@ -1018,7 +1083,7 @@ function furnish(o) { const simple = o.simple;
   const item = (kind, y, off, more) => { const okay = f => f.head >= 64 && f.x > 70 && f.x < 1210 && !near(f.x, f.y - 30, 34) && !washed(f.x, f.y - 30, 30) && free(f.x - 24, f.y - 56, f.x + 24, f.y - 4); const l = dry.filter(f => okay(f) && (off || f.here)), f = best(l, f => Math.abs(f.y - y) + (off ? (f.d > 40 ? 0 : 150) : 0)); if (!f) return false; pickups.push({ ...more, kind, x: f.x, y: f.y - 30 }); put(f.x, f.y - 30, 26, kind); return true; };
   { const s = spawn.x < 640 ? 1 : -1, l = dry.filter(f => f.here && f.y > FLOOR - 200 && (f.x - spawn.x) * s > 150 && f.head >= 70 && roomy(f, 48, 56)), f = best(l, f => Math.abs((f.x - spawn.x) * s - 260) + (FLOOR - f.y) * .4); if (!f) return null; pickups.push({ kind: 'powerup', id: order[0], x: f.x, y: f.y - 30 }); put(f.x, f.y - 30, 26, 'powerup'); }
   if (!item('powerup', FLOOR - 330, false, { id: order[1] })) return null; for (let k = 2; k < order.length; k++) if (!item('powerup', high(.17 + .76 * (k - 2) / Math.max(1, order.length - 3)), k % 2 === 0, { id: order[k] })) return null;
-  for (const t of [.33, .6, .86].slice(0, Math.round(3 * g.hearts))) if (!item('heart', high(t + .05 * (rnd() - .5)), rnd() < .6, {})) return null;
+  for (const t of [.33, .6, .86, .2, .47, .74].slice(0, Math.round(3 * g.hearts))) if (!item('heart', high(t + .05 * (rnd() - .5)), rnd() < .6, {})) return null;
 
   // lamps: hung from whatever is above, about one every 300 px
   const lamps = [], glow = g.lampColours; { const pool = roofs.filter(r => r.drop > 190 && r.y > 100 && r.x > 90 && r.x < 1190 && (at(r.gx, r.gy - 2) || 0)); for (let k = 0; k < g.lamps; k++) { const y = high((k + .45) / g.lamps) - 40;
@@ -1078,6 +1143,7 @@ function furnish(o) { const simple = o.simple;
   const base = enemies.filter(e => e.rank < 1 / 3); for (const [kind, text, rx, up, down] of T.foes) about(by(base, e => e.kind === kind), text, rx, up, down);
   for (const kind in T.pools) { const p = pools.filter(p => p.kind === kind).sort((a, b) => b.y0 - a.y0)[0]; if (p) POOLS[kind]?.hurt || slows(p) ? say(p.x0 - 80, p.x1 + 80, p.y0 - 130, p.y1, T.pools[kind]) : say(p.x0, p.x1, p.y0 - 20, p.y1, T.pools[kind]); }
   { const s = by(streams); if (s) say(s.x - 110, s.x + 110, s.y, s.y + 420, T.stream); }
+  if (T.flush) { const l = pads.filter(p => p.kind === 'alcove').sort((a, b) => b.y - a.y); if (l[0]) say(l[0].x0 - 60, l[0].x1 + 60, l[0].y - 170, l[0].y + 120, T.flush); if (l[1]) say(l[1].x0 - 40, l[1].x1 + 40, l[1].y - 150, l[1].y + 60, T.nook); }
   if (sink) { const q = by(sink.ropes), k = by(sink.blades.map(b => ({ x: (b.x0 + b.x1) / 2, y: b.y1 }))), v = sink.surges.slice().sort((a, b) => b.y1 - a.y1)[0], s = by(sink.greased); if (q) say(q.x - 120, q.x + 120, q.y + 40, q.y + q.len + 130, T.rope); about(k, T.blade, 190, 150, 110); if (v) say(v.x - 130, v.x + 130, v.y0 + 40, v.y1 + 10, T.surge); if (s) say(s.x0 - 30, s.x1 + 30, s.y - 110, s.y + 60, T.slick); }
   if (plant) { const p = by(plant.pipes.map(b => ({ x: (b.x0 + b.x1) / 2, y: b.y1 }))), v = by(plant.valves); about(p, T.hot, 200, 170, 120); if (v && (!p || Math.hypot(v.x - p.x, v.y - p.y) > 300)) about(v, T.valve, 170, 130, 130); about(by(plant.steam), T.steam, 130, 130, 20); }
   if (wash) { const l = by(wash.lines.map(l => ({ x: (l.x0 + l.x1) / 2, y: (l.y0 + l.y1) / 2, w: (l.x1 - l.x0) / 2 }))), b = by(wash.belts.map(b => ({ x: (b.x0 + b.x1) / 2, y: b.y, w: (b.x1 - b.x0) / 2 }))); about(l, T.line, l && l.w + 60, 130, 90); about(by(wash.chutes), T.chute, 90, 90, 60); about(b, T.belt, b && b.w + 40, 110, 20); const s = by(wash.soaped); if (s) say(s.x0 - 30, s.x1 + 30, s.y - 110, s.y + 20, T.slick); }
@@ -1085,7 +1151,7 @@ function furnish(o) { const simple = o.simple;
   if (g.lifts) {
     for (const [p, k, x] of pools.filter(p => POOLS[p.kind]?.lifts).map(p => { p.lifts = false; return [p, ...airOver(G, p)]; }).sort((a, b) => b[1] - a[1]).slice(0, g.lifts)) if (k * 4 >= 112) { p.lifts = true; p.liftX = x; } }      // which pools blow bubbles: those with the most air over them, and where in them there is most
   if (g.lifts && (pools.filter(p => p.lifts).length < (o.no < 24 ? 3 : 1) || pools.some(p => !free(p.x0 + 8, p.y0 - 12, p.x0 + 40, p.y0 - 4) && !free(p.x1 - 40, p.y0 - 12, p.x1 - 8, p.y0 - 4))) || g.shrooms && grown.shrooms.length < 5) return null;   // too little of what the place is about, or a pool with a lid on: once in twenty
-  return { checkpoints, enemies, pickups, streams, lamps, hints, food, grown, ...(plant && { steam: plant.steam, pipes: plant.pipes, valves: plant.valves }), ...(wash && { lines: wash.lines, belts: wash.belts, chutes: wash.chutes }), ...(sink && { ropes: sink.ropes, blades: sink.blades, surges: sink.surges }) };
+  return { checkpoints, enemies, pickups, streams, lamps, hints, food, grown, ...(plant && { steam: plant.steam, pipes: plant.pipes, valves: plant.valves }), ...(wash && { lines: wash.lines, belts: wash.belts, chutes: wash.chutes }), ...(stage && stage.gen && stage.gen.flush && { flush: { ...stage.gen.flush }, covers: pads.filter(p => p.kind === 'alcove').map(p => { const l = dry.filter(f => f.x > p.x0 && f.x < p.x1 && Math.abs(f.y - p.y) < 14 && f.half >= 6 && roofed(f.gx, f.gy) && free(f.x - 20, f.y - 58, f.x + 20, f.y - 5)).sort((a, b) => a.x - b.x), f = l[l.length >> 1]; return f && { x: f.x, y: f.y }; }).filter(Boolean) }), ...(sink && { ropes: sink.ropes, blades: sink.blades, surges: sink.surges }) };
 }
 /** What is in a boiler house: vents in ledge tops (steam), runs of hot pipe, valve wheels on the wall. None of it is needed to get up: after every pipe the stretches round it are tried again with plain jumps that keep a cell clear of it.
  *  -> { steam: [{ x, y, h, period, duty, phase }], pipes: [{ x0, y0, x1, y1, mat, cold }], valves: [{ x, y, to }] }, in px */
@@ -1280,11 +1346,21 @@ export function playground(kit, { seed = 1, stage = null, look = true } = {}) {
 /** the pictures, the light, the times */
 function finish(kit, L, look, t0) { const t1 = performance.now(), p = look ? pictures(kit, L) : {}, { stamps, rnd, ...level } = L; Object.assign(level, p, { ambient: kit.light.ambient, sun: kit.light.sun, sprites: null }); level.info.ms = { layout: Math.round(t1 - t0), pictures: Math.round(performance.now() - t1) }; return level; }
 
+// [seed, try] of layouts that are known to come out at once, for the stages where one seed in ten would take a quarter of a minute: after `bound` flights a seed gets one of these. When the kit or the generator of a stage changes they are
+// worth nothing (they are then tries like any other): dev/level-proven.html?stage=drain finds new ones (in the browser: see there)
+export const PROVEN = {
+  drain: [[1000,2], [1002,1], [1003,2], [1007,0], [1014,1], [1025,0], [1033,2], [1038,0], [1039,0], [1040,2], [1042,2], [1049,1], [1053,1], [1060,0], [1067,1], [1071,0], [1080,0], [1084,0], [1088,1], [1097,1], [1104,0], [1110,1], [1121,2], [1129,0], [1136,0], [1144,1], [1155,0], [1158,1], [1163,0], [1165,0], [1198,1], [1216,0], [1223,1], [1229,1], [1231,0], [1236,1], [1240,0], [1244,0], [1247,2], [1248,2]],
+  bath: [[1003,1], [1009,0], [1013,1], [1017,1], [1024,2], [1028,1], [1031,1], [1034,0], [1036,1], [1037,2], [1041,0], [1057,1], [1058,0], [1060,1], [1070,2], [1071,0], [1083,1], [1084,1], [1088,2], [1094,2], [1113,1], [1117,2], [1121,0], [1126,1]],
+};
 const ENOUGH = 1.7e5;   // after so many flights without a level: the simpler layout (a flight is 1 to 2 microseconds)
 /** A fresh level of a stage (a record of stages.js; none: the wall). The same kit, stage and seed give the same level. tune.gen: numbers of the table GEN to try out; the rest of `tune` is the world's business (it picks from the foes and the power-ups by rank). look: false = without the pictures (tests). Throws when no level comes out. */
+/** does try `no` of a seed give a whole level? (dev/level-proven.html) */
+export function holds(kit, stage, seed, no) { const g = genOf(stage); sizeOf(g.shaft); work = 0; const L = attempt(kit, seed, no, 0, g, stage); if (!L) return false; const s = survey(L); return L.checkpoints.every(c => s.been(c.x, c.y)); }
 export function generate(kit, { seed = 1, tune = null, stage = null, look = true } = {}) {
   const t0 = performance.now(); stage ||= stageOf('wall'); const g = genOf(stage, tune); sizeOf(g.shaft); let L = null; work = 0;
-  for (let i = 0; i < 120 && !L; i++) { L = attempt(kit, seed, i, work > 1.5 * (g.enough || ENOUGH) ? 2 : work > (g.enough || ENOUGH) ? 1 : 0, g, stage); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try
+  const proven = PROVEN[stage.id] || []; let k = 0;
+  for (let i = 0; i < 120 && !L; i++) { const q = g.bound && work > g.bound && k < Math.min(8, proven.length) ? proven[(seed + 7 * k++) % proven.length] : null; L = q ? attempt(kit, q[0], q[1], 0, g, stage) : attempt(kit, seed, i, work > 1.5 * (g.enough || ENOUGH) ? 2 : work > (g.enough || ENOUGH) ? 1 : 0, g, stage); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try
+  if (L && k) Object.assign(L, { seed, name: `Shaft ${seed}` }), L.info.proven = k;
   if (!L) throw new Error(`no level came out of seed ${seed} for ${stage.name}`);
   const { grown, ...rest } = L; if (grown.shrooms.length + grown.coats.length + (grown.drips?.length || 0)) rest.info.grown = { shrooms: grown.shrooms.map(q => ({ ...q, y: q.y + ROOM })), coats: grown.coats.map(q => ({ ...q, y: q.y + ROOM })), drips: grown.drips.map(q => ({ ...q, y: q.y + ROOM })) };
   rest.info.work = work; rest.stage = stage; return finish(kit, rest, look, t0);

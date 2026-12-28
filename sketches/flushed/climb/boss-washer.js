@@ -12,16 +12,16 @@ import { CELL, HERO } from './consts.js';
 const HW = HERO.w / 2, HH = HERO.h, RAD = Math.PI / 180;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // by phase (whole, below two thirds, below a third)
-const REST = [1.7, 1.4, 1.15], PACE = [1, 1.07, 1.14], BALLS = [3, 4, 5], HOPS = [2, 3, 3], QUICKER = 1.12, FASTEST = 1.55;
+const REST = [2.4, 1.95, 1.6], PACE = [1, 1.07, 1.14], BALLS = [3, 4, 5], HOPS = [2, 3, 3], QUICKER = 1.12, FASTEST = 1.55;
 const CYCLE = [['fill', 'spit', 'hop', 'spin'], ['spit', 'hop', 'fill', 'spit', 'spin'], ['spit', 'fill', 'hop', 'spit', 'spin']];
-const TELL = { fill: 1, spit: .6, hop: .5, spin: .85 }, LEAST = { fill: .8, spit: .5, hop: .4, spin: .7 };       // seconds of warning
-const JET_T = 1.4, JET_A = -22 * RAD, JET_B = 64 * RAD, JET_L = 1150, JET_H = 12;       // the jet: seconds, from which angle (over their heads) to which (steep down), how far, half its thickness
-const OPEN = 2.2, GAP = .3;                       // seconds the door stays open after the first ball; between two balls
+const TELL = { fill: 1.4, spit: .84, hop: .7, spin: 1.2 }, LEAST = { fill: .8, spit: .5, hop: .4, spin: .7 };       // seconds of warning
+const JET_T = 1.4, JET_A = -22 * RAD, JET_B = 64 * RAD, JET_L = 520, JET_H = 12;       // the jet: seconds, from which angle (over their heads) to which (steep down), how far (not across the whole room: from far off he is out of it), half its thickness
+const OPEN = 3.4, GAP = .3;                       // seconds the door stays open after the first ball; between two balls
 const LEAP = .52, LEAP_H = 95, LEAP_X = 250, SHOCK_V = 340, SHOCK_X = 460, SHOCK_H = 30;       // a hop: seconds, height, how far at most; the shock: px/s, how far, how high
 const SLIDE = 720, STUN = 1.1;                    // px/s across the floor; seconds against the wall
-const WOBBLE = 2, DIZZY = 5, SHAKE = 1;
-const WORTH = .48, ENAMEL = .25, DENTED = .5, DIZZIED = 3, SHARE = .3, BOMB = 4, SINGE = 1, SMEAR = .92;       // what poop is worth on its door glass (against the monkey's 1); the share of that its enamel lets through, whole and with a panel off; dizzy; SHARE: the most it loses in one dizzy spell
-const LOAD = 60, DIRTY = .5;                      // default chunks that fill the drum with dirt (a second and a bit of a plain cannon that all goes in); how dirty is too dirty
+const WOBBLE = 2, DIZZY = 6, SHAKE = 1;
+const WORTH = .48, ENAMEL = .25, DENTED = .5, DIZZIED = 3, SHARE = .4, BOMB = 4, SINGE = 1, SMEAR = .92;       // what poop is worth on its door glass (against the monkey's 1); the share of that its enamel lets through, whole and with a panel off; dizzy; SHARE: the most it loses in one dizzy spell
+const LOAD = 30, DIRTY = .5;                      // default chunks that fill the drum with dirt (a second and a bit of a plain cannon that all goes in); how dirty is too dirty
 const BITE = 4.5, BITE_T = .3, MOUTHFUL = 680;      // a bite of washing: off its health, seconds between two, cells of gut
 const LOW = 138;                                  // it hurts to touch up to here: who stands on a ledge is out of its way
 // Where things are in its pictures when a level comes without any (the tests in node). Face, middle of the door, its radius, body, mouth of the hose; from the floor point under it, y down, facing right
@@ -75,9 +75,11 @@ export function washer(A) {
   function bitten(x0, y0, x1, y1) { if (M.biteT > 0 || !bare(x0, y0, x1, y1)) return null; M.biteT = BITE_T; M.flash = .12; M.bites++; harm(BITE, (x0 + x1) / 2, (y0 + y1) / 2, true); const m = foodId('sock'); return { v: MOUTHFUL / (richM[m] || 1), m }; }
 
   // ---- it against him
+  /** it hurts when it moves: hopping and spinning. Standing still its side only pushes him away, and in a hop its shadow does not reach the lowest ledges */
   function touch() {
     if (!B.awake || down() || B.state === 'wake' || B.state === 'stun' || B.state === 'shake' || B.state === 'wobble') return; const w = at('bw') / 2 - 22 + HW, a = hero.x - B.x, y1 = B.y - M.up;
-    if (Math.abs(a) < w && A.py > y1 - LOW && A.py - HH < y1) strike(B.state === 'spin' && M.on ? 1 : .5, a < 0 ? -1 : 1, null);
+    if (B.state === 'idle' || B.state === 'spit' || B.state === 'fill') { if (Math.abs(a) < w && A.py > B.y - LOW && A.py - HH < B.y) { const s = a < 0 ? -1 : 1; hero.x += A.sweepX(hero.x - HW, A.py - HH, hero.x + HW, A.py, s * Math.min(6, w - Math.abs(a))); if (hero.vx * s < 120) hero.vx = s * 120; } return; }
+    if (Math.abs(a) < w && A.py > B.y - LOW && A.py - HH < y1) strike(B.state === 'spin' && M.on ? 1 : .5, a < 0 ? -1 : 1, null);
   }
   /** the jet: a straight beam from the end of the hose, turning from over their heads down to the floor in front of it. The first solid thing stops it */
   function stepJet(since, T, play, dt) {
