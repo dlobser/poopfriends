@@ -127,6 +127,7 @@ if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js'
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
 document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __stamp['touch.css'] : '') + '">');
 </script>
+<script src="/menu/inapp.js"></script><!-- the way back to the main page (and the Android app's flag) -->
 </head>
 <body>
 <div id="stage"><div id="frame">
