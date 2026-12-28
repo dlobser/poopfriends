@@ -12,6 +12,10 @@ export const SQUAT = 1.15;
 export const INTRO = 2.8;                // seconds: a look at the goals, then back to the sling
 const WALK_T = 1.05, SQUAT_T = 1.15, LOAD_AT = 0.68, SNAP_T = 0.055;
 const CLOSE = 1300, CLOSE_UP = 1080;    // world units across while somebody aims, lying down and upright: near enough that the far toilets are out of view
+// The player's own zoom sticks: zoomK is how far in or out they like it against the game's view (1), kept between visits. Buttons, wheel and pinch all set it.
+const ZOOM_KEY = 'angrypoop.zoom';
+const readZoom = () => { try { const v = +localStorage.getItem(ZOOM_KEY); return v > 0 ? Math.min(1.6, Math.max(0.4, v)) : 1; } catch (e) { return 1; } };
+const keepZoom = (k) => { try { localStorage.setItem(ZOOM_KEY, k.toFixed(3)); } catch (e) { /* no storage: it lasts this visit */ } };
 const PULL = 240;                       // a full pull, in sheet units of pointer movement (and 75 CSS px at least)
 const GROUND = 0.7, SKY = 2500, UNDER = 800;      // upright: the ground line is this far down the sheet; and this much is painted above the level and below it
 export const STAND = { x: 62, y: 118 };          // his feet from the pouch: behind it, and below
@@ -30,7 +34,7 @@ export class World {
     this.sim = this.makeSim(held); this.sim.rest(); this.ghost = null;
     this.list = new DrawList(); this.items = this.list.items; this.itemN = 0;
     this.time = 0; this.phaseT = 0; this.figures = []; this.fig = null; this.old = null; this.loaded = false;
-    this.pull = null; this.pouch = { x: 0, y: 0, vx: 0, vy: 0 }; this.snap = null; this.drag = null; this.keys = {}; this.follow = null; this.user = null; this.camV = { x: 0, y: 0, z: 0 }; this.lastPull = 0;
+    this.pull = null; this.pouch = { x: 0, y: 0, vx: 0, vy: 0 }; this.snap = null; this.drag = null; this.keys = {}; this.follow = null; this.user = null; this.zoomK = readZoom(); this.camV = { x: 0, y: 0, z: 0 }; this.lastPull = 0;
     const q = (L.queue || []).filter((a) => ANIMALS[a]);
     const queues = mode === 'wars' ? [[], []] : [q.slice(), two ? q.slice() : []];
     this.state = {
@@ -253,6 +257,7 @@ export class World {
   zoomBy(k, x = this.cam.x, y = this.cam.y) {
     this.takeCam(); const u = this.user, z0 = this.cam.zoom, z = clamp((this.state.look ? z0 : u.zoom) * k, this.minZoom(), 1.6); if (z > this.minZoom() * 1.25) this.state.look = false; u.x = x + (this.cam.x - x) * z0 / z; u.y = y + (this.cam.y - y) * z0 / z; u.zoom = z; this.clampCam(u);
     this.cam.x = u.x; this.cam.y = u.y; this.cam.zoom = z; this.camV.x = this.camV.y = this.camV.z = 0;
+    if (!this.state.look) { this.zoomK = clamp(u.zoom / (VIEW.w / (tall() ? CLOSE_UP : CLOSE)), 0.4, 1.6); keepZoom(this.zoomK); }          // and it stays that way: the next aim and the next flight keep it
   }
   key(code, down) {
     if (!down) { this.keys[code] = false; return; } const again = this.keys[code]; this.keys[code] = true; if (again) return;
@@ -305,7 +310,7 @@ export class World {
   }
   /** Close on whoever is at the sling. */
   slingCam() {
-    const s = this.sling, up = tall(), z = VIEW.w / (up ? CLOSE_UP : CLOSE), w = VIEW.w / z, h = VIEW.h / z;
+    const s = this.sling, up = tall(), z = clamp(VIEW.w / (up ? CLOSE_UP : CLOSE) * this.zoomK, this.minZoom(), 1.6), w = VIEW.w / z, h = VIEW.h / z;
     return this.clampCam({ x: s.x + (s.face || 1) * w * (up ? 0.15 : 0.2), y: up ? s.ground + h * (0.5 - GROUND) : Math.min(s.ground + 150 - h / 2, s.y + 60), zoom: z });
   }
   aimCam() { return this.slingCam(); }
@@ -324,7 +329,7 @@ export class World {
     if (kx || ky) this.pan(kx * pan, ky * pan); if (kz && !busy) this.zoomBy(Math.exp(kz * dt * 1.6));
     if (this.user) { t = this.user; w = st.look ? 7 : 14; } else if (st.phase === 'flight' || st.phase === 'settle') {
       const F = this.follow || { x: this.sling.x, y: this.sling.y, hold: 0 }; let p = this.sim.shot && this.sim.shot.main; if (p && (p.gone || p.hidden)) p = null; if (!p) for (const q of this.sim.poos) if (!q.gone && !q.hidden && (!p || (q.main && !p.main))) p = q;
-      let z = F.z || c.zoom; if (F.hold > 0) F.hold -= dt; else if (p) { const v = Math.hypot(p.b.vx, p.b.vy); F.x = clamp(p.b.x + clamp(p.b.vx * 0.22, -330, 330), -50, this.W + 50); F.y = p.b.y + clamp(p.b.vy * 0.12, -120, 200); z = clamp(0.95 - v / 5200, 0.52, 0.86); } else z = Math.min(0.86, z + dt * 0.05);
+      let z = F.z || c.zoom; if (F.hold > 0) F.hold -= dt; else if (p) { const v = Math.hypot(p.b.vx, p.b.vy); F.x = clamp(p.b.x + clamp(p.b.vx * 0.22, -330, 330), -50, this.W + 50); F.y = p.b.y + clamp(p.b.vy * 0.12, -120, 200); z = clamp(0.95 - v / 5200, 0.52, 0.86) * Math.min(1, this.zoomK); } else z = Math.min(0.86 * Math.min(1, this.zoomK), z + dt * 0.05);
       F.z = z; this.follow = F; w = 6.5; t = this.clampCam({ x: F.x, y: F.y + 40, zoom: z });
     } else { t = this.aimCam(); if (busy && t.zoom > 0.7) { const s = this.sling, k = 1 - 0.08 * this.pull.power; t.x = s.x + (t.x - s.x) / k; t.y = s.ground + (t.y - s.ground) / k; t.zoom *= k; this.clampCam(t); } }      // a strong pull: a little more to see
     const V = this.camV, n = 2, h = dt / n;
