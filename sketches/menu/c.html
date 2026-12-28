@@ -3,94 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d1648">
-<title>Poop Friends: clay mockup C, the crooked street</title>
-<style>
-/* C: THE CROOKED STREET. An arcade street at dusk, built out of clay by somebody without a ruler: four buildings of different
-   heights leaning on each other, one for each kind of game, every window a game, signs stuck on at any angle. */
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{overflow-x:hidden}
-body{margin:0;min-height:100vh;overflow-x:hidden;color:#fff;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
-main{max-width:1280px;margin:0 auto;padding:8px 8px 0;position:relative}
-a{color:inherit;text-decoration:none;outline:none}
-@keyframes sway{0%,100%{transform:rotate(var(--r,0deg))}50%{transform:rotate(calc(var(--r,0deg) + 3deg))}}
-@keyframes glow{0%,100%{opacity:1}50%{opacity:.5}}
-
-.moon{position:absolute;right:6%;top:26px;width:clamp(54px,12vw,96px);aspect-ratio:1}
-.moon .m{border-radius:50%;background:#ffe9a8}
-.roof{position:relative;width:min(88vw,420px);margin:22px auto 0;padding:24px 20px 20px;text-align:center;transform:rotate(-1.5deg)}
-.roof img{position:relative;width:min(50vw,236px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(10,5,30,.55))}
-.roof .ct{position:relative;margin-top:4px;font-size:clamp(20px,5.6vw,30px);color:#ffd400}
-
-/* the street: buildings stand on one pavement but agree on nothing else */
-.street{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:clamp(34px,7vw,20px) clamp(4px,1.2vw,14px);margin-top:clamp(40px,8vw,70px)}
-.house{position:relative;width:calc(var(--bw) * 1px);max-width:94vw;padding:clamp(46px,9vw,64px) clamp(12px,3vw,20px) clamp(20px,4vw,28px);transform:rotate(var(--lean,0deg));transform-origin:50% 100%}
-.house > .m{border-radius:var(--top)}
-.board{position:absolute;left:50%;top:-22px;z-index:2;padding:9px 20px 11px;white-space:nowrap;transform:translateX(-50%) rotate(var(--r,-4deg));transform-origin:50% 50%}
-.board .ct{position:relative;font-size:clamp(21px,5.4vw,30px)}
-.board small{position:relative;display:block;margin-top:2px;font-size:clamp(10px,2.7vw,12px);font-weight:700;text-align:center;color:#2a1436}
-.wins{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(14px,3.4vw,22px) clamp(8px,2.4vw,16px)}
-
-.win{--w:clamp(128px,39vw,188px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-top:var(--dy,0);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
-.win:hover,.win:focus-visible{transform:rotate(0deg) scale(1.07);z-index:3}
-.frame{position:relative;display:block;padding:9% 8% 10%}
-.frame > .m{border-radius:14% 18% 12% 16% / 16% 14% 18% 12%}
-.scr{aspect-ratio:4/3;border-radius:9% / 12%}
-.awn{position:absolute;left:-5%;right:-5%;top:-9%;height:24%;z-index:1}
-.awn .m{border-radius:12px 14px 46% 44% / 12px 14px 80% 90%}
-.tag{position:relative;display:block;width:max-content;max-width:112%;margin:-6% 0 0 50%;transform:translateX(-50%) rotate(calc(var(--r,0deg) * -1.8));padding:.3em .8em .4em;z-index:2}
-.tag .m{border-radius:10px 14px 9px 13px;background:#fffdf0}
-.tag .ct{position:relative;font-size:calc(var(--w) * .1);color:#e4002b;white-space:nowrap}
-.say{display:block;margin-top:5px;text-align:center;font-size:calc(var(--w) * .066);font-weight:700;line-height:1.15;color:#2a1436;text-shadow:0 1px 0 rgba(255,255,255,.45)}
-.pl{position:absolute;left:-5%;bottom:20%;z-index:2;width:27%;aspect-ratio:1;display:grid;place-items:center;transform:rotate(-10deg)}
-.pl .m{border-radius:50%;background:#2b1150}
-.pl b{position:relative;font-size:calc(var(--w) * .068);font-weight:900;color:#ffd400}
-.new{position:absolute;right:-6%;top:12%;z-index:3;padding:.25em .6em .3em;transform:rotate(13deg)}
-.new .m{border-radius:50% 50% 45% 55% / 55% 45% 55% 45%;background:#19e3d2}
-.new b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#12303a}
-.lamp{position:absolute;top:-10px;width:18px;height:18px;border-radius:50%;background:#ffd400;filter:url(#clayS) drop-shadow(0 0 8px #ffd400);animation:glow 1.3s steps(1) infinite}
-.pal{position:absolute;bottom:-12px;width:clamp(62px,15vw,104px);height:auto;pointer-events:none;filter:drop-shadow(0 6px 4px rgba(10,5,30,.5));z-index:3}
-
-/* the pavement, and a mouse hole in the kerb (the original) */
-.pave{position:relative;height:74px;margin:0 -8px;display:flex;justify-content:center;align-items:center;gap:16px;font-size:12px;font-weight:700;color:#cfc6ee}
-.pave > .m{inset:0 -20px -20px;background:#3b3466;border-radius:30px 44px 0 0}
-.pave span{position:relative}
-.hole{position:relative;display:block;width:30px;height:26px}
-.hole .m{border-radius:50% 50% 8% 8% / 70% 70% 8% 8%;background:#150f2c}
-.hole:hover .m,.hole:focus-visible .m{background:#ffd400}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style>
+<title>Poop Friends: clay mockup C, night arcade</title>
 </head>
 <body>
-<main>
-  <span class="moon"><i class="m"></i></span>
-  <header class="roof"><i class="m b" style="background:#2b1150;border-radius:36px 58px 40px 50px"></i><img src="/menu/logo.png" alt="Poop Friends"><b class="ct">GAME STREET</b></header>
-  <div class="street" id="street"></div>
-  <div class="pave"><i class="m b"></i><span>© Poop Friends</span><a class="hole" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Open all night</span></div>
-</main>
 <script type="module">
-import { groups, shot, switcher } from './games.js';
-import { clayInit, clayTile, sprinkles, jit, blob } from './clay.js';
-clayInit();
-document.body.style.background = `${clayTile('#2a2068', 700, 9, sprinkles(22, 700, ['#fff6c8', '#ffd400', '#ff8ad0', '#fff'], 5, 4))} #2a2068`;
-const WALL = ['#ff2d95', '#ffb300', '#12c4b4', '#8f63e6'], BW = [430, 620, 430, 640], TOP = ['48% 52% 0 0 / 70px 90px 0 0', '34px 60px 0 0', '50% 14% 0 0 / 120px 40px 0 0', '26px 30px 0 0 / 60px 40px 0 0'];
-const AWN = ['#fff', '#e4002b', '#ffd400', '#19e3d2'], PALS = ['/menu/runs-rabbit.png', '/menu/studio-wombat.png', '/menu/skid-cow.png', '/menu/runs-rabbit.png'];
-let n = 0;
-document.getElementById('street').innerHTML = groups().map((c, ci) => `
-  <section class="house" style="--bw:${BW[ci]};--lean:${[-1.4, 1.1, -0.8, 1.6][ci]}deg;--top:${TOP[ci]}">
-    <i class="m b" style="background:${WALL[ci]}"></i>
-    <i class="lamp" style="left:14%"></i><i class="lamp" style="right:12%;animation-delay:-.65s;background:#fff6c8"></i>
-    <h2 class="board" style="margin:0;--r:${[-5, 4, 6, -3][ci]}deg"><i class="m" style="background:#fffdf0;border-radius:${blob(ci + 4, 7)}"></i><span class="ct" style="color:${['#e4002b', '#2b1150', '#e4002b', '#2b1150'][ci]}">${c.name}</span><small>${c.sub}</small></h2>
-    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'left:-18px;transform:scaleX(-1)' : 'right:-20px'}">
-    <div class="wins">${c.games.map((g) => { const i = n++;
-      return `<a class="win" href="${g.href}" style="--r:${(jit(i, 6) * 4.5).toFixed(1)}deg;--s:${(1 + jit(i, 5) * .13).toFixed(2)};--dy:${Math.round((jit(i, 7) + 1) * 15)}px">
-        <span class="frame"><i class="m" style="background:#2b1150"></i><span class="awn"><i class="m s" style="background:repeating-linear-gradient(90deg, ${AWN[(i + ci) % 4]} 0 13px, #fffdf0 13px 26px)"></i></span>
-          <span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span><span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}</span>
-        <span class="tag"><i class="m s"></i><b class="ct">${g.name}</b></span><span class="say">${g.say}</span>
-      </a>`; }).join('')}
-    </div>
-  </section>`).join('');
-switcher('c');
+import { boogie } from './boogie.js';
+window.menu = boogie('c');
 </script>
 </body>
 </html>

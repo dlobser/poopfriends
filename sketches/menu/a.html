@@ -3,106 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3a1c6e">
-<title>Poop Friends: clay mockup A, the arcade on the table</title>
-<style>
-/* A: THE ARCADE ON THE TABLE. A game centre somebody modelled out of clay and set down by hand: cabinets of different sizes at
-   different angles, each kind of game on its own rug. No grid, no screen effects. */
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{overflow-x:hidden}
-body{margin:0;min-height:100vh;overflow-x:hidden;color:#2a1436;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
-main{max-width:1240px;margin:0 auto;padding:8px 10px 90px;position:relative}
-a{color:inherit;text-decoration:none;outline:none}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-5px) rotate(var(--r,0deg))}}
-@keyframes glow{0%,100%{opacity:1}50%{opacity:.45}}
-
-/* the sign: a lumpy board with clay bulbs round it */
-.sign{position:relative;width:min(92vw,470px);margin:14px auto 0;padding:26px 24px 22px;text-align:center;transform:rotate(-2deg)}
-.sign img{position:relative;width:min(52vw,250px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(20,5,30,.5))}
-.sign .ct{position:relative;margin-top:6px;font-size:clamp(20px,5.6vw,30px);color:#19e3d2}
-.bulbs{position:absolute;inset:-9px;pointer-events:none}
-.bulbs i{position:absolute;width:19px;height:19px;border-radius:50%;background:#ffd400;filter:url(#clayS) drop-shadow(0 0 7px #ffd400)}
-.bulbs i:nth-child(odd){background:#fff6c8;animation:glow 1.1s steps(1) infinite}
-.bulbs i:nth-child(even){animation:glow 1.1s steps(1) -.55s infinite}
-
-/* the floor plan: rugs set down where they fell */
-.plan{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(26px,5vw,50px) clamp(10px,3vw,40px);margin-top:clamp(26px,5vw,46px)}
-.zone{position:relative;padding:clamp(40px,8vw,60px) clamp(10px,2.6vw,30px) clamp(26px,5vw,40px);transform:translateY(var(--dy,0)) rotate(var(--zr,0deg))}
-.zone > .m{inset:6px -2px 0}
-.zone h2{position:absolute;left:50%;top:-16px;margin:0;transform:translateX(-50%) rotate(var(--hr,-4deg));white-space:nowrap;z-index:2;padding:9px 20px 11px}
-.zone h2 .ct{position:relative;font-size:clamp(21px,5.6vw,31px);color:#fff}
-.zone h2 small{position:relative;display:block;margin-top:3px;font-size:clamp(10px,2.7vw,12.5px);font-weight:700;color:#fff;opacity:.92;text-align:center}
-.cabs{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:clamp(12px,3vw,26px) clamp(6px,2vw,20px)}
-
-/* a cabinet, made by hand */
-.cab{--w:clamp(132px,40vw,196px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-bottom:var(--up,0);
-  padding:calc(var(--w) * .06) calc(var(--w) * .07) calc(var(--w) * .08);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
-.cab:hover,.cab:focus-visible{transform:rotate(calc(var(--r,0deg) * -.5)) translateY(-8px) scale(1.05);z-index:3}
-.top{position:relative;display:grid;place-items:center;height:calc(var(--w) * .25);margin:0 -4% calc(var(--w) * .05)}
-.top .ct{position:relative;font-size:calc(var(--w) * .125 * var(--fs,1));color:#e4002b;white-space:nowrap}
-.scr{aspect-ratio:4/3;border-radius:13% / 16%;margin:0 2%}
-.deck{position:relative;display:block;height:calc(var(--w) * .25);margin:calc(var(--w) * .05) -3% 0}
-.deck .m i{position:absolute;border-radius:50%}
-.say{position:relative;display:block;margin-top:calc(var(--w) * .04);padding:.4em .4em .5em;text-align:center;font-size:calc(var(--w) * .066);line-height:1.15;font-weight:700;color:#3a2410}
-.say .m{border-radius:9px;background:#fff3d2}
-.say span{position:relative}
-.pl{position:absolute;right:-6%;top:-5%;z-index:2;width:calc(var(--w) * .26);aspect-ratio:1;display:grid;place-items:center;transform:rotate(12deg)}
-.pl .m{border-radius:50%;background:#fff}
-.pl b{position:relative;font-size:calc(var(--w) * .075);font-weight:900;color:#e4002b}
-.new{position:absolute;left:-7%;top:16%;z-index:2;padding:.25em .6em .3em;transform:rotate(-14deg)}
-.new .m{border-radius:40% 60% 50% 50% / 60% 50% 50% 40%;background:#19e3d2}
-.new b{position:relative;font-size:calc(var(--w) * .075);font-weight:900;color:#12303a}
-
-/* clay friends standing about */
-.pal{position:absolute;width:clamp(70px,17vw,120px);height:auto;pointer-events:none;filter:drop-shadow(0 8px 5px rgba(20,5,30,.5));animation:bob 2.6s ease-in-out infinite;z-index:2}
-
-/* the original: a crumb of old clay by the skirting board */
-footer{position:relative;margin-top:60px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:12px;font-weight:700;color:#d9c8f4}
-.crumb{position:relative;display:block;width:30px;height:24px}
-.crumb .m{border-radius:60% 40% 55% 45% / 50% 60% 40% 50%;background:#8a5a2b}
-.crumb:hover .m,.crumb:focus-visible .m{background:#ffd400}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style>
+<title>Poop Friends: clay mockup A, boogie</title>
 </head>
 <body>
-<main>
-  <header class="sign"><i class="m b" style="background:#2b1150;border-radius:44px 60px 38px 54px"></i><span class="bulbs" id="bulbs"></span>
-    <img src="/menu/logo.png" alt="Poop Friends"><b class="ct">GAME CENTER</b></header>
-  <div class="plan" id="plan"></div>
-  <footer><span>© Poop Friends</span><a class="crumb" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Mind the floor</span></footer>
-</main>
 <script type="module">
-import { groups, shot, switcher } from './games.js';
-import { clayInit, clayTile, sprinkles, jit, blob } from './clay.js';
-clayInit();
-document.body.style.background = `${clayTile('#4a2a86', 760, 4, sprinkles(26, 760, ['#ff2d95', '#ffd400', '#19e3d2', '#7a4fd0', '#ff7a00', '#8f63e6'], 2, 8))} #4a2a86`;
-// bulbs round the sign, a little unevenly
-{ const n = 26, out = []; for (let i = 0; i < n; i++) { const t = i / n, per = t * 4, side = per | 0, f = per - side;
-    const x = side === 0 ? f : side === 1 ? 1 : side === 2 ? 1 - f : 0, y = side === 0 ? 0 : side === 1 ? f : side === 2 ? 1 : 1 - f;
-    out.push(`<i style="left:calc(${(x * 100).toFixed(1)}% - 9px + ${(jit(i, 3) * 3).toFixed(1)}px);top:calc(${(y * 100).toFixed(1)}% - 9px + ${(jit(i, 4) * 3).toFixed(1)}px)"></i>`); }
-  document.getElementById('bulbs').innerHTML = out.join(''); }
-const BODY = ['#ff2d95', '#ff7a00', '#19c8e3', '#a070ff', '#2fd06b', '#ffd400', '#ff5a5a', '#19e3d2', '#ff8ad0', '#7ad0ff'];
-const PALS = ['/menu/runs-rabbit.png', '/menu/skid-cow.png', '/menu/studio-wombat.png', '/menu/runs-rabbit.png'];
-let n = 0;
-document.getElementById('plan').innerHTML = groups().map((c, ci) => `
-  <section class="zone" style="--zr:${(jit(ci, 1) * 2.2).toFixed(1)}deg;--dy:${ci % 2 ? 34 : 0}px;--hr:${(jit(ci, 2) * 6).toFixed(1)}deg">
-    <i class="m b" style="background:${c.c};border-radius:${blob(ci, 9)};opacity:.96"></i>
-    <h2><i class="m" style="background:#2b1150;border-radius:${blob(ci + 9, 7)}"></i><span class="ct">${c.name}</span><small>${c.sub}</small></h2>
-    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'left:-26px' : 'right:-22px'};bottom:-30px;--r:${ci % 2 ? -8 : 7}deg;animation-delay:${-ci * .7}s${ci % 2 ? ';transform:scaleX(-1)' : ''}">
-    <div class="cabs">${c.games.map((g) => { const i = n++, s = (1 + jit(i, 5) * .13).toFixed(2), tall = i % 3 === 1;
-      return `<a class="cab" href="${g.href}" style="--r:${(jit(i, 6) * 5.5).toFixed(1)}deg;--s:${s};--up:${Math.round((jit(i, 7) + 1) * 13)}px;--fs:${g.name.length > 9 ? .82 : 1}">
-        <i class="m" style="background:${BODY[i]};border-radius:${tall ? '26% 22% 9% 12% / 14% 12% 6% 7%' : '15% 19% 11% 8% / 10% 12% 7% 6%'}"></i>
-        <span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}
-        <span class="top"><i class="m" style="background:#ffe14a;border-radius:${blob(i + 20, 5).replace(/(\d+)%/g, (m, v) => Math.round(v * .4) + '%')}"></i><b class="ct">${g.name}</b></span>
-        <span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span>
-        <span class="deck"><i class="m s" style="filter:url(#clayS) drop-shadow(0 3px 2px rgba(20,5,30,.5))">
-          <i style="left:0;top:22%;width:100%;height:78%;border-radius:12px 16px 10px 14px;background:#3a2456"></i></i>
-          <i class="m s"><i style="left:13%;top:4%;width:21%;aspect-ratio:1;background:#e4002b"></i><i style="left:50%;top:44%;width:14%;aspect-ratio:1;background:#ffd400"></i><i style="left:66%;top:34%;width:14%;aspect-ratio:1;background:#19e3d2"></i><i style="left:81%;top:48%;width:14%;aspect-ratio:1;background:#ff2d95"></i></i></span>
-        <span class="say"><i class="m s"></i><span>${g.say}</span></span>
-      </a>`; }).join('')}
-    </div>
-  </section>`).join('');
-switcher('a');
+import { boogie } from './boogie.js';
+window.menu = boogie('a');
 </script>
 </body>
 </html>

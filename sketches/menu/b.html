@@ -3,96 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#e4002b">
-<title>Poop Friends: clay mockup B, the pachinko board</title>
-<style>
-/* B: THE PACHINKO BOARD. The whole page is one pachinko playfield pressed out of red clay: pins pushed in by thumb, steel balls
-   lying about, and every game a round catcher of a different size on the way down. */
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{overflow-x:hidden}
-body{margin:0;min-height:100vh;overflow-x:hidden;color:#3a0a12;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif}
-main{max-width:1080px;margin:0 auto;padding:10px 10px 90px;position:relative}
-a{color:inherit;text-decoration:none;outline:none}
-@keyframes wob{0%,100%{transform:rotate(var(--r,0deg))}50%{transform:rotate(calc(var(--r,0deg) + 4deg))}}
-@keyframes drop{0%{transform:translateY(-30px)}60%{transform:translateY(0)}75%{transform:translateY(-7px)}100%{transform:translateY(0)}}
-
-.crest{position:relative;width:min(90vw,440px);margin:18px auto 0;padding:30px 20px 24px;text-align:center;transform:rotate(1.5deg)}
-.crest img{position:relative;width:min(50vw,236px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 5px 3px rgba(60,0,10,.5))}
-.crest .ct{position:relative;margin-top:4px;font-size:clamp(20px,5.6vw,30px);color:#e4002b}
-.burst{position:absolute;display:grid;place-items:center;width:clamp(66px,19vw,98px);aspect-ratio:1;animation:wob 1.3s ease-in-out infinite}
-.burst .m{background:#19e3d2;clip-path:polygon(50% 0,61% 16%,79% 10%,79% 29%,98% 35%,84% 50%,98% 65%,79% 71%,79% 90%,61% 84%,50% 100%,39% 84%,21% 90%,21% 71%,2% 65%,16% 50%,2% 35%,21% 29%,21% 10%,39% 16%)}
-.burst b{position:relative;font-size:clamp(11px,3.2vw,15px);font-weight:900;line-height:1;text-align:center;color:#12303a}
-
-/* the way down: lanes of catchers, never level with each other */
-.lane{position:relative;margin-top:clamp(30px,6vw,54px);padding:clamp(34px,7vw,50px) 6px 10px}
-.lane h2{position:relative;width:max-content;max-width:92vw;margin:0 auto clamp(8px,2vw,14px);padding:10px 26px 12px;transform:rotate(var(--hr,-3deg));margin-left:var(--hx,auto)}
-.lane h2 .ct{position:relative;font-size:clamp(22px,6vw,34px);color:#fff}
-.lane h2 small{position:relative;display:block;margin-top:2px;font-size:clamp(10px,2.7vw,12.5px);font-weight:700;color:#fff;text-align:center}
-.pots{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:clamp(8px,2.4vw,22px) clamp(4px,2vw,30px)}
-
-.pot{--w:clamp(132px,41vw,210px);position:relative;display:block;width:calc(var(--w) * var(--s,1));margin-top:var(--dy,0);transform:rotate(var(--r,0deg));transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
-.pot:hover,.pot:focus-visible{transform:rotate(0deg) scale(1.07);z-index:3}
-.ring{position:relative;display:block;aspect-ratio:1;padding:11%}
-.ring > .m{border-radius:50%}
-.petal{position:absolute;inset:-7%;pointer-events:none}
-.petal i{position:absolute;width:15%;aspect-ratio:1;border-radius:50%;background:#fff6c8;filter:url(#clayS) drop-shadow(0 2px 2px rgba(60,0,10,.45))}
-.scr{width:100%;height:100%;border-radius:50%}
-.name{position:relative;display:block;width:max-content;max-width:118%;margin:-9% auto 0;left:50%;transform:translateX(-50%) rotate(calc(var(--r,0deg) * -1.6));padding:.34em .9em .42em;z-index:2;text-align:center}
-.name .m{border-radius:999px;background:#ffe14a}
-.name .ct{position:relative;font-size:calc(var(--w) * .1);color:#e4002b;white-space:nowrap}
-.say{position:relative;display:block;margin-top:7px;text-align:center;font-size:calc(var(--w) * .064);font-weight:700;line-height:1.15;color:#fff;text-shadow:0 2px 0 rgba(90,0,16,.55)}
-.pl{position:absolute;left:-2%;top:2%;z-index:2;width:28%;aspect-ratio:1;display:grid;place-items:center}
-.pl .m{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9c9d2 55%,#8d8d9c)}
-.pl b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#3a0a12}
-.new{position:absolute;right:-4%;top:6%;z-index:2;padding:.25em .6em .3em;transform:rotate(14deg)}
-.new .m{border-radius:50% 50% 45% 55% / 55% 45% 55% 45%;background:#19e3d2}
-.new b{position:relative;font-size:calc(var(--w) * .07);font-weight:900;color:#12303a}
-
-/* loose steel balls and the friends */
-.ball{position:absolute;width:var(--d,26px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfcfd8 50%,#7d7d8c);filter:url(#clayS) drop-shadow(0 4px 3px rgba(60,0,10,.5));pointer-events:none;animation:drop .9s ease-out both}
-.pal{position:absolute;width:clamp(66px,16vw,112px);height:auto;pointer-events:none;filter:drop-shadow(0 8px 5px rgba(60,0,10,.5));z-index:2}
-
-footer{position:relative;margin-top:64px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:12px;font-weight:700;color:#ffe3e6}
-.old{position:relative;display:block;width:26px;height:26px}
-.old .m{border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8c9a8,#8a7a58 60%,#5a4c34)}
-.old:hover .m,.old:focus-visible .m{background:#ffd400}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style>
+<title>Poop Friends: clay mockup B, boogie with cabinets</title>
 </head>
 <body>
-<main>
-  <header class="crest"><i class="m b" style="background:#ffe14a;border-radius:50% 50% 46% 54% / 58% 54% 46% 42%"></i>
-    <span class="burst" style="left:-5%;top:-9%;--r:-14deg"><i class="m s"></i><b>GRAND<br>OPEN!</b></span>
-    <img src="/menu/logo.png" alt="Poop Friends"><b class="ct">PARLOR</b>
-    <span class="burst" style="right:-6%;bottom:-12%;--r:10deg;animation-delay:-.6s"><i class="m s" style="background:#ff8ad0"></i><b>FEVER<br>TIME!</b></span></header>
-  <div id="board"></div>
-  <footer><span>© Poop Friends</span><a class="old" href="/legacy/" title="The original Poop Friends" aria-label="The original Poop Friends"><i class="m s"></i></a><span>Balls are not prizes</span></footer>
-</main>
 <script type="module">
-import { groups, shot, switcher } from './games.js';
-import { clayInit, clayTile, jit, blob } from './clay.js';
-clayInit();
-// the board: red clay with pins pushed in, a few missing, none quite in line
-{ let pins = ''; const S = 560; for (let i = 0; i < 34; i++) { const x = Math.round((jit(i, 31) * .45 + .5) * S), y = Math.round((jit(i, 32) * .45 + .5) * S); pins += `<circle cx="${x}" cy="${y}" r="${i % 5 ? 6 : 9}" fill="${i % 7 === 0 ? '#ffd400' : '#f4f4fa'}"/>`; }
-  document.body.style.background = `${clayTile('#e4183a', S, 6, pins)} #e4183a`; }
-const RING = { adventure: '#ff8ad0', versus: '#ffd400', shots: '#19e3d2', make: '#b48cff' }, PALS = ['/menu/skid-cow.png', '/menu/runs-rabbit.png', '/menu/studio-wombat.png', '/menu/skid-cow.png'];
-let n = 0;
-document.getElementById('board').innerHTML = groups().map((c, ci) => `
-  <section class="lane" style="--hr:${(jit(ci, 1) * 5).toFixed(1)}deg;--hx:${ci % 2 ? '8%' : 'auto'}">
-    <i class="m b" style="background:#c4002a;border-radius:${blob(ci + 3, 10)};opacity:.9;inset:0 ${ci % 2 ? 0 : 3}% 0 ${ci % 2 ? 4 : 0}%"></i>
-    <h2><i class="m" style="background:#2b1150;border-radius:${blob(ci + 9, 8)}"></i><span class="ct">${c.name}</span><small>${c.sub}</small></h2>
-    <i class="ball" style="--d:${22 + ci * 4}px;${ci % 2 ? 'right:7%' : 'left:6%'};top:${18 + ci * 3}px;animation-delay:${ci * .2}s"></i><i class="ball" style="--d:18px;${ci % 2 ? 'left:11%' : 'right:13%'};bottom:8%;animation-delay:${.3 + ci * .2}s"></i>
-    <img class="pal" src="${PALS[ci]}" alt="" style="${ci % 2 ? 'right:-8px;transform:rotate(8deg)' : 'left:-10px;transform:scaleX(-1) rotate(8deg)'};bottom:-34px">
-    <div class="pots">${c.games.map((g) => { const i = n++, s = (1 + jit(i, 5) * .17).toFixed(2), k = 5 + (i % 3);
-      const petals = Array.from({ length: k }, (_, j) => { const a = Math.PI * (1.08 + (j / (k - 1)) * .84) + jit(i + j, 9) * .12, x = 50 + Math.cos(a) * 49 - 7.5, y = 50 + Math.sin(a) * 49 - 7.5; return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"></i>`; }).join('');
-      return `<a class="pot" href="${g.href}" style="--r:${(jit(i, 6) * 6).toFixed(1)}deg;--s:${s};--dy:${Math.round((jit(i, 7) + 1) * 26)}px">
-        <span class="ring"><i class="m" style="background:${RING[c.id]}"></i><span class="petal">${petals}</span><span class="scr"><img src="${shot(g)}" alt="" loading="lazy"></span>
-          <span class="pl"><i class="m s"></i><b>${g.p}</b></span>${g.tag ? '<span class="new"><i class="m s"></i><b>NEW!</b></span>' : ''}</span>
-        <span class="name"><i class="m s"></i><b class="ct">${g.name}</b></span><span class="say">${g.say}</span>
-      </a>`; }).join('')}
-    </div>
-  </section>`).join('');
-switcher('b');
+import { boogie } from './boogie.js';
+window.menu = boogie('b');
 </script>
 </body>
 </html>
