@@ -13,9 +13,9 @@ const STAGE = { frog: -1, moose: -1, hedgehog: -1, cat: -1, snail: 1, raccoon: 1
 const LOUD = .16;             // every track is brought to this loudness (RMS), so the two match
 // kind -> name of the theme -> its file in songs/. The first of each is what you get if nobody chooses. ('classic' are the two from before.)
 export const THEMES = {
-  climb: { setout: 'climb-setout', meadow: 'climb-meadow', journey: 'climb-journey', funk: 'climb-funk', parade: 'climb-parade', ska: 'climb-ska', waltz: 'climb-waltz', classic: 'climb', sump: 'climb-sump' },
-  boss: { chase: 'boss-chase', surf: 'boss-surf', riff: 'boss-riff', classic: 'boss', spore: 'boss-spore' },
-  victory: { triumph: 'victory-triumph', doowop: 'victory' },
+  climb: { setout: 'climb-setout', meadow: 'climb-meadow', journey: 'climb-journey', funk: 'climb-funk', parade: 'climb-parade', ska: 'climb-ska', waltz: 'climb-waltz', classic: 'climb', sump: 'climb-sump', boiler: 'climb-boiler', laundry: 'climb-laundry', drain: 'climb-drain', bath: 'climb-bath' },
+  boss: { chase: 'boss-chase', surf: 'boss-surf', riff: 'boss-riff', classic: 'boss', spore: 'boss-spore', stoker: 'boss-stoker', washer: 'boss-washer', shark: 'boss-shark', hand: 'boss-hand' },
+  victory: { triumph: 'victory-triumph', doowop: 'victory', finale: 'finale' },
 };
 export const TRACKS = Object.keys(THEMES);
 /** What a stage calls a tune -> the name of the theme. It may say the theme's name ('sump') or its file ('climb-sump'); nothing, the kind's own name or something unknown: the first of its kind. */

@@ -24,9 +24,10 @@ function make(kind) {
   if (kind === 'under water') { room(20, 20, 1260, 660, 3); pools.push({ kind: 'water', x0: 20, y0: 500, x1: 1260, y1: 660 }); }
   if (kind === 'waterfall left, bleach right') { room(20, 20, 1260, 660, 4); water.n = 1; water.x0[0] = 200; water.x1[0] = 250; water.y0[0] = 20; water.y1[0] = 660; pools.push({ kind: 'bleach', x0: 900, y0: 640, x1: 1200, y1: 700 }); }
   if (kind === 'wading in oil') { room(20, 20, 1260, 660, 2); pools.push({ kind: 'oil', x0: 300, y0: 600, x1: 980, y1: 700 }); } const hero = { x: 640, y, vx: kind === 'wading in oil' ? 90 : 0, vy: 0 }; if (kind === 'sliding on slime') { room(20, 20, 1260, 660, 4); Object.assign(hero, { slick: true, onGround: true, vx: 400 }); }
-  return { hero, cam: { y: 0 }, grid: { w: W, h: H, cell: C, mat }, level: { materials }, pools, water };
+  const steam = []; if (kind === 'steam and boiling water') { room(20, 20, 1260, 660, 4); steam.push({ x: 420, y: 660, h: 320, on: true }); pools.push({ kind: 'boil', x0: 760, y0: 640, x1: 1160, y1: 700 }); }
+  return { hero, cam: { y: 0 }, grid: { w: W, h: H, cell: C, mat }, level: { materials }, pools, water, steam };
 }
-const ROOMS = ['cavern, tiled', 'cavern, clay', 'middling, platforms', 'tunnel, tiled', 'tunnel, poop', 'under water', 'waterfall left, bleach right', 'wading in oil', 'sliding on slime']; let world = make(ROOMS[2]), where = ROOMS[2];
+const ROOMS = ['cavern, tiled', 'cavern, clay', 'middling, platforms', 'tunnel, tiled', 'tunnel, poop', 'under water', 'waterfall left, bleach right', 'wading in oil', 'sliding on slime', 'steam and boiling water']; let world = make(ROOMS[2]), where = ROOMS[2];
 const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.resume(); fn(b); }; $(host).append(b); return b; };
 function map() { const c = $('map').getContext('2d'), im = c.createImageData(W, H), P = [[23, 16, 26], [94, 54, 30], [170, 100, 90], [120, 190, 200], [190, 140, 70]]; for (let i = 0; i < W * H; i++) { const p = P[world.grid.mat[i]]; im.data.set([...p, 255], i * 4); } c.putImageData(im, 0, 0); c.fillStyle = '#3bd'; for (const q of world.pools) c.fillRect(q.x0 / 4, q.y0 / 4, (q.x1 - q.x0) / 4, (q.y1 - q.y0) / 4); c.fillStyle = '#ff4fa3'; c.fillRect(world.hero.x / 4 - 3, world.hero.y / 4 - 13, 7, 13); }
 for (const r of ROOMS) btn('rooms', r, () => { world = make(r); where = r; map(); setTimeout(() => audio.event({ type: 'pop', x: 640, y: 600 }, world.cam), 700); }); map();

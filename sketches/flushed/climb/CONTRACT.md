@@ -17,7 +17,739 @@ clayCraft is in `claycraft/` (read `claycraft/CONTRACT.md`): import from it, nev
 edit them. If the contract is wrong or lacks something you need, say so in your report and work to the
 contract as written; do not work around it by changing a shared file or another agent's module.
 
-## ROUND 7 (2026-12-27): a level becomes data, and the Sump. This section overrides everything below.
+## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
+
+**The user's words.** "you can make the next level of flushed when you're ready"; "make sure that with each level, the designs and shapes
+are a bit different - they should feel like different worlds"; "maybe you can spin up several agents to make all the levels of flushed."
+Standing words that still hold: on the bosses, "i like the hand at the end - mushroom and monkey are good - washer is fine - but replace
+the others with animals ... some animal that is the disposal - maybe a shark with a big open mouth and rows of teeth"; levels "should
+all feel different and get more difficult as you go"; the friend freed is "just decorative"; "characters will be a WIP ... don't go too
+crazy designing them"; in a boss room there was "still not enough food"; any crackle or pop in the sound is read as a fault; music is
+"more nostalgia, a little more uplift, and charm ... music for an adventure" (not pentatonic, not funk or jazz).
+
+**What this round is.** Three new stages in stages.js, each with `wip: true` (not on the title, not led to from a win; `?stage=<id>`
+plays it): `laundry` (4, the Washer), `drain` (5, the Disposal: a shark), `bath` (6, the Hand; `last: true`). Read their records and
+comments. Their sprite names are `FRAMES_LAUNDRY`, `FRAMES_DRAIN`, `FRAMES_BATH` in consts.js (each described there); pools `grease`
+and `blue` are new in `POOLS`. The stages `sump`, `wall` and `boiler` must play exactly as they do now.
+
+### R9.0 Rules for every agent
+
+All of R7.0 and R8.0 hold (your files only; never leave a module that fails to import: side copy, prove, swap in one step; at most 8
+samplers a program; nobody writes `stage.id === '...'`; test in your own tab with `?manual&start&seed=N&stage=<id>&mute`, close it
+when done; never start or stop the server; heavy node tests one at a time; your report goes to the main session; never copy a
+creature, a level or a look from an existing game). And:
+- **Many agents share this folder now.** Who owns what:
+  - PLACE: `level.js`, `dev/make-kit.mjs`, `dev/level-*`, and joining the kits to the generator.
+  - KIT-4, KIT-5, KIT-6: one kit each: `kitdoc-laundry.js` / `kitdoc-drain.js` / `kitdoc-bath.js` and the `.claycraft` built from it.
+    A kit agent touches nothing else. If `dev/make-kit.mjs` needs a line to know a new kit, ask for it in your report; do not edit it.
+  - WORLD: `world.js`, `boss-monkey.js`, `boss-mushroom.js`, `boss-stoker.js`, new `boss-washer.js`, `dev/world-*` of its own.
+  - BOSSES: new `boss-shark.js` and `boss-hand.js` with `dev/world-shark-test.mjs` and `dev/world-hand-test.mjs`. Nothing else: what
+    a boss needs from `world.js` it asks WORLD for in its report, and stands in for meanwhile.
+  - CAST: `sprites.js`, `live.js`, `dev/sprites-view.html`, `dev/live-view.html`. LIGHT: `render.js`, `audio.js`, `music.js`, `songs/`.
+  - Main: `main.js`, `index.html`, `consts.js`, `stages.js`, `touch.*`, `dev/stamp.mjs`, this file. Want a name or a number changed
+    there? Say so in your report.
+- **Order.** Stage 4 first, then 5, then 6. An agent that works on all three reports after each stage so main can join and play it.
+- **Goldens.** PLACE and WORLD: once round 8 is settled, the goldens cover `boiler` too; all three old stages keep passing to the end.
+- **Each level is a different world** (the user's rule). Not only its colours: its SHAPES. What a platform is, what its outline is,
+  what the wall behind is made of and how the room is put together must be this stage's own. A screenshot of any stage in grey must
+  still be told from the others. The six shape languages:
+  | stage | what the ground is | outlines | the room |
+  |---|---|---|---|
+  | sump | lumps of mould, mushroom caps, slime | blobby, dripping | a cave with pools |
+  | wall | plaster ledges, curves and hills | plain, rounded | a wall cavity |
+  | boiler | iron catwalks, round tanks, pipes | long straight runs, rivets, big circles | zigzag floors |
+  | laundry | machine tops, sagging sheets, folded piles | soft: catenary curves, stacks of rounded slabs, round doors | two towers of machines with washing hung between |
+  | drain | forks, spoons, plates, bones, bottle caps | thin, tilted, pointed; discs on edge | a bent pipe with two wide trap rooms |
+  | bath | porcelain curves, tile shelves, soap, rolls | big smooth sweeps against a square tile grid | a pipe that opens into a tiled room |
+- **Stand in for what is not there yet**, and say so: a frame not baked is a plain lump; a level without this round's lists has none;
+  a boss without its world feature fakes it in its own test room.
+- **A boss fight is measured in a REAL room** (round 8's lesson: the Stoker took 100 to 180 s in its test room and about 7 minutes in
+  generated rooms, because the room got in the way). Every boss room carries `level.perches = [{ x, y }, ...]`: at least two standing
+  places, one each side, out of the boss's reach, with a clear shot at what the player has to hit. A fight should take a script with
+  a plain cannon 120 to 200 s in generated rooms; report the time, the hearts lost and the tries over at least 6 seeds.
+- **The route never needs a new thing.** Lines, belts, chutes, noodles, cooled or turned or eaten anything are shortcuts and the way
+  to treats. The generator's proof of a climb uses plain jumps; hazards are things he may not touch.
+
+### R9.1 Stage 4: the Laundry, and the Washer
+
+The laundry in the basement: bright, clean, soft and a bit silly after the dark Boiler Room. **Colours**: white and pale blue tile,
+powder-blue and mint enamel machines with chrome doors, cream sheets, and the washing itself as the loud colour (red socks, striped
+towels, a yellow rubber glove, pink pants). Cool white light. **Shapes** (see the table): there is hardly a plain ledge. Firm ground is
+the TOPS OF MACHINES stacked in two towers up the sides (washers and dryers with round glass doors, some stacked crooked), shelves of
+folded towels (stacks of rounded slabs: stairs), and wicker baskets (bowls). Between the towers hang SHEETS: cloth slung from two
+corners, a soft catenary he stands in the bottom of (`dip` and `wave` pieces of cloth; they are level clay: firm, edible, tough 1.5).
+
+What is new to play, each one small:
+- **Washing lines** (`level.lines = [{ x0, y0, x1, y1, sag }]`): a rope between two hooks, hanging `sag` px (30 to 60) at its middle.
+  It is not in the clay grid. He lands on it from above and walks along it; it dips up to 26 px more under him and springs back, and a
+  jump from a line that is on its way up goes up to a fifth higher. He passes up through it from below, and drops through with Down.
+  Enemies and poop ignore lines. Washing (`wash.*`) hangs from lines as decoration and sways as he passes.
+- **Belts** (`level.belts = [{ x0, x1, y, v }]`): a run of ledge top that carries whatever stands on it at `v` px/s (40 to 110, either
+  way; always less than his run). Enemies, food and loose things ride too. Drawn as `belt.0/1`.
+- **Chutes** (`level.chutes = [{ x, y, to: { x, y }, vx, vy }]`): a washer door (`door.*`). Up or Down in front of one: he hops in, it
+  spins for 0.7 s (`door.spin`), and he is shot out of the door at `to` (always higher) with `vx, vy`. One way. Never the only way.
+- **Suds and soap**: the filling is soft foam (`Suds`, toughness 0.5: eating it makes white poop) with bars of hard soap in it
+  (`Soap`, toughness 3, its top slippery). Some ledge tops are soapy (`gen.slick`).
+- **Who lives here**: socks (walkers), irons (hoppers), moths (drifters); they throw buttons. From above: pegs, bleach drops, washing
+  powder (edible). Pools are water or bleach.
+- **Shape** `gen.shape: 'hang'`: towers of machines at the sides rising in uneven steps, the way up crossing the room on sheets;
+  lines give a second, quicker way across; chutes skip a floor.
+
+**The Washer.** A huge, old, front-loading washing machine with a face: cream enamel gone a little yellow, two dials for eyes, a soap
+drawer for a brow, the round glass door its mouth and belly, a drain hose it waves about like a trunk, four short feet. About 330 px
+tall and 300 wide. It gets about by rocking and hopping. Pompous and house-proud: it cannot bear a dirty wash, and that is how it loses.
+- `sleep` (switched off against the back wall) until he comes near, then `wake`. Its enamel shrugs poop off (a quarter of its worth);
+  poop on its DOOR GLASS counts in full. Touching it costs half a heart.
+- Its programme, with pauses that shorten as its health drops:
+  - `fill`: the hose rears up and sweeps a jet of soapy water across the room in an arc for about 1.4 s (`soapjet.*`; half a heart and
+    a shove; a tell of 0.6 s). It leaves `sudspatch` on the floor: slippery for 6 s.
+  - `spit`: the door swings open (`washer.open`, a tell of 0.5 s) and it spits three to five balls of laundry at him (`ball.*`: half a
+    heart). Where they land they are food (`Food sock`). **While the door is open, poop that goes in stays in**: `dirt` 0..1 on the
+    boss, about 24 bits to fill (`grime.1/2/3` on the glass). The door is open for about 2.2 s.
+  - `hop`: two or three hops toward him; each landing sends a `shock` both ways along the floor (jump it; half a heart).
+  - `spin`: it shuts the door, winds up for 0.8 s and slides the width of the floor like a curling stone (one heart; get on a ledge).
+    Hitting the wall stuns it for 1 s (door glass exposed).
+- **A dirty wash throws it off balance.** If `dirt` is over a half when it spins, the spin goes wrong: `wobble` (it lurches about the
+  floor for 2 s, a panel falls off: from then on poop on its body counts a half), then `dizzy` for about 5 s: stopped, the door
+  hanging open, socks spilling out. Event `bosseat` (`stage.text.open`). Dizzy, everything counts three times, and **biting the
+  washing out of its door** is the big one: each bite as much as a second of poop, and it fills the gut. Then it shakes itself,
+  `dirt` is 0, it is about 12% quicker. Three dizzy spells with a plain cannon should win.
+- The first time poop bounces off its enamel main is told (`bosshint`); the room has a sign: "Poop in its door when it opens. It hates a dirty wash."
+- `out`: on its back, door open. The friend is not in a jar here: a net laundry bag on a hook on the top ledge (`stage.props.jar:
+  'bag'`: frames `bag`, `bag.open`, used exactly as `jar`, `jar.broken`). Friend `rabbit`.
+- Room: `level.boss = { kind: 'washer', x, y }`, a flat floor the width of the room with nothing standing on it, ledges up both sides
+  from 150 px up (its spin passes under them), `level.perches`, `level.friend`, food falling in while the fight is on.
+
+### R9.2 Stage 5: the Kitchen Drain, and the Disposal
+
+Under the kitchen sink of a busy restaurant: the waste pipe, the grease trap and everything that went down them. **Colours**: wet
+slate and dull stainless steel for the pipe, dark bottle green in the shadows; the colour is the FOOD: tomato red, mustard, pea green,
+noodle cream, beetroot, burnt orange; amber grease that glows where light comes through it. Cold daylight from the strainer above.
+**Shapes**: nothing is level and nothing was built. The ground is cutlery and crockery jammed across the pipe: forks (he walks the
+handle; the tines are a comb), spoons (the bowl is a dip), broken plates on edge (arcs) and flat (tilted discs), chopsticks (thin
+ramps), bones, bottle caps, a colander (a bowl full of holes), a whisk. Slopes of 8 to 25 degrees are the rule; the kit's `ramp`,
+`arc`, `dip`, `wave` and `bowl` kinds carry the level, `ledge` is rare. The pipe is narrower than the other shafts (about 900 px of
+the 1280 is open, the rest pipe wall) and bends: it widens twice into a trap room with a wide pool.
+
+What is new to play:
+- **Noodles** (`level.ropes = [{ x, y, len }]`): a fat noodle hanging `len` px (120 to 320) from a fixed top. Up while touching one
+  grabs it; Up and Down climb at 150 px/s; Jump lets go with a hop; it swings a little. Eating at a noodle eats it from the bottom
+  up (it is food: `Food noodle`, cream poop). Not in the grid. Enemies ignore them.
+- **Blades** (cells of a material with `sharp: true`: `Blade`): knives and graters stuck in the wall. Touching the edge costs half a
+  heart and throws him off, as a hot pipe does, and it never cools; it cannot be eaten. The flat and the handle are ordinary clay.
+  (WORLD: one rule for `hot` and `sharp` cells.)
+- **Surges** (`level.surges = [{ x, w, y0, y1, period, on, phase }]`): a fall of water down a stretch of the pipe that runs for `on` s
+  (about 2.5) in every `period` (about 7): somebody upstairs is rinsing plates. It pushes him down as a stream does, harder; poop piles
+  under it wash away. A gurgle and a trickle warn 1 s before.
+- **Leftovers**: the filling is soft scraps in many colours (`Scraps *`, toughness 0.7: his poop goes every colour here) with bones in
+  it (`Bone`, toughness 3.5). The most food of any level and the most enemies so far. Greasy tops are slippery.
+- **Who lives here**: roaches (walkers, quick), meatballs (hoppers), flies (drifters); they throw pips. From above: forks, hot grease,
+  banana skins (edible). Pools are grease (slow, harmless) or water.
+- **Shape** `gen.shape: 'tilt'` as above; the proof of the climb has to hold on slopes (he slides on a greasy slope steeper than 18
+  degrees: such tops are never the only way).
+
+**The Disposal.** A big shark who lives in the grease trap and eats whatever comes down: slate-blue clay with a pale belly, small
+round eyes set wide, a grin with ROWS OF TEETH (three rows), a notch in the back fin, a fork stuck in its side that it has not
+noticed. About 360 px of it shows at the top of a lunge. Greedy, cheerful, not clever. The house rule holds: no nose (nostrils no).
+- The room: the floor is under water. `level.sea = { x0, x1, y, depth }`: plain water from wall to wall, its surface at `y`, about
+  170 px deep; he can wade and swim in it as in any water (slowly). Ledges up both sides start about 90 px above the surface, the
+  first row within the shark's lunge, the higher ones not; `level.perches` are above its reach. A jar with the friend on the top ledge.
+- Only what is above the water is drawn (the frames say so). It swims (`shark.fin*`) along under the surface, `peek`s, and does one of:
+  - `lunge`: the fin circles under him for 0.7 s, bubbles rise, then it comes up under him with its mouth open (`lunge0`, `lunge1`),
+    to about 330 px above the surface, and falls back with a `splash` (a wave runs both ways: jump it or be shoved; no hurt). Caught
+    in the mouth: one heart, and he is spat out across the room.
+  - `gulp`: at the surface, head back, mouth wide for about 2.4 s: a `whirl` on the water and everything loose in the room, him
+    included, is pulled toward the mouth (he can run against it on a ledge; in the water he cannot). Swallowed: one heart.
+  - `spit`: blows four to six pieces of rubbish up in an arc (`trash.*`: bone and can cost half a heart; fishbone and core are food
+    where they land).
+  - `thrash`: rolls and slaps the water: two waves along the first row of ledges (jump them; half a heart).
+- **Its teeth are its health.** Three rows of eight. Poop on its hide counts a quarter. **Poop that goes into its open mouth** (the top
+  of a lunge, all of a gulp) knocks teeth out: one tooth for about every 6 bits (`tooth` flies out; it lands as hard food, `Tooth`,
+  toughness 3, white poop). The boss bar is drawn as teeth (main: `world.boss.teeth = { rows, left }`).
+- **A row gone: toothache.** `ache` for about 5 s: it lies still at the surface near a wall, a flipper on its jaw, the back fin up.
+  Event `bosseat` (`stage.text.open`). Everything counts three times, and **biting its back fin** is the big one (it can be reached
+  from the first row of ledges or from the water): each bite as much as a second of poop. Then it dives, the next row of teeth has
+  moved forward (a shark's do), and it is about 12% quicker. Three rows: `out`, belly up with a gummy grin. A plain cannon and three
+  spells of toothache should win. On easy it grows four teeth back when he is flushed.
+- The first time poop slides off its hide main is told (`bosshint`); a sign: "Its teeth are its health. Poop in its mouth when it opens wide."
+- Friend `cow`, in a jar as usual.
+
+### R9.3 Stage 6: the Bathroom, and the Hand
+
+The last climb: up the soil pipe, through the cistern and out into the bathroom itself, where everybody was flushed from. The
+brightest level. **Colours**: white porcelain and white tile with pale grey grout, chrome, and bathroom pastels: mint, baby blue,
+lilac, a pink bath mat, a yellow duck; toilet-cleaner blue in the pools; daylight at the top. **Shapes**: big and smooth. The ground is
+sweeps of porcelain (wide `arc`, `dip` and `bowl` pieces, glossy, slippery when wet), with a SQUARE TILE GRID behind and tiled
+alcoves and shelves set into the walls (the only flat ground, and the only shelter); soap bars, toilet rolls (round, on their sides),
+a chain of big chrome beads hanging down the middle of one stretch (decoration), a float ball. Everything is at giant scale: a
+toothbrush is a bridge.
+
+What is new to play:
+- **THE FLUSH** (`level.flush = { period, warn, dur, drop }`, from `gen.flush`): somebody upstairs keeps flushing. Every `period` s:
+  a rumble and the room shakes a little for `warn` s (main shows "Flush coming: get under something!" the first two times), then a
+  torrent comes down the whole width of the shaft for `dur` s (`torrent.*`). **Under cover he is safe**: cover is solid clay within
+  150 px above his head and at least as wide as he is. Out of cover he is washed down: carried at about 300 px/s until the torrent
+  ends, he grabs a ledge that has cover, or he has fallen `drop` px; no hearts lost. Loose things, poop in the air and enemies out
+  of cover are washed down too; set poop stays. Events `flushwarn`, `flush`, `flushend`. The flush stops while a boss fight is on
+  (the Hand has its own), and never comes in the first 20 s of a level.
+  PLACE: every flag is under cover, and from any place on the route there is cover within about 4 s of travel (`level.covers =
+  [{ x, y }]`: a standing place under each alcove, for the proof and for hints).
+- **Wet porcelain**: slippery tops (`gen.slick`), and he slides down any porcelain slope steeper than 14 degrees.
+- **Paper and limescale**: the filling is soft wet paper (`Paper`, toughness 0.5, white poop) with limescale in it (`Scale`,
+  toughness 3.5).
+- **Who lives here**: rolls (walkers), plungers (hoppers), puffs of air freshener (drifters); they throw blue tablets. From above:
+  toothpaste, combs, and the wall stage's ducks (dirty ones too). Pools are cleaner (`blue`: hurts) or water. The most and the
+  toughest enemies of the game.
+- **Shape** `gen.shape: 'bowl'` as above; the top fifth of the shaft opens out from pipe to tiled room.
+
+**The Hand.** Whoever keeps flushing. A giant hand in a yellow rubber glove (a frilled cuff, a little too big) that comes down into
+the room from above on a long arm; about 420 px from wrist to fingertips. It never speaks; it acts: drumming fingers, a wagging
+finger, a fist. It cannot bear to get dirty, and that is how it loses.
+- The room is the inside of the toilet bowl and the bathroom above it: `level.rows = [y, ...]` (the floor and at least three rows of
+  ledges and alcoves; every row has at least one place under cover), `level.lever = { x, y }` (a flush lever high on one wall, out of
+  his reach but not out of a cannon's), `level.boss = { kind: 'hand', x, y }` (where the wrist comes in: top middle),
+  `level.perches`, `level.friend` (a jar, top ledge).
+- It hangs over the room (`hand.wait*`), follows him, `point`s, and does one of:
+  - `slap`: a `shadow` shows on the row he is on for 0.7 s, then the flat hand comes down on it (one heart; a `shock` runs both ways
+    along the row). The hand stays down for 1 s: its fingers are there to be pooped on.
+  - `grab`: an open claw comes for him, slower, wherever he is (a tell of 0.6 s). Caught: it squeezes (half a heart) and throws him
+    down to the floor. Dodged: the fist closes on air and is still for 0.8 s.
+  - `flick`: it flicks three bath toys at him one after another (`toy.*`: half a heart; they do not turn to food).
+  - `pull` (from its second spell on): it reaches for the lever (`reach`, 1.2 s) and hauls it down: the room is flushed for 2.6 s by
+    the shaft's rule (cover is safe; out of cover he is washed to the floor and loses a heart; poop piles go). **Poop on the lever**
+    (about 8 bits, `smear`) makes its grip slip: that flush does not happen and the hand shakes itself off (1 s still).
+- **Its fingers are its weakness.** Poop on the glove's back and palm counts a quarter. Each of the five fingertips has `dirt` 0..1
+  (about 8 bits to soil one: `smear` on it, and that finger curls away, so the next slap and grab have a gap there). **All five
+  soiled: DISGUST.** `eww` (2 s) then `wipe` (3.5 s), low over the floor, not looking. Event `bosseat` (`stage.text.open`).
+  Everything counts three times, and **biting a finger** is the big one: each bite as much as a second of poop (`hand.hurt`). Then
+  it is clean again, shakes its `fist`, and is about 12% quicker. Three spells of disgust with a plain cannon should win.
+- The first time poop slides off the glove main is told (`bosshint`); a sign: "It hates dirty fingers. Poop on all five."
+- `out`: limp, the glove half off, a floppy wave, and it is pulled up out of sight; the lid opens (daylight comes down); the friend
+  is freed (`wombat`). The stage has `last: true`: main plays the ending (all the friends, by name, cheer on the rim) in place of
+  "On to ...". Tune `finale`.
+
+### R9.4 What each agent makes
+
+- **KIT-4, KIT-5, KIT-6** (one stage each; model: `kitdoc-boiler.js`, `kitdoc-sump.js`, `dev/make-kit.mjs`): the kit document of the
+  stage, by the stage's shape language above: the same layers by role and the same piece KINDS as the other kits (ledge, ramp, arc,
+  dip, wave, bowl, block, stone; nine wall panels; far panels ending in `coarse`; front pieces), so that the generator can use it,
+  but every piece drawn for this place; plus the stage's own kinds: laundry `machine` (washer or dryer body with a round door, three
+  sizes; its top is ground), `stack` (folded towels), `basket`, `sheet` (cloth dips, three widths); drain `fork`, `spoon`, `plate`,
+  `stick` (chopstick ramps), `cap`, `blade` (its edge cells are `Blade`), `trap` (the pool room's bowl); bath `sweep` (wide porcelain
+  arcs and dips), `alcove` (a tiled recess with a roof: cover), `soap`, `rollp` (a toilet roll on its side), `brush` (a toothbrush
+  bridge). The boss rooms' fixed pieces: laundry none (a bare floor), drain the trap's rim and ledges, bath the bowl's rim, the
+  lever's plate, the lid. Materials by name prefix as now, with the stage's own (R9.1 to R9.3), `sharp: true` on `Blade`. Signs as
+  the other kits have them. Open the built kit in clayCraft (`/claycraft/index.html?open=<address>`), look at every piece, and send
+  the main session a picture or two with your report. Report the bake time cold and cached, and every piece kind with its sizes.
+- **PLACE**: after round 8. The three shapes (`hang`, `tilt`, `bowl`) as per-stage section tables; the lists of R9.1 to R9.3
+  (`lines`, `belts`, `chutes`; `ropes`, `surges`; `flush`, `covers`); the boss rooms with `perches` (and `sea`, `rows`, `lever`);
+  enemies, falls, food by the stage records; `dev/level-test.mjs` and `dev/level-play.mjs` for all six stages; the kits joined as
+  they arrive (until one does, a stand-in kit recoloured from an old one, said so).
+- **WORLD**: lines, belts, chutes; the new kinds by what they move like (sock as soap, iron as sponge, moth as bubble; roach, meatball,
+  fly; roll, plunger, spray), their throws and falls; `sharp` with `hot`; ropes; surges; the sea (swimming is as in any water);
+  THE FLUSH and cover; `stage.props.jar`; `stage.last`; `boss-washer.js`; registering `shark` and `hand` in `BOSSES` and giving
+  BOSSES what its report asks for. `world.debug` helpers for each new thing. Tests per stage as in round 8.
+- **BOSSES**: `boss-shark.js` (R9.2) then `boss-hand.js` (R9.3) on the `BOSSES[kind](api)` seam, modelled on `boss-stoker.js`, each
+  with a node test in its own test room (every state, the opening, the three spells, `out`, the friend) and
+  `world.debug.boss(state)` support. Report what you need from `world.js` that is not there.
+- **CAST**: `FRAMES_LAUNDRY`, then `FRAMES_DRAIN`, then `FRAMES_BATH`, each baked for its stage only, with everything every stage
+  needs. The three bosses have to be characters at a glance (R9.1 to R9.3) and their openings have to read: `washer.dizzy`,
+  `shark.ache*`, `hand.eww*`. Friends `rabbit`, `cow`, `wombat` from the pictures named in consts.js, three poses each, behind their
+  names. See-through frames marked as such. `dev/sprites-view.html?stage=<id>`.
+- **LIGHT**: picture: `grease` and `blue` pools by their fields; `look.motes.bubbles` (soap bubbles: round, rimmed, drifting up);
+  see-through sprites (`torrent.*`, `soapjet.*`, `whirl.*`, `shadow`, `grime.*`, `smear`) not writing depth; the pictures and frame
+  times of the old stages unchanged. Sound for every event of R9.1 to R9.3 (nothing may click or pop: count steps over 0.15). Seven
+  tunes with the site's own tool (never edit `/music/`): `climb-laundry` (a bouncy waltz, music-box and whistle, a washing machine's
+  slosh for a beat), `boss-washer` (the same going round too fast); `climb-drain` (sneaky and jaunty, a low reed, plucked strings);
+  `boss-shark` (a big comic chase, NOT two alternating low notes); `climb-bath` (bright, hopeful, the nearest to a theme tune:
+  nearly home); `boss-hand` (grand and silly); `finale` (the theme tune, all out, 30 to 40 s).
+
+### R9.5 Settled while building
+
+**From PLACE, the Boiler Room (round 8's level, live in `level.js` since 2026-12-27 22:48):**
+- Tests: boiler 200 seeds 0 failed (with the climb proof); goldens for wall and sump "all 50 exactly as they were"; sump 200
+  seeds 0 failed; wall 1 failure (seed 167, the same with the committed `level.js`: older than this work). PLACE's bot finishes 181
+  of 200 first try, 190 within two, median 274 s; never finished: seeds 29, 41, 66, 67, 68, 151, 158, 172, 188, 192 (all pass the
+  climb proof; only 66 and 192 were looked at: food lower down that the bot does not use). Generation 2.2 s median; kit about 20 s
+  cold, 0.55 s cached; level data 160 MB (wall 167).
+- The Stoker's room: a link ledge each side onto the furnace top, a ledge at 228 px each side (above his touch, 153 px); he sleeps
+  at x 1000 (or mirrored); the friend on row 5; the exit above row 6 on the right. `FLUE` in `ROOMS.stoker` (the wall flues' mouth
+  height) is 104: from the 228 ledge there is no clear line to a wall flue; at 200 there is, but WORLD's script then does worse
+  (524 s, 6 of 36 not won) because it never goes to that ledge. Kept at 104 until somebody has played both.
+- **The fight in real rooms (WORLD's script, 36 seeds): 317 s on average, 15.1 hearts, 1 not won in 900 s** (the old room: 397 s,
+  18.9 hearts, 2 not won). Still far over 120 to 200 s: WORLD tunes `SHARE` / `DOZE`, and lowers his touch by 4 px (the link ledge
+  is at 152, his touch reaches 153).
+- Wisps: two in five removed in the top third (`fewer: { wisp: .4 }`). Seed 9's last platform was reachable all along (a bot fault).
+- New names: piece kinds `catwalk`, `flue`; `climber.hot`; material `Food coal` (his thrown coals; the seams are `Coal`). Kits with
+  catwalks get a new cache key. Test limits relaxed for the boiler: up to 10 fewer foes; the Stoker needs 116 px of headroom and
+  260 px to the wall.
+- Known: some seeds have few machines (vents 1 to 9, median 6; hot pipes 1 to 7, median 5; valves always 5). The furnace still
+  splits the floor: you cross over the top. The boiler still uses some plain ledges, arcs and clay masses beside its catwalks,
+  tanks, portholes and brick arches.
+- Not checked: nobody has played it by hand; sound, touch, an upright screen; the boss room on any seed but 3.
+
+**From WORLD, stage 5 (done 2026-12-27; `shark` registered; own test rooms only; new `dev/world-drain-test.mjs` 56 ok):**
+- **PLACE: the lowest ledges of the shark's room are 90 px over the water** (`SEA_HOP = 665` takes him 109 px over the surface).
+  **List the sea in `level.pools` too** (`kind: 'water'`, the same box): the renderer draws pools, the world counts the two as
+  one. Keep a noodle's ledge narrow or its landing ledge lower: right under a wide one he bumps his head when he hops off.
+- On `world` (empty when the level has none): `ropes[]` `{ x, y, len, cur, a, av, s, skip }` (`cur` = px still there, `a` = swing
+  in radians), `hero.rope`, `hero.byRope`; `surges[]` `{ x, w, y0, y1, period, on, phase, state: 'off'|'warn'|'on'|'tail', t }`
+  (their water goes through `world.water`); `sea` (also in `world.pools` with `sea: true`; never drains or fills); `hero.slide`
+  -1 / 0 / 1; `boss.teeth = { rows, left }`.
+- Events: `noodle`, `climb` (every 34 px), `letgo`, `cut`, `surgewarn`, `surge`; hot grease uses `scald`. Lent to bosses:
+  `pull(m, v, reach, dt, who = hero)`. Debug: `rope(k, s)`, `surge(k)`, `fall(kind, x)`, `tilt()`, `sharp`, `pull`.
+- Chosen: a noodle can be grabbed with its end up to 14 px above his head; Jump lets go even with Up held; he can shoot from a
+  noodle and the recoil swings it; a hit knocks him off; a bite takes 40 px. Peel is harmless, slippery and edible. Under a surge
+  he jumps about a fifth as high; a ledge overhead keeps him dry. The 14 degree `Porcelain*` slide is already in (he can stand on
+  the middle and ends of a sweep); greasy slopes over 18 degrees slide (`Slime grease*`, `Grease*`). Blades cannot be eaten,
+  burnt or blown up.
+- Shark with ledges at 90 px, 6 seeds: careful 6 of 6, 151 s (85 to 219), 11.4 hearts; first timer 6 of 6, 108 s, 8.5 hearts.
+  **A player who never uses the mouth or the toothache could get stuck at the bare-gums stage** (4 teeth grew back every time):
+  main's decision: the regrowth shrinks each time (4, 3, 2, 1, 0).
+- main (done): while `hero.byRope` or `hero.rope` is set, `W` is sent as Up and not as Jump (Space still jumps), so WASD
+  players can climb.
+- Not checked: a real Drain level; anything in motion in the page; blades and the new enemies in the page; touch on a noodle.
+
+**From BOSSES (done 2026-12-27: `boss-shark.js` exports `shark(A)`, `boss-hand.js` exports `hand(A)`, with
+`dev/world-shark-test.mjs` (57 ok) and `dev/world-hand-test.mjs` (67 ok); node only, own test rooms, never seen in a browser):**
+- **Needs from WORLD:** register both kinds; lend `A.covered(x, y)` (true / false; the Hand has its own copy of the 150 px rule
+  marked STAND-IN); `world.torrents` as an array that is NOT rebuilt each step without keeping others' entries (the Hand adds and
+  removes one of its own); keep the shaft's flush off during the fight (the Hand's room flush is done inside `boss-hand.js`: a
+  heart, washed down, uncovered piles removed); `level.sea = { x0, x1, y, depth }` wall to wall, never draining (without it the
+  shark assumes 170 px of water).
+- **From main:** the shark's bar is drawn from `world.boss.teeth = { rows, left }`.
+- **For PLACE:** in the sea he gets only 59 px out of the water with today's world.js (the shark's test ledges are at 48 px); a
+  stronger hop out of water (`SEA_HOP`, in WORLD's side copy) is meant for ledges at 90 px, untested. In the Hand's room leave
+  clear headroom where he must jump the shock: a step 78 px up blocks the jump.
+- Level fields read. Shark: `sea`, `arena { x0, x1, y0, floor, door, ledges }`, `rows`, `boss.x`, `exit.x`. Hand: `lever { x, y }`,
+  `boss { x, y }`, `arena { x0, x1, y0, floor, door }`, `exit` (not `rows` or `perches`: it finds the ground under him).
+- "Mouth open" goes by state, not by frame. The Hand draws `hand.arm` upward every 128 px before the hand.
+- Events (all `x, y, v`). Both: `boss`, `bosshit`, `bossroar`, `bosseat`, `bossdown`, `bosshint { text }`. Shark: `circle`, `lunge`,
+  `snap`, `chomp`, `gulp` (at the boss's x), `suck`, `gulpdown`, `cheeks`, `spit`, `thrash`, `wave`, `shove`, `splash`, `tooth`,
+  `row`, `finbite`, `teethback`, `dive`, `munch`, `land`. Hand: `slapwarn`, `slap`, `shock`, `point`, `grab`, `clench`, `squeeze`,
+  `flick`, `toy`, `reach`, `pull`, `slippery`, `shake`, `finger { n }`, `smear` (the lever fully dirty), `finbite`, `eww`, `wipe`,
+  `lidopen`, `flushwarn { dur }`, `flush { dur }`, `flushend`; and `washed`, `thrown`, which have NO SOUND yet (LIGHT).
+- Choices beyond R9.2 / R9.3, kept unless play says otherwise: the slap hurts only within 110 px of the palm (the shadow's width)
+  and cover does not protect from slap or grab; slap and fist knock away poop piles where they land (players walled themselves
+  in); the Hand hangs lower as its long fingers get dirty so the thumb can be reached; food falls near him in both fights; after
+  each disgust the Hand's next move is always the lever; on easy the shark regrows 4 teeth and the Hand regains 12 health when
+  he is flushed (fewer after repeated deaths), and its fingers stay dirty.
+- Measured in TEST ROOMS, plain cannon, 6 seeds: shark careful 170 s, 12.0 hearts, 3.3 lives; first timer 174 s, 17.6 hearts, 4.7
+  lives; never using the opening 435 and 1720 s. Hand careful 146 s, 10.8 hearts, 3.2 lives; first timer 121 s, 9.0 hearts, 2.8
+  lives; glove only 495 s. **All three round 9 fights cost a script about three lives: to be tuned in real rooms.**
+
+**From CAST, a follow-up (2026-12-27):** `shock` (a strong blue wave with a navy rim and foam caps, the same in both rooms),
+`sudspatch` (cobalt edge, rimmed bubbles), `roll.*` (blue printed band, dots, stripes) and `spout.chrome` (dark steel) redrawn so
+they show on pale floors and white tile. Names, frame sizes, anchors and atlas sizes unchanged; nothing else in any sheet changed.
+
+**From WORLD, stage 4 (done 2026-12-27: `world.js`, new `boss-washer.js`, `dev/world-laundry-test.mjs`):**
+- On `world` (live arrays, empty when the level has none): `lines[]` `{ x0, y0, x1, y1, sag, dip, v, at, on, wash: [{ u, f, a }] }`
+  (a level may give `wash: [{ kind, x or u }]`; otherwise the world hangs washing where there is room); `belts[]` `{ x0, x1, y, v,
+  run }`; `chutes[]` `{ x, y, to, vx, vy, state: 'idle'|'in'|'spin'|'out', t, near }`; `suds[]` `{ x, y, w, t, T }`; `hero.line`,
+  `hero.chute`, `hero.belt`. Washer: `boss.dirt` 0..1, `open`, `panel`, `door: { x, y, r }`, `jet: { x, y, a, len, on } | null`,
+  `shocks: [{ x, dir, d }]`.
+- Events (all with `x, y, v`): `line` (v = how hard he lands), `twang`, `chute`, `chuteout`; Washer: `hose`, `soapjet`,
+  `dooropen`, `spit` (v = ball number), `doorshut`, `dirt` (each quarter), `hop`, `shock`, `windup`, `spin`, `bump`, `wobble`,
+  `panel`, `bosseat`, `shake`, and the usual `boss`, `bosshint`, `bosshit`, `bossroar`, `bossdown`.
+- Debug: `chute(k)`, `fall(kind, x)`, `lather(x, y, w, secs)`, `lineY`, `beltAt`, `boss(<state>)` for every Washer state.
+- **New on the boss seam (for BOSSES):** `lend` also gives `foodId`, `wetBurst`, `rollBall`, `lather`; `flatten(a, b, keep, food)`
+  (`food` 0 sweeps food away too); an optional `boss.meets(i)` replaces the `gap` test for his poop, so a chunk can pass in front
+  of a body to the opening it is heading for.
+- Departures from R9.1, kept: the drum fills in about 1.6 s of steady hits (`LOAD`), not 24 bits; the jet's tell is 1 s; one dizzy
+  spell takes at most 30 of 100 health and a bite 4.5 (two to four spells win); the spin sweeps the floor clean, laundry included;
+  a fixed programme between spells; the darkest grime shows exactly when the wash is dirty enough to spoil the spin.
+- Measured in WORLD's TEST ROOM only (plain cannon, seeds 1 to 10): careful script 10 of 10 won, mean 163 s (68 to 256), 10.3 hearts
+  lost; first-timer 10 of 10, mean 151 s (71 to 395), 11.5 hearts. **Too many hearts and too wide a spread**: to be re-measured in
+  PLACE's real room and tuned (`WORTH`, `SHARE`, `BITE`) so the careful script loses about 6 hearts or fewer.
+- For PLACE: the Washer is 336 px tall and stops 158 px from each side wall: no ledge lower than about 340 px near the walls
+  (standing 150 px up or more is safe from the spin). Give the room ledges that shade others from the hose (it starts about 387 px
+  up, 174 px in front of the machine).
+- Not seen in the page by anybody: a whole fight, anything in motion, a chute ride, him on a line, the friend in the bag.
+
+**From CAST, the Bathroom (done 2026-12-27; all `FRAMES_BATH` names are baked, and one more):**
+- **The arm has to be drawn by whoever draws the Hand.** Each `hand.*` picture carries only a short piece of arm, cut flat at
+  `wx, wy` (`wy` is always -172). `hand.arm` (now in `FRAMES_BATH`): draw it at (hand.x + wx, hand.y + wy) and again every 128 px
+  upward until off the top of the screen, BEFORE the hand (anchor bottom middle; each piece reaches 8 px below its anchor to hide
+  the joint). Every pose's arm leaves straight up.
+- Fingertips `f0..f4` sit on the drawn tips in every pose; in the fist poses (`grab1`, `fist`, `pull`, and all but the first
+  finger in `point`) they are the folded tips on the front of the fist. In `hand.hurt`, `f1` is the bitten finger.
+- `hand.slap1`: the lowest paint is about 122 px below the anchor: put the palm about 120 px above the row it slaps.
+- Facing: the thumb is on the right and `reach` / `pull` go right. Flip for a lever on the left: `f*`, `wx` and the arm mirror too.
+- `pw, ph` is the upright box round the turned palm: a little generous in tilted poses. `wipe`: the towel is in the picture.
+- `torrent.0/1` tile without a seam (blue, so they show on white tile). Sizes that differ from the brief: `plunger.1` 68 x 100
+  (mid-hop, feet about 14 px up), `lever.1` 100 x 100, `shadow` about 220 x 50.
+- Weak spot: `roll.*` and `spout.chrome` are pale on white tile.
+- Atlas 1152 x 1604; bake about 3 s cold, 0.2 s cached. All five older stages' sprites are pixel-identical to before.
+- Not checked: anything in motion, the arm pieces moving with a hand, the fight, phones.
+
+**From LIGHT, all three stages (done 2026-12-27; tried on stand-in levels only):**
+- Picture: pools `grease` and `blue` by their fields (`POOLS.blue.tint` is now `[0.24, 0.62, 0.98]`: the first one read as ink);
+  `look.motes.bubbles`; steam, jet, soapjet, torrent, whirl and shadow drawn as film, `grime.*` and `smear` only add colour. Old
+  stages differ by one brightness level at most; frame times unchanged (sump 15, wall 11.5, boiler 11.5 ms); stand-ins of the new
+  stages 13 to 14.5 ms; at most 8 samplers.
+- **Event names the sound listens for.** An unknown name is silent; other spellings go in `ALIAS` or `VOICES.<boss kind>` in
+  audio.js. Read from WORLD's code and settled: `line`, `twang`, `chute`, `chuteout`, and what the Washer and the shark emit (the
+  shark's `gulp` is told from the hero's by being at the boss's x). **Assumed, so WORLD and BOSSES use these names**: Drain:
+  `noodle` (grab), `climb`, `letgo`, `cut` (a blade), `surgewarn`, `surge`. Flush: `flushwarn`, `flush`, `flushend`, with `dur` on
+  the first two. Hand: `slapwarn`, `slap`, `shock`, `point`, `grab`, `clench`, `squeeze`, `flick`, `toy`, `reach`, `pull`,
+  `slippery` (its grip slips off the lever), `finger` (`n` 0 to 4: a fingertip soiled), `finbite`, `eww` (or `bosseat`), `wipe`,
+  `shake`, `lidopen`, `bossroar` (a fist), `bosshint`. Repeating noises follow `boss.state` (`HABITS`): for the Hand `wait`,
+  `sleep`, `idle`, `wipe`. Belts have no sound of their own.
+- Tunes, all in `THEMES`: `climb-laundry` (63 s), `boss-washer` (60), `climb-drain` (122), `boss-shark` (96), `climb-bath` (128),
+  `boss-hand` (100), `finale` (35; the Bathroom's victory tune). 86 new sounds; 0 sample steps over 0.15 in them.
+- **The flush is drawn by LIGHT as one sheet of falling water, not as tiles** (main's decision on LIGHT's proposal): WORLD exposes
+  `world.torrents = [{ x0, x1, top, bottom, strength }]` (world px; `strength` 0..1 rising over the first 0.3 s and falling over
+  the last 0.4 s; an empty list when nothing falls), for the shaft's flush and for the Hand's. `torrent.*` sprites stay as the
+  stand-in until LIGHT has drawn it.
+- Nobody has heard any of it, or seen it on a real level of the three stages.
+
+**From KIT-4, the Laundry kit (done 2026-12-27: `kitdoc-laundry.js` exports `buildLaundryKit` and `MACHINES`; `kit-laundry.claycraft`,
+sheet 4096 x 3932, 60 materials, 83 pieces; pictures in `dev/shots/kit-laundry-1.png` and `-2.png`). What PLACE has to add before
+the generator can use it:**
+- `dev/make-kit.mjs`: `import { buildLaundryKit } from '../kitdoc-laundry.js';` and at the front of the name choice
+  `process.argv.includes('laundry') ? ['kit-laundry.claycraft', buildLaundryKit] : `.
+- `level.js` kinds: `PLATFORMS` gets `'machine', 'stack', 'basket', 'sheet'` (until then those 31 boxes are silently skipped).
+- `level.js` materials: `readKit` does not know `Suds ...` (0.5, the soft filling) or `Soap ...` (3, slippery top): until it does
+  there is no foam (`pal.mould` is empty). A platform look whose material starts with `Sheet` needs toughness 1.5 and not `fixed`
+  (platform looks are fixed at 6 today).
+- The kit cache: the new kind names into the cache key, as for the other two kits.
+- Own kinds: `machine` 124 x 120, 172 x 180, 236 x 244 (blue washer, mint dryer, white washer); `MACHINES = [w, h, door radius,
+  door middle below the top]`: the door's middle is the machine's middle in x; the middle size has a 110 px door centred 108 px
+  below its top, which is where a chute's `door.*` sprite goes. `stack` (folded towels) 104 x 40, 136 x 80, 168 x 120, and one 252 x
+  120 that is three 40 px steps rising to the right (needs jumps; its mask is NOT a flat pad; flip for the left). `basket` 152 x 88,
+  216 x 104, 300 x 120 (the washing in it dips 20 px). `sheet` 260 (sag 40), 380 (60), 520 (80), three cloths each.
+- The usual kinds are all redrawn for this place (machine tops, folded towels, wicker trays, ironing boards, quilts, pillows, sinks
+  as bowls with 68 px lips). The wall is fish-scale tile. No boss-room pieces (a bare floor), no signs.
+- Materials: platforms `Enamel powder blue / mint / white`, `Towel cotton`, `Wicker` (6); `Sheet cream / pink / lemon` (1.5);
+  filling `Suds white / blue / pink`, `Soap rose / green / amber`.
+- Bake: 23 to 34 s cold with other agents running, 0.33 s cached; platform memory about 10% over the Boiler's (total not measured).
+- Not checked by anybody: the kit in the game's own renderer; the four new kinds placed by a generator, climbed or bitten; fit
+  with CAST's sprites.
+
+**From CAST, the Kitchen Drain (done 2026-12-27; all 47 `FRAMES_DRAIN` names are baked):**
+- `shark.*` carry `s, mx, my, mw, mh, tx, ty, tw, th, bw, bh`, all finite. `mw` and `mh` are 0 whenever the mouth is not an
+  opening (`peek`, `snap`, `spit`, `thrash`, `ache*`, `out`). **`shark.hurt` has an open mouth too (`mw`, `mh` not 0): if "mouth
+  open" is read from the frame, do not count that one.**
+- The numbers differ a little from the stand-in table in `boss-shark.js`: read them from the frames. Biggest differences: hit
+  boxes in `ache` about 310 x 127, `out` 330 x 124; the `lunge1` mouth is 160 x 128.
+- The picture stops flat at the waterline with a row of foam along it. The fork in its side shows in `lunge*`, `snap`, `ache*`,
+  `hurt`, not in `gulp*` or `spit`. In `ache*` it has a spotted red cloth tied round its head (CAST's addition, so toothache
+  reads from far off).
+- `whirl.*` are 264 x 88 (taller than asked); `splash.0` 196 x 176, `splash.1` 216 x 120. `fork.*` and `spout.elbow` use the same
+  anchors as `brush.*` and `spout`.
+- Atlas 1152 x 1264; bake 2 to 4 s cold, about 0.12 s cached. The older stages' sprites hash the same as before.
+- Not looked at in the real renderer: `shark.lunge0`, `gulp0`, `ache1`, `fin1`. Nothing seen in motion; no noodle on a real rope.
+
+**From KIT-5, the Kitchen Drain kit (done 2026-12-27: `kitdoc-drain.js` exports `buildDrainKit`; `kit-drain.claycraft`, sheet 4096 x
+3508, 70 materials, 77 pieces; pictures in `dev/shots/kit-drain-1.png` and `-2.png`). What PLACE has to add before the generator can
+use it:**
+- `dev/make-kit.mjs`: `import { buildDrainKit } from '../kitdoc-drain.js';` and in the name chain
+  `process.argv.includes('drain') ? ['kit-drain.claycraft', buildDrainKit] : `. (Until then `node dev/make-kit.mjs drain` falls
+  through and REBUILDS THE WALL'S KIT under its own name: do not run it.)
+- `level.js` kinds: `PLATFORMS` gets `'fork', 'spoon', 'plate', 'stick', 'cap', 'trap', 'rim'`; `EXTRAS` gets `'blade'`.
+- `level.js` `readKit`, before `mushroom cap`: names starting `scraps` into `pal.mould` (toughness 0.7); `bone` into `pal.coal`
+  (3.5); `blade` kept as its own cells with the metal settings and `sharp: true` (a `.claycraft` material carries no game flags, so
+  `sharp` comes from the name `Blade`, as `hot` comes from `Hot pipe`); names starting `knife ` kept as their own cells (toughness 6,
+  fixed, ordinary ground).
+- The kit cache: as for the Bathroom kit: the new kind names have to be in the cache key (or a new version suffix), or a browser
+  that cached the kit early keeps 48 of its pieces.
+- Pieces are drawn already tilted and each slopes one way only: the generator flips them. Own kinds: `fork` 292 x 136 (12
+  degrees), 396 x 92 (-9), 484 x 188 (14): the handle is the way, the tines are a comb with real gaps (steps up to 20 px); `spoon`
+  276 x 108, 392 x 120, 496 x 156 (the bowl is a dip); `plate` tilted discs 192 x 88 (19 degrees), 292 x 96 (13), 396 x 92 (9), a
+  slid stack 284 x 116, half plates on edge 204 x 116 and 280 x 164; `stick` (chopsticks) 236 x 56 (10 degrees) to 404 x 188 (24);
+  `cap` (bottle caps) 84 to 116; `trap` 760 x 200 (basin 128 deep; ONE piece: both trap rooms share it, flipped); `rim` (flange out
+  of a side wall, for the boss room) 120, 180, 252 by 72, bracket on the left; `coat` (grease over a LEVEL top only; on slopes paint
+  `Slime grease` cells).
+- **Blades**: six pieces (the record asks for 8: reuse): two knives edge down (he walks the back) 296 x 104 and 388 x 120; two
+  edge up (only the handle is safe) 256 x 80 and 336 x 108; a cleaver edge down 292 x 108; a grater 144 x 168 (safe top, both sides
+  sharp). `Blade` cells are a band about 13 px wide.
+- The 24 degree chopstick and the 19 degree small plate are over the 18 degree grease limit: never greased on the only way up.
+- Materials: platforms (toughness 6) `Cutlery steel`, `Crockery white`, `Kitchen wood`, `Gnawed bone`, `Enamel tomato / mustard /
+  pea green`, `Pasta sheet`; `Slime grease` is slick already by its prefix; filling `Scraps tomato / mustard / pea / noodle /
+  beetroot / orange` and `Bone`; `Food noodle`. `Tooth` is in the kit for its colour only: its toughness (3) and white poop belong
+  in the generator's `thrown` table.
+- Bake: 24 to 25 s cold with other agents running (the Boiler's 29 to 33 s on the same page); piece memory as the Boiler's.
+- Not checked by anybody: the new kinds in a generated level, blades hurting, the kit in the game's own renderer, any seed but 1,
+  a bake of the final file (one fork and one spoon were shortened after the last bake).
+
+**From KIT-6, the Bathroom kit (done 2026-12-27: `kitdoc-bath.js` exports `buildBathKit`; `kit-bath.claycraft`, sheet 4096 x 3660,
+60 materials; pictures in `dev/shots/kit-bath-1.png` and `-2.png`). What PLACE has to add before the generator can use it:**
+- `dev/make-kit.mjs`: `import { buildBathKit } from '../kitdoc-bath.js';` and, at the front of the name choice,
+  `process.argv.includes('bath') ? ['kit-bath.claycraft', buildBathKit] : `.
+- `level.js` kinds: `PLATFORMS` gets `'sweep', 'alcove', 'soap', 'rollp', 'brush', 'floatb'`; `EXTRAS` gets `'rim', 'plate', 'lid'`.
+- `level.js` `readKit` fillings: `Paper pulp ...` (toughness 0.5, into `pal.mould`) and `Scale ...` (3.5, into `pal.coal`). **Match
+  `paper pulp`, not `paper`**: the wall's kit has a prop material `Paper white`, and a plain match would change the wall stage.
+- The kit cache: a kit baked by a `level.js` that does not know the new kinds is stored without them and reused. `hashOf` needs
+  the new kind names in its key (as the `"catwalk"` trick did), or a new VERSION.
+- **Alcoves**: one C-shaped solid (roof, back, floor), open to the right; flip for the other wall. The number in the box name
+  (164) is the drop from the roof's top to the floor's top; `readKit` puts it in `box.par` but `pieceOf` does not pass it on. Its
+  `line` is the ROOF: place it 164 px above the floor wanted. Headroom 132 px (inside the 150 of the cover rule). Widths 176, 248,
+  336, 440.
+- **Sweeps**: `sweep arc` 520 (60 high) and 760 (84); `sweep dip` 520 (76 deep) and 760 (100). The second word is not kept by
+  `readKit`: read it from the box name or the shape. Level at the middle and at both ends.
+- **Slopes** (the 14 degree slide rule): steepest over any 40 px: sweep arc 22, sweep dip 27, wave 27, arc 22 and 31, dip 35, ramp
+  39 and 42, bowl about 50. Porcelain ramps always slide: never the only way up.
+- Other kinds: `soap` 132 x 56 and 200 x 72; `rollp` round 128 and 176, side view 236 x 136; `brush` (toothbrush bridge) 420 and
+  620 by 48; `floatb` 232 x 136; boss room `rim` 344 x 168 (flat top, out of a wall to the right), `plate` 176 x 176 (the middle
+  140 free for the lever sprite), `lid` 640 x 92.
+- Materials: platforms (toughness 6) `Porcelain`, `Porcelain mint`, `Tile white`, `Chrome`, `Bath pink`, `Bar pink / mint / lilac`,
+  `Tissue`, `Duck yellow` (WORLD: slippery porcelain is a name starting with `Porcelain`); boss room pieces are the material `Iron`
+  coloured white. No `hot`, `sharp` or `glow`.
+- The wall is a square grid of 100 px that lines up only while panels follow every 600 px.
+- Bake: 25 to 31 s cold with other agents running (the Boiler's took 42 s in the same tab), 0.27 s cached; memory as the Boiler's.
+- Not checked by anybody: a generated level using the new kinds, the kit in the game's own renderer, the last three front
+  cut-outs after their final edit.
+
+**From CAST, the Laundry (done 2026-12-27; all 55 `FRAMES_LAUNDRY` names are baked):**
+- `washer.*` carry `s, fx, fy, dx, dy, dr, bw, bh` as asked (`dr` = 75), and also `hx, hy`: the mouth of the hose, where the jet
+  starts in `washer.fill`. Body box 276 x 336; `washer.out` is 330 x 286 (it has fallen over backwards onto its side, top to the
+  left, face to us).
+- `washer.hop` is drawn with its feet about 14 px above the anchor. In `washer.open`, `washer.spit` and `washer.dizzy` the door
+  swings out to the LEFT: the frame reaches about 190 px left of the anchor. `washer.spit` already has a small ball in its mouth.
+- `grime.*` are 80 x 80 with `s: 2` (about 150 px across in the world): whoever draws them must respect `frame.s`. `grime.1` is faint.
+- `door.1`: the anchor is the middle of the hole, not of the whole picture.
+- `bag` is a net with real gaps: draw the friend BEHIND it, as with the jar. `bag.open` lies on the ground.
+- Atlas 1152 x 1620; bake 3 to 7 s cold, about 0.12 s cached. The old stages' sprites hash the same as before.
+- Not looked at in the real renderer: `washer.hop`, `spit`, `wobble1`, `hurt`; the flat, stuck and splat frames; `moth.pop`, `rope`,
+  `pegpost`, `spout.tap`. Nothing seen in motion.
+
+## ROUND 8 (2026-12-27, night): the Boiler Room and the Stoker. This section overrides everything below.
+
+**The user's words.** On the six-level plan (1 the Sump and the Big Mushroom, 2 Behind the Wall and the Monkey, 3 the Boiler Room,
+4 the Laundry and the Washer, 5 the Kitchen Drain, 6 the Bathroom and the Hand): "i like the hand at the end - mushroom and monkey are
+good - washer is fine - but replace the others with animals - maybe some creature that runs the boiler, or some animal that is the
+disposal - maybe a shark with a big open mouth and rows of teeth". I proposed a salamander stoker for the boiler; they answered
+"Build level 3". Standing words that still hold: levels "should all feel different and get more difficult as you go"; the friend freed
+is "just decorative"; "characters will be a WIP ... don't go too crazy designing them"; in the monkey's room there was "still not
+enough food"; any crackle in the sound is read as a fault; music is "more nostalgia, a little more uplift, and charm ... music for an
+adventure" (not pentatonic, not funk or jazz).
+
+**What this round is.** One new stage, `boiler` (stages.js: read its record and comments), built on round 7's seams. The stages `sump`
+and `wall` must play exactly as they do now: same shafts for the same seeds, same fights, same picture. The record has `wip: true`:
+the title does not list it and no win leads to it; `?stage=boiler` plays it. Main takes `wip` off when it has played the level.
+
+### R8.0 Rules for every agent
+
+All of R7.0 holds (your files only; the user may be playing from this folder, so never leave a module that fails to import: side
+copy, prove, swap in one step; no more than 8 samplers a program; nothing new as wide as the level in float textures; nobody writes
+`stage.id === 'boiler'`; test in your own tab at 1280 x 720 with `?manual&start&seed=N&stage=boiler`, close it when done; never start
+or stop the server; your report goes to the main session). And:
+- **Goldens first, for both old stages.** Before you change anything, make your golden test cover `sump` as well as `wall` with the code
+  as it is (PLACE: `dev/level-golden.mjs`; WORLD: `dev/world-golden.mjs`), and keep both passing to the end.
+- Run heavy node tests one at a time: three other agents share this machine.
+- Until another agent's part exists, stand in for it and say so: a frame that is not baked yet is a plain lump (sprites.js already does
+  that); a level without `steam`, `pipes`, `valves`, `flues` has none; a sound that is not there is silence.
+- Never copy a creature, a level or a look from an existing game.
+
+### R8.1 The Boiler Room: what it is
+
+The boiler house in the cellar of the building: hot, loud, brassy, a little grand. **Colours**: a warm brick wall in terracotta and
+dusty rose, sooty toward the top of each panel; riveted iron plates and catwalks in deep navy-charcoal; copper and brass pipes, some
+gone verdigris green; cream enamel gauges with red needles; the orange of fire wherever something is hot. Amber bulbs in wire guards.
+Against the Sump's pale green and the wall stage's teal and pink this one is the warm, dark one, but it must stay readable: the
+play layer brighter than the wall behind it. Clay, photographed, as always.
+
+What is new to play, each one small:
+- **Steam vents** (`level.steam`): a round grate in a ledge top. It blows a column of steam straight up, on for about 2 s and off for
+  about 2.5 s in turn (each vent has its own phase). Warm, not hot: it does not hurt. In the column he is carried up, to about 280 px
+  above the grate at most; he can steer and step out. Enemies and loose things are carried too.
+- **Hot pipes** (`level.pipes`): a run of pipe across part of the way, glowing orange. Touching one costs half a heart and throws him
+  off it. It cannot be eaten. **Poop that lands on it cools it**: it sizzles, goes dark and is safe to stand on for about 6 s, then
+  heats up again over a second (it blinks first).
+- **Valve wheels** (`level.valves`): each is wired to one hot pipe or one vent within about 260 px of it. Poop on the wheel turns it
+  (about a third of a second of a plain cannon): its pipe goes cold for good, or its vent blows without stopping.
+- **Boiling pools** (`POOLS.boil`) hurt as bleach does. Some pools are plain water.
+- **Ash and coal**: the filling is soft ash (toughness 0.8) with seams of coal in it (toughness 3; eating coal makes black poop).
+- **Who lives here** (`stage.foes`): cinders (walkers), embers (hoppers), wisps (drifters); more of them wear helmets, carry shields
+  and throw (`spark`) than on the wall. From above (`stage.falls`): scalding drops, lumps of clinker, a little edible goo.
+- **The route never needs a vent, a cooled pipe or a valve.** They are shortcuts and the way to treats. The generator's proof of a
+  climb uses plain jumps only, with hot pipes and boiling pools as things he may not touch.
+- **Shape**: `gen.shape: 'zigzag'`: long catwalks that leave a gap at one end, the gap changing sides floor by floor, so he crosses the
+  room again and again round big tanks and boilers, with chimney-narrow stretches between. Tighter than the wall stage: rises up to
+  88 px and gaps up to 120 px are used more often (the limits in consts.js `MOVE` still hold).
+
+**The Stoker** (boss room, as tall and as locked as the others). A big fire salamander who keeps the furnace: glossy black clay with
+fat yellow-orange blotches, a broad flat head, big black eyes, a wide mouth, no nose (the house rule), a soot-smudged flat cap, a coal
+shovel. About 340 px tall on his hind legs, about 170 tall and 420 long on all fours. A big clay puppet like the monkey, pleased with
+his job. He is cold-blooded: **the fire is his strength, and the player puts it out.**
+
+The room: the **furnace** stands on the middle of the floor against the back wall: level clay (iron, cannot be eaten), about 300 wide
+and 210 tall, its top a platform; its door (`fire.*`) faces the player. Three **flues** (`level.flues`): one straight up out of the
+furnace's top, one out of the left wall and one out of the right wall at about the height of the first ledges, mouths open to the
+room. Ledges up both sides to the exit, as in the other boss rooms; a jar with the friend on the top ledge.
+
+- `heat` 0..1 (on the boss: `boss.heat`). Each flue that is plugged takes a third off what the fire can reach. **Plugging a flue**:
+  poop that goes into its mouth counts; about 18 bits (a second of a plain cannon) plug it (`flue` -> `flue.half` -> `flue.shut`).
+- `sleep` (curled by the furnace) until he comes near, then `wake`. While the fire burns he does one of these, with pauses that
+  shorten as his health drops and each time he has been cold:
+  - `stoke`: two shovel-loads into the door. The fire climbs back toward what the open flues allow. (His other moves are slower when
+    the fire is low.)
+  - `fling`: three to five glowing coals lobbed at the hero in high arcs (`coal.hot`: half a heart). Where they land they glow for
+    3 s (still hot to touch), then go dark (`coal.cool`) and are **food** (rich: one fills two slots of the gut).
+  - `valve` then steam: he heaves a wheel for about 0.8 s (the tell), puffs hiss at the wall pipes of the row he has picked (the
+    floor, or one of the ledge rows: the one the hero is on), then steam blasts along that whole row for about 1.6 s (`jet.*`; one
+    heart). The other rows are safe.
+  - `lash`: if the hero is close on the floor, he spins and whips his tail along it (a tell of about 0.5 s; jump it; one heart).
+  - He scuttles (`walk`) between the furnace door and wherever he does these from; touching him costs half a heart.
+- **While the fire burns, poop barely hurts him** (a quarter of its worth: it bakes off him). The first time that happens main is told
+  (`bosshint`), and the room has a sign.
+- **All three flues plugged**: the fire chokes (`fire.out`), event `cold`. He goes `cold` (hugs himself, shivers, slows to a crawl for
+  about 1.5 s) and then `doze`: asleep on his shovel for about 5 s. Event `bosseat` (main shows `stage.text.open`: "His fire is out:
+  get him!"). Asleep, everything counts three times; and **biting his tail** is the big one: each bite as much as a second of poop,
+  it fills the gut, and after three bites the tail comes off in his mouth (a salamander's does; it has grown back when he wakes).
+- Then `relight`: he wakes, blows a spark into the door, the plugs burn out of the flues one after another (a pop each, about 0.4 s
+  apart), the fire is back, and he is about 12% quicker than before. Three cold spells with a plain cannon should win the fight.
+- Food, as in every boss room: plenty falls in while the fight is on, and cooled coals are a meal.
+- `out`: he flops onto his back asleep, the furnace goes dark for good, the exit opens. `friendfree` as in the Sump (the jar cracks,
+  Momo hops out, cheers, climbs into the exit pipe). Stage `friend: 'momo'`.
+- On easy he regains 15% when the hero is flushed, as the mushroom does; the flues stay as they were.
+
+### R8.2 The place (`level.js`, `kitdoc*.js`, new `kitdoc-boiler.js`, new `kit-boiler.claycraft`, `dev/make-kit.mjs`, `dev/level-*`: agent PLACE)
+
+- **The Boiler kit** (`kitdoc-boiler.js` -> `kit-boiler.claycraft`, built by `dev/make-kit.mjs boiler`): the same layers by role and
+  the same piece kinds as the other kits (ledge, ramp, arc, dip, wave, bowl, block, stone; nine wall panels; far panels; front pieces)
+  in R8.1's colours. Ledges are riveted iron catwalks and brick shelves. New piece kinds: `tank` (a big round-ended boiler or tank,
+  two or three sizes: solid, part of the play layer, he walks over and round it), `hotpipe` (a straight run of pipe with collars,
+  a few lengths), `furnace` (R8.1's, for the boss room). Far and front layers: pipes with gauges and valve wheels, brick arches,
+  chains, a coal heap, a ladder. Far layers end in `coarse` (quarter size) from the start. Materials by name prefix as now, plus:
+  `Ash` (soft filling, toughness 0.8), `Coal` (toughness 3, edible, `Food coal` if that is how food is told: say which), `Iron`
+  (cannot be eaten or blown up), `Hot pipe` (`hot: true`, `glow: [1, 0.38, 0.12]`, cannot be eaten) and `Cold pipe` (the same clay
+  with no glow and no `hot`: the world swaps a run's cells between the two, so they must look alike but for the glow). The level's
+  material records carry `hot` and `glow`. Open the kit in clayCraft yourself and see that it looks like one place and like clay.
+- **The shaft** (R8.1): `gen.shape: 'zigzag'` as a per-stage section table of yours; `gen.steam`, `gen.hot`, `gen.valves`,
+  `gen.coal`; pools from `gen.pools`. What the level carries for the world (y down, level px):
+  - `level.steam = [{ x, y, h, period, duty, phase }]`: the middle of a vent's top; `h` the column's height (240 to 300), `period`
+    about 4.5 s, `duty` about 0.45. Only where there is clear air above, never where it would carry him into a hot pipe, a boiling
+    pool or past a flag.
+  - `level.pipes = [{ x0, y0, x1, y1, mat, cold }]`: the box of a run of hot pipe in the grid (its cells are `Hot pipe`; `mat` and
+    `cold` are the two material ids). Never across the only way up: the proof of the climb treats them as walls he may not touch.
+  - `level.valves = [{ x, y, to: { pipe: i } | { steam: i } }]`: a wheel on the wall within reach of a shot from a ledge nearby and
+    within about 260 px of what it works.
+  - In the boss room: `level.boss = { kind: 'stoker', x, y }` (where he sleeps, beside the furnace), `level.furnace = { x, y, w, h }`
+    (the middle of its foot; the clay is in the grid), `level.door = { x, y }` (the middle of the fire door: where `fire.*` is drawn),
+    `level.flues = [{ x, y, dx, dy }]` (the middle of each mouth and which way it opens: (0, -1) up, (1, 0), (-1, 0)),
+    `level.rows = [y, ...]` (the floor and the ledge rows the steam can blast along, from the floor up; at least three, and at least
+    one safe place to stand on every row but the blasted one must be reachable in 0.8 s from any other), `level.friend`.
+  - A sign in the boss room: "Poop in the flues to choke his fire." and one early in the shaft: "Poop cools a hot pipe. Poop turns a valve."
+- Lamps as `stage.props.lamp`, spouts as `stage.props.spout`, enemies by `stage.foes` (`cinder` placed as soap is, `ember` as the
+  sponge, `wisp` as the bubble), food and power-ups by `gen`.
+- `dev/level-test.mjs` and `dev/level-play.mjs` run for all three stages (200 seeds each); `dev/level-view.html?stage=boiler&seed=N`.
+  Report: seeds that fail to generate, generation time, kit bake time cold and cached, the level's memory against the wall's.
+
+### R8.3 The world (`world.js`, `boss-*.js`, new `boss-stoker.js`, `dev/world-*`: agent WORLD)
+
+- **Steam** (`world.steam`, each with `on`): the lift (rises at up to about 300 px/s, eased; no hurt; carries enemies and loose
+  things; poop passes through), the puffs to draw (`steam.*` rising in the column, and the `vent` grate), events `steam { x, y }`
+  when one comes on.
+- **Hot pipes**: touching a `hot` cell (standing, head or side) costs half a heart with the usual mercy and throws him clear; enemies
+  are not hurt. Poop landing on a run cools it for 6 s (swap its cells to `cold`; event `sizzle { x, y }`); it blinks for the last
+  second, then is hot again (event `reheat`). Poop does not stick to a pipe that is hot.
+- **Valves** (`world.valves`, each with `turn` 0..1 and `done`): poop hitting the wheel turns it; done at about 6 bits: its pipe is
+  cold for good or its vent is always on. Event `valve { x, y }`. Drawn as `valve.0/1` while turning, `valve.done` after.
+- **Kinds**: `cinder` walks as soap does, `ember` hops as the sponge does, `wisp` drifts as the bubble does; `spark` is thrown as suds
+  are; `scald` falls as the bleach drop does (half a heart); `clinker` falls as the brush does and is edible coal once stuck.
+  `POOLS.boil` by its fields.
+- **`boss-stoker.js`** (R8.1) on round 7's `BOSSES[kind](api)` seam, with `heat`, `flues: [{ fill 0..1, shut }]` on it; events as
+  the others' (`boss`, `lock`, `bosseat` when he dozes, `bossdown`) plus `stoke`, `fling`, `valveturn`, `jet { y }`, `lash`,
+  `flue { i, fill }`, `cold`, `relight`, `plugpop { i }`, `tailoff`, `bosshint`. Draws the fire door (`fire.0/1` by heat, `fire.low`
+  under a half, `fire.out`), the flues, the coals, the jets (tiled `jet.*` along the row, with a hiss of `steam.*` first), himself
+  (flip him to face the hero; mirror the x values). The friend and the jar as in the Sump (`friend.momo.*`).
+  `world.debug.toBoss()` works; `world.debug.boss(state)` forces each state for pictures and tests.
+- Sprites arrive from another agent during this round: until `level.sprites.frames` has a name, draw the nearest old one (cinder as
+  soap, ember as sponge, wisp as bubble, the Stoker as the monkey or a box of his size).
+- Tests: the old ones for all three stages; a new `dev/world-boiler-test.mjs` (a vent's lift height, a hot pipe's hurt and cooling
+  and reheating, a valve, each boss state, plugging the three flues, the cold spell, the tail, relight, the friend); a bot run of a
+  whole Boiler shaft with `dev/level-play.mjs`. Report: lift height, time to beat the Stoker with a plain cannon by script, hearts
+  lost, and how a script that never plugs a flue fares (it should take very long but not for ever).
+
+### R8.4 The cast (`sprites.js`, `live.js`, `dev/sprites-view.html`, `dev/live-view.html`: agent CAST)
+
+- Bake `FRAMES_BOILER` (consts.js: each is described there) for the stage `boiler`, with everything every stage needs, cached per
+  stage; `jar` and `jar.broken` too. The atlas no bigger than the wall's. Sizes, anchors and frame counts of the three small enemies
+  and the falling things as the ones they move like. `glow` (0..1) on what shines: the bulb's glass, `ember.*`, the cracks of
+  `cinder.*`, `spark`, `coal.hot`, `fire.0/1` strongly, `fire.low` a little; `steam.*`, `jet.*`, `wisp.*` and `jar` are see-through.
+- **The Stoker has to be a character** (R8.1): fat and low, a broad flat head with the eyes set wide, a long thick tail, short arms
+  with four fat fingers, glossy black with yellow-orange blotches, a pale belly, the cap, the shovel. Fifteen frames with
+  `s, fx, fy, hx, hy, tx, ty, tw, th, bw, bh`. `cold` and `doze` must read at a glance: the blotches gone dull, the black gone
+  blue-grey, the eyes half shut then shut. Stills only (no need for `live.js`). Kept behind the name `stoker` so he can be swapped.
+- **Momo**: the friend from the old Poop Friends material (the menu has pictures: `/menu/momo.png`, `/menu/momo-stand.png`). Three
+  simple poses, as Junji has. Behind the name `momo`.
+- `dev/sprites-view.html?stage=boiler`: every frame on a grid at game size on the Boiler's brick colour; look at each, and at the
+  boss frames in order as a flip-book. Report the bake time and the atlas size, cold and cached.
+
+### R8.5 Picture and sound (`render.js`, `audio.js`, `music.js`, `songs/`, `dev/render-test.js`, `dev/audio-*`: agent LIGHT)
+
+- **Picture**: `look: 'boil'` for pools (clear blue-green, a hard rolling boil of small bubbles, wisps of steam above the surface;
+  cheap: it may share the bleach look's code with other numbers); materials with `glow` already shine: check that a pipe that the
+  world swaps between `Hot pipe` and `Cold pipe` changes on screen at once; `look.motes.rise`: the specks drift UP and flicker
+  (sparks); the room should feel lit by its bulbs, its pipes and its fire. See-through sprites (`steam.*`, `jet.*`, `wisp.*`) must
+  not write depth or darken what is behind them. The pictures of `wall` and `sump` must not change (compare screenshots of the same
+  seed and place before and after); frame time stays where it is: report before and after for all three stages, and the sampler count.
+- **Sound**: boss voices by `world.boss.kind` as before. New: steam coming on and its hold (a soft hiss that never clicks on or off),
+  the sizzle of poop on a hot pipe, a pipe reheating, a valve squeaking round and its clunk, a scald drop, clinker landing; for the
+  Stoker: shovel into coal, the stoke, the fling's whoosh, the wheel, the blast of steam, the tail's whip, a flue filling (three
+  rising steps) and plugging, the fire going out, his shiver and his snore, the spark and each plug popping, the tail coming off,
+  `bossdown`, and Momo's cork, glass and cheer (the Sump's will do if they are keyed by event). **Nothing may click or pop**:
+  record each and count sample steps over 0.15; report the counts.
+- **Two tunes** with the site's own tool as before (`dev/audio-make-themes.mjs`; never edit `/music/`): `climb-boiler` and
+  `boss-stoker`, in `THEMES` so `stage.music` finds them. For the Boiler Room: a cheerful work tune with the chug of an engine
+  under it, an oompah of low brass, a bright lead (glockenspiel or whistle) you could hum; the boss tune the same engine running
+  too fast. Within the user's direction above.
+
+### R8.6 The shell (`main.js`, `index.html`, `consts.js`, `stages.js`: main session)
+
+Done before the agents started: the `boiler` record with `wip`, `POOLS.boil`, `FRAMES_BOILER`, the title leaving out a stage that
+is being built. To do when the modules are in: play it, show `bosshint` ("He shrugs it off while the fire burns: poop in the flues"),
+take `wip` off, stamp, push.
+
+### R8.7 Settled while building
+
+(The main session writes here what the agents report.)
+
+- **From CAST (done, 2026-12-27).** All of `FRAMES_BOILER` is baked, plus `stoker.stub` (doze with the tail off; now in consts.js).
+  `wall` and `sump` bake byte for byte as before. `bakeSprites` is a wrapper round the old function, whose text is part of the cache
+  key: **do not edit the inner `bakeSprites` or the shader strings unless every stage should bake again.** Boiler atlas 1152 x 1604,
+  cold 2.5 to 4.5 s, cached under 0.2 s.
+  - **The Stoker**: every frame has `s: 2` and faces right; read `fx, fy, hx, hy, tx, ty, tw, th, bw, bh` from the frame (no numbers
+    of your own). About 330 tall standing, 176 asleep, 190 on all fours, about 470 long. `hx, hy` is a hand, not the blade, in `valve`,
+    `lash`, `cold0/1`. In `valve` and `lash` his back is to the hero; the big wheel is painted into `stoker.valve` (draw no other);
+    in `lash` the tail reaches about +394 px in front of the anchor.
+  - Sizes that differ from what they stand in for (anchors mean the same points): `wisp.0/1` 60 x 56 (30, 28); `wisp.pop` 72 x 72;
+    `spark` 60 x 48; `scald.splat` 44 x 36 (22, 24); `clinker.0` 60 x 104 (30, 52); `clinker.stuck` 72 x 108 (34, 99); `lamp.bulb`
+    84 x 92 (42, 58); `vent` 84 x 52 (42, 22); `jet.*` 220 x 84 (0, 42), repeats every 220 px: one of the two frames for a whole row
+    at a time (a faint seam between `.0` and `.1`); `friend.momo.*` 96 x 128 (48, 120).
+  - `glow`: `lamp.bulb`, `spark`, `coal.hot`, `fire.0/1` 1; `ember.0/1` .8; `cinder.0/1`, `fire.low` .5; the flat ones .3;
+    `clinker.*` .15; `wisp.*` about .1. Steam, jets, wisps and the jar are see-through.
+  - **World**: `friend.momo.*` before `jar` on the same foot point; turn `flue` by -90 degrees for the one that opens up.
+
+- **From LIGHT (done, 2026-12-27).** `look: 'boil'`, rising sparks (`look.motes.rise`), see-through `steam.*` and `jet.*` (no
+  height, no shadow) are in; a pipe swapped to the cold material goes dark on the next frame; most samplers in a program still 8;
+  frame times unchanged (wall about 11.7 ms, sump about 13.7, boiler about 11.2 at medium on the Intel laptop). Every new sound
+  measures 0 steps over 0.15 alone; a low roll for boiling pools and the furnace follows `boss.heat`. Tunes `climb-boiler` (132 s)
+  and `boss-stoker` (84 s). Nobody has heard any of it. Asked of the world: events `scald { x, y }` and `clinker { x, y }`; jets
+  laid every 220 px. Asked of the kit: `art: true` on both pipe materials; `boil` pools. Tested on dressed-up levels only, not in play.
+
+- **From WORLD (done, 2026-12-27).** `world.js` runs steam, hot pipes and valves; `boss-stoker.js` is the Stoker. Goldens for `sump`
+  and `wall` are unchanged; `dev/world-boiler-test.mjs` and `dev/world-boiler-real.mjs <seeds>` (`SECS=` sets the fight limit) cover the boiler.
+  - Numbers: a vent lifts the hero up to 280 px at 300 px/s (less where the vent is shorter), on for 2 s of 4.5. A hot pipe costs half a
+    heart and throws him towards its nearer end; poop makes it safe for 6 s, then it heats up again.
+  - World events: `steam`, `sizzle`, `reheat`, `squeak {v}`, `valve`, `scald`, `clinker`.
+  - Boss events: `boss`, `bossroar`, `bosshit`, `bossdown`, `stoke`, `fling`, `valveturn`, `jet`, `lash`, `flue {i, fill}`, `cold`,
+    `bosseat`, `relight`, `plugpop {i}`, `tailoff`, `bosshint`, `sizzle`, `land`; around him as before `lock`, `unlock`, `friendfree`, `bite`.
+  - `world.steam[]`: `x, y, h, period, duty, phase, on, always, since`. `world.pipes[]`: `x0, y0, x1, y1, mat, cold, cells, hot, cool,
+    done, shown, wait`. `world.valves[]`: `x, y, to, turn, done, squeak`.
+  - `world.boss`: `kind, name, hp, max, x, y, state, phase, awake, heat, flues[{x, y, dx, dy, fill, shut}], coals[{x, y, vx, vy, t, hot,
+    down, rot, gone}], door, jet {y, on, reach, t} | null`. States: `sleep, wake, idle, stoke, fling, valve, lash, walk, cold, doze,
+    relight, out`; `world.debug.boss(state)` forces one. New optional boss members: `catches(i)`, `boomed(x, y, size)`.
+  - Beyond R8.3: for `valve` he goes to the side of the furnace away from the hero; on relight, and when the player is flushed, the fire
+    burns old poop off the room; he loses at most 36 % of his health in one doze; when he flushes the player he regains 15 %, and on easy
+    his resistance drops a little each time so somebody who never plugs a flue still wins; after the first meeting he wakes as soon as the
+    hero is in and clear of the door; his first three moves are always fling, stoke, valve.
+  - The materials named "Hot pipe", "Cold pipe" and "Iron" (or any with `hard: true`) are protected by name: PLACE keeps those names.
+  - Open: by script the fight took about 417 s and about 19 hearts in real rooms (seeds 1-12, all won), far longer than in the test room,
+    because the furnace blocks the floor and the far flue has no good firing ledge out of his reach. Nobody has played it by hand.
+
+## ROUND 7 (2026-12-27): a level becomes data, and the Sump. This section overrides everything below it.
 
 **The user's words.** "Also plan the future of Flushed - here's what I'm thinking - the story is that you and all your friends get flushed
 down the toilet and you have to make your way back, at each boss, you free one of your friends, 6 levels total. Will need to plan

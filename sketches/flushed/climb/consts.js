@@ -22,6 +22,9 @@ export const POOLS = {
   water:  { tint: [0.10, 0.52, 0.55], hurt: 0, look: 'water' },
   bleach: { tint: [0.80, 0.93, 0.55], hurt: 1, look: 'bleach' },
   oil:    { tint: [0.09, 0.06, 0.12], tint2: [0.80, 0.74, 0.92], hurt: 0, look: 'oil', slow: 0.5, lifts: true },      // tint2: the pale swirls
+  boil:   { tint: [0.42, 0.74, 0.76], hurt: 1, look: 'boil' },      // ROUND 8: boiling water: clear blue-green, bubbling hard, steam coming off it
+  grease: { tint: [0.62, 0.40, 0.08], tint2: [1.0, 0.86, 0.45], hurt: 0, look: 'oil', slow: 0.6 },      // ROUND 9, the Drain: amber fat with pale blobs in it; it slows him and does not hurt
+  blue:   { tint: [0.24, 0.62, 0.98], hurt: 1, look: 'bleach' },      // ROUND 9, the Bathroom: toilet cleaner, bright blue and fizzing; it hurts as bleach does
 };
 // ROUND 4 frames (baked since 2026-12-25; also part of FRAMES below).
 export const FRAMES_R4 = [
@@ -79,7 +82,146 @@ export const FRAMES_SUMP = [
   'jar', 'jar.broken',                                    // a big glass jar with a cork, about 110 x 150; the same, cracked open
   'friend.junji.sad', 'friend.junji.cheer', 'friend.junji.hop',
 ];
+// ROUND 8 frames for the Boiler Room (R8.5). NOT part of FRAMES: baked for that stage only. Sprites face RIGHT; atlas px = world px
+// unless the frame carries s.
+export const FRAMES_BOILER = [
+  'cinder.0', 'cinder.1', 'cinder.flat',                  // enemy: a lump of coal on two stubby feet, cross, a dull red glow in its cracks (same size and anchor as soap.*)
+  'ember.0', 'ember.1', 'ember.flat',                     // enemy: a hopping flame with a face, a teardrop of fire (as sponge.*: crouched, in the air, squashed: a puff of smoke)
+  'wisp.0', 'wisp.1', 'wisp.pop',                         // enemy: a drifting puff of steam with a face (as bubble.*)
+  'spark',                                                // what Boiler enemies throw: a small glowing coal with a tail of sparks, about 40 px, anchor = centre
+  'scald.0', 'scald.splat',                               // a scalding drop from a pipe joint overhead, and its splash with a curl of steam (as drip.0, drip.splat)
+  'clinker.0', 'clinker.stuck',                           // a jagged lump of clinker that falls from above, and stuck in the ground (as brush.0, brush.stuck)
+  'lamp.bulb',                                            // a bare amber bulb in a wire guard on a short cord (same anchor as 'lamp': centre of the glass)
+  'spout.brass',                                          // a brass pipe mouth that water pours from (same anchor as 'spout')
+  'vent',                                                 // a round iron grate set in a ledge top, about 72 px wide, seen a little from above. Anchor = the middle of its top
+  'steam.0', 'steam.1', 'steam.2',                        // a puff of steam, about 70 px, soft and see-through: young, grown, thinning. Anchor = centre
+  'valve.0', 'valve.1', 'valve.done',                     // a red valve wheel on a stub of pipe, about 64 px, at two angles; the same turned, with a green tag. Anchor = centre
+  'coal.hot', 'coal.cool',                                // a lump of coal in the air, about 44 px: glowing orange; gone dark (it can be eaten then). Anchor = centre
+  'jet.0', 'jet.1',                                       // a blast of steam going RIGHT, 220 x 70, made to be drawn end to end. Anchor = the middle of its left end
+  // The boss's room. The furnace is level clay (iron); these go on it.
+  'fire.0', 'fire.1', 'fire.low', 'fire.out',             // the furnace door, about 130 x 110: roaring (two frames), sulking, dark with a wisp of smoke. Anchor = centre
+  'flue', 'flue.half', 'flue.shut',                       // the mouth of a wide flue pipe, about 96 px, opening to the RIGHT: clear, half stuffed with poop, plugged. Anchor = centre of the mouth
+  // The boss: the Stoker, a big fire salamander (R8.2). Anchor = the floor point under the middle of his body. Each frame carries s (world
+  // px per atlas px), fx, fy (the face), hx, hy (the blade of the shovel: where coals leave it), tx, ty, tw, th (the tail he can bite:
+  // its middle, width and height) and bw, bh (his body's box, standing on the anchor), all relative to the anchor in world px.
+  'stoker.sleep',                                         // curled up nose to tail, about 170 px tall
+  'stoker.walk0', 'stoker.walk1',                         // on all fours, scuttling: about 170 tall and 420 long with the tail
+  'stoker.stoke0', 'stoker.stoke1',                       // up on his hind legs, about 340 tall: the shovel loaded and drawn back; the shovel thrust forward into the fire
+  'stoker.fling0', 'stoker.fling1',                       // the shovel low and heaped with glowing coals; the shovel swung up and over, coals gone
+  'stoker.valve',                                         // both hands on a big wheel, heaving at it, looking back over his shoulder at the hero with a grin
+  'stoker.lash',                                          // spun round, the tail whipping out flat along the floor
+  'stoker.cold0', 'stoker.cold1',                         // the fire is out: hugging himself, shivering, his colours gone dull and blue-grey, eyes half shut
+  'stoker.doze',                                          // too cold to move: slumped forward asleep on his shovel, a bubble at his mouth, the tail limp along the floor. His guard is down
+  'stoker.stub',                                          // doze with the tail bitten off (CAST's addition; the tail has grown back when he wakes)
+  'stoker.relight',                                       // cheeks puffed, blowing a spark from his mouth
+  'stoker.hurt', 'stoker.out',                            // flinching; on his back, belly up, tongue out, asleep for good
+  // The friend he was holding (as the Sump's: about the hero's size, anchor = the middle of the feet). 'jar' and 'jar.broken' are baked for this stage too.
+  'friend.momo.sad', 'friend.momo.cheer', 'friend.momo.hop',
+];
 // Sprite frames sprites.js must provide (atlas pixels = world pixels; sprites face RIGHT).
+// ROUND 9 frames: the Laundry, the Kitchen Drain and the Bathroom (CONTRACT.md R9). NOT part of FRAMES: each is baked for its own stage
+// only, as the Sump's and the Boiler's are. Same rules: sprites face RIGHT, atlas px = world px unless the frame carries s.
+export const FRAMES_LAUNDRY = [
+  'sock.0', 'sock.1', 'sock.flat',                        // enemy: an odd striped sock inching along like a caterpillar, a face on the toe (same size and anchor as soap.*)
+  'iron.0', 'iron.1', 'iron.flat',                        // enemy: a little steam iron with a face that hops on its plate, a puff of steam as it lands (as sponge.*)
+  'moth.0', 'moth.1', 'moth.pop',                         // enemy: a dusty, fluffy laundry moth (as bubble.*: two flaps and a puff of dust)
+  'button',                                               // what Laundry enemies throw: a four-hole button on edge, about 40 px, anchor = centre
+  'peg.0', 'peg.stuck',                                   // a wooden clothes peg that falls from above, and stuck in the ground (as brush.0, brush.stuck)
+  'powder.0', 'powder.splat',                             // a scoop's worth of washing powder falling, and its heap: pastel blue with coloured specks, edible (as the Sump's goo frames)
+  'lamp.tube',                                            // a short white tube light in an enamel shade (same anchor as 'lamp': centre of the glass)
+  'spout.tap',                                            // a chrome tap with a cross handle that water pours from (same anchor as 'spout')
+  'rope',                                                 // a length of washing line going RIGHT, 32 x 8, made to be drawn end to end along a curve. Anchor = the middle of its left end
+  'pegpost',                                              // the hook on the wall that a line is tied to, about 30 px. Anchor = where the line leaves it
+  'wash.shirt', 'wash.sock', 'wash.towel', 'wash.pants',  // washing pegged on a line, 50 to 90 px tall, hanging DOWN from its anchor (the peg): decoration that sways
+  'belt.0', 'belt.1',                                     // the top of a conveyor belt going RIGHT, 64 x 16, two frames of its ribs moving, drawn end to end. Anchor = the middle of its left end
+  'door.0', 'door.1', 'door.spin',                        // a washer's round glass door, about 110 px: shut, swung open, shut with the wash a blur inside. Anchor = centre
+  'ball.0', 'ball.1',                                     // a wet ball of screwed-up laundry in the air, about 60 px, two tumble frames. Anchor = centre
+  'soapjet.0', 'soapjet.1',                               // a jet of soapy water going RIGHT, 220 x 70, drawn end to end (as jet.*). Anchor = the middle of its left end
+  'shock',                                                // a low ring of dust and suds running along the floor, about 90 x 40. Anchor = bottom middle
+  'sudspatch',                                            // a slippery patch of foam on the floor, about 120 x 30. Anchor = bottom middle
+  'grime.1', 'grime.2', 'grime.3',                        // brown smears on a round glass door of 150 px across, see-through: a little, half, filthy. Anchor = centre (drawn over the Washer's door)
+  'bag', 'bag.open',                                      // a net laundry bag hanging from a hook, the friend's face pressed to the net; the same split and empty (same size and anchor as 'jar', 'jar.broken')
+  // The boss: the Washer, a huge old front-loading washing machine with a face (R9.1). Anchor = the floor point under its middle. Each frame
+  // carries s (world px per atlas px), fx, fy (the face: its dial eyes), dx, dy, dr (the middle of its round door and the door's radius),
+  // bw, bh (its body's box, standing on the anchor), all relative to the anchor in world px.
+  'washer.sleep',                                         // switched off: dials dark, door shut, a little slumped. About 330 px tall, 300 wide
+  'washer.idle0', 'washer.idle1',                         // on: rocking from one front foot to the other, dial eyes following the hero
+  'washer.hop',                                           // in the air, tilted, feet tucked: how it gets about
+  'washer.fill',                                          // its hose reared up over its head like a trunk, spraying
+  'washer.open',                                          // the door swung wide, the drum a big open mouth: THE OPENING (poop goes in)
+  'washer.spit',                                          // the door open, leaning forward, a ball of laundry just leaving
+  'washer.spin0', 'washer.spin1',                         // the drum a blur, the whole body shaking, dial eyes wide
+  'washer.wobble0', 'washer.wobble1',                     // a dirty load: lurching corner to corner, a side panel hanging off, bolts and suds flying
+  'washer.dizzy',                                         // stopped dead, the door hanging open with socks spilling out of it, spirals for eyes. Its guard is down
+  'washer.hurt', 'washer.out',                            // flinching; flat on its back, door open, suds dribbling, a sock on its dial
+  // The friend it was holding (as the others: about the hero's size, anchor = the middle of the feet). Reference: /menu/runs-rabbit.png
+  'friend.rabbit.sad', 'friend.rabbit.cheer', 'friend.rabbit.hop',
+];
+export const FRAMES_DRAIN = [
+  'roach.0', 'roach.1', 'roach.flat',                     // enemy: a glossy brown cockroach with a cheeky face, quick on its feet (same size and anchor as soap.*)
+  'meatball.0', 'meatball.1', 'meatball.flat',            // enemy: a hopping meatball in gravy with a scowl (as sponge.*)
+  'fly.0', 'fly.1', 'fly.pop',                            // enemy: a fat fruit fly with red eyes (as bubble.*)
+  'pip',                                                  // what Drain enemies throw: a melon pip, about 40 px, anchor = centre
+  'fork.0', 'fork.stuck',                                 // a fork falling tines first, and stuck in the ground (as brush.0, brush.stuck)
+  'grease.0', 'grease.splat',                             // a drop of hot amber grease, and its splash (as drip.0, drip.splat)
+  'peel.0', 'peel.splat',                                 // a banana skin falling, and lying on the ground: edible (as the Sump's goo frames)
+  'lamp.strainer',                                        // a round sink strainer in the ceiling with cold daylight coming through its holes (same anchor as 'lamp')
+  'spout.elbow',                                          // a chrome pipe elbow that water pours from (same anchor as 'spout')
+  'noodle', 'noodle.end',                                 // a length of fat noodle hanging DOWN, 18 x 48, drawn end to end; and its curled end. Anchor = the middle of its top
+  'tooth',                                                // one of the shark's teeth knocked out, about 34 px, anchor = centre (the world spins it)
+  'trash.bone', 'trash.can', 'trash.fishbone', 'trash.core',      // what the shark spits, about 52 px, anchor = centre: a bone and a squashed can (they hurt), a fish skeleton and an apple core (food where they land)
+  'whirl.0', 'whirl.1',                                   // a whirlpool on the water seen from the side, about 260 x 60, two frames. Anchor = centre
+  'wave',                                                 // a wave crest running RIGHT along the water, about 120 x 60. Anchor = bottom middle
+  'splash.0', 'splash.1',                                 // a big splash, about 200 x 160, rising then falling. Anchor = bottom middle
+  // The boss: the Disposal, a big shark who lives in the grease trap (R9.2). ONLY WHAT IS ABOVE THE WATER is drawn: anchor = the point on
+  // the waterline under the middle of what shows. Each frame carries s, mx, my, mw, mh (its open mouth's box; 0 when shut), tx, ty, tw, th
+  // (the back fin he can bite: its middle, width and height), bw, bh (what can be hit), relative to the anchor in world px.
+  'shark.fin0', 'shark.fin1',                             // only the back fin cutting the water, two frames
+  'shark.peek',                                           // eyes and snout up, looking for him
+  'shark.lunge0',                                         // coming up out of the water, mouth opening
+  'shark.lunge1',                                         // at the top of the lunge, about 360 px of shark out of the water, the mouth as wide as it goes: rows of teeth. THE OPENING
+  'shark.snap',                                           // the jaws shut on nothing, eyes crossed
+  'shark.gulp0', 'shark.gulp1',                           // head back at the surface, mouth wide, sucking everything in. THE OPENING
+  'shark.spit',                                           // cheeks full, blowing rubbish up into the air
+  'shark.thrash',                                         // rolled over, the tail slapping the water
+  'shark.ache0', 'shark.ache1',                           // toothache: lying still at the surface with the back fin up, a flipper on its jaw, a tear. Its guard is down
+  'shark.hurt', 'shark.out',                              // flinching; belly up, a gummy grin, not one tooth left
+  // The friend (reference: /menu/skid-cow.png). 'jar' and 'jar.broken' are baked for this stage too.
+  'friend.cow.sad', 'friend.cow.cheer', 'friend.cow.hop',
+];
+export const FRAMES_BATH = [
+  'roll.0', 'roll.1', 'roll.flat',                        // enemy: a toilet roll with a face, a tail of paper behind it (same size and anchor as soap.*)
+  'plunger.0', 'plunger.1', 'plunger.flat',               // enemy: a plunger that hops on its cup, a face on the cup (as sponge.*)
+  'spray.0', 'spray.1', 'spray.pop',                      // enemy: a smug puff of air freshener, lilac, with a flower on it (as bubble.*)
+  'tab',                                                  // what Bathroom enemies throw: a blue toilet tablet, about 40 px, anchor = centre
+  'paste.0', 'paste.splat',                               // a blob of striped toothpaste falling, and its splat (as drip.0, drip.splat)
+  'comb.0', 'comb.stuck',                                 // a comb falling teeth first, and stuck in the ground (as brush.0, brush.stuck)
+  'lamp.globe',                                           // a round white glass globe on a chrome stub (same anchor as 'lamp')
+  'spout.chrome',                                         // a chrome overflow mouth that water pours from (same anchor as 'spout')
+  'torrent.0', 'torrent.1',                               // THE FLUSH: a sheet of falling white water, 256 x 256, see-through, drawn side by side and end to end, two frames. Anchor = top left
+  'smear',                                                // a brown smear, about 46 px, see-through at the edge. Anchor = centre (drawn on a dirty fingertip, on the lever)
+  'lever.0', 'lever.1',                                   // a chrome flush lever on a white plate, about 120 px: up; pulled down. Anchor = the pivot
+  'shadow',                                               // a soft dark oval, 220 x 50, see-through: where a slap is about to land. Anchor = centre
+  'shock',                                                // a low ring of water and dust running along a ledge, about 90 x 40. Anchor = bottom middle
+  'toy.duck', 'toy.boat', 'toy.brush',                    // what the Hand flicks, about 52 px, anchor = centre: a rubber duck, a toy boat, a toothbrush
+  // The boss: the Hand, a giant hand in a yellow rubber glove that comes down from above (R9.3). Anchor = the middle of the palm. Each frame
+  // carries s, f0..f4 as [x, y] (the five fingertips, thumb first), wx, wy (where the wrist leaves the top of the picture), pw, ph (the
+  // palm's box), relative to the anchor in world px. About 420 px from wrist to fingertips.
+  'hand.wait0', 'hand.wait1',                             // hanging over the room, fingers drumming the air
+  'hand.point',                                           // one finger out, pointing at the hero: it has picked its target
+  'hand.slap0', 'hand.slap1',                             // raised flat, fingers together; flat on the ground, fingers spread
+  'hand.grab0', 'hand.grab1',                             // an open claw; a closed fist
+  'hand.flick0', 'hand.flick1',                           // finger cocked behind the thumb; finger out straight
+  'hand.reach', 'hand.pull',                              // stretched out sideways for the lever; hauling it down
+  'hand.eww0', 'hand.eww1',                               // DISGUST: fingers splayed stiff, shaking, flecks flying. Its guard is down
+  'hand.wipe',                                            // scrubbing itself on a towel, still not looking. Its guard is down
+  'hand.hurt',                                            // a bitten finger held up, throbbing
+  'hand.fist',                                            // shaking a fist at him
+  'hand.out',                                             // limp, the glove half off, a floppy little wave goodbye
+  'hand.arm',                                             // a 128 px piece of arm (anchor bottom middle): drawn at the wrist (x + wx, y + wy) and again every 128 px upward, BEFORE the hand
+  // The friend (reference: /menu/studio-wombat.png). 'jar' and 'jar.broken' are baked for this stage too.
+  'friend.wombat.sad', 'friend.wombat.cheer', 'friend.wombat.hop',
+];
 export const FRAMES = [
   'kengo.stand', 'kengo.run0', 'kengo.run1', 'kengo.jump', 'kengo.squat', 'kengo.eat', 'kengo.swim', 'kengo.hurt',
   // firing: he turns his butt to the target. Each has bx, by (the butt, relative to the anchor) and ba (butt direction, degrees, 0 = right, 90 = down)

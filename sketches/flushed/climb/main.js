@@ -62,6 +62,7 @@ const THUMBS = [['press Tab to look, and to change the order', 'tap the button w
   ['Tap E to keep eating', 'Tap the mouth button to keep eating'], ['hold E or the middle button and eat your way up, toward the cursor', 'hold the mouth button, drag up, and eat your way through'],
   ['aim at your feet and poop a pile to climb on', 'hold a cannon, drag down, and poop a pile to climb on'], ['Tab: load your cannons', 'The button with three slots: load your cannons']];
 const thumbed = text => THUMBS.reduce((t, [a, b]) => t.replace(a, b), text);
+const IN_APP = /PoopFriendsApp\//.test(navigator.userAgent);      // inside the Android app (android/): no full-screen button, and Back is ours
 const touch = createTouch({ stage: $('stage'), frame: $('frame'), resume: () => wakeSound() });
 let wakeSound = () => {};                                        // the sound's resume(), once there is one
 if (q.has('touch') || matchMedia('(hover: none) and (pointer: coarse)').matches) touch.set(true);      // a phone: right from the loading screen
@@ -74,6 +75,8 @@ function readInput(forced, world, now) {
   const mouseOn = mouse.b1 || mouse.b2 || mouse.b3 || now - mouse.t < 4000;
   const inp = { x: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), y: (held('down') ? 1 : 0) - (held('up') ? 1 : 0), jump: held('jump') || (mouseOn && held('up')), eat: held('eat') || mouse.b3,
     fire1: held('fire1') || mouse.b1, fire2: held('fire2') || mouse.b2, aim: mouseOn ? { x: mouse.x + camX(world), y: mouse.y + world.cam.y } : null };
+  // by a noodle or on one, W climbs (it is Jump everywhere else, and Jump lets go of a noodle): Space still jumps
+  if (keys.has('KeyW') && KEYMAP.jump.includes('KeyW') && world.hero && (world.hero.byRope || world.hero.rope)) { inp.y = inp.y || -1; inp.jump = KEYMAP.jump.some(k => k !== 'KeyW' && keys.has(k)) || (mouseOn && held('up')); }
   const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
   if (pad) {
     const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), dz = v => Math.abs(v) > .3 ? Math.sign(v) : 0;
@@ -211,7 +214,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const show = (id, on) => { $(id).hidden = !on; };
   function setState(s) {
     state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
-    const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', pg); show('hud', s === 'play' || s === 'pause' || s === 'cannons');
+    const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', true); $('totitle').textContent = pg ? 'Leave the playground' : 'Back to the title'; show('hud', s === 'play' || s === 'pause' || s === 'cannons');
     if (s === 'cannons') drawPanel();
     touch.update(world, s === 'play' && !busy);
   }
@@ -240,7 +243,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** the title's row of stages: all of them can be picked while the game is being built; a tick on the ones he has beaten */
   function drawStages() {
     const host = $('stages'); if (!host) return; host.textContent = '';
-    for (const st of STAGES) { const b = el('button', 'ghost stagebtn' + (st.id === stage.id ? ' on' : ''), `${st.n}. ${st.name}${progress.done[st.id] ? ' ✓' : ''}`); b.title = st.line || ''; b.onclick = () => { if (st.id !== stage.id) toStage(st, false, 'title'); }; host.append(b); }
+    for (const st of STAGES) { if (st.wip && st.id !== stage.id) continue; const b = el('button', 'ghost stagebtn' + (st.id === stage.id ? ' on' : ''), `${st.n}. ${st.name}${progress.done[st.id] ? ' ✓' : ''}`); b.title = st.line || ''; b.onclick = () => { if (st.id !== stage.id) toStage(st, false, 'title'); }; host.append(b); }
   }
   /** the playground: a simple room, endless food, every power-up, enemies that keep coming */
   function playground() {
@@ -259,6 +262,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     else if (e.type === 'bossdown') { toast(say('down'), 3.5); music('victory'); }
     else if (e.type === 'lock') toast(say('lock'), 2);
     else if (e.type === 'bosseat') toast(say('open'), 1.8);
+    else if (e.type === 'bosshint') toast(e.text || 'He shrugs it off while the fire burns: poop in the flues', 4);      // R8: the Stoker, the first time poop bakes off him
     else if (e.type === 'friendfree') toast(`${e.name || (level.stage && level.stage.friend ? nice(level.stage.friend) : 'Your friend')} is free!`, 3);
     else if (e.type === 'respawn') music(world.boss && world.boss.awake ? 'boss' : 'climb');
     else if (e.type === 'win') {
@@ -436,7 +440,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const fullEl = $('stage'), canFull = !!(fullEl.requestFullscreen || fullEl.webkitRequestFullscreen) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const flipFull = () => { try { const p = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (fullEl.requestFullscreen || fullEl.webkitRequestFullscreen).call(fullEl); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ } };
-  for (const id of ['fullbtn', 'fullbtn2']) if ($(id)) { $(id).hidden = !canFull; $(id).onclick = flipFull; }
+  for (const id of ['fullbtn', 'fullbtn2']) if ($(id)) { $(id).hidden = !canFull || IN_APP; $(id).onclick = flipFull; }      // the phone app is full screen already
   touch.pauseBtn.onclick = () => { if (state === 'play' && !busy) setState('pause'); }; touch.cannonsBtn.onclick = () => { if (state === 'play' && !busy) panel(true); };
   touch.onmode = v => { mouse.t = -1e9; mouse.b1 = mouse.b2 = mouse.b3 = false; aimView = null; hintNow = null; if (v) keysMenu(false); drawKeysHint(); if (!world) return; drawHud(); if (state === 'cannons') drawPanel(); };
   touch.refresh = () => world && touch.update(world, state === 'play' && !busy);
@@ -447,7 +451,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.code !== 'Tab' && e.code !== 'Escape' && e.code !== 'Backquote' && e.code !== 'F2') return;   // sliders and the seed box keep their keys
     const mine = !e.ctrlKey && !e.metaKey && (boundKey(e.code) || ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code));   // keys the page must not act on itself
     if (!$('keysmenu').hidden) { e.preventDefault(); if (!e.repeat) keyMenuKey(e); return; }
-    if (mine || e.code === 'Enter' || e.code === 'Escape') touch.away(true);
+    if ((mine || e.code === 'Enter' || e.code === 'Escape') && e.isTrusted) touch.away(true);      // a real keyboard puts the thumb controls away; a made-up key (the phone app's Back) does not
     if (e.repeat) { if (mine) e.preventDefault(); return; }
     audio.resume(); keys.add(e.code);
     if (e.code === 'Backquote' || e.code === 'F2') { e.preventDefault(); dev($('dev').hidden); return; }
@@ -468,6 +472,15 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => { keys.clear(); mouse.b1 = mouse.b2 = mouse.b3 = false; if (state === 'play' && !q.has('manual')) setState('pause'); });
   $('easy').onclick = () => start('easy'); $('hard').onclick = () => start('hard'); $('playbtn').onclick = playground; $('totitle').onclick = toTitle;
+  // the phone app's Back button (android/: the shell calls this before anything else; true = "I used it")
+  window.appBack = () => {
+    if (busy) return true;
+    if (!$('keysmenu').hidden) { keyMenuKey({ code: 'Escape', preventDefault() {} }); return true; }
+    if (state === 'cannons') { panel(false); return true; }
+    if (state === 'play') { setState('pause'); return true; }
+    if (state === 'title') return false;                        // from the title, Back leaves for the main page
+    toTitle(); return true;                                     // paused, won, flushed: back to the title
+  };
   $('resume').onclick = () => setState('play'); $('again').onclick = () => start(world.hard ? 'hard' : 'easy'); $('fresh').onclick = () => another(true);
   $('next').onclick = () => { const nx = level.stage && !level.playground ? nextStage(level.stage.id) : null; if (nx && progress.done[level.stage.id]) toStage(nx, true); else another(true); };
   drawStages(); $('replay').onclick = () => start(world.hard ? 'hard' : 'easy');
