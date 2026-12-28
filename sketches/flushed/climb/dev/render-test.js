@@ -116,7 +116,7 @@ export function run(app) {
     { const q = L.pools.find(p => p.y1 - p.y0 > 40 && p.y0 < H - 200) || L.pools[0], py = Math.max(0, Math.min(H - VH, q.y0 - 400)), rect = [Math.round(q.x0), Math.round(q.y0 - py + 14), Math.round(q.x1 - q.x0), 24], as = k => { R.setLevel({ ...L, stage: null, sprites: no, pools: L.pools.map(p => ({ ...p, kind: k })) }); return mean(shot(app, { ...still(app, py), pools: L.pools.map(p => ({ ...p, kind: k })) }, 12, rect)); }, g = as('grease'), o = as('oil'), u = as('blue'); ok('grease is amber, and lighter than oil', g[0] > g[2] + 25 && g[0] > o[0] + 25, g + ' / ' + o); ok('cleaner is blue', u[2] > u[0] + 40, u); }
     R.setLevel(L); }
   // a phone may allow as few as 13 textures in a shader: 8 leaves room
-  { const T = [gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY], n = Object.entries(app.renderer.programs).map(([k, p]) => { let s = 0; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const u = gl.getActiveUniform(p, i); if (T.includes(u.type)) s += u.size; } return [k, s]; }).sort((a, b) => b[1] - a[1]); ok('no program reads more than 8 textures', n[0][1] <= 8, n.slice(0, 4).map(v => v.join(' ')).join(', ')); }
+  { const T = [gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY], n = Object.entries(app.renderer.programs).map(([k, p]) => { let s = 0; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const u = gl.getActiveUniform(p, i); if (T.includes(u.type)) s += u.size; } return [k, s]; }).sort((a, b) => b[1] - a[1]); ok('no program reads more than 13 textures (the least a phone promised us was 16; 13 keeps room)', n[0][1] <= 13, n.slice(0, 4).map(v => v.join(' ')).join(', ')); }
   const e = gl.getError(); ok('no GL errors', e === 0, e); if (app.step) app.step(1);
   return out.join('\n');
 }

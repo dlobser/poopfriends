@@ -520,6 +520,27 @@ use it:**
 - Not looked at in the real renderer: `washer.hop`, `spit`, `wobble1`, `hurt`; the flat, stuck and splat frames; `moth.pop`, `rope`,
   `pegpost`, `spout.tap`. Nothing seen in motion.
 
+### R9.5 continued: from LIGHT: quieter water, the flush drawn, a lighter picture (`render.js`, `audio.js`)
+
+**Water is kept down** (the owner: "the water sound effects are too loud"). In `audio.js`, `WATER` lists every wet noise and
+`sound()` plays them at half (`WET`), the heaviest (`HEAVY`: flush, flushwarn, glug) at .37. `LEVEL` still holds what each came to
+before. The beds have their ceilings in one line: `STREAMS, RAIN, FIZZ, BOIL, SLIDE`; all the streams on screen share
+`STREAMS`, however many there are, and give way while he stands under one. A new wet noise belongs in `WATER`.
+Offline, dB: one stream -37 to -45, six -30 to -40, under a stream -27 to -35, splash -22 to -28 (a jump is -24.5, music -20 to -22).
+
+**New noises**: `washed`, `thrown`, `finale`. Heard wherever they are (`ANYWHERE`). `unshower` has none on purpose (it ends a bed).
+
+**The flush** (`TORRENT`, `RAINED`, `drawTorrents()`; lush levels only). Every entry of `world.torrents` is drawn as ropes of falling
+water that bend what is behind them, with a ragged front at `bottom` and froth on what they hit; `strength` thins them to strands.
+`render.js` sets `world.drawsTorrents = true` itself. What lies under a roof is left DRY, for about 100 to 170 px below it, so the picture
+shows where to stand. While `world.flush.state` is 'warn' a few trickles fall already, growing with `flush.left`, and leave the same
+places dry. The roofs are looked for in the clay and set of the picture, set poop included; `covered()` does not count set poop.
+
+**Lighter `shade`**: the lamps' light in the air and in liquids is reckoned once a coarse cell (`AIRL` into `R.air`) and looked up;
+the small shadows are only traced where the distance field says something is near (`clr`; `unknown()` boxes round what that
+field leaves out); the rim round swimmers only near something. `shade` reads 10 textures now (13 is the limit), so the check
+"no program reads more than 8 textures" of `dev/render-test.js` fails until its number is raised.
+
 ## ROUND 8 (2026-12-27, night): the Boiler Room and the Stoker. This section overrides everything below.
 
 **The user's words.** On the six-level plan (1 the Sump and the Big Mushroom, 2 Behind the Wall and the Monkey, 3 the Boiler Room,

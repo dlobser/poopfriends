@@ -481,6 +481,12 @@ void main(){ vec2 uv=gl_FragCoord.xy*${CELL}./WH,p=uv*WH,l=vec2(uv.x,(p.y+uRg.x)
 #endif
   o=encR(e,tx(uD,uv).r); }`;
 
+// --- the lamps' light where there is nothing to give it a shape, one sample a coarse cell. o0: what the air catches, and the glare round each glass; o1: what reaches a liquid
+const AIRL = `uniform sampler2DArray uV; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; ${LIGHTS}
+void main(){ vec2 uv=gl_FragCoord.xy*${CELL}./WH,p=uv*WH; vec4 va=ta(uV,uv,0.),vb=uLn>4?ta(uV,uv,2.):vec4(0.); vec3 hz=vec3(0.),I=vec3(0.);
+  for(int j=0;j<${MAXL};j++){ if(j>=uLn)break; float d=length(uL[j].xy-p),r=d/uL[j].z,a=1./(1.+d*d/(LIGHT_REACH*LIGHT_REACH)),v=j<4?va[j]:vb[j-4]; vec3 c=uLc[j]*uL[j].w; I+=c*(fall(d)*v*.8); hz+=c*(HAZE*a*a*v*LIGHT_GAIN*.5+HALO*min(18./uL[j].z,1.)*(exp(-r*r*.42)+.34/(1.+r*r*.4))); }
+  o0=encR(hz,1.); o1=encR(I,1.); }`;
+
 // --- one radiance cascade: 4^(i+1) directions, each a small picture of probes; merged with the next one up
 const CASCADE = `uniform sampler2D uE,uN; uniform vec4 uK; uniform ivec4 uI; uniform vec3 uAmb; out vec4 o;
 // uK: probe spacing, ray start, ray length .. uI: probes x, probes y, tiles per side, 1 = last
@@ -510,7 +516,8 @@ out vec4 o; ${LIGHTS}${TONE}${NOISE}${CRISP}
 #endif
 #define W0(u) ta(uS,u,3.)
 #define W1(u) ta(uS,u,4.)
-vec2 P; vec3 b0,b1,b2,b3;
+uniform sampler2D uAi,uIl; uniform vec4 uNo[2]; // the lamps' light in the air, and what of it reaches a liquid (AIRL) | boxes (middle, half size) round what casts no lamp shadow, so that the distance field does not know it
+vec2 P; float clr=0.; vec3 b0,b1,b2,b3; // clr: px round here in which nothing stands proud of the wall
 vec3 bounce(vec2 n){ n*=.95; return .25*(b0*max(.55+n.x+n.y,0.)+b1*max(.55-n.x+n.y,0.)+b2*max(.55-n.x-n.y,0.)+b3*max(.55+n.x-n.y,0.)); } // tiles run 45, 135, 225, 315 degrees
 float lobe(float nh,float a){ a*=a; float d=nh*nh*(a-1.)+1.; d=a/d; return d*d; } // GGX, peak 1
 vec2 vw(vec2 p){ return (p-vec2(CX,uR.z))/VS; }
@@ -521,7 +528,7 @@ vec3 lit(vec3 al,vec3 N,float z,vec4 va,vec4 vb,vec4 m,float occ,float sun){ // 
     float nl=dot(N,L),nh=max((nl+N.z)*inversesqrt(2.+2.*L.z),0.),on=smoothstep(-.02,.12,nl),sz=uL[j].z/(d+60.);
     vec3 cd=I*max((nl+wr)/(1.+wr),0.),cs=I*(on*lobe(nh,min(ra+sz*.35,1.))*pk),cc=m.z>.02?I*(on*lobe(nh,COAT_ROUGH+sz*.12)):vec3(0.);
     dif+=cd; spc+=cs; ct+=cc; float a=I.x+I.y+I.z; if(a>bw){ bw=a; far=d-uL[j].z*3.6; bL=L; bd=cd; bs=cs; bc=cc; } }
-  if(uCn>0){ // small shadows cast by the relief itself, toward the strongest lamp
+  if(uCn>0&&clr<(uCn>8?58.:21.)){ // small shadows cast by the relief itself, toward the strongest lamp
     float l=length(bL.xy),sl=bL.z/max(l,.05),t=1.8,s=0.,gr=uCn>8?1.28:1.62; vec2 u=bL.xy/max(l,.05);
     for(int i=0;i<16;i++){ if(i>=uCn||t>far)break; vec4 g=ta(uG,vw(P+u*t),1.); s=max(s,smoothstep(.3,2.+t*.22,g.b*RELIEF-24.*(1.-g.a)-z-t*sl)*(1.-t*.012)); t*=gr; if(uCn>8)t+=.6; }
     dif-=bd*s*.85; spc-=bs*s; ct-=bc*s; }
@@ -552,6 +559,7 @@ void main(){
   vec4 g0=ta(uG,gv,0.),g1=ta(uG,gv,1.),V0=ta(uV,rv,0.),V2=uLn>4?ta(uV,rv,2.):vec4(0.);
   vec2 q=clamp(rv*uPs,vec2(.5),uPs-.5),S=uPs*2.; b0=decR(tx(uP,q/S).rgb); b1=decR(tx(uP,(q+vec2(uPs.x,0.))/S).rgb); b2=decR(tx(uP,(q+vec2(0.,uPs.y))/S).rgb); b3=decR(tx(uP,(q+uPs)/S).rgb);
   float hb=tx(uH,rv).r*RELIEF; vec2 e=vec2(9.,0.)/WH; float hw=(tx(uH,rv+e).r+tx(uH,rv-e).r+tx(uH,rv+vec2(0.,9.)/WH).r+tx(uH,rv-vec2(0.,9.)/WH).r)*.25*RELIEF; hw=mix(hb,hw,.6);
+  if(g0.a<.003&&!all(lessThan(abs(P-uNo[0].xy),uNo[0].zw))&&!all(lessThan(abs(P-uNo[1].xy),uNo[1].zw)))clr=decD(tx(uE,rv).a)-8.;
   vec2 su=uSunD.xy/max(uSunD.z,.2); vec3 O=vec3(0.); float A=0.,zf=-WALL_GAP-6.;
   if(g0.a<.997){ vec4 w=ta(uS,lv,3.),bk=tx(uBk,fv); bool close=uRes.x>VS.x*1.01; Cr k_; if(close){ Cr k=crisp(lv,vec2(LW,CH)); k_=k; float a=edge(SMOOTH(W0),uRes.x/VS.x*1.2); w=CR5(W0); w.a=a; }
     float k=smoothstep(.42,.56,bk.a+.05*(sin(P.y*.31+2.*sin(P.x*.13))+sin(P.x*.27+(P.y+uR.x)*.11))*step(.01,bk.a)); // a torn edge, not smoke
@@ -575,10 +583,10 @@ void main(){
 #endif
   // liquid over all of that
   if(wet>0.){ vec4 T=uPt[pj]; vec3 K=uPk[pj]; vec3 I=uAmb*AMBIENT+uSunC*.5+(b0+b1+b2+b3)*.25*BOUNCE; float y=P0.y+uR.x; vec4 va=V0,vb=V2;
-    for(int j=0;j<${MAXL};j++){ if(j>=uLn)break; I+=uLc[j]*(uL[j].w*fall(length(uL[j].xy-P0))*(j<4?va[j]:vb[j-4])*.8); }
+    I+=decR(tx(uIl,P0/WH).rgb);
     I=mix(I,vec3(dot(I,vec3(.35,.45,.2))),LIQ_HUE);
     float thick=max(LIQ_FRONT-zf,0.)/(LIQ_FRONT+WALL_GAP),deep=max(dp-lip,0.),k=1.-exp(-(thick*K.x+deep*.010*K.x+.10)); k=mix(k,1.,(1.-A)*.6);
-    float me=g0.a*(1.-ta(uS,vec2(ux,(P.y+uR.x)/CH),0.).a),rim=0.; if(dp>lip*.6){ vec2 e=vec2(2.2,0.); rim=max(max(swim(P+e),swim(P-e)),max(swim(P+e.yx),swim(P-e.yx))); rim=max(rim-g0.a,0.)*(1.-stand); } // whoever swims: clearer, with a pale line of light round him
+    float me=g0.a*(1.-ta(uS,vec2(ux,(P.y+uR.x)/CH),0.).a),rim=0.; if(dp>lip*.6&&clr<6.){ vec2 e=vec2(2.2,0.); rim=max(max(swim(P+e),swim(P-e)),max(swim(P+e.yx),swim(P-e.yx))); rim=max(rim-g0.a,0.)*(1.-stand); } // whoever swims: clearer, with a pale line of light round him
 #if LUSH
     bool oil=K.y>.9; if(oil)T.rgb*=.6; k*=1.-(oil?SWIM_OIL:SWIMMER)*me;
 #else
@@ -595,7 +603,7 @@ void main(){
 #endif
     }
   // air: lamp light hanging in it, and glare round the glass
-  vec3 hz=vec3(0.); for(int j=0;j<${MAXL};j++){ if(j>=uLn)break; float d=length(uL[j].xy-P0),r=d/uL[j].z,a=1./(1.+d*d/(LIGHT_REACH*LIGHT_REACH)); hz+=uLc[j]*uL[j].w*(HAZE*a*a*(j<4?V0[j]:V2[j-4])*LIGHT_GAIN*.5+HALO*min(18./uL[j].z,1.)*(exp(-r*r*.42)+.34/(1.+r*r*.4))); }
+  vec3 hz=decR(tx(uAi,P0/WH).rgb);
 #if LUSH
   hz*=(1.+.65*min(wet,0.))*uAir.rgb;
 #endif
@@ -688,6 +696,24 @@ void main(){ vec2 uv=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes,p=uv*VS,P=p
     vec3 room=((N.y<0.?b2+b3:b0+b1)*.5*BOUNCE+uAmb+I*.35); c+=room*F*.55+(I+.02)*smoothstep(.36,.66,-N.y)*.55*(1.-foam); // a pale rim, and the sky lying along the top
     c=mix(c,vec3(.88,.97,1.)*(df*.95+.02)*(.72+.28*N.z),foam*.92); c+=sp*(1.-.65*foam); c=pow(clamp(c/(1.+max(c-.75,0.)*.55),0.,1.),vec3(.4545)); }
   o=vec4(c*vig(uv)*k,k+(1.-k)*sh); }`;
+// --- THE FLUSH (world.torrents): a great sheet of falling water over everything but what lies under a roof. First where it reaches, coarsely: dry for uD px under what stands in the level
+const RAINED = `uniform sampler2DArray uS; uniform vec4 uR; out vec4 o; // uR: org
+void main(){ vec2 p=gl_FragCoord.xy*${CELL}.; float dry=0.; for(int i=0;i<22;i++){ float d=float(i)*8.; dry=max(dry,smoothstep(.35,.65,ta(uS,vec2(p.x/LW,(p.y-d+uR.x)/CH),0.).a)*smoothstep(172.,96.,d)); } o=vec4(1.-dry); }`;
+// ropes of water falling at three speeds, bent light behind them, froth where it lands and along the edges of what is dry. uQ: box in level px (left, right, top, its front), uK: strength, 1 = only the first trickles
+const TORRENT = `uniform sampler2D uBg,uP,uIl,uCv; uniform sampler2DArray uG,uS; uniform vec2 uPs,uRes,uBs,uK; uniform vec4 uR,uQ; uniform vec3 uAmb,uTint; uniform float uT; out vec4 o; ${TONE}${NOISE}
+float rope(vec2 p){ float w=vn(vec2(p.x*.013,(p.y-uT*900.)*.0016))-.5; p.x+=w*46.; return .44*vn(vec2(p.x*.021,(p.y-uT*1300.)*.0026))+.36*vn(vec2(p.x*.058+7.,(p.y-uT*1750.)*.0042))+.20*vn(vec2(p.x*.15+31.,(p.y-uT*2150.)*.0075)); }
+float wall(vec2 P){ return ta(uS,vec2(P.x/LW,(P.y+uR.x)/CH),0.).a; }
+void main(){ vec2 uv=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes,P=uv*VS+vec2(CX,uR.z),p=vec2(P.x,P.y+uR.x),rv=P/WH;
+  float rag=vn(vec2(p.x*.017,uT*2.1)),f=uQ.w+90.*rag+34.*vn(vec2(p.x*.07,uT*5.)),d=f-p.y,in_=smoothstep(uQ.x-2.,uQ.x+10.,p.x)*smoothstep(uQ.y+2.,uQ.y-10.,p.x)*smoothstep(uQ.z-4.,uQ.z+10.,p.y); if(d<0.||in_<=0.)discard;
+  float open=tx(uCv,rv+vec2((vn(vec2(p.y*.03-uT*30.,p.x*.02))-.5)*10.,0.)/WH).r; open=smoothstep(.0,.55,open+.5*(vn(vec2(p.x*.045,uT*3.7+p.y*.004))-.5)*smoothstep(0.,.1,open)*smoothstep(1.,.8,open)-.08); if(open<.01)discard;
+  float h=rope(p),hx=rope(p+vec2(3.,0.))-h,hy=rope(p+vec2(0.,9.))-h,th=mix(.80,.12,uK.x),body=smoothstep(th-.10,th+.12,h);
+  float solid=wall(P),edge=smoothstep(.02,.4,open)*smoothstep(1.,.55,open)*(1.-solid)*uK.x,lip=smoothstep(85.,0.,d)*uK.x; vec2 q=p*.052+vec2(0.,uT*2.6); float fr=fbm(q+vec2(uT*2.,0.)),hop=smoothstep(.22,.78,fr),land=wall(P+vec2(8.*(hop-.5),2.+44.*hop*hop))*(1.-solid)*uK.x; // froth: how high it jumps here off what is below
+  float me=smoothstep(.15,.8,ta(uG,uv,0.).a-solid),foam=clamp(smoothstep(.60,.80,h+.10*uK.x)*.55+land*(.62+.38*hop)+edge*.55*smoothstep(.25,.7,fr)+lip*smoothstep(.2,.55,fr+lip*.35),0.,1.);
+  float a=max(body*mix(.86,.46,solid),foam*.9)*open*in_*min(uK.x*6.,1.)*(1.-.55*me); vec3 N=normalize(vec3(-hx*5.5,-hy*2.2,1.));
+  vec2 g=clamp(rv*uPs,vec2(.5),uPs-.5),S=uPs*2.; vec3 I=uAmb*AMBIENT+(decR(tx(uP,g/S).rgb)+decR(tx(uP,(g+vec2(uPs.x,0.))/S).rgb)+decR(tx(uP,(g+vec2(0.,uPs.y))/S).rgb)+decR(tx(uP,(g+uPs)/S).rgb))*.25*BOUNCE+decR(tx(uIl,rv).rgb); I=mix(I,vec3(dot(I,vec3(.35,.45,.2))),LIQ_HUE)+.05; I/=1.+.55*dot(I,vec3(.33));
+  vec2 bu=clamp(uv-N.xy*vec2(26.,30.)*(1.-.8*me)/VS,.001,.999); vec3 bg=lin(tx(uBg,vec2(bu.x,1.-bu.y)*uBs).rgb),hue=uTint/max(max(uTint.r,uTint.g),uTint.b);
+  vec3 c=mix(bg*pow(hue,vec3(.9)),uTint*I*1.2,.40+.18*h); float li=N.x*-.55+N.y*-.35; c*=1.+1.3*li; c+=(I+.04)*(smoothstep(.12,.55,li)*.34+pow(max(dot(N,vec3(-.42,-.30,.857)),0.),26.)*.55); c=mix(c,vec3(.88,.97,1.)*(I*1.15+.06),foam*.85);
+  c=pow(clamp(c/(1.+max(c-.75,0.)*.55),0.,1.),vec3(.4545)); o=vec4(c*vig(uv)*a,a); }`;
 // --- glows, sparks, glints and blasts. Adds light where alpha is 0
 const FX_VS = `layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; uniform float uCam; out vec2 q; flat out vec4 vA; flat out vec4 vI; // x y r seed | kind age size -
 void main(){ q=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*a1.z; vA=a0; vI=a1; vec2 p=a0.xy+q-vec2(CX,uCam); gl_Position=vec4(p.x/VS.x*2.-1.,1.-p.y/VS.y*2.,0.,1.); }`;
@@ -751,7 +777,7 @@ export function createRenderer(canvas, first) {
     coarse: prog('coarse', COARSE), seed: prog('seed', SEED), flood: prog('flood', FLOOD), dist: prog('dist', DIST),
     sight: prog('sight', SIGHT), casc: prog('casc', CASCADE), far: prog('far', FAR), pic: prog('pic', PIC, PIC_VS), hud: prog('hud', HUD_FS), fx: prog('fx', FX, FX_VS), mark: prog('mark', MARK, PIC_VS),
   };
-  const looks = [null, null], LOOKS = { clay: [CLAY_FINAL], spr: [SPR_FS(false), SPR_VS], glow: [GLOW], shade: [SHADE], gel: [GEL, GEL_VS], gelShade: [GELSHADE] }, MORE = { lum: [LUM], sprL: [LUM_FS, SPR_VS], mote: [MOTE, MOTE_VS], bub: [BUB, MOTE_VS], oil: [OIL, OIL_VS], boil: [BOIL, BOIL_VS], vap: [VAP, VAP_VS] };
+  const looks = [null, null], LOOKS = { clay: [CLAY_FINAL], spr: [SPR_FS(false), SPR_VS], glow: [GLOW], airl: [AIRL], shade: [SHADE], gel: [GEL, GEL_VS], gelShade: [GELSHADE] }, MORE = { lum: [LUM], sprL: [LUM_FS, SPR_VS], mote: [MOTE, MOTE_VS], bub: [BUB, MOTE_VS], oil: [OIL, OIL_VS], boil: [BOIL, BOIL_VS], vap: [VAP, VAP_VS], rained: [RAINED], torrent: [TORRENT] };
   /** the programs that exist in two looks: the ones this level needs, compiled the first time a level needs them */
   function dress(k) { if (looks[k]) return; const o = looks[k] = {}; for (const [n, [fs, vs]] of Object.entries(k ? { ...LOOKS, ...MORE } : LOOKS)) o[n] = prog(n + (k ? '+' : ''), fs, vs, k); }
   const wantsLush = l => { const s = l.stage && l.stage.look; return !!(s && (s.haze != null || s.exposure != null || s.motes) || (l.materials || []).some(m => m && m.glow) || (l.pools || []).some(p => OWNLOOK.has(lookOf(p.kind)))); };
@@ -880,7 +906,7 @@ export function createRenderer(canvas, first) {
     const pw = Math.round(w * fine), ph = Math.round(h * fine); if (canvas.width !== pw) canvas.width = pw; if (canvas.height !== ph) canvas.height = ph;
     if (tall) { RH = rows_; CH = RH + 2 * STEP; CR = RH / CELL; lastGrid = null;
       renew({ stat: () => layers(W, CH, 6, 3, 3, gl.REPEAT), // the rolling windows: play layer + wall
-        coarse: () => target(CW, CR, [gl.RGBA8, gl.RGBA8]), jA: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), jB: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), dist: () => target(CW, CR, [HR]), glow: () => target(CW, CR, [HF]) });
+        coarse: () => target(CW, CR, [gl.RGBA8, gl.RGBA8]), jA: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), jB: () => target(CW, CR, [gl.RGBA8], gl.NEAREST), dist: () => target(CW, CR, [HR]), glow: () => target(CW, CR, [HF]), air: () => target(CW, CR, [HF, HF]), wetted: () => target(CW, CR, [gl.RGBA8]) });
       }
     if (!lush !== !R.lum || (lush && tall)) renew({ lum: () => lush ? target(CW, CR, [gl.RGBA8]) : null });
     const n = vw < W ? MAXL : Q.lamps; if (tall || all || n !== lampN) { const pw = W / Q.probe * 2, ph = RH / Q.probe * 2; lampN = n; // a tall view meets more lamps, and one left out would go dark as the camera pans: a slot that stays empty costs nothing
@@ -987,6 +1013,7 @@ export function createRenderer(canvas, first) {
       const own = lush && !lamp ? num(fr.glow, 0) : 0; if (shining && !(own > 0)) continue;
       const lf = live && liveFrame(name), pic = lf ? lf.tex : null; if (lf) fr = lf;
       const x = s.x[i], y = s.y[i], sc = (fr.s || 1) * (s.scale ? s.scale[i] : 1), far = sc * Math.hypot(Math.max(fr.ax, fr.w - fr.ax), Math.max(fr.ay, fr.h - fr.ay)); if (y + far < top || y - far > top + height || x + far < left || x - far > left + width) continue;
+      if (!cast && !shining && !vapour && !lamp && (s.alpha[i] <= .15 || clear[name] || NO_SHADOW.includes(name))) unknown(x, y, far + (Q.contact > 8 ? 60 : 24));
       let glow = own > 0 ? -Math.min(own, 1) : 0; if (lamp) { for (const l of world.lamps) if (!l.dead && Math.abs(l.x - x) + Math.abs(l.y - y) < 40) { glow = l.radius; break; } }
       const al = !cast ? s.alpha[i] * matOf[name][3] : clear[name] ? s.alpha[i] * SEE_THROUGH : s.alpha[i] > .15 ? 1 : 0; // a blinking hero keeps his shadow
       if (!runs.length || pic !== last) runs.push({ at: n, pic }); last = pic;
@@ -1019,6 +1046,9 @@ export function createRenderer(canvas, first) {
     // and glowing chunks light their surroundings a little, each kind as one soft lamp in their middle
     const p = world.parts; if (p.fx) for (const [bit, color] of [[1, [.55, .85, .1]], [2, [1, .45, .1]]]) { let n = 0, x = 0, y = 0; for (let i = 0; i < p.n; i++) if (p.fx[i] & bit && p.y[i] > cam - 60 && p.y[i] < cam + vh + 60) { n++; x += p.x[i]; y += p.y[i]; } if (n && xn < MAXX) put(Xp, Xc, xn++, { x: x / n, y: y / n, radius: 14, power: .5, color }, Math.min(n / 14, 1), org); }
   }
+  // where something is that throws no lamp shadow, so that the distance field does not know it, and as far round it as a small shadow reaches: two boxes at most (region px: middle, half size)
+  const No = new Float32Array(8), noB = [null, null];
+  function unknown(x, y, m) { y -= org; const k = !noB[0] || Math.abs(x - (noB[0][0] + noB[0][2]) / 2) < m + (noB[0][2] - noB[0][0]) / 2 && Math.abs(y - (noB[0][1] + noB[0][3]) / 2) < m + (noB[0][3] - noB[0][1]) / 2 ? 0 : 1, b = noB[k] ||= [1e9, 1e9, -1e9, -1e9]; b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m); No.set([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2, (b[3] - b[1]) / 2], k * 4); }
   const setLights = () => { gl.uniform4fv(cur.u.uL, Lp); if (cur.u.uLc) gl.uniform3fv(cur.u.uLc, Lc); gl.uniform1i(cur.u.uLn, ln); };
   const setPools = () => { gl.uniform1i(cur.u.uPn, pn); if (pn) { gl.uniform4fv(cur.u.uPl, Pl); gl.uniform4fv(cur.u.uPt, Pt); if (cur.u.uPk) gl.uniform3fv(cur.u.uPk, Pk); } };
   function pickPools(world, cam, org) {
@@ -1094,6 +1124,18 @@ export function createRenderer(canvas, first) {
     gl.uniform4f(cur.u.uW, org, H, cam - org, 0); gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform2f(cur.u.uRes, R.g.w, R.g.h); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); setLights(); drawSprites(P.vap, sprites, n, cx, vw, cam, vh);
   }
 
+  /** THE FLUSH: every sheet in world.torrents, and in the seconds before it the first trickles, which already stay out of what will be dry */
+  function drawTorrents(world, cam, t, out) {
+    if (!world.drawsTorrents) world.drawsTorrents = true;                 // (the world leaves off its own stand-in)
+    const list = world.torrents || [], F = world.flush, soon = F && F.state === 'warn' && !list.length ? clamp(1 - F.left / (F.warn || 3), 0, 1) : 0; if (!(soon > .05) && !list.some(q => q.strength > .01 && q.bottom > cam - 10 && q.top < cam + vh)) return;
+    gl.disable(gl.BLEND); into(R.wetted); use(P.rained); bind('uS', R.stat.t); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); tri(); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    into(out); const rw = R.g.w, rh = R.g.h; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, R.under.t); gl.copyTexSubImage2D(T2, 0, 0, 0, 0, 0, rw, rh);
+    use(P.torrent); bind('uBg', R.under.t); bind('uP', R.casc[0].t); bind('uIl', R.air.tex[1]); bind('uCv', R.wetted.t); bind('uG', R.g.t); bind('uS', R.stat.t); const c = POOLS.water.tint;
+    gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform2f(cur.u.uRes, rw, rh); gl.uniform2f(cur.u.uBs, rw / canvas.width, rh / canvas.height); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(cur.u.uTint, lin(c[0] + .06), lin(c[1] + .08), lin(c[2] + .10)); gl.uniform1f(cur.u.uT, t % 100);
+    const one = (x0, x1, top, bottom, k) => { gl.uniform4f(cur.u.uQ, x0, x1, top, bottom); gl.uniform2f(cur.u.uK, k, 0); tri(); };
+    if (soon > .05) one(0, W, -99, 1e5, .34 * soon); for (const q of list) if (q.strength > .01) one(q.x0, q.x1, q.top, q.bottom, q.strength);
+  }
+
   function drawOver(world, cam, t, out) { // water, glows and blasts, warnings: onto the picture
     const send = (set, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, set.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, set.data, 0, n * 8); gl.bindVertexArray(set.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
     { const d = waters.data, c = POOLS.water.tint, kinds = (world.pools || level.pools).map(p => p.kind), own = kinds.map(lookOf), c2 = tintOf(own.includes('boil') && !own.includes('bleach') ? 'boil' : 'bleach', kinds), w = world.water, oily = lush ? (world.pools || level.pools).filter(p => lookOf(p.kind) === 'oil' && p.y1 - p.y0 >= 6) : [], seen = (y0, y1) => y1 > cam - 40 && y0 < cam + vh + 40; let n = 0, lo = vh, hi = 0;
@@ -1120,6 +1162,7 @@ export function createRenderer(canvas, first) {
         into(out); const rw = R.g.w, rh = R.g.h, k = rh / vh, y = Math.floor((vh - hi) * k), hh = Math.ceil((hi - lo) * k); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, R.under.t); gl.copyTexSubImage2D(T2, 0, 0, y, 0, y, rw, Math.min(hh, rh - y));
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, rw, hh); use(P.gelShade); bind('uGl', R.gel.t); bind('uBg', R.under.t); bind('uV', R.sight.t); bind('uP', R.casc[0].t); bind('uG', R.g.t); bind('uS', R.stat.t); bind('uWet', tex.wet);
         gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform2f(cur.u.uRes, rw, rh); gl.uniform2f(cur.u.uBs, rw / canvas.width, rh / canvas.height); gl.uniform4f(cur.u.uR, org, H, cam - org, 0); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(cur.u.uTint, lin(c[0] + .06), lin(c[1] + .08), lin(c[2] + .10)); gl.uniform3f(cur.u.uTint2, lin(c2[0]), lin(c2[1]), lin(c2[2])); if (cur.u.uTint3) { const c3 = tintOf('oil', kinds); gl.uniform3f(cur.u.uTint3, lin(c3[0]), lin(c3[1]), lin(c3[2])); } setLights(); tri(); gl.disable(gl.SCISSOR_TEST); } }
+    if (lush) drawTorrents(world, cam, t, out);
     const p = world.parts, b = world.blasts, d = glows.data; let n = 0; const add = (x, y, r, seed, kind, age, size) => { if (n < glows.max && y > cam - size && y < cam + vh + size) d.set([x, y, r, seed, kind, age, size, 0], n++ * 8); };
     if (b) for (let i = 0; i < b.n; i++) add(b.x[i], b.y[i], b.r[i], (b.x[i] * .137 + b.r[i]) % 1, 3, b.age[i], b.r[i] * 2.4 + 24);
     const m = world.puffs; if (m) for (let i = 0; i < m.n; i++) { const gas = m.kind && m.kind[i] === 1; add(m.x[i], m.y[i], m.r[i], gas ? .37 : (m.x[i] * .137 + m.r[i]) % 1, gas ? 5 : 4, m.age[i], m.r[i] * 1.9 + 4); }
@@ -1148,6 +1191,7 @@ export function createRenderer(canvas, first) {
     into(R.g); use(P.surf); bind('uS', R.stat.t); bind('uC', R.chunk.t); bind('uCw', R.chunk.tex[1]); gl.uniform1f(cur.u.uMag, fine > 1 ? R.g.w / vw : 1); gl.uniform1f(cur.u.uCs, chunkPx); gl.uniform1f(cur.u.uCam, cam); gl.uniform2f(cur.u.uRes, R.g.w, R.g.h); tri();
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const c = world.cords; if (c && c.n) { use(P.cord); gl.uniform4f(cur.u.uV, cx, cam, vw, vh); for (let i = 0; i < c.n; i++) { if (Math.max(c.y0[i], c.y1[i]) < cam || Math.min(c.y0[i], c.y1[i]) > cam + vh) continue; gl.uniform4f(cur.u.uE, c.x0[i], c.y0[i], c.x1[i], c.y1[i]); quad(); } }
+    noB[0] = noB[1] = null; No.fill(-1);
     drawSprites(P.spr, sprites, gather(world, sprites, false, cx, vw, cam, vh), cx, vw, cam, vh);
 
     // coarse copy (lamps and cords are left out: they must not shadow their own light) and distance field
@@ -1162,6 +1206,7 @@ export function createRenderer(canvas, first) {
     // light
     use(P.sight); bind('uD', R.dist.t); gl.uniform2f(cur.u.uSz, R.sight.w, R.sight.h); gl.uniform3fv(cur.u.uLa, La); setLights();
     into(R.sight); gl.uniform1i(cur.u.uAt, 0); tri(); if (ln > 4) { into(R.sight.fbs[1]); gl.uniform1i(cur.u.uAt, 4); tri(); }
+    into(R.air); use(P.airl); bind('uV', R.sight.t); setLights(); tri();
     bounce(); while (warm > 0) { bounce(); warm--; }
 
     // the picture
@@ -1172,7 +1217,7 @@ export function createRenderer(canvas, first) {
       // the layers are painted for the lying view: one 720 px tall reaches their end at the end of the level. A taller one has less to scroll through, so it scrolls slower; what is still too short is drawn larger
       const z = Math.max(1, vh / l.h, vw / l.w), lh = l.h * z, y = vh === VH ? cam * l.par : H > vh ? cam / (H - vh) * (lh - vh) : 0, x = Math.min(cx * l.par, l.w * z - vw); gl.uniform4f(cur.u.uK, 1 / (l.w * z), 1 / lh, 0, l.opaque ? 1 : 0); gl.uniform2f(cur.u.uO, x, y); tri(); }
     pre(); use(P.shade); gl.uniform2f(cur.u.uRes, rw, rh); bind('uG', R.g.t); bind('uS', R.stat.t);
-    bind('uV', R.sight.t); bind('uP', R.casc[0].t); bind('uE', R.glow.t); bind('uH', R.coarse.tex[1]); bind('uBk', R.back.t); bind('uWet', tex.wet);
+    bind('uV', R.sight.t); bind('uP', R.casc[0].t); bind('uE', R.glow.t); bind('uH', R.coarse.tex[1]); bind('uBk', R.back.t); bind('uWet', tex.wet); bind('uAi', R.air.tex[0]); bind('uIl', R.air.tex[1]); gl.uniform4fv(cur.u.uNo, No);
     gl.uniform2f(cur.u.uPs, W / Q.probe, RH / Q.probe); gl.uniform1i(cur.u.uCn, Q.contact); gl.uniform3f(cur.u.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(cur.u.uSunC, sunC[0], sunC[1], sunC[2]); gl.uniform3f(cur.u.uSunD, sunD[0], sunD[1], sunD[2]); gl.uniform1f(cur.u.uT, t % 1000); gl.uniform4f(cur.u.uR, org, H, cam - org, 0);
     setLights(); setPools(); gl.uniform1i(cur.u.uRn, rn); if (rn) gl.uniform4fv(cur.u.uRp, Rp); tri(); if (lush) { drawPools(1, P.oil, cam, org, t); drawPools(2, P.boil, cam, org, t); } if (look.motes && lush) drawMotes(cam, t); if (lush) drawVapour(world, cam, org);
     drawOver(world, cam, t, out);

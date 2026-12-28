@@ -531,6 +531,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
       '\nchunks ' + (s.live | 0) + '   hero ' + (h.x | 0) + ', ' + (h.y | 0) + '   cam ' + (world.cam.y | 0) + '   shaft ' + seed + '   baked in ' + (loadMs / 1000).toFixed(1) + ' s, level in ' + genMs.toFixed(0) + ' ms' + (r.quality != null ? '   quality ' + (r.quality + 1) + '/3' : '') +
       (level.mock ? '   [stand-in level]' : '') + (sprites.mock ? '   [stand-in sprites]' : '') + (world.stub ? '   [stand-in world]' : '') + (renderer.debug ? '   [debug view]' : '');
   };
+  if (q.has('mute')) audio.setMuted(true);                       // ?mute: silent from the start (testing; the M key turns sound back on)
   if (q.has('debug')) $('numbers').hidden = false;
 
   await newLevel(seed);
