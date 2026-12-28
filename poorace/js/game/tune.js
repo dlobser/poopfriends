@@ -21,6 +21,7 @@ export const MORE = {
   // The finish line is set by whoever leads: always so far off that they get there `finishTail` beats before the song ends, however many boosts and
   // trips they have had, so the race lasts as long as the song and is won in its finale. It is settled once they are this near (nobody sees further than about 8).
   view: 12,
+  home: 4,                 // a fun run: nobody else brings the race to its end, so a runner who would still be out about this many beats before the song's end is hurried home (one more if the last fall is right before the line)
   extra: 40,               // beats of track kept in hand past the song's own length, for that
 };
 export const TUNE = { ...RACE, ...CHANGED, ...MORE };

@@ -62,7 +62,7 @@ function decide(M, p, m, r, s) {
     }
     V.set(W);
   }
-  if (best) say(KEY[best]); else if (r.gut >= T.dropCost && rand(m.rng) < K.drop && (!K.aim || hurts(M, p, r, o, gap))) say('drop');
+  if (best) say(KEY[best]); else if (!M.solo && r.gut >= T.dropCost && rand(m.rng) < K.drop && (!K.aim || hurts(M, p, r, o, gap))) say('drop');
 }
 /** Is a poo dropped now worth it? When it lands where the way round is shut, or right in the lane they are in; not when a boost is close. */
 function hurts(M, p, r, o, gap) {

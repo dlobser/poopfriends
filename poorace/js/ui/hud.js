@@ -4,7 +4,7 @@
 import { VIEW, RACE } from '../core/catalog.js';
 import { el, num, clamp01, coarse, cap, setText, setOn, setHidden, ICON } from './dom.js';
 import { animalName } from './art.js';
-import { keyRow, THUMB } from './screens.js';
+import { keyRow, thumb } from './screens.js';
 import { createLessons } from './lessons.js';
 import { createOverlay } from './overlay.js';
 
@@ -14,6 +14,7 @@ export function createHud(app, act, keys, input) {
     <p class="ru-skip" hidden></p><button type="button" tabindex="-1" class="ru-round ru-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const all = (s) => [...node.querySelectorAll(s)], names = all('.ru-name'), guts = all('.ru-gut'), readys = all('.ru-ready'), cards = all('.ru-card'), hints = all('.ru-hint'), skip = node.querySelector('.ru-skip'), over = createOverlay(app);
   const hand = (p) => (game.mode === 'two' ? p : num(input.set, 2)), k = (p, a) => cap(keys.of(hand(p), a)), touch = () => coarse() && game.mode !== 'two', other = (p) => animalName((game.friends || [])[1 - p]);
+  const alone = () => game.mode === 'solo';      // a fun run: one name, one gut, and nothing about anybody else
   const words = {
     block: (p) => (touch() ? '<b>Swipe up or down</b> to go round it' : `${k(p, 'up')}${k(p, 'down')} go round it`), low: (p) => (touch() ? '<b>Tap</b> to jump it' : `${k(p, 'jump')} jumps it`), wall: (p) => `All three lanes. ${touch() ? '<b>Tap</b> to jump' : k(p, 'jump') + ' jump!'}`,
     poo: (p) => `From ${other(p)}, with love. Jump it or go round`, snack: () => 'Get in its lane and eat it. It fills your gut', full: (p) => `Your gut is full! ${touch() ? '<b>Swipe right</b>' : k(p, 'boost')} to blast off`,
@@ -32,12 +33,12 @@ export function createHud(app, act, keys, input) {
       const S = L.strips[p]; if (!S) continue; const up = !!L.upright, n = (L.names || [])[p] || { x: S.x + 28, y: S.y + 34, align: 'left' }, G = (L.guts || [])[p] || { x: S.x + 28, y: S.y + 50, w: 220, h: 24 };
       at(names[p], n.x, n.y); names[p].dataset.align = n.align || 'left'; at(guts[p], G.x, G.y); guts[p].style.width = `calc(var(--s) * ${G.w})`; guts[p].style.height = `calc(var(--s) * ${G.h})`; at(readys[p], G.x, G.y + G.h + 10);
       if (up) at(cards[p], S.x + S.w / 2, S.y + S.h - (p ? 60 : 96)); else at(cards[p], S.x + S.w * 0.7, S.y + S.h * 0.34);
-      at(hints[p], S.x + S.w * (up ? 0.5 : 0.77), S.y + S.h - (up ? 30 : 8)); hints[p].style.maxWidth = `calc(var(--s) * ${up ? S.w - 60 : S.w * 0.43})`;          // (lying down: beside the tag with the lead, which hangs in the middle)
+      at(hints[p], S.x + S.w * (up ? 0.5 : 0.77), S.y + S.h - (up ? 30 : 8)); if (alone() && !up) at(hints[p], S.x + S.w / 2, S.y + S.h - 20); hints[p].style.maxWidth = `calc(var(--s) * ${up ? S.w - 60 : S.w * 0.43})`;          // (lying down: beside the tag with the lead, which hangs in the middle)
     }
   }
   function begin(r) {
-    race = r; busyT = waitT = 0; targets = [null, null]; readyKey = ''; input.fresh(); lessons.begin(people()); const two = game.mode === 'two', f = game.friends || []; cardOn = true;
-    for (const p of [0, 1]) { const mine = people().includes(p); setText(names[p].firstChild, animalName(f[p])); setHidden(hints[p], true); cards[p].innerHTML = !mine ? '' : `<b>${two ? `Player ${p + 1}: ${animalName(f[p])}` : 'You'}</b><p class="ru-keyline">${touch() ? THUMB : keyRow(keys, two ? p : 2)}</p>`; setHidden(cards[p], !mine); }
+    race = r; busyT = waitT = 0; targets = [null, null]; readyKey = ''; input.fresh(); lessons.begin(people()); const two = game.mode === 'two', f = game.friends || []; cardOn = true; setOn(node, 'is-solo', alone());
+    for (const p of [0, 1]) { const mine = people().includes(p), gone = alone() && p === 1; setHidden(names[p], gone); setHidden(guts[p], gone); setText(names[p].firstChild, gone ? '' : animalName(f[p])); setHidden(hints[p], true); cards[p].innerHTML = !mine ? '' : `<b>${two ? `Player ${p + 1}: ${animalName(f[p])}` : 'You'}</b><p class="ru-keyline">${touch() ? thumb(!alone()) : keyRow(keys, two ? p : 2, !alone())}</p>`; setHidden(cards[p], !mine); }
   }
 
   function update(r, stage, dt) {
@@ -45,7 +46,7 @@ export function createHud(app, act, keys, input) {
     const rk = `${hand(0)}${touch()}${game.mode}`;
     for (const p of [0, 1]) {
       const q = (r.runners || [])[p] || {}, g = clamp01(num(q.gut)), f = g.toFixed(2), full = g >= 1 && !done && !q.finished;
-      if (guts[p]._f !== f) { guts[p]._f = f; guts[p].firstElementChild.style.transform = `scaleX(${f})`; } setOn(guts[p], 'is-full', g >= 1); setOn(guts[p], 'is-half', g >= RACE.dropCost);
+      if (guts[p]._f !== f) { guts[p]._f = f; guts[p].firstElementChild.style.transform = `scaleX(${f})`; } setOn(guts[p], 'is-full', g >= 1); setOn(guts[p], 'is-half', g >= RACE.dropCost && !alone());
       if (mine.includes(p)) { if (readyKey !== rk) readys[p].innerHTML = `<b>Full!</b> ${touch() ? 'Swipe right' : k(p, 'boost')} blast off`; setHidden(readys[p], !full); } else setHidden(readys[p], true);
     }
     readyKey = rk;

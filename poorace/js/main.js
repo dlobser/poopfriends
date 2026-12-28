@@ -1,7 +1,7 @@
 // The Runs: boot, the save, the app object, the clock and the frame loop (CONTRACT.md section 7). Every module is `js/<name>/index.js`.
 // A module that is missing or throws is replaced by a stand-in, so the rest still runs.
 //   ?manual        no animation loop and no song clock: app.step(n) advances n sixtieths of a second (tests; a hidden tab throttles rAF)
-//   ?start         straight into a race      &mode=one|two   &f=rabbit,cow   &cpu=0..3 (the second runner)   &song=trot|dash|sprint   &seed=<n>
+//   ?start         straight into a race      &mode=one|two|solo (solo: a fun run, one runner)   &f=rabbit,cow   &cpu=0..3 (the second runner)   &song=trot|dash|sprint   &seed=<n>
 //   ?auto[=1..3]   the computer runs for the first player as well
 //   ?fresh         ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
@@ -25,19 +25,20 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 
 /* ------------------------------------------------------------------ saved progress */
 function readSave() {
-  // best[song]: { won, clean (most clean presses), streak }. offset: milliseconds added to the time of every press (the timing check sets it)
+  // best[song]: { won, clean (most clean presses), streak, solo: { score, clean, streak } (only once there has been a fun run) }. offset: milliseconds added to the time of every press (the timing check sets it)
   const s = { v: 1, best: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, keys: null, seen: {}, offset: 0, last: { friend: 'rabbit', friend2: 'cow', mode: 'one', song: 'trot', cpu: 1 }, played: 0 };
   if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (v && typeof v === 'object') {
       if (v.best && typeof v.best === 'object') for (const id of catalog.SONG_IDS) if (v.best[id] && typeof v.best[id] === 'object') s.best[id] = { won: v.best[id].won | 0, clean: v.best[id].clean | 0, streak: v.best[id].streak | 0 };
+      if (v.best && typeof v.best === 'object') for (const id in s.best) { const q = v.best[id].solo; if (q && typeof q === 'object') s.best[id].solo = { score: q.score | 0, clean: q.clean | 0, streak: q.streak | 0 }; }
       if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1);
       if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2);
       if (v.keys && typeof v.keys === 'object') s.keys = v.keys;
       if (v.seen && typeof v.seen === 'object') s.seen = v.seen;
       if (isFinite(v.offset)) s.offset = clamp(+v.offset, -300, 300);
-      if (v.last && typeof v.last === 'object') { const l = v.last; if (catalog.ANIMALS[l.friend]) s.last.friend = l.friend; if (catalog.ANIMALS[l.friend2]) s.last.friend2 = l.friend2; if (l.mode === 'two') s.last.mode = 'two'; if (catalog.SONGS[l.song]) s.last.song = l.song; if (isFinite(l.cpu)) s.last.cpu = clamp(l.cpu | 0, 1, 3); }
+      if (v.last && typeof v.last === 'object') { const l = v.last; if (catalog.ANIMALS[l.friend]) s.last.friend = l.friend; if (catalog.ANIMALS[l.friend2]) s.last.friend2 = l.friend2; if (l.mode === 'two' || l.mode === 'solo') s.last.mode = l.mode; if (catalog.SONGS[l.song]) s.last.song = l.song; if (isFinite(l.cpu)) s.last.cpu = clamp(l.cpu | 0, 1, 3); }
       if (isFinite(v.played)) s.played = v.played | 0;
     }
   } catch { /* private mode, or a save that is not ours */ }
@@ -55,13 +56,13 @@ function plainTrack(id) {
 
 /** If the stage module is missing: two floors as plain strips with boxes on them, so the rules can still be played and judged. */
 function createFallbackStage({ race, theme }) {
-  const items = [], st = { items, itemN: 0, fx: { bands: [], dots: { n: 0, xy: new Float32Array(0) }, parts: [], partN: 0, texts: [] }, figures: [], fluids: [], strips: [], events: [],
+  const both = race.solo ? [0] : [0, 1], items = [], st = { items, itemN: 0, fx: { bands: [], dots: { n: 0, xy: new Float32Array(0) }, parts: [], partN: 0, texts: [] }, figures: [], fluids: [], strips: [], events: [],
     state: { busy: false, scene: 'run', split: 1 }, theme: theme || 'bathroom', cam: { x: 800, y: 450, zoom: 1 }, W: 1600, H: 900, layout: null, isStandIn: true };
   const put = (s, x, y, k, strip, tint) => { const it = items[st.itemN] || (items[st.itemN] = {}); st.itemN++; it.s = s; it.x = x; it.y = y; it.a = 0; it.k = k; it.fx = 1; it.al = 1; it.tint = tint || 0; it.glow = 0; it.layer = 1; it.strip = strip; };
   st.resize = () => {
     st.W = VIEW.w; st.H = VIEW.h; st.cam.x = VIEW.w / 2; st.cam.y = VIEW.h / 2;
-    const h = VIEW.h / 2, beatPx = VIEW.w > VIEW.h ? 180 : 150;
-    st.strips = [0, 1].map((p) => ({ x: 0, y: p * h, w: VIEW.w, h, scroll: 0, beatPx, laneY: [p * h + h * 0.62, p * h + h * 0.76, p * h + h * 0.9], laneK: [0.86, 0.93, 1], theme: st.theme, beat: 0 }));
+    const h = VIEW.h / both.length, beatPx = VIEW.w > VIEW.h ? 180 : 150;
+    st.strips = both.map((p) => ({ x: 0, y: p * h, w: VIEW.w, h, scroll: 0, beatPx, laneY: [p * h + h * 0.62, p * h + h * 0.76, p * h + h * 0.9], laneK: [0.86, 0.93, 1], theme: st.theme, beat: 0 }));
     st.layout = { upright: VIEW.h > VIEW.w, strips: st.strips.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, runnerX: s.w * 0.2, beatPx: s.beatPx, laneY: s.laneY })), names: [], guts: [], gap: { x: VIEW.w / 2, y: VIEW.h / 2 } };
   };
   st.skip = () => {};
@@ -198,18 +199,18 @@ async function boot() {
   const pick = (list, not) => { const l = list.filter((f) => f !== not); return l[(Math.random() * l.length) | 0]; };
   const point = (fig, name) => (app.figures && app.figures.point ? safe(() => app.figures.point(fig, name), 'figures.point') || null : null);
 
-  /** start({ mode: 'one' | 'two', friends: [id, id], cpu, song, seed }). One player: the second runner is the computer (cpu 1..3). */
+  /** start({ mode: 'one' | 'two' | 'solo', friends: [id, id], cpu, song, seed }). One player: the second runner is the computer (cpu 1..3). Solo, a fun run: there is no second runner at all. */
   app.start = async (o = {}) => {
     if (!gameM || !gameM.createRace) { fatal('The game itself did not load. Reload to try again.'); return null; }
-    const mode = o.mode === 'two' ? 'two' : 'one', me = catalog.ANIMALS[o.friends && o.friends[0]] ? o.friends[0] : save.last.friend;
-    const other = o.friends && catalog.ANIMALS[o.friends[1]] && o.friends[1] !== me ? o.friends[1] : mode === 'two' && save.last.friend2 !== me ? save.last.friend2 : pick(catalog.ANIMAL_IDS, me);
-    const cpu = mode === 'one' ? clamp(o.cpu == null ? save.last.cpu : o.cpu | 0, 1, 3) : clamp(o.cpu | 0, 0, 3);
+    const mode = o.mode === 'two' || o.mode === 'solo' ? o.mode : 'one', solo = mode === 'solo', me = catalog.ANIMALS[o.friends && o.friends[0]] ? o.friends[0] : save.last.friend;
+    const other = solo ? null : o.friends && catalog.ANIMALS[o.friends[1]] && o.friends[1] !== me ? o.friends[1] : mode === 'two' && save.last.friend2 !== me ? save.last.friend2 : pick(catalog.ANIMAL_IDS, me);
+    const cpu = mode === 'one' ? clamp(o.cpu == null ? save.last.cpu : o.cpu | 0, 1, 3) : solo ? 0 : clamp(o.cpu | 0, 0, 3);
     const song = catalog.SONGS[o.song] ? o.song : catalog.SONGS[params.get('song')] ? params.get('song') : save.last.song, S = catalog.SONGS[song];
     const seed = o.seed || (params.has('seed') ? Number(params.get('seed')) | 0 || 1 : newSeed()), theme = catalog.THEMES[o.theme] ? o.theme : S.theme;
-    const players = [{ friend: me, name: catalog.ANIMALS[me].name, cpu: 0 }, { friend: other, name: catalog.ANIMALS[other].name, cpu }];
+    const players = [{ friend: me, name: catalog.ANIMALS[me].name, cpu: 0 }]; if (!solo) players.push({ friend: other, name: catalog.ANIMALS[other].name, cpu });
     const my = ++gen, track = app.trackOf(song);
     let race, stage;
-    try { race = gameM.createRace({ track, players, seed, level: S.level }); } catch (err) { console.error(`${TAG} the race did not start`, err); fatal('That race would not start. Reload to try again.'); return null; }
+    try { race = gameM.createRace({ track, players, seed, level: S.level, solo }); } catch (err) { console.error(`${TAG} the race did not start`, err); fatal('That race would not start. Reload to try again.'); return null; }
     if (params.has('auto') && race.debug && race.debug.auto) safe(() => race.debug.auto(0, clamp(Number(params.get('auto')) | 0 || 2, 1, 3)), 'debug.auto');
     if (stageM && stageM.createStage) stage = safe(() => stageM.createStage({ race, players, theme, point }), 'createStage');
     if (!stage) stage = createFallbackStage({ race, theme });
@@ -217,8 +218,8 @@ async function boot() {
     if (my !== gen) return null;
     safe(() => app.audio.stopSong(), 'audio.stopSong'); music('play', song);
     app.race = race; app.stage = stage; app.backdrop = backdrop; app.paused = false; shown = false; overWait = 0; pressBase = null;
-    app.game = { mode, players, friends: [me, other], cpu, song, seed, theme, track };
-    Object.assign(save.last, { friend: me, mode, song }); if (mode === 'two') save.last.friend2 = other; else save.last.cpu = cpu; save.played++; app.saveNow();
+    app.game = { mode, players, friends: solo ? [me] : [me, other], cpu, song, seed, theme, track };
+    Object.assign(save.last, { friend: me, mode, song }); if (mode === 'two') save.last.friend2 = other; else if (!solo) save.last.cpu = cpu; save.played++; app.saveNow();
     safe(() => app.renderer.setLevel(stage, backdrop), 'renderer.setLevel');
     app.screen = 'play'; ui('show', 'play', app.game);
     unveil();
@@ -250,8 +251,12 @@ async function boot() {
     const g = app.game, st = r.state, won = st.winner === 0, me = r.runners[0] || {};
     const b = save.best[g.song] || (save.best[g.song] = { won: 0, clean: 0, streak: 0 });
     if (g.mode === 'one') { if (won) b.won = Math.max(b.won, g.cpu); b.clean = Math.max(b.clean, me.clean | 0); b.streak = Math.max(b.streak, me.best | 0); app.saveNow(); }
+    let solo; if (g.mode === 'solo') {      // a fun run keeps a book of its own: the best of each number, and which of them are new
+      const was = b.solo || { score: 0, clean: 0, streak: 0 }, now = { score: me.score | 0, clean: me.clean | 0, streak: me.best | 0 }, fresh = {}; b.solo = {};
+      for (const k in now) { fresh[k] = now[k] > was[k]; b.solo[k] = Math.max(was[k], now[k]); } solo = { best: b.solo, fresh }; app.saveNow();
+    }
     app.screen = 'result';
-    app.result = { mode: g.mode, players: g.players, friends: g.friends, song: g.song, cpu: g.cpu, winner: st.winner, won, gap: st.gap, runners: r.runners.map((q) => ({ clean: q.clean | 0, near: q.near | 0, off: q.off | 0, best: q.best | 0, trips: q.trips | 0, slips: q.slips | 0, snacks: q.snacks | 0, score: q.score | 0, finishBeat: q.finishBeat })), best: b };
+    app.result = { mode: g.mode, players: g.players, friends: g.friends, song: g.song, cpu: g.cpu, winner: st.winner, won, gap: st.gap, runners: r.runners.map((q) => ({ clean: q.clean | 0, near: q.near | 0, off: q.off | 0, best: q.best | 0, trips: q.trips | 0, slips: q.slips | 0, snacks: q.snacks | 0, score: q.score | 0, finishBeat: q.finishBeat })), best: b, ...(solo && { solo }) };
     ui('show', 'result', app.result); music('result', won || g.mode === 'two' ? 'won' : 'lost');
   }
 
@@ -311,7 +316,7 @@ async function boot() {
 
   /* ---- input. With a UI, keys and fingers are the UI's (js/ui/input.js): main only hands it every keydown and keyup through ui.key(e).
      With no UI at all, a bare keyboard so the rules can be played ---- */
-  const bare = (code) => { for (let p = 0; p < 2; p++) for (const k in catalog.KEYS[p]) if (catalog.KEYS[p][k] === code) return [app.game && app.game.mode === 'one' ? 0 : p, k]; if (!app.game || app.game.mode === 'one') for (const k in catalog.KEYS_SOLO) if (catalog.KEYS_SOLO[k] === code) return [0, k]; return null; };
+  const bare = (code) => { for (let p = 0; p < 2; p++) for (const k in catalog.KEYS[p]) if (catalog.KEYS[p][k] === code) return [app.game && app.game.mode !== 'two' ? 0 : p, k]; if (!app.game || app.game.mode !== 'two') for (const k in catalog.KEYS_SOLO) if (catalog.KEYS_SOLO[k] === code) return [0, k]; return null; };
   const onKey = (down) => (e) => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (app.ui) { if (app.ui.key && safe(() => app.ui.key(e), 'ui.key') === true) e.preventDefault(); return; }

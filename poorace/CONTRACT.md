@@ -361,3 +361,19 @@ URL: `?manual` (no loop, no song clock: `app.step(n)` advances n sixtieths), `?s
   sprint with blur streaks, no gas. `skip()` puts the cameras at rest. Upright: a rougher puddle, stink lines beside the
   loser, the big floor's runner grows with the lane depth. At exactly 900 x 1035 (height = 1.15 x width) the sheet is the
   wide one.
+- **Fun Run (2026-12-27).** A third mode, `'solo'`: one friend runs alone, nobody to beat. Asked for by the owner.
+  - **There is truly one runner**, not a hidden second one: `createRace({ ..., players: [one], solo: true })`; `race.solo` is what
+    the other modules look at. `runners`, `things`, `stage.strips`, `stage.figures`, `layout.names` and `layout.guts` have one entry.
+    Without `solo: true` a missing player is still filled in, as before.
+  - **game**: `leader` stays -1 and `gap` 0; `winner` is 0 at the end. No `lead`, `gap`, `drop` or `slip` events; `drop` does nothing
+    and costs nothing. The line follows the runner's own `off`. Once it stands still (the last 12 beats) somebody who falls too
+    often is hurried home (`carried`, `TUNE.home`), so the line is always crossed 3 to 12 beats before the song ends. The phase
+    goes straight from `run` to `over`.
+  - **stage**: `createLayout(true)`: one floor over the whole sheet, deeper lanes, bigger things. Lying down `beatPx` 200, 6.5
+    beats ahead; upright 155, 4.3. `layout.gap` and `layout.slab` are null, no fluids, no `split`, `knock` or `accident`. The end
+    is the winner's half of the finish scene, about 5 s.
+  - **audio**: the runner is in the middle and at full strength; the flush follows the door. The result plays the winning sting.
+  - **ui**: Fun Run is on the title beside Two players. No sharpness, no second name or gut, no mark at half a gut, nothing about
+    dropping (card, pause, lessons, How to play from inside a fun run). The result shows this run beside the best.
+  - **main**: `start({ mode: 'solo', friends: [id], song })`, `?start&mode=solo`. `save.best[song].solo = { score, clean, streak }`,
+    each the highest so far; `result.solo = { best, fresh }`, `fresh` true for each number this run has just raised.

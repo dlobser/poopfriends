@@ -33,20 +33,20 @@ const FULL = `<button type="button" class="ru-round ru-full" data-act="full" ari
 
 export function createTitle(app) {
   const node = el(`<section class="ru-screen ru-title"><div class="ru-title-name"></div>
-    <div class="ru-title-go">${btn('one', 'One player', 'pink is-huge')}${btn('two', 'Two players', 'teal is-huge')}<nav class="ru-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
+    <div class="ru-title-go">${btn('one', 'One player', 'pink is-huge')}<div class="ru-more">${btn('two', 'Two players', 'teal is-huge')}${btn('solo', 'Fun Run<small>nobody to beat</small>', 'gold is-huge')}</div><nav class="ru-links">${btn('how', 'How to play', 'ghost')}${btn('settings', 'Settings', 'ghost')}</nav></div>
     <div class="ru-title-pic"></div>
     <a class="ru-home" href="../">poopfriends.com</a>${FULL}</section>`);
   node.querySelector('.ru-title-name').append(createLogo()); const pic = node.querySelector('.ru-title-pic');
   const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
   return {
-    node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && !coarse() ? 'two' : 'one'; },
+    node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && !coarse() ? 'two' : app.save && app.save.last && app.save.last.mode === 'solo' ? 'solo' : 'one'; },
     enter() { say(); const a = any(ANIMAL_IDS), b = any(ANIMAL_IDS.filter((x) => x !== a)); pic.replaceChildren(duel(a, b)); },
   };
 }
 
-/* ------------------------------------------------------------------ what the hands do, in one line */
-export function keyRow(keys, i) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span><span>${k('drop')} drop a poo</span>`; }
-export const THUMB = '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span><span><b>Swipe left</b> drop a poo</span>';
+/* ------------------------------------------------------------------ what the hands do, in one line. drop: false in a fun run, where there is nobody to drop one on */
+export function keyRow(keys, i, drop = true) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span>${drop ? `<span>${k('drop')} drop a poo</span>` : ''}`; }
+export const thumb = (drop = true) => '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span>' + (drop ? '<span><b>Swipe left</b> drop a poo</span>' : '');
 
 /* ------------------------------------------------------------------ pause */
 export function createPause(app, keys) {
@@ -58,9 +58,9 @@ export function createPause(app, keys) {
   return {
     node, primary: 'resume', back: 'resume',
     enter(g) {
-      g = g || app.game || {}; const two = g.mode === 'two', f = (g.friends || []).slice(0, two ? 2 : 1);
-      sides.innerHTML = f.map((a, p) => `<div class="ru-side is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? THUMB : keyRow(keys, 2)}</p></div></div>`).join('');
-      fillPics(sides);
+      g = g || app.game || {}; const two = g.mode === 'two', drop = g.mode !== 'solo', f = (g.friends || []).slice(0, two ? 2 : 1);
+      sides.innerHTML = f.map((a, p) => `<div class="ru-side is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? thumb(drop) : keyRow(keys, 2, drop)}</p></div></div>`).join('');
+      fillPics(sides); setText(node.querySelector('[data-act=title]'), drop ? 'Leave the race' : 'Leave the run');
     },
   };
 }
@@ -71,15 +71,24 @@ export function createResult(app, input) {
   const node = el(`<section class="ru-screen ru-shade ru-result"><div class="ru-result-pic"></div><div class="ru-result-say"><h1></h1><p class="ru-line"></p>
     <div class="ru-table"></div><p class="ru-offer" hidden></p><div class="ru-foot"></div></div></section>`);
   const q = (s) => node.querySelector(s); let shown = null;
+  /** a fun run: this run beside the best one on this song. r.solo = { best: { score, clean, streak }, fresh: the same names, true where this run has just set it } */
+  function solo(r, me) {
+    const x = (r.runners || [])[0] || {}, { best = {}, fresh = {} } = r.solo || {}, n = (k) => Math.round(num(x[k])), row = (label, v, k) => `<div role="row"><span>${label}</span><b>${v}</b><b class="${k && fresh[k] ? 'is-best' : ''}">${k ? (fresh[k] ? 'New best!' : Math.round(num(best[k]))) : ''}</b></div>`;
+    setText(q('h1'), 'Made it!'); setText(q('.ru-line'), `${fresh.score ? 'Your best run yet. ' : ''}${any(WON)}`);
+    q('.ru-table').innerHTML = `<div role="row" class="is-head"><span>${animalName(me)}, ${(SONGS[r.song] || {}).name || ''}</span><span>This run</span><span>Best run</span></div>${row('Score', n('score'), 'score')}${row('Clean presses', n('clean'), 'clean')}${row('Near, and off', `${n('near')}, ${n('off')}`)}${row('Best streak', n('best'), 'streak')}${row('Trips', n('trips'))}${row('Snacks', n('snacks'))}`;
+  }
   return {
     node, primary: 'again', back: 'title',
     enter(r) {
-      r = r || app.result || {}; const f = r.friends || ['rabbit', 'cow'], two = r.mode === 'two', w = r.winner === 1 ? 1 : 0, name = (p) => animalName(f[p]), R = [0, 1].map((p) => (r.runners || [])[p] || {}), gap = Math.round(num(r.gap));
-      q('.ru-result-pic').replaceChildren(duel(f[w], f[1 - w]));
+      r = r || app.result || {}; const alone = r.mode === 'solo'; setOn(node, 'is-solo', alone);
+      const f = r.friends || ['rabbit', 'cow'], two = r.mode === 'two', w = !alone && r.winner === 1 ? 1 : 0, name = (p) => animalName(f[p]), R = [0, 1].map((p) => (r.runners || [])[p] || {}), gap = Math.round(num(r.gap));
+      q('.ru-result-pic').replaceChildren(duel(f[w], alone ? null : f[1 - w]));
+      if (alone) solo(r, f[0]); else {
       setText(q('h1'), two || w ? `${name(w)} got the toilet!` : 'You got the toilet!');
       setText(q('.ru-line'), `${gap >= 1 ? `By ${many(gap, 'beat')}.` : 'By a whisker: more clean presses.'} ${any(two || !w ? WON : LOST)}`);
       const row = (label, k, less) => { const v = R.map((x) => Math.round(num(x[k]))), best = (p) => (less ? v[p] < v[1 - p] : v[p] > v[1 - p]); return `<div role="row"><b class="${best(0) ? 'is-best' : ''}">${v[0]}</b><span>${label}</span><b class="${best(1) ? 'is-best' : ''}">${v[1]}</b></div>`; };
       q('.ru-table').innerHTML = `<div role="row" class="is-head"><b>${picTag('face.' + f[0])}</b><span>${two ? 'Player 1 and player 2' : `You and ${name(1)}`}<br>${(SONGS[r.song] || {}).name || ''}</span><b>${picTag('face.' + f[1])}</b></div>${row('Clean presses', 'clean')}${row('Best streak', 'best')}${row('Falls', 'trips', true)}${row('Snacks', 'snacks')}`;
+      }
       // once ever, and only if the presses were steadily off to one side: perhaps it is the headphones and not the player
       if (r !== shown) { shown = r; const h = !two && input && input.habit, seen = app.save && (app.save.seen ||= {}), offer = h && h.steady && Math.abs(h.ms) > 45 && seen && !seen.timing; q('.ru-offer').hidden = !offer; setOn(node, 'has-offer', offer);
         if (offer) { seen.timing = 1; if (app.saveNow) app.saveNow(); q('.ru-offer').innerHTML = `<span>Nearly all your presses came a little ${h.ms > 0 ? 'late' : 'early'}. It may be your speaker or your screen, not you.</span>${btn('timing', 'Check the timing', 'teal')}`; } }
@@ -112,7 +121,8 @@ export function createHow(app, keys) {
     <div class="ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
   const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : '') : touch; });
   onCoarse(() => { if (!node.hidden) paint(); });
-  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends; node.querySelector('.ru-pad-duel').replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit')); } };
+  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 3; });      // from a fun run: not the two about somebody else
+    if (!alone) node.querySelector('.ru-pad-duel').replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit')); } };
 }
 
 /* ------------------------------------------------------------------ settings */

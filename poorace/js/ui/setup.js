@@ -1,4 +1,4 @@
-// Before a race: who runs, how sharp the computer is (one player), and which song. Two players choose with their own keys or the mouse in turn.
+// Before a race: who runs, how sharp the computer is (one player), and which song. A fun run is one friend and a song. Two players choose with their own keys or the mouse in turn.
 import { ANIMALS, ANIMAL_IDS, SONGS, SONG_IDS } from '../core/catalog.js';
 import { el, btn, num, clamp, cap, coarse, setText, setOn, setHidden } from './dom.js';
 import { fillPics, setPic, picTag, ROLL } from './art.js';
@@ -15,17 +15,17 @@ export function createSetup(app, keys, go) {
     <div class="ru-foot">${btn('title', 'Back', 'ghost')}${btn('go', 'Run!', 'pink is-huge')}</div></section>`);
   const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], cards = all('[data-card]'), animals = all('[data-animal]'), songs = all('[data-song]'), sharp = all('[data-cpu]'), line = q('.ru-line');
   songs.forEach((b) => b.querySelectorAll('.ru-hard i').forEach((d, i) => d.classList.toggle('is-on', i < SONGS[b.dataset.song].level)));
-  let two = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false], song = SONG_IDS[0], cpu = 1;
+  let two = false, solo = false, pick = ['rabbit', 'cow'], turn = 0, ready = [false, false], song = SONG_IDS[0], cpu = 1;
   const sound = (n, o) => { if (app.audio && app.audio.play) app.audio.play(n, o); }, soon = () => { if (app.audio && app.audio.prepare) app.audio.prepare(song); };
 
   function paint() {
-    setOn(node, 'is-two', two); setText(q('h1'), two ? 'A friend each, and a song' : 'Pick a friend and a song');
+    setOn(node, 'is-two', two); setText(q('h1'), two ? 'A friend each, and a song' : solo ? 'Fun Run' : 'Pick a friend and a song');
     for (const p of [0, 1]) { const A = ANIMALS[pick[p]], c = cards[p]; setHidden(c, !two && p === 1); setOn(c, 'is-ready', two && ready[p]); setText(c.querySelector('header'), two ? `Player ${p + 1}${ready[p] ? ' is ready' : ''}` : ''); setPic(c.querySelector('.ru-pic'), 'face.' + pick[p]); setText(c.querySelector('h2'), A.name); }
     for (const b of animals) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
-    const k = (p, a) => cap(keys.of(p, a)); line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${k(p, 'up')}${k(p, 'down')}${k(p, 'drop')}${k(p, 'boost')} choose, ${k(p, 'jump')} ready</span>`).join('') : '';
-    setHidden(line, !two || coarse()); setHidden(q('.ru-sharp'), two); setOn(node, 'is-keys', !coarse());
+    const k = (p, a) => cap(keys.of(p, a)); line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${k(p, 'up')}${k(p, 'down')}${k(p, 'drop')}${k(p, 'boost')} choose, ${k(p, 'jump')} ready</span>`).join('') : solo ? 'Just you. Nobody to beat. Pick a friend and a song.' : '';
+    setHidden(line, !solo && (!two || coarse())); setHidden(q('.ru-sharp'), two || solo); setOn(node, 'is-solo', solo); setOn(node, 'is-keys', !coarse());
     for (const b of sharp) setOn(b, 'is-on', +b.dataset.cpu === cpu);
-    for (const b of songs) { const B = (app.save && app.save.best && app.save.best[b.dataset.song]) || {}, won = clamp(num(B.won), 0, 3), e = b.querySelector('em'), html = !two && won ? `${ROLL}<span>beat ${SHARP[won - 1][0]}</span>` : ''; setOn(b, 'is-on', b.dataset.song === song); if (e._h !== html) { e._h = html; e.innerHTML = html; } }
+    for (const b of songs) { const B = (app.save && app.save.best && app.save.best[b.dataset.song]) || {}, won = clamp(num(B.won), 0, 3), e = b.querySelector('em'), html = solo ? (num((B.solo || {}).score) > 0 ? `${ROLL}<span>best ${Math.round(B.solo.score)}</span>` : '') : !two && won ? `${ROLL}<span>beat ${SHARP[won - 1][0]}</span>` : ''; setOn(b, 'is-on', b.dataset.song === song); if (e._h !== html) { e._h = html; e.innerHTML = html; } }
   }
   function choose(p, a) { if (!ANIMALS[a]) return; pick[p] = a; sound('yum', { step: ANIMAL_IDS.indexOf(a) }); paint(); }
   function chooseSong(id) { if (!SONGS[id] || id === song) return; song = id; soon(); sound('note', { step: SONG_IDS.indexOf(id) * 2 }); paint(); }
@@ -39,11 +39,11 @@ export function createSetup(app, keys, go) {
   return {
     node, back: 'title', primary: 'go',
     enter(d) {
-      const s = (app.save && app.save.last) || {}; if (d && d.mode) two = d.mode === 'two'; pick = [ANIMALS[s.friend] ? s.friend : 'rabbit', ANIMALS[s.friend2] ? s.friend2 : 'cow']; if (pick[0] === pick[1]) pick[1] = ANIMAL_IDS.find((a) => a !== pick[0]);
+      const s = (app.save && app.save.last) || {}; if (d && d.mode) { two = d.mode === 'two'; solo = d.mode === 'solo'; } pick = [ANIMALS[s.friend] ? s.friend : 'rabbit', ANIMALS[s.friend2] ? s.friend2 : 'cow']; if (pick[0] === pick[1]) pick[1] = ANIMAL_IDS.find((a) => a !== pick[0]);
       if (SONGS[s.song]) song = s.song; cpu = clamp(num(s.cpu, 1), 1, 3) | 0; turn = 0; ready = [false, false]; fillPics(node); paint(); soon();
     },
     /** what to start */
-    get choice() { return two ? { mode: 'two', friends: pick.slice(), cpu: 0, song } : { mode: 'one', friends: [pick[0]], cpu, song }; },
+    get choice() { return two ? { mode: 'two', friends: pick.slice(), cpu: 0, song } : solo ? { mode: 'solo', friends: [pick[0]], song } : { mode: 'one', friends: [pick[0]], cpu, song }; },
     key(e) {
       const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d && SONG_IDS[d[1] - 1]) { chooseSong(SONG_IDS[d[1] - 1]); return true; }
       const k = keys.find(e.code); if (!k) return false; const p = two ? k.set : 0; if (p > 1) return false;

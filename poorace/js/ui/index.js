@@ -75,7 +75,7 @@ export function createUI(app) {
 
   function act(what) {
     switch (what) {
-      case 'one': case 'two': show('setup', { mode: what }); break;
+      case 'one': case 'two': case 'solo': show('setup', { mode: what }); break;
       case 'go': { const c = screens.setup.choice; plunge(c.song, () => app.start(c)); break; }
       case 'again': plunge((app.game || {}).song, () => app.again()); break;
       case 'setup': { const mode = (app.game || gameData || {}).mode || (app.result || {}).mode || 'one'; if (app.menu) app.menu('setup'); show('setup', { mode }); break; }

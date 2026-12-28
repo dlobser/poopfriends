@@ -1,5 +1,6 @@
 // The end (CONTRACT.md 1.6). Each floor ends in the same little cubicle. The winner runs under the arch and into his; the door slams on both floors and the red
 // tab turns; the other one arrives, hammers on it, crosses his legs, and does not make it. Then the door opens and the winner steps out.
+// In a fun run (stage.n is 1) nobody arrives after him: the door slams, a tune comes from behind it, and out he steps.
 // All of it is worked out from clocks and the layout, so it can be skipped, and the sheet may change shape in the middle.
 import { clamp, num, ease, rgb, shade, PUFF, DROP, SPARK, SPLAT } from './parts.js';
 import { Puddle } from './puddle.js';
@@ -27,7 +28,8 @@ export class Finale {
   /** Nothing more will change in the rules: from here on it is ours. */
   start() {
     const st = this.st, bps = st.bps; this.on = true; this.t = 0; this.at = st.beat; this.w = this.winner() < 0 ? 0 : this.winner(); this.first = this.w; let arr = 0.2;
-    for (let p = 0; p < 2; p++) { const left = Math.max(0, this.stop(p) - st.runners[p].vp); if (this.done[p] == null) { this.from[p] = st.runners[p].vp; this.speed[p] = Math.max(1.6, left / 2.3); } if (p !== this.w) arr = Math.max(arr, left / this.speed[p] / bps); else if (this.done[p] == null) { this.done[p] = st.beat; this.seen[p] = true; } }
+    for (let p = 0; p < st.n; p++) { const left = Math.max(0, this.stop(p) - st.runners[p].vp); if (this.done[p] == null) { this.from[p] = st.runners[p].vp; this.speed[p] = Math.max(1.6, left / 2.3); } if (p !== this.w) arr = Math.max(arr, left / this.speed[p] / bps); else if (this.done[p] == null) { this.done[p] = st.beat; this.seen[p] = true; } }
+    if (st.n < 2) { const shut = (PAST + 0.4) / bps; this.B = { arr: 1e9, knock: 1e9, dance: 1e9, go: 1e9, open: shut + 1.7, end: shut + 3.3 }; return; }
     const knock = arr + 0.35, dance = knock + 2.5 / bps, go = dance + 0.8; this.B = { arr, knock, dance, go, open: go + 0.55, end: go + 1.65 };
   }
   once(name, t) { if (this.t >= t && !this.cue[name]) { this.cue[name] = 1; return true; } return false; }
@@ -54,10 +56,10 @@ export class Finale {
 
   draw(h) {
     const st = this.st, w = this.winner(), B = st.beat, fx = st.fx, D = st.D, Rn = st.R;
-    if (w >= 0 && this.shut == null && this.done[w] != null && st.runners[w].vp >= this.stop(w) - 1e-4 && B >= this.done[w] + PAST / this.speed[w] + 0.2) { this.shut = B; st.emit('door', w, { shut: true }); for (let p = 0; p < 2; p++) st.jolt(p); }
+    if (w >= 0 && this.shut == null && this.done[w] != null && st.runners[w].vp >= this.stop(w) - 1e-4 && B >= this.done[w] + PAST / this.speed[w] + 0.2) { this.shut = B; st.emit('door', w, { shut: true }); for (let p = 0; p < st.n; p++) st.jolt(p); }
     const slam = this.shut == null ? 0 : clamp((B - this.shut) / 0.2, 0, 1), since = this.shut == null ? 9 : B - this.shut - 0.2, open = this.on ? clamp((this.t - this.B.open) / 0.22, 0, 1) : 0;
     if (this.on && !this.ended) this.cues(h);
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < st.n; p++) {
       const S = st.strips[p], cx = S.x + (st.length + PAST) * S.beatPx - S.scroll; if (cx < S.x - 300 || cx > S.x + S.w + 300) continue;
       const base = S.laneY[1] - 16 * S.laneK[1], k = Math.min(1.35 * S.laneK[1], (base - S.top - 14) / STALL[1]), mine = p === w; let a = since < 1 ? 0.03 * Math.exp(-since * 6) * Math.sin(since * 40) : 0, bump = 0;
       if (this.on && !mine && this.t > this.B.knock && this.t < this.B.dance) { const u = (this.t - this.B.knock) * st.bps * 2 % 1; bump = Math.exp(-u * 6); a += 0.012 * bump; } if (mine && slam >= 1 && open <= 0) a += 0.008 * st.pulse;
@@ -67,10 +69,16 @@ export class Finale {
       if (slam >= 1 && c > 0.3) { const u = clamp(since / 0.25, 0, 1), s = D.add('finish.sign', hx + DOOR[0] / 2 * k * c + Math.sin(st.time * 30) * bump * 2, base - 262 * k, p, 3, k * 1.25 * (1 + 0.5 * Math.sin(u * Math.PI)), Math.sin(since * 9) * 0.22 * Math.exp(-since * 1.6)); s.ky = 0.2 + 0.8 * u; s.kx = c; s.glow = 0.25 * st.pulse; }
       if (mine && slam >= 1 && open <= 0 && Rn.next() < h * 5) fx.part(p, Rn.next() < 0.4 ? 'note' : PUFF[Rn.int(3)], cx - S.x + S.scroll + Rn.range(-70, 70) * k, base - 400 * k, Rn.range(-30, 30), -60 * k, 0.9, 0.35 * k, 0.9 * k, 0xc9cf7a, -30, 1, 0.75, 4);
     }
-    const L = 1 - w, F = this.puddle.fluid; if (this.on && L >= 0 && L < 2) { const S = st.strips[L], f = st.runners[L].fig, k = S.laneK[1]; F.strip = L; F.w = 250 * k; F.h = 72 * k; F.x = f.x - 8 * k - F.w / 2; F.y = S.laneY[1] + 4 * k - F.h / 2; this.puddle.grow(clamp((this.t - this.B.go - 0.12) / 1.15, 0, 1), st.time);
+    const L = 1 - w, F = this.puddle.fluid; if (this.on && st.n > 1 && L >= 0 && L < 2) { const S = st.strips[L], f = st.runners[L].fig, k = S.laneK[1]; F.strip = L; F.w = 250 * k; F.h = 72 * k; F.x = f.x - 8 * k - F.w / 2; F.y = S.laneY[1] + 4 * k - F.h / 2; this.puddle.grow(clamp((this.t - this.B.go - 0.12) / 1.15, 0, 1), st.time);
       const z = this.puddle.size; if (z > 0) for (let i = 0; i < 4; i++) { const o = D.add(SPLAT[i], f.x + (-8 + [-74, 62, -20, 104][i] * z) * k, S.laneY[1] + (4 + [6, 12, -4, -3][i] * z) * k, L, 0, k * z * [1.5, 1.6, 2, 0.8][i], 0); o.ky = 0.4; o.tint = shade(F.color, -0.25); } }      // darker smears under it: the fluid is a little see-through, and its edge too even by itself
   }
   cues(h) {
+    const st = this.st, T = this.B; if (st.n > 1) this.late(h);
+    if (this.once('open', T.open)) { st.emit('door', this.w, { shut: false }); st.emit('finale', this.w, { winner: this.w }); }
+    if (this.once('out', T.open + 0.3)) st.cheer(this.w, true);
+  }
+  /** the one who came second */
+  late(h) {
     const st = this.st, T = this.B, L = 1 - this.w, R = st.runners[L], f = R.fig, k = R.K(), fx = st.fx, t = this.t, S = R.S, Rn = st.R, tx = clamp(f.x - 120 * k, 170, S.w - 170), ty = Math.max(S.top + 56, S.laneY[1] - 200 * k);
     if (t >= T.arr && this.once('look', T.arr)) { st.emit('skid', L); fx.text(tx, ty, 'Occupied?!', 'finish', L, 58 * k + 12, 0.9, L); fx.burst(L, PUFF, R.W(R.vp), R.Y(), 5, 180, 0.4, 0.3, 0.8, 0xe9ddc6, 0, 3, 0.7, 0, k, 2); }
     if (t >= T.knock && t < T.dance) { const n = Math.floor((t - T.knock) * st.bps * 2) + 1; if (n > this.hits) { this.hits = n; st.emit('knock', L, { n }); fx.burst(L, SPARK, R.W(R.vp) + 48 * k, R.Y() - 85 * k, 3, 220, 0.3, 0.7, 0.2, 0xffffff, 0, 2, 1, 0, k); } }
@@ -78,8 +86,6 @@ export class Finale {
     if (this.once('go', T.go)) { st.emit('accident', L, { friend: R.id, time: 1.2 }); fx.text(tx, ty, 'Oh no.', 'finish', L, 62 * k + 12, 1.4, L); }
     if (t > T.go && t < T.go + 1.0) { this.emit += h * 34; const q = R.point('butt'); while (this.emit > 1) { this.emit--; fx.part(L, DROP[Rn.int(2)], R.un(q.x) + Rn.range(-9, 9) * k, q.y, Rn.range(-60, 60) * k, 40 * k, 0.6, 1.2 * k, 0.8 * k, rgb(R.poo), 1300 * k, 0, 1, 2).floor = S.laneY[1] + Rn.range(-4, 10) * k; } }
     if (t > T.go + 0.5 && Rn.next() < h * 5) fx.part(L, 'stink', R.W(R.vp) + (Rn.next() < 0.5 ? -1 : 1) * Rn.range(80, 120) * k, S.laneY[1] - 10 * k, 0, -70 * k, 0.9, 0.5 * k, 0.9 * k, 0, 0, 0, 0.8, 4).av = 0;
-    if (this.once('open', T.open)) { st.emit('door', this.w, { shut: false }); st.emit('finale', this.w, { winner: this.w }); }
-    if (this.once('out', T.open + 0.3)) st.cheer(this.w, true);
   }
 }
 

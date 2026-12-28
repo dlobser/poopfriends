@@ -34,7 +34,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
   }
 
   // what is known while one step's events are handled
-  let M = null, one = -1, two = false;
+  let M = null, one = -1, two = false, solo = false;      // solo: a fun run, one runner in the middle and nobody on another floor
   const friend = (p) => ((M && M.players || [])[p] || (M && M.runners || [])[p] || {}).friend, voice = (p) => Math.max(0, ANIMALS.indexOf(friend(p))), size = (p) => SIZE[friend(p)] || 1;
   const where = (p) => ({ pan: p === 0 ? (two ? -.3 : 0) : p === 1 ? .3 : 0 });
   /** the computer is heard from the other floor: far less than you */
@@ -80,7 +80,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     lead: (e, p, at) => { if (p < 0 || num(M.beat) < 4) return; const mine = one < 0 || p === one; [0, 1].forEach((i) => make('note', at, { ...pitch(mine ? 2 + 2 * i : 2 - 2 * i), gain: .4, delay: .05 + .09 * i, lane: 'l' })); },
     // ---- the finish: the rules' events, then the stage's
     finish: (e, p, at) => { if (e.place === 1) { make('go', at, { rate: tuned(), spread: 0, gain: near(p, .6) }); make('cheer', at, { step: voice(p), delay: .2, gain: near(p, .7) }); } else make('groan', at, { step: voice(p), delay: .1, gain: near(p, .7), lane: p }); },
-    door: (e, p, at) => { if (e.shut === false) { make('bump', at, { gain: .6, rate: 1.25 }); return; } make('door', at, { gain: .95 }); desk.duck(.6, .6); },
+    door: (e, p, at) => { if (e.shut === false) { make('bump', at, { gain: .6, rate: 1.25 }); return; } make('door', at, { gain: .95 }); desk.duck(.6, .6); if (solo) flush(1, .7); },
     /** the floors come apart, or join */
     split: (e) => make('swirl', {}, { gain: e.on ? .28 : .18, rate: e.on ? 1.35 : 1.1, gap: .8, prio: 1 }),
     /** while he hammers, somebody in there pulls the chain */
@@ -115,7 +115,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
       if (!race || !desk.ctx) return; if (race !== known) { known = race; foot = -1e9; flushed = false; }
       if (song) song.catch(num(race.time)); if (!desk.live) return; const t0 = performance.now();
       try {
-        M = race; const who = race.players || race.runners || [], cpu = [0, 1].map((p) => !!(who[p] && who[p].cpu)); one = cpu[0] === cpu[1] ? (cpu[0] ? 0 : -1) : cpu[0] ? 1 : 0; two = one < 0;
+        M = race; const who = race.players || race.runners || [], cpu = [0, 1].map((p) => !!(who[p] && who[p].cpu)); one = cpu[0] === cpu[1] ? (cpu[0] ? 0 : -1) : cpu[0] ? 1 : 0; two = one < 0; solo = !!race.solo; if (solo) { one = 0; two = false; }
         if (stage && stage.theme) desk.place(stage.theme.id || stage.theme); for (let p = 0; p < 2; p++) { const i = ANIMALS.indexOf(friend(p)); if (i >= 0 && !cast.has(i)) { cast.add(i); if (!context) bank.cast(i); } }
         for (const e of events || []) if (e && Object.hasOwn(ON, e.type)) { const p = e.p === 1 ? 1 : e.p === 0 ? 0 : -1; stats.events++; ON[e.type](e, p, where(p)); }
         feet(race); const play = !race.state || race.state.phase === 'run';

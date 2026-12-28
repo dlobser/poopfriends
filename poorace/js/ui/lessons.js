@@ -21,7 +21,7 @@ export function createLessons(app, input, words) {
         if (t.beat <= pos + 0.9) continue; if (t.beat > pos + AHEAD) break; if (t.state !== 'there' || q.done.has(t.id) || !count(t.kind)) continue;
         if (t.kind !== 'snack' && t.lane >= 0 && t.lane !== r.lane) continue; q.done.add(t.id); say(t.kind, t); break;
       }
-      if (!q.now && num(r.gut) >= 0.5 && num(r.gut) < 1 && !(input.did[p] || {}).drop && seen().full && count('half')) say('half', null);
+      if (!q.now && !race.solo && num(r.gut) >= 0.5 && num(r.gut) < 1 && !(input.did[p] || {}).drop && seen().full && count('half')) say('half', null);
       if (!q.now && num(race.beat) > 1 && num(race.beat) < 6 && count('beat')) say('beat', null);
       return q.now;
     },

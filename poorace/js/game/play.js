@@ -18,14 +18,15 @@ const newRunner = (o, p) => ({
   gut: 0, streak: 0, best: 0, clean: 0, near: 0, off: 0, score: 0, trips: 0, slips: 0, snacks: 0, finished: false, finishBeat: null, place: 0, boostBeats: 0, carried: false,
 });
 // what only the rules need to know of a runner
-const newBody = () => ({ off: 0, since: 0, head: 0, hold: null, glide: null, safeTo: -99, jumpAt: -99, landAt: -99, clearA: -99, clearB: -99, laneAt: -99, leftLane: -1, leftAt: -99, rattle: false, next: null, kept: null, doom: null, snack: null, mind: null });
+const newBody = () => ({ off: 0, since: 0, head: 0, home: false, hold: null, glide: null, safeTo: -99, jumpAt: -99, landAt: -99, clearA: -99, clearB: -99, laneAt: -99, leftLane: -1, leftAt: -99, rattle: false, next: null, kept: null, doom: null, snack: null, mind: null });
 
-export function newRace({ track, players = [], seed = 1, level } = {}) {
+/** solo: a fun run. There is one runner, `runners`, `things` and B have one entry, and whatever needs a rival (the lead, a dropped poo) does not happen. */
+export function newRace({ track, players = [], seed = 1, level, solo = false } = {}) {
   const Tr = track && track.beats > 0 && track.bpm > 0 ? track : defaultTrack(track && track.id), chart = buildChart(Tr, { level, seed, extra: T.extra });
-  const R = [0, 1].map((p) => newRunner(players[p] || {}, p)), B = R.map(newBody);
+  const R = (solo ? [0] : [0, 1]).map((p) => newRunner(players[p] || {}, p)), B = R.map(newBody);
   const M = {
-    track: Tr, chart, seed, spb: 60 / Tr.bpm, length: Tr.beats - T.finishTail, line0: Tr.beats - T.finishTail, time: -T.countIn * 60 / Tr.bpm, beat: -T.countIn,
-    runners: R, B, things: [0, 1].map(() => chart.map((t) => ({ id: t.id, beat: t.beat, lane: t.lane, kind: t.kind, snack: t.snack, by: -1, state: 'there' }))),
+    track: Tr, chart, seed, solo: !!solo, spb: 60 / Tr.bpm, length: Tr.beats - T.finishTail, line0: Tr.beats - T.finishTail, time: -T.countIn * 60 / Tr.bpm, beat: -T.countIn,
+    runners: R, B, things: R.map(() => chart.map((t) => ({ id: t.id, beat: t.beat, lane: t.lane, kind: t.kind, snack: t.snack, by: -1, state: 'there' }))),
     state: { phase: 'count', leader: -1, gap: 0, winner: null, count: T.countIn }, events: [], seen: 0, inbox: [], nextId: 1000,
     beatN: -T.countIn - 1, lastLeader: -1, gapN: 0, ahead: [0, 0], lineSet: false, deadline: 0, coin: seeded(seed, 77),
   };
@@ -86,7 +87,7 @@ function fall(M, r, q) {
 
 /* ------------------------------------------------------------------ the gut, the judge */
 function fill(M, r, by) {
-  const o = M.runners[1 - r.p], was = r.gut, behind = M.state.leader === o.p && M.state.gap >= 1 - EPS;
+  const was = r.gut, behind = M.state.leader === 1 - r.p && M.state.gap >= 1 - EPS;
   r.gut = Math.min(1, r.gut + by * (behind ? T.gutBehind : 1)); if (r.gut > 1 - EPS) r.gut = 1;
   if (was < 1 && r.gut === 1) emit(M, 'gut', r.p, { full: true });
 }
@@ -154,6 +155,7 @@ function boost(M, r, q, tb) {
 }
 /** Where a poo dropped by p now would land on the other floor: { beat, lane }, or null if there is no fair place left. */
 export function dropSpot(M, p) {
+  if (M.solo) return null;
   const r = M.runners[p], o = 1 - p, they = M.runners[o], q = M.B[o], L = M.things[o], lane = r.to; if (they.finished) return null;
   let beat = Math.ceil(Math.max(they.pos + T.dropAhead, r.pos) - EPS);
   for (let i = 0; i <= T.dropTries; i++, beat++) {
@@ -173,7 +175,7 @@ export function dropSpot(M, p) {
   return null;
 }
 function drop(M, r, q, tb) {
-  if (r.gut < T.dropCost - EPS || M.state.phase !== 'run') return false;
+  if (M.solo || r.gut < T.dropCost - EPS || M.state.phase !== 'run') return false;
   const at = dropSpot(M, r.p); if (!at) return false;
   const judge = judgeAt(M.spb, tb), o = 1 - r.p, L = M.things[o], id = M.nextId++; r.gut = Math.max(0, r.gut - T.dropCost);
   let i = M.B[o].head; while (i < L.length && L[i].beat <= at.beat) i++;
@@ -216,18 +218,22 @@ function lanes(M, r, q) {
   r.laneT = Math.min(1, (M.beat - q.laneAt) / T.switch); if (r.laneT >= 0.5) r.lane = r.to;
   if (r.laneT >= 1) { r.from = r.to; if (q.next) { const n = q.next; q.next = null; change(M, r, q, n.key, n.tb); } }
 }
-/** The lead is capped: whoever is more than maxGap behind is carried along at double speed; and once the race is won the other hurries home. */
+/** The lead is capped: whoever is more than maxGap behind is carried along at double speed; and once the race is won the other hurries home.
+ *  A fun run has no other: there it is the song that must not be missed. The line stands still for the last beats, so somebody who falls again and again in them is hurried home. */
 function carry(M, r, q, p) {
   if (q.hold || q.glide || r.finished) return;
   let n = 0;
-  if (M.state.phase === 'run') n = Math.round(settled(M.B[1 - p]) - settled(q)) - T.maxGap;
+  if (M.solo) {
+    const left = M.track.beats - T.home - M.beat; if (M.lineSet) n = Math.min(Math.ceil(M.length - r.pos - left - EPS), Math.floor(left));
+    if (n > 0) q.home = true; if (q.home) q.safeTo = 1e9;
+  } else if (M.state.phase === 'run') n = Math.round(settled(M.B[1 - p]) - settled(q)) - T.maxGap;
   else if (M.state.phase === 'finish') { q.safeTo = 1e9; n = Math.min(Math.ceil(M.length - r.pos - (M.deadline - M.beat) - EPS), Math.floor(M.deadline - M.beat)); }
   if (n > 0) { glide(M, r, q, n); r.carried = true; }
 }
 function line(M) {      // who is over it
   const { runners: R, B, state: S } = M, over = [];
-  for (let p = 0; p < 2; p++) if (!R[p].finished && !B[p].hold && R[p].pos >= M.length - EPS) over.push([p, beatOf(B[p], M.length)]);
-  if (S.phase === 'finish' && !over.length && M.beat >= M.deadline - EPS) for (let p = 0; p < 2; p++) if (!R[p].finished) over.push([p, M.deadline]);
+  for (let p = 0; p < R.length; p++) if (!R[p].finished && !B[p].hold && R[p].pos >= M.length - EPS) over.push([p, beatOf(B[p], M.length)]);
+  if (S.phase === 'finish' && !over.length && M.beat >= M.deadline - EPS) for (let p = 0; p < R.length; p++) if (!R[p].finished) over.push([p, M.deadline]);
   if (!over.length) return;
   over.sort((a, b) => a[1] - b[1]);
   if (S.winner === null && over.length === 2 && Math.abs(over[0][1] - over[1][1]) < 1e-4) {      // level on the line
@@ -235,14 +241,14 @@ function line(M) {      // who is over it
   }
   for (const [p, b] of over) {
     const r = R[p], q = B[p], first = S.winner === null;
-    if (first) { S.winner = p; S.phase = 'finish'; M.deadline = b + T.finishTail; S.gap = Math.min(T.maxGap, Math.abs(Math.round(settled(B[p]) - settled(B[1 - p])))); S.leader = S.gap ? p : -1; }
+    if (first) { S.winner = p; S.phase = 'finish'; M.deadline = b + T.finishTail; S.gap = M.solo ? 0 : Math.min(T.maxGap, Math.abs(Math.round(settled(B[p]) - settled(B[1 - p])))); S.leader = S.gap ? p : -1; }
     r.finished = true; r.finishBeat = b; r.place = first ? 1 : 2; q.doom = q.next = q.kept = q.glide = q.hold = null; r.air = false; r.y = 0; r.speed = 0; r.carried = false; r.pos = Math.max(r.pos, M.length); set(M, r, 'done'); q.since = b;
     emit(M, 'finish', p, { place: r.place });
   }
-  if (R[0].finished && R[1].finished) { S.phase = 'over'; emit(M, 'over', -1, { winner: S.winner }); }
+  if (R.every((r) => r.finished)) { S.phase = 'over'; emit(M, 'over', -1, { winner: S.winner }); }
 }
 function standings(M, db) {
-  const { state: S, runners: R } = M; if (S.phase !== 'run') return;
+  const { state: S, runners: R } = M; if (M.solo || S.phase !== 'run') return;
   let d = R[0].pos - R[1].pos; if (Math.abs(d - Math.round(d)) < EPS) d = Math.round(d);
   S.gap = Math.min(T.maxGap, Math.abs(d)); S.leader = S.gap < 0.5 ? -1 : d > 0 ? 0 : 1;
   if (S.leader >= 0) { M.ahead[S.leader] += db; if (S.gap >= 0.95 && S.leader !== M.lastLeader) { M.lastLeader = S.leader; emit(M, 'lead', S.leader); } }
@@ -251,7 +257,7 @@ function standings(M, db) {
 /** Where the line is: whoever leads gets there when the song says so. It stops moving before anybody can see it, and what lies past it goes. */
 function moveLine(M) {
   if (M.lineSet) return;
-  const lead = Math.max(M.runners[0].pos, M.runners[1].pos), off = Math.max(settled(M.B[0]), settled(M.B[1]));
+  const lead = Math.max(...M.runners.map((r) => r.pos)), off = Math.max(...M.B.map(settled));
   const want = M.line0 + Math.min(off, T.extra), least = Math.ceil(lead - EPS) + T.view; M.length = Math.max(want, least);
   if (want > least) return;
   M.lineSet = true;
@@ -267,16 +273,16 @@ function tick(M, time) {
     if (n < M.track.beats) emit(M, 'beat', -1, { n, bar: n % 4 === 0 });
   }
   if (M.beat < 0) { for (const r of M.runners) r.stateT += (M.beat - was) * M.spb; return; }
-  for (let p = 0; p < 2; p++) if (!M.runners[p].finished) M.runners[p].pos = posAt(M, p, M.beat);
+  const N = M.runners.length; for (let p = 0; p < N; p++) if (!M.runners[p].finished) M.runners[p].pos = posAt(M, p, M.beat);
   while (M.inbox.length && M.inbox[0].t <= time + 1e-9) { const a = M.inbox.shift(); press(M, a.p, a.key, a.t); }
-  if (S.phase !== 'over') for (let p = 0; p < 2; p++) if (M.B[p].mind && !M.runners[p].finished) think(M, p);
-  advance(M, 0); advance(M, 1);
+  if (S.phase !== 'over') for (let p = 0; p < N; p++) if (M.B[p].mind && !M.runners[p].finished) think(M, p);
+  for (let p = 0; p < N; p++) advance(M, p);
   if (S.phase !== 'over') { line(M); standings(M, M.beat - Math.max(0, was)); moveLine(M); }
 }
 /** Between two ticks nothing is decided, only shown: where they are to the instant. */
 function show(M, time) {
   const was = M.beat; clock(M, time);
-  for (let p = 0; p < 2; p++) {
+  for (let p = 0; p < M.runners.length; p++) {
     const r = M.runners[p], q = M.B[p]; if (r.finished) continue;
     r.pos = posAt(M, p, M.beat); r.speed = q.hold && M.beat < q.hold.until ? 0 : q.glide && M.beat < q.glide.b0 + q.glide.n ? 2 : 1; r.stateT += (M.beat - was) * M.spb; if (r.air) r.y = arc(q, M.beat);
     if (r.laneT < 1) r.laneT = clamp((M.beat - q.laneAt) / T.switch, 0, 0.9999);
