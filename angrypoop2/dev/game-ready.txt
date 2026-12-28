@@ -1,0 +1,1 @@
+Milestone 1 of js/game passes its tests (45 of 45 in dev/game-test.mjs): solo and Take Turns are playable, debug.simulate / fire / run are ready for the solver.

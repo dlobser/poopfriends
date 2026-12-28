@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Angry Poop 2: the new art</title>
+<style>body{margin:0;background:#222;color:#eee;font:13px system-ui}#s{position:relative;width:1600px;height:900px}canvas{position:absolute;left:0;top:0}#b{padding:6px}</style>
+<div id="b">loading</div><div id="s"><canvas id="c" width="1600" height="900"></canvas><canvas id="o" width="1600" height="900"></canvas></div>
+<script type="module">
+// The V2 sprites in the real renderer on the real backdrops. ?theme= &set=all|things|blocks|parts|scene &z=1 (3: three times) &outline &from=0 &fresh &art=index.next.js
+// In the console: await v.show({ ... }), await v.compare() (the original game's art against this one, pixel by pixel), v.sizes()
+import * as cat from '../js/core/catalog.js'; import { createRenderer } from '../js/render/index.js'; import { newOf, funnelWall } from '../js/art/v2.js';
+const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), g = $('o').getContext('2d'), log = [], src = Q.get('art') || 'index.js';
+const { bakeArt } = await import('../js/art/' + src), t0 = performance.now(), art = await bakeArt({ cache: !Q.has('fresh'), log }), ms = Math.round(performance.now() - t0);
+const r = createRenderer($('c'), { art, quality: 2, preserve: true }), NEW = cat.SPRITES.filter((n) => newOf(n)), missing = cat.SPRITES.filter((n) => !art.frames[n]);
+const st = { theme: Q.get('theme') || 'bathroom', set: Q.get('set') || 'all', z: +(Q.get('z') || 1), outline: Q.has('outline'), from: +(Q.get('from') || 0) }, bds = {};
+const def = (n) => { const [a, b, c] = n.split('.'); return a === 'b' ? cat.SHAPES[c] : a === 'static' ? cat.STATICS[b] : a === 'thing' ? cat.THINGS[b] : cat.GADGETS[b]; };
+function world(theme) { const W = 1600, H = 900, cell = 6, w = Math.ceil(W / cell), h = H / cell, data = new Uint8Array(w * h); for (let j = 0; j < h; j++) data.fill(Math.max(0, Math.min(255, 128 + ((j + 0.5) * cell - 860) / cell * 100)), j * w, j * w + w);
+  return { W, H, theme, mode: 'solo', cam: { x: 800, y: 450, zoom: 1 }, items: [], itemN: 0, figures: [], terrain: { w, h, cell, data, version: 1, dirty: null }, state: {}, fx: { bands: [], dots: { n: 0, xy: new Float32Array(2) }, parts: [], partN: 0, texts: [] } }; }
+async function show(o = {}) {
+  Object.assign(st, o); const z = st.z, wd = world(st.theme), it = (s, x, y, q = {}) => wd.items.push({ s, x, y, a: 0, k: 1, fx: 1, al: 1, tint: 0, dmg: 0, glow: 0, layer: 1, ...q }), outs = [], names = []; g.clearRect(0, 0, 1600, 900);
+  if (st.set === 'scene') scene(it, wd); else { let x = 20, y = 14, rh = 0; const L = NEW.filter((n) => st.set === 'all' || (st.set === 'things' ? /^thing/ : st.set === 'blocks' ? /^(b|static)/ : st.set === 'parts' ? /^gadget/ : new RegExp(st.set)).test(n)).slice(st.from);
+    for (const n of L) { const f = art.frames[n], w = f.w * f.s * z, h = f.h * f.s * z; if (x + w > 1590) { x = 20; y += rh + 16; rh = 0; } if (y + h > 890) break; const X = x + f.ax * f.s * z, Y = y + f.ay * f.s * z; names.push(n); it(n, X, Y, { k: z }); outs.push([n, X, Y]); x += w + 12; rh = Math.max(rh, h); } }
+  wd.itemN = wd.items.length; bds[st.theme] ||= await art.backdrop(st.theme); r.setLevel(wd, bds[st.theme]); for (let i = 0; i < 3; i++) r.draw(wd, i / 60, 1 / 60);
+  if (st.outline) for (const [n, X, Y] of outs) { const d = def(n); g.save(); g.translate(X, Y); g.scale(z, z); g.lineWidth = 1 / z; g.strokeStyle = '#00f'; g.beginPath(); if (n === 'gadget.belt.wheel') g.arc(0, 0, 13, 0, 7); else if (d.r) g.arc(0, 0, d.r, 0, 7); else g.rect(-d.w / 2, -d.h / 2, d.w, d.h); g.stroke(); g.restore(); }
+  $('b').textContent = `${st.theme}, ${st.set}, x${z}: ${names.length} shown. Ready in ${ms} ms, atlas ${art.atlas.albedo.width} x ${art.atlas.albedo.height}, missing: ${missing.join(' ') || 'none'}`; return names;
+}
+function scene(it, wd) { // a made-up machine, to see the parts together
+  it('static.rail480', 300, 200, { a: 0.14 }); it('thing.marble', 200, 158); it('thing.bowling', 395, 170); it('static.shelf160', 60, 150, { layer: 0 }); it('thing.roll', 60, 108);
+  it('gadget.funnel', 640, 320); it('thing.ring', 640, 300); it('thing.keys', 618, 330, { a: 0.5 });
+  for (let i = 0; i < 6; i++) it(`b.${['wood', 'tile', 'soap', 'card'][i % 4]}.domino`, 90 + i * 60, 805, { a: i === 0 ? 0.3 : 0 }); it('gadget.button', 500, 851); it('gadget.belt', 780, 480, {}); for (const s of [-167, 167]) it('gadget.belt.wheel', 780 + s, 480, { a: 1 }); it('thing.phone', 700, 434); it('thing.teeth', 800, 450); it('thing.wallet', 880, 447);
+  it('gadget.spring', 640, 840); it('gadget.spring.pad', 640, 840); it('thing.specs', 640, 808); it('gadget.trapdoor', 1080, 640); it('thing.remote', 1060, 618); it('thing.brush', 1130, 623);
+  it('gadget.pulley', 1080, 90); it('gadget.pulley', 1400, 90); it('static.hook', 1240, 60); it('gadget.bucket', 1080, 330); it('thing.marble', 1060, 348); it('thing.phone', 1100, 335, { a: 0.3 }); wd.fx.bands.push({ x0: 1080, y0: 68, x1: 1080, y1: 238, w: 5, color: 0xf4eee0 }, { x0: 1080, y0: 68, x1: 1400, y1: 68, w: 5, color: 0xf4eee0 }, { x0: 1422, y0: 90, x1: 1422, y1: 300, w: 5, color: 0xf4eee0 });
+  it('b.iron.wheel', 1422, 340); it('gadget.pin', 1422, 340); for (const [x, m] of [[1200, 'wood'], [1330, 'glass'], [1460, 'tile']]) it(`b.${m}.pillar`, x, 785); it('b.wood.beam', 1330, 698); it('b.wood.peg', 1290, 664); it('b.soap.peg', 1370, 664); it('b.iron.beam', 1330, 630); it('b.rubber.wheel', 860, 816); it('b.wood.wheel', 960, 816); it('b.tile.wheel', 1060, 816); it('b.wood.square', 1330, 590);
+}
+async function compare() { // every old sprite: same place, same pixels in both pictures?
+  const old = await (await import('../../angrypoop/js/art/index.js')).bakeArt({ cache: false }), A = old.atlas.albedo, B = art.atlas.albedo, out = { old: Object.keys(old.frames).length, sizeOld: [A.width, A.height], sizeNew: [B.width, B.height], movedFrames: [], differ: [], worst: 0 };
+  for (const [n, f] of Object.entries(old.frames)) { const q = art.frames[n]; if (JSON.stringify(f) !== JSON.stringify(q)) { out.movedFrames.push(n); continue; }
+    let d = 0; for (const k of ['albedo', 'relief']) { const a = old.atlas[k], b = art.atlas[k]; for (let y = f.y; y < f.y + f.h; y++) for (let i = (y * a.width + f.x) * 4, e = i + f.w * 4; i < e; i++) if (a.data[i] !== b.data[i]) { d++; out.worst = Math.max(out.worst, Math.abs(a.data[i] - b.data[i])); } } if (d) out.differ.push([n, d]); }
+  let whole = 0; for (const k of ['albedo', 'relief']) for (let i = 0; i < old.atlas[k].data.length; i++) if (old.atlas[k].data[i] !== art.atlas[k].data[i]) whole++; out.bytesDifferentInTheWholeOldSheet = whole;
+  out.icons = Object.keys(old.icons).filter((n) => { const p = (c) => c.getContext('2d').getImageData(0, 0, 96, 96).data, a = p(old.icons[n]), b = art.icons[n] && p(art.icons[n]); return !b || a.some((x, i) => x !== b[i]); }); return out; }
+/** what is painted outside the physical shape, units: left, up, right, down past its box; below 0: it stops short of it */
+const sizes = () => NEW.map((n) => { const f = art.frames[n], d = def(n), X = d.w / 2 || d.r, Y = d.h / 2 || d.r, A = art.atlas.albedo; let l = 1e9, u = 1e9, R = -1e9, D = -1e9; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (A.data[((f.y + y) * A.width + f.x + x) * 4 + 3] > 127) { l = Math.min(l, x); R = Math.max(R, x + 1); u = Math.min(u, y); D = Math.max(D, y + 1); } const q = (v) => +(v * f.s).toFixed(1); return `${n} frame ${q(f.w)}x${q(f.h)} anchor ${q(f.ax)},${q(f.ay)} painted past the box L${(q(f.ax - l) - X).toFixed(1)} U${(q(f.ay - u) - Y).toFixed(1)} R${(q(R - f.ax) - X).toFixed(1)} D${(q(D - f.ay) - Y).toFixed(1)}`; });
+/** the picture on screen, sent to a receiver of your own */
+async function shot(url, o) { await show(o); const c = document.createElement('canvas'); c.width = 1600; c.height = 900; const q = c.getContext('2d'); q.drawImage($('c'), 0, 0); q.drawImage($('o'), 0, 0); const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); await fetch(url, { method: 'POST', body: new Blob([b], { type: 'text/plain' }) }); }
+window.v = { shot, show, compare, sizes, art, log, ms, missing, r, NEW, funnelWall }; await show(); window.done = true;
+</script>

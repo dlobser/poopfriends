@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Angry Poop 2: pull back, let go, and land it in the toilet.">
+<title>Angry Poop 2</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the playing field fitted inside it: 16:9 lying down, 900 units wide and as tall as the window upright (js/main.js layout()).
+       #gl       WebGL2: everything in the world (js/render)
+       #overlay  2D, on top: score numbers, health bars (js/ui)
+       #ui       screens and the HUD (js/ui), sized in --u = CSS px per world unit -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="ui"></div>
+    <div id="veil"><div id="veilbox"><b>Angry Poop 2</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Angry Poop 2 needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

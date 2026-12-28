@@ -17,14 +17,14 @@ export const GAMES = [
   { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '1-2P', need: NO_KEYS ? 'Needs a keyboard or gamepads' : '' },
   { id: 'puzzle', cat: 'versus', name: 'Backed Up', say: 'Clear your pipe. Clog theirs.', href: '/poopuzzle/', p: duo },
   { id: 'runs', cat: 'versus', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: duo },
-  { id: 'angry', cat: 'shots', name: 'Angry Poop', say: 'Pull back. Hit the toilet.', href: '/angrypoop/', p: '1P' },
+  { id: 'angry', cat: 'shots', name: 'Angry Poop 2', say: 'Knock it all into the bowl.', href: '/angrypoop2/', p: '1P', tag: 'NEW', shot: 'angry2' },      // the first one is at /angrypoop/, linked from this one's title screen
   { id: 'golf', cat: 'shots', name: 'Poo Golf', say: 'Endless. No clubs needed.', href: '/poogolf/', p: '1P' },
   { id: 'painter', cat: 'make', name: 'Poopainter', say: 'Make art. Open a window.', href: '/poopainter/', p: '1P' },
   { id: 'studio', cat: 'make', name: 'The Studio', say: 'Type a little film.', href: '/poostudio/', p: '1P', tag: 'NEW' },
   { id: 'toones', cat: 'make', name: 'PooToones', say: 'The band, but gassier.', href: '/pootoones/', p: '1P' },
 ];
 export const ORIGINAL = '/legacy/';
-export const shot = (g) => `/menu/shots/${g.id}.jpg`;
+export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;
 export const groups = () => CATS.map((c) => ({ ...c, games: GAMES.filter((g) => g.cat === c.id) }));
 
 /** a small pill to flip between the four mockups (not part of any design) */

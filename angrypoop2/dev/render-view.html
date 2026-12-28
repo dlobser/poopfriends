@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Angry Poop: renderer</title>
+<style>html,body{margin:0;background:#222;color:#eee;font:13px system-ui}canvas{display:block;width:100vw;height:56.25vw;max-height:100vh;object-fit:contain}#bar{position:fixed;left:6px;bottom:6px;background:#0009;padding:5px 8px;border-radius:6px}select,button{font:inherit}</style>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="bar"><select id="theme"></select> <select id="art"><option value="stand">stand-in art</option><option value="real">real art</option></select> <select id="q"><option>0</option><option selected>1</option><option>2</option></select> <button id="dig">Dig</button> <button id="run">Run</button> <button id="bench">Bench</button> <span id="s"></span></div>
+<script type="module">
+// ?theme= &art=real &q= &heavy &run . In the console: view.step(n), view.look(x, y, zoom), view.dig(x, y, r), view.bench()
+import { standInArt, madeUpWorld, backdrop } from './render-standin.js';
+import { THEME_IDS, VIEW } from '../js/core/catalog.js';
+const { createRenderer } = await import(new URLSearchParams(location.search).has('next') ? '../js/render/next/index.js' : '../js/render/index.js');   // ?next: a side copy being worked on. ?up: the sheet of a phone held upright
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search);
+for (const t of THEME_IDS) $('theme').add(new Option(t)); $('theme').value = Q.get('theme') || 'bathroom'; $('art').value = Q.get('art') || 'stand'; $('q').value = Q.get('q') || '1';
+if (Q.has('up')) { VIEW.w = 900; VIEW.h = 1948; $('c').width = 720; $('c').height = 1558; $('c').style.cssText = 'width:auto;height:100vh'; }
+let art = null; if ($('art').value === 'real') try { art = await (await import('../js/art/index.js')).bakeArt({ progress: (f, l) => { $('s').textContent = `${(f * 100) | 0}% ${l}`; } }); } catch (e) { console.warn('no real art:', e); $('s').textContent = 'no real art: ' + e.message; }
+art = art || standInArt();
+let figures = null; if (Q.has('figures')) try { figures = (await import('../js/figure/index.js')).createFigures; } catch (e) { console.warn('no figures:', e); }
+const r = createRenderer($('c'), { art, figures, quality: +$('q').value, preserve: true });
+if (r.figures && r.figures.stills) r.figures.stills().then((s) => { r.setStills(s); view.step(1); }).catch((e) => console.warn(e));
+let world, t = 0, on = Q.has('run'), bd;
+const view = window.view = { r, art, get world() { return world; },
+  async theme(name) { world = madeUpWorld(name, Q.has('heavy')); try { bd = await (art.backdrop || backdrop)(name); } catch (e) { console.warn(e); bd = await backdrop(name); } if (figures) world.figures.push({ id: 'rabbit', x: 300, y: world.top(300), face: 1, pose: 'idle', poseT: 0, pull: 0, aim: -0.6, mood: 0, scale: 1, player: 0 }); r.setLevel(world, bd); view.step(1); },
+  step(n = 1) { for (let i = 0; i < n; i++) { t += 1 / 60; world.tick(t); r.draw(world, t, 1 / 60); } $('s').textContent = `cpu ${r.stats.cpu.toFixed(2)} gpu ${r.stats.gpu.toFixed(2)} ms, ${r.stats.draws} draws, ${r.stats.sprites} sprites`; return r.stats; },
+  look(x, y, zoom) { world.cam = { x, y, zoom }; return view.step(1); }, dig(x, y, rad = 46) { world.dig(x, y, rad); return view.step(1); },
+  /** many frames in a row, waiting for the card once: what a frame costs it */
+  flood(n = 40) { const gl = r.gl, px = new Uint8Array(4), go = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); r.draw(world, t, 0); go(); const s = performance.now(); for (let i = 0; i < n; i++) r.draw(world, t += 1 / 60, 1 / 60); go(); return +((performance.now() - s) / n).toFixed(2); },
+  /** the time from the first call to the last pixel, waiting for the card each time (a little more than a frame costs when nobody waits) */
+  bench(n = 60) { const gl = r.gl, px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), a = [], c = []; view.step(3); wait(); for (let i = 0; i < n; i++) { const s = performance.now(); t += 1 / 60; world.tick(t); r.draw(world, t, 1 / 60); c.push(r.stats.cpu); wait(); a.push(performance.now() - s); } a.sort((x, y) => x - y); c.sort((x, y) => x - y); return { q: r.quality, median: +a[n >> 1].toFixed(2), p90: +a[(n * 0.9) | 0].toFixed(2), cpu: +c[n >> 1].toFixed(2), gpu: +r.stats.gpu.toFixed(2), sprites: r.stats.sprites, records: r.stats.records, draws: r.stats.draws }; } };
+await view.theme($('theme').value);
+$('theme').onchange = () => view.theme($('theme').value); $('q').onchange = () => { r.setQuality(+$('q').value); view.step(1); }; $('art').onchange = () => { Q.set('art', $('art').value); location.search = Q; };
+$('dig').onclick = () => { const x = world.cam.x + (Math.random() - 0.5) * 900; view.dig(x, world.top(x) + 20 * Math.random(), 46 + 40 * Math.random()); }; $('run').onclick = () => { on = !on; }; $('bench').onclick = () => { $('s').textContent = JSON.stringify(view.bench()); };
+(function loop() { requestAnimationFrame(loop); if (on) { world.cam.x = 1200 + 500 * Math.sin(t * 0.3); world.cam.zoom = 1 + 0.35 * Math.sin(t * 0.21); view.step(1); } })();
+view.ready = true;
+</script>

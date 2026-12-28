@@ -1,0 +1,1147 @@
+{
+ "bathroom-b1": {
+  "rolls": [
+   2000,
+   6000,
+   9500
+  ],
+  "ordinary": 2.4,
+  "anyGoal": "8.1%",
+  "allGoals": "8.1%",
+  "perfect": {
+   "a": -1.32,
+   "p": 0.62,
+   "sure": 1,
+   "score": 4000,
+   "steps": [
+    "bounce"
+   ]
+  },
+  "machine": [],
+  "careful": "8 of 8",
+  "shooters": 1,
+  "clear": [
+   {
+    "a": -1.2212,
+    "p": 0.5997,
+    "t": 0.3
+   }
+  ]
+ },
+ "bathroom-b2": {
+  "rolls": [
+   2000,
+   4500,
+   6500
+  ],
+  "ordinary": 2.3,
+  "anyGoal": "5.9%",
+  "allGoals": "5.9%",
+  "perfect": {
+   "a": -0.51,
+   "p": 0.655,
+   "sure": 1,
+   "score": 3390,
+   "steps": []
+  },
+  "machine": [],
+  "careful": "8 of 8",
+  "shooters": 1,
+  "clear": [
+   {
+    "a": -0.4682,
+    "p": 0.6628
+   }
+  ]
+ },
+ "bathroom-b3": {
+  "rolls": [
+   4000,
+   11500,
+   18500
+  ],
+  "ordinary": 3,
+  "anyGoal": "8.2%",
+  "allGoals": "0.0%",
+  "perfect": {
+   "a": -0.42,
+   "p": 0.725,
+   "t": 0.5,
+   "sure": 0.7,
+   "score": 28350,
+   "steps": [
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce"
+   ]
+  },
+  "machine": [],
+  "careful": "8 of 8",
+  "shooters": 2.1,
+  "clear": [
+   {
+    "a": -0.876,
+    "p": 0.4307,
+    "t": 1.05
+   },
+   {
+    "a": -0.9351,
+    "p": 0.6701
+   }
+  ]
+ },
+ "bathroom-b4": {
+  "rolls": [
+   4000,
+   10500,
+   17000
+  ],
+  "ordinary": 3.5,
+  "anyGoal": "7.7%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -1.2,
+     "p": 0.62
+    },
+    "runs": 20,
+    "done": "126 of 198",
+    "chain": "bounce > bounce > trigger > trapdoor > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.1,
+  "clear": [
+   {
+    "a": -0.9494,
+    "p": 0.7467
+   },
+   {
+    "a": -0.3826,
+    "p": 0.5925,
+    "t": 1.05
+   },
+   {
+    "a": -0.6446,
+    "p": 0.6859,
+    "t": 0.3
+   }
+  ]
+ },
+ "bathroom-b5": {
+  "rolls": [
+   4000,
+   14000,
+   24000
+  ],
+  "ordinary": 3.4,
+  "anyGoal": "10.1%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.51,
+     "p": 0.935,
+     "t": 1.05
+    },
+    "runs": 20,
+    "done": "869 of 918",
+    "chain": "snip > bounce > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2,
+  "clear": [
+   {
+    "a": -0.4535,
+    "p": 0.9148,
+    "t": 1.05
+   },
+   {
+    "a": -0.9446,
+    "p": 0.6753,
+    "t": 0.75
+   }
+  ]
+ },
+ "bathroom-b6": {
+  "rolls": [
+   4000,
+   14000,
+   24000
+  ],
+  "ordinary": 3.9,
+  "anyGoal": "9.4%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.39,
+     "p": 0.83
+    },
+    "runs": 20,
+    "done": "1163 of 1163",
+    "chain": "bounce > bounce > dominoes"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.3,
+  "clear": [
+   {
+    "a": -0.4052,
+    "p": 0.6973,
+    "t": 0.3
+   },
+   {
+    "a": -0.7842,
+    "p": 0.7708
+   },
+   {
+    "a": -0.652,
+    "p": 0.7536,
+    "t": 1.05
+   }
+  ]
+ },
+ "kitchen-b1": {
+  "rolls": [
+   4000,
+   16000,
+   28000
+  ],
+  "ordinary": 3.9,
+  "anyGoal": "2.0%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -1.17,
+      "p": 0.655
+     }
+    ],
+    "shot": {
+     "a": -0.6,
+     "p": 0.655,
+     "t": 0.3
+    },
+    "runs": 20,
+    "done": "66 of 241",
+    "chain": "snip > bounce > bounce > bounce > bounce > bounce > bounce > bounce > bounce > bounce > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -0.78,
+      "p": 0.585
+     }
+    ],
+    "shot": {
+     "a": -0.69,
+     "p": 0.725
+    },
+    "runs": 20,
+    "done": "121 of 121",
+    "chain": "trigger > gate > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 3,
+  "clear": [
+   {
+    "a": -0.6714,
+    "p": 0.7421
+   },
+   {
+    "a": -1.4462,
+    "p": 0.9723,
+    "t": 1.05
+   },
+   {
+    "a": -1.3772,
+    "p": 0.9992
+   },
+   {
+    "a": -0.9884,
+    "p": 0.6591,
+    "t": 1.05
+   }
+  ]
+ },
+ "kitchen-b2": {
+  "rolls": [
+   4000,
+   15500,
+   26500
+  ],
+  "ordinary": 5.3,
+  "anyGoal": "3.5%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.5194,
+     "p": 0.8676,
+     "t": 0.75
+    },
+    "runs": 20,
+    "done": "537 of 537",
+    "chain": "bounce > trigger > trapdoor > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.6,
+  "clear": [
+   {
+    "a": -0.622,
+    "p": 0.778
+   },
+   {
+    "a": -0.4459,
+    "p": 0.9793
+   },
+   {
+    "a": -0.257,
+    "p": 0.8574,
+    "t": 0.3
+   }
+  ]
+ },
+ "kitchen-b3": {
+  "rolls": [
+   4000,
+   20000,
+   36000
+  ],
+  "ordinary": 5,
+  "anyGoal": "9.6%",
+  "allGoals": "0.0%",
+  "perfect": {
+   "a": -0.9,
+   "p": 0.69,
+   "t": 0.5,
+   "sure": 0,
+   "score": 26600,
+   "steps": [
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "trigger",
+    "trapdoor",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "gate",
+    "bounce",
+    "bounce",
+    "pulley",
+    "bounce",
+    "bounce"
+   ]
+  },
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.69,
+     "p": 0.97
+    },
+    "runs": 20,
+    "done": "205 of 226",
+    "chain": "bounce > bounce > gate > pulley"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 3.5,
+  "clear": [
+   {
+    "a": -0.5834,
+    "p": 0.9298,
+    "t": 0.3
+   },
+   {
+    "a": -1.4359,
+    "p": 0.2028
+   },
+   {
+    "a": -1.0257,
+    "p": 0.6971,
+    "t": 0.75
+   }
+  ]
+ },
+ "kitchen-b4": {
+  "rolls": [
+   4000,
+   16500,
+   28500
+  ],
+  "ordinary": 4.5,
+  "anyGoal": "4.7%",
+  "allGoals": "0.0%",
+  "perfect": {
+   "a": -0.99,
+   "p": 0.585,
+   "t": 0.75,
+   "sure": 0.5,
+   "score": 44880,
+   "steps": [
+    "bounce",
+    "trigger",
+    "trapdoor",
+    "bounce",
+    "bounce",
+    "bounce",
+    "bounce",
+    "spring",
+    "bounce",
+    "bounce",
+    "bounce"
+   ]
+  },
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -0.84,
+      "p": 0.55
+     }
+    ],
+    "shot": {
+     "a": -0.66,
+     "p": 0.515
+    },
+    "runs": 20,
+    "done": "86 of 125",
+    "chain": "snip > bounce > spring > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.1,
+  "clear": [
+   {
+    "a": -1.0972,
+    "p": 0.6725,
+    "t": 1.05
+   },
+   {
+    "a": -0.4639,
+    "p": 0.9105,
+    "t": 0.75
+   }
+  ]
+ },
+ "kitchen-b6": {
+  "rolls": [
+   4000,
+   10500,
+   17000
+  ],
+  "ordinary": 4.5,
+  "anyGoal": "1.8%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [],
+  "careful": "8 of 8",
+  "shooters": 3.4,
+  "clear": [
+   {
+    "a": -1.2445,
+    "p": 0.9185
+   },
+   {
+    "a": -0.4698,
+    "p": 1,
+    "t": 0.75
+   },
+   {
+    "a": -1.385,
+    "p": 0.8385,
+    "t": 1.05
+   }
+  ]
+ },
+ "garden-b1": {
+  "rolls": [
+   4000,
+   12000,
+   19500
+  ],
+  "ordinary": 4,
+  "anyGoal": "1.0%",
+  "allGoals": "0.0%",
+  "perfect": {
+   "a": -0.72,
+   "p": 0.655,
+   "t": 0.5,
+   "sure": 0.1,
+   "score": 37330,
+   "steps": [
+    "bounce",
+    "bounce",
+    "trigger",
+    "trapdoor",
+    "bounce",
+    "bounce",
+    "bounce",
+    "trigger",
+    "trapdoor",
+    "bounce"
+   ]
+  },
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.9,
+     "p": 0.76,
+     "t": 1.05
+    },
+    "runs": 20,
+    "done": "65 of 65",
+    "chain": "bounce > trigger > trapdoor > bounce > bounce > bounce > bounce > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.9,
+  "clear": [
+   {
+    "a": -0.8021,
+    "p": 0.7325,
+    "t": 1.05
+   },
+   {
+    "a": -0.8549,
+    "p": 0.5784
+   },
+   {
+    "a": -0.8883,
+    "p": 0.5978
+   }
+  ]
+ },
+ "garden-b2": {
+  "rolls": [
+   6000,
+   27500,
+   48500
+  ],
+  "ordinary": 4.4,
+  "anyGoal": "10.4%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.6679,
+     "p": 0.665,
+     "t": 0.75
+    },
+    "runs": 20,
+    "done": "484 of 484",
+    "chain": "trigger > trapdoor > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2,
+  "clear": [
+   {
+    "a": -0.6032,
+    "p": 0.7701,
+    "t": 0.75
+   },
+   {
+    "a": -1.2955,
+    "p": 0.6766,
+    "t": 0.5
+   }
+  ]
+ },
+ "garden-b4": {
+  "rolls": [
+   6000,
+   24500,
+   42500
+  ],
+  "ordinary": 5.3,
+  "anyGoal": "9.2%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.12,
+     "p": 0.445
+    },
+    "runs": 20,
+    "done": "923 of 923",
+    "chain": "trigger > trapdoor > bounce > bounce > bounce > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -1.08,
+      "p": 0.725
+     }
+    ],
+    "shot": {
+     "a": -1.29,
+     "p": 0.585,
+     "t": 0.5
+    },
+    "runs": 20,
+    "done": "74 of 77",
+    "chain": "bounce > pipe > bounce > bounce > bounce > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4.6,
+  "clear": [
+   {
+    "a": -1.1129,
+    "p": 0.5237,
+    "t": 0.5
+   },
+   {
+    "a": -1.0237,
+    "p": 0.7818
+   },
+   {
+    "a": -1.1558,
+    "p": 0.8597
+   },
+   {
+    "a": -1.0653,
+    "p": 0.7517,
+    "t": 0.3
+   }
+  ]
+ },
+ "garden-b5": {
+  "rolls": [
+   6000,
+   16000,
+   26000
+  ],
+  "ordinary": 5,
+  "anyGoal": "8.6%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.57,
+     "p": 0.41
+    },
+    "runs": 20,
+    "done": "70 of 70",
+    "chain": "bounce > bounce > dominoes > trigger > trapdoor"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4.1,
+  "clear": [
+   {
+    "a": -0.8061,
+    "p": 0.3011,
+    "t": 0.3
+   },
+   {
+    "a": -1.0222,
+    "p": 0.8352
+   },
+   {
+    "a": -1.248,
+    "p": 0.8277
+   },
+   {
+    "a": -0.8943,
+    "p": 0.75,
+    "t": 0.3
+   }
+  ]
+ },
+ "garden-b6": {
+  "rolls": [
+   4000,
+   13000,
+   21500
+  ],
+  "ordinary": 5.4,
+  "anyGoal": "1.0%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.78,
+     "p": 0.795
+    },
+    "runs": 20,
+    "done": "158 of 158",
+    "chain": "trigger > trapdoor > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4.8,
+  "clear": [
+   {
+    "a": -1.0284,
+    "p": 0.9351
+   },
+   {
+    "a": -0.9552,
+    "p": 0.6197
+   },
+   {
+    "a": -0.3061,
+    "p": 0.7679,
+    "t": 0.5
+   },
+   {
+    "a": -0.6793,
+    "p": 0.8442,
+    "t": 1.05
+   }
+  ]
+ },
+ "sewer-b1": {
+  "rolls": [
+   6000,
+   23500,
+   40500
+  ],
+  "ordinary": 5.3,
+  "anyGoal": "5.4%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -1.1974,
+     "p": 0.8485,
+     "t": 0.75
+    },
+    "runs": 20,
+    "done": "891 of 1087",
+    "chain": "bounce > bounce > bounce > bounce > bounce > trigger > trapdoor > bounce > bounce > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -0.09,
+      "p": 0.445
+     }
+    ],
+    "shot": {
+     "a": -1.2,
+     "p": 0.445
+    },
+    "runs": 20,
+    "done": "130 of 134",
+    "chain": "bounce > spring"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 3.8,
+  "clear": [
+   {
+    "a": -0.7249,
+    "p": 0.7379,
+    "t": 0.75
+   },
+   {
+    "a": -1.2836,
+    "p": 0.4413
+   },
+   {
+    "a": -0.4619,
+    "p": 0.2024
+   },
+   {
+    "a": -1.2923,
+    "p": 0.6864,
+    "t": 0.3
+   }
+  ]
+ },
+ "sewer-b2": {
+  "rolls": [
+   6000,
+   23000,
+   40000
+  ],
+  "ordinary": 5.4,
+  "anyGoal": "5.0%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [],
+    "shot": {
+     "a": -0.8766,
+     "p": 0.6659
+    },
+    "runs": 20,
+    "done": "608 of 609",
+    "chain": "dominoes > trigger > trapdoor"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4.5,
+  "clear": [
+   {
+    "a": -0.793,
+    "p": 0.6794
+   },
+   {
+    "a": -0.7246,
+    "p": 0.7799
+   },
+   {
+    "a": -0.4605,
+    "p": 0.6141,
+    "t": 0.5
+   },
+   {
+    "a": -0.9384,
+    "p": 0.84,
+    "t": 1.05
+   }
+  ]
+ },
+ "sewer-b3": {
+  "rolls": [
+   6000,
+   21000,
+   36000
+  ],
+  "ordinary": 5.1,
+  "anyGoal": "1.8%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -0.12,
+      "p": 0.48
+     }
+    ],
+    "shot": {
+     "a": -1.02,
+     "p": 0.9,
+     "t": 0.3
+    },
+    "runs": 20,
+    "done": "76 of 84",
+    "chain": "snip > bounce > bounce > bounce > bounce > bounce > bounce > trigger > trapdoor > trapdoor > gate > pulley > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -0.99,
+      "p": 0.725
+     }
+    ],
+    "shot": {
+     "a": -0.45,
+     "p": 0.2
+    },
+    "runs": 20,
+    "done": "191 of 191",
+    "chain": "trigger > gate > bounce > dominoes > trigger > trapdoor > trapdoor > gate > pulley"
+   },
+   {
+    "before": [
+     {
+      "a": -0.99,
+      "p": 0.725
+     }
+    ],
+    "shot": {
+     "a": -0.45,
+     "p": 0.2
+    },
+    "runs": 20,
+    "done": "191 of 191",
+    "chain": "trigger > gate > bounce > dominoes > trigger > trapdoor > trapdoor > gate > pulley"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 3.9,
+  "clear": [
+   {
+    "a": -0.7901,
+    "p": 0.6777
+   },
+   {
+    "a": -1.2301,
+    "p": 0.9114,
+    "t": 1.05
+   }
+  ]
+ },
+ "sewer-b4": {
+  "rolls": [
+   6000,
+   24500,
+   43000
+  ],
+  "ordinary": 5.5,
+  "anyGoal": "2.7%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -0.36,
+      "p": 0.725
+     }
+    ],
+    "shot": {
+     "a": -0.15,
+     "p": 0.55,
+     "t": 0.75
+    },
+    "runs": 20,
+    "done": "322 of 333",
+    "chain": "beans > beans > bounce > flatten > trigger > trapdoor"
+   },
+   {
+    "before": [],
+    "shot": {
+     "a": -0.66,
+     "p": 0.97
+    },
+    "runs": 20,
+    "done": "19 of 19",
+    "chain": "trigger > trapdoor > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4.3,
+  "clear": [
+   {
+    "a": -0.1166,
+    "p": 0.9916,
+    "t": 0.5
+   },
+   {
+    "a": -0.7528,
+    "p": 0.9144
+   },
+   {
+    "a": -1.1742,
+    "p": 0.999
+   },
+   {
+    "a": -1.1571,
+    "p": 1
+   }
+  ]
+ },
+ "sewer-b5": {
+  "rolls": [
+   10000,
+   33500,
+   56500
+  ],
+  "ordinary": 5.4,
+  "anyGoal": "4.4%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -1.2,
+      "p": 0.655
+     }
+    ],
+    "shot": {
+     "a": -1.26,
+     "p": 0.62
+    },
+    "runs": 20,
+    "done": "39 of 51",
+    "chain": "bounce > pipe > bounce > bounce"
+   },
+   {
+    "before": [],
+    "shot": {
+     "a": -1.3116,
+     "p": 0.6737
+    },
+    "runs": 20,
+    "done": "430 of 430",
+    "chain": "bounce > pipe > bounce > trigger > trapdoor > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 3,
+  "clear": [
+   {
+    "a": -1.2287,
+    "p": 0.5936
+   },
+   {
+    "a": -0.334,
+    "p": 0.9818,
+    "t": 0.75
+   },
+   {
+    "a": -0.6728,
+    "p": 0.7531,
+    "t": 0.3
+   }
+  ]
+ },
+ "garden-b3": {
+  "rolls": [
+   4000,
+   9000,
+   13500
+  ],
+  "ordinary": 4,
+  "anyGoal": "0.8%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -1.14,
+      "p": 0.795
+     }
+    ],
+    "shot": {
+     "a": -0.87,
+     "p": 0.725
+    },
+    "runs": 20,
+    "done": "82 of 130",
+    "chain": "snip > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -0.9,
+      "p": 0.585
+     }
+    ],
+    "shot": {
+     "a": -0.69,
+     "p": 0.865,
+     "t": 1.05
+    },
+    "runs": 20,
+    "done": "51 of 51",
+    "chain": "trigger > gate > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 2.8,
+  "clear": [
+   {
+    "a": -0.8781,
+    "p": 0.6842
+   },
+   {
+    "a": -0.7267,
+    "p": 0.6705
+   }
+  ]
+ },
+ "kitchen-b5": {
+  "rolls": [
+   4000,
+   17000,
+   30000
+  ],
+  "ordinary": 5.5,
+  "anyGoal": "1.2%",
+  "allGoals": "0.0%",
+  "perfect": null,
+  "machine": [
+   {
+    "before": [
+     {
+      "a": -0.63,
+      "p": 0.76
+     }
+    ],
+    "shot": {
+     "a": -0.78,
+     "p": 0.655
+    },
+    "runs": 20,
+    "done": "11 of 11",
+    "chain": "bounce > snip > bounce > bounce"
+   },
+   {
+    "before": [
+     {
+      "a": -1.05,
+      "p": 0.725
+     }
+    ],
+    "shot": {
+     "a": -1.11,
+     "p": 0.585
+    },
+    "runs": 20,
+    "done": "17 of 18",
+    "chain": "bounce > snip > bounce > bounce > bounce"
+   }
+  ],
+  "careful": "8 of 8",
+  "shooters": 4,
+  "clear": [
+   {
+    "a": -0.8578,
+    "p": 0.598,
+    "t": 1.05
+   },
+   {
+    "a": -0.459,
+    "p": 0.5838
+   },
+   {
+    "a": -1.156,
+    "p": 0.7481
+   },
+   {
+    "a": -0.6588,
+    "p": 0.4382,
+    "t": 0.3
+   }
+  ]
+ }
+}

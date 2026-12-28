@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>phys view</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #d5c4a8; overflow: hidden; font: 14px system-ui, sans-serif; color: #3a2a20 }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none }
+  #bar { position: fixed; left: 12px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+  button { font: inherit; padding: 5px 10px; border: 0; border-radius: 6px; background: #4a3020; color: #fff; cursor: pointer }
+  #info { white-space: pre; font: 12px ui-monospace, monospace; margin-left: 8px }
+</style>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button id="reset">Reset (R)</button><button id="ball">Ball: r 24</button><button id="slow">Slow (S)</button><button id="dots">Contacts (C)</button><button id="heap">Heap of 150 (H)</button>
+  <span>Drag anywhere and let go to fling a ball the other way</span><span id="info"></span>
+</div>
+<script type="module">
+// Judge the feel of js/phys by eye. ?manual stops the loop: view.step(n) takes n game frames (two physics steps each) and draws.
+import { createPhys } from '../js/phys/index.js';
+import { SHAPES, MATERIALS, GADGETS, TOILETS } from '../js/core/catalog.js';
+
+const W = 3200, H = 1300, cv = document.getElementById('c'), g = cv.getContext('2d'), info = document.getElementById('info');
+const COL = { soap: '#f2a7bd', card: '#c39a68', wood: '#9a6236', glass: '#9fd8d6', tile: '#f1ead9', iron: '#59616b', rubber: '#f0227a' };
+const BALLS = [{ r: 24, density: 1.2 }, { r: 46, density: 1.6 }, { r: 18, density: 1.1 }, { shape: 'box', w: 42, h: 42, density: 2.2 }, { r: 21, density: 0.9, restitution: 0.85 }];
+let p, pull = null, kind = 0, slow = false, dots = false, lift, ropes = [], big = false, last = 0, bank = 0, t = 0;
+
+const add = (m, s, x, y, o = {}) => { const M = MATERIALS[m]; return p.addBody({ ...SHAPES[s], density: M.density, friction: M.friction, restitution: M.restitution, x, y, user: COL[m], ...o }); };
+const solid = (o) => p.addBody({ type: 'static', user: '#7b5a78', ...o });
+
+function build() {
+  p = createPhys(); ropes = []; t = 0;
+  const top = []; for (let x = -200; x <= W + 200; x += 20) top.push([x, 1150 + (x > 2500 ? 60 * Math.sin((x - 2500) * 0.012) : 0)]);
+  top.unshift([-200, -3000]); top.push([W + 200, -3000]);
+  p.addChain(top, { oneSided: true, user: '#d07c84' });
+  if (big) {
+    const M = Object.keys(MATERIALS), S = Object.keys(SHAPES);
+    for (let i = 0; i < 150; i++) add(M[i % 6], S[(i * 3) % 7], 900 + (i % 12) * 130, 1050 - 110 * (i / 12 | 0), { a: (i % 9) * 0.3 });
+    return;
+  }
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6 - r; c++) add('wood', 'plank', 950 + c * 170 + r * 85, 1138 - 24 * r);            // the pyramid
+  for (let i = 0; i < 12; i++) add(['tile', 'wood', 'card', 'soap'][i % 4], 'square', 780, 1122 - 56 * i);                                  // the tower
+  for (let i = 0; i < 3; i++) { const y = 1150 - 184 * i; add('glass', 'plank', 2060, y - 80, { a: Math.PI / 2 }); add('glass', 'plank', 2180, y - 80, { a: Math.PI / 2 }); add('wood', 'plank', 2120, y - 172); }
+  add('rubber', 'ball', 2120, 1150 - 184 * 3 - 30);
+  const saw = p.addBody({ shape: 'box', w: 320, h: 20, x: 2480, y: 1090, density: 0.75, user: '#f0a020' }); p.addJoint({ type: 'hinge', a: saw, x: 2480, y: 1090, min: -0.36, max: 0.36 });
+  solid({ shape: 'poly', pts: [[0, -26], [30, 26], [-30, 26]], x: 2480, y: 1128, cat: 2, mask: 0 }); add('tile', 'square', 2600, 1040); add('soap', 'square', 2370, 1040);
+  const bob = p.addBody({ shape: 'circle', r: 40, density: 2, x: 1350, y: 560, user: '#59616b' }); ropes.push(p.addJoint({ type: 'rope', a: bob, ax: 1350, ay: 520, bx: 1600, by: 300 }));      // the rope
+  let prev = null; for (let i = 0; i < 10; i++) { const k = p.addBody({ shape: 'box', w: 34, h: 12, x: 1917 + i * 34, y: 420, density: 1, user: '#28999c' }); p.addJoint({ type: 'hinge', a: k, b: prev, x: 1900 + i * 34, y: 420 }); prev = k; }
+  p.addJoint({ type: 'hinge', a: prev, x: 2240, y: 420 });                                                                                 // a bridge
+  p.addBody({ ...GADGETS.spinner, x: 2820, y: 760, type: 'kinematic', av: 1.6, user: '#f0227a' });
+  lift = p.addBody({ ...GADGETS.mover, x: 500, y: 700, type: 'kinematic', vx: 120, friction: 0.6, user: '#f0227a' }); add('card', 'square', 500, 658);
+  solid({ ...GADGETS.bouncer, x: 1750, y: 1020, a: -0.5, restitution: 1.12, user: '#f0227a' });
+  solid({ shape: 'poly', pts: [[-120, 50], [120, -50], [120, 50]], x: 3000, y: 1080 });
+  for (const [x0, y0, x1, y1] of TOILETS.toilet.solids) solid({ shape: 'box', w: x1 - x0, h: y1 - y0, x: 300 + (x0 + x1) / 2, y: 1055 + (y0 + y1) / 2, user: '#f4eee0' });
+}
+
+function step() {
+  if (!big && lift) { if (lift.x > 640) lift.vx = -120; if (lift.x < 420) lift.vx = 120; }
+  p.step(1 / 120); t += 1 / 120;
+}
+const scale = () => Math.min(cv.width / W, cv.height / H);
+function draw() {
+  const d = devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d5c4a8'; g.fillRect(0, 0, w, h); const k = scale(); g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = 2;
+  for (const c of p.chains) { g.beginPath(); c.points.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.strokeStyle = c.user || '#000'; g.lineWidth = 8; g.stroke(); g.lineWidth = 2; }
+  for (const b of p.bodies) {
+    g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.beginPath();
+    if (b.shape === 'circle') g.arc(0, 0, b.r, 0, 7); else { b.pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); }
+    g.fillStyle = b.user || '#7a4a26'; g.globalAlpha = b.asleep ? 0.7 : 1; g.fill(); g.strokeStyle = '#0006'; g.stroke(); if (b.shape === 'circle') { g.beginPath(); g.moveTo(0, 0); g.lineTo(b.r, 0); g.stroke(); } g.restore();
+  }
+  for (const j of ropes) if (j.alive) { const b = j.B, c = Math.cos(b.a), s = Math.sin(b.a); g.beginPath(); g.moveTo(j.lax, j.lay); g.lineTo(b.x + c * j.lbx - s * j.lby, b.y + s * j.lbx + c * j.lby); g.strokeStyle = '#4a3020'; g.lineWidth = 5; g.stroke(); }
+  if (dots) for (let i = 0; i < p.contactN; i++) { const c = p.contacts[i]; g.fillStyle = c.began ? '#f00' : '#000'; g.fillRect(c.x - 3, c.y - 3, 6, 6); g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x + c.nx * 22, c.y + c.ny * 22); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); }
+  if (pull) { g.beginPath(); g.moveTo(pull.x0, pull.y0); g.lineTo(pull.x, pull.y); g.strokeStyle = '#f0227a'; g.lineWidth = 6; g.stroke(); }
+  const s = p.stats; info.textContent = `${s.bodies} bodies, ${s.awake} awake, ${s.contacts} contacts, ${s.ms.toFixed(2)} ms`;
+}
+function frame(now) {
+  bank += Math.min(0.05, (now - last) / 1000) * (slow ? 0.15 : 1); last = now;
+  while (bank > 1 / 120) { step(); bank -= 1 / 120; }
+  draw(); requestAnimationFrame(frame);
+}
+const at = (e) => { const k = scale() / (devicePixelRatio || 1); return [e.clientX / k, e.clientY / k]; };
+function fire(x, y, vx, vy) { const b = BALLS[kind]; return p.addBody({ shape: 'circle', restitution: 0.2, friction: 0.6, ...b, x, y, vx, vy, bullet: true, rolling: 0.05 }); }
+cv.onpointerdown = (e) => { const [x, y] = at(e); pull = { x0: x, y0: y, x, y }; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = (e) => { if (pull) [pull.x, pull.y] = at(e); };
+cv.onpointerup = () => { if (!pull) return; let vx = (pull.x0 - pull.x) * 7, vy = (pull.y0 - pull.y) * 7; const v = Math.hypot(vx, vy); if (v > 2400) { vx *= 2400 / v; vy *= 2400 / v; } fire(pull.x0, pull.y0, vx, vy); pull = null; };
+const on = (id, key, f) => { document.getElementById(id).onclick = f; addEventListener('keydown', (e) => { if (e.code === key) f(); }); };
+on('reset', 'KeyR', () => { big = false; build(); }); on('heap', 'KeyH', () => { big = true; build(); }); on('slow', 'KeyS', () => { slow = !slow; }); on('dots', 'KeyC', () => { dots = !dots; });
+on('ball', 'KeyB', () => { kind = (kind + 1) % BALLS.length; const b = BALLS[kind]; document.getElementById('ball').textContent = b.shape === 'box' ? 'Ball: a cube' : `Ball: r ${b.r}${b.restitution ? ' bouncy' : ''}`; });
+build(); draw();
+window.view = { get phys() { return p; }, fire, step(n = 1) { for (let i = 0; i < 2 * n; i++) step(); draw(); } };
+if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame((n) => { last = n; frame(n); });
+</script>
