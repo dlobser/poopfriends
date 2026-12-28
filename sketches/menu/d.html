@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050818">
+<title>Poop Friends: mockup D, the select screen</title>
+<style>
+/* D: THE SELECT SCREEN. The whole page is one arcade monitor in attract mode: score line, striped chrome title, a stage for each
+   kind of game, a blinking cursor, INSERT COIN. The plainest of the four on a phone: it is a list. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#000}
+body{margin:0;min-height:100vh;color:#fff;overflow-x:hidden;font-family:"Courier New","Lucida Console",ui-monospace,monospace;font-weight:900;text-transform:uppercase;letter-spacing:.06em;
+  background:#050818;
+  background-image:radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #7fe9ff 0 1px, transparent 1.5px), radial-gradient(circle at 45% 85%, #ff9ad4 0 1.2px, transparent 1.7px);
+  background-size:170px 150px, 230px 210px, 190px 260px}
+@keyframes blink{50%{opacity:0}}
+@keyframes drift{to{background-position:170px 150px, -230px 210px, 190px 260px}}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+body{animation:drift 30s linear infinite}
+/* the glass: scan lines and dark corners over everything */
+body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;
+  background:repeating-linear-gradient(rgba(0,0,0,.26) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,0,0,.7))}
+main{max-width:1040px;margin:0 auto;padding:10px clamp(10px,3vw,26px) 80px}
+
+.hud{display:flex;justify-content:space-between;gap:8px;font-size:clamp(11px,3.1vw,16px);line-height:1.25}
+.hud span{display:block;color:#ff3b3b}.hud b{display:block;color:#fff}
+.hud div:nth-child(2){text-align:center}.hud div:nth-child(2) span{color:#19e3d2}.hud div:last-child{text-align:right}.hud div:last-child span{color:#ffd400}
+
+.title{margin:clamp(10px,3vw,22px) 0 0;text-align:center}
+.title img{width:min(56vw,280px);height:auto;filter:drop-shadow(5px 5px 0 #ff2d95) drop-shadow(-3px -3px 0 #19e3d2)}
+.title h1{margin:8px 0 0;font:italic 900 clamp(30px,9.5vw,68px)/.95 Impact,Haettenschweiler,"Arial Narrow Bold","Arial Black",sans-serif;letter-spacing:.04em;
+  background:linear-gradient(#fff 0 18%, #7fe9ff 18% 36%, #19a0ff 36% 50%, #2a0a8c 50% 54%, #ff2d95 54% 72%, #ffd400 72% 90%, #fff 90%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:1.5px #fff;filter:drop-shadow(4px 4px 0 #2a0a8c)}
+
+section{margin-top:clamp(20px,5vw,36px)}
+.stage{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;padding:6px 10px 7px;border:3px double var(--c);color:var(--c);font-size:clamp(15px,4.3vw,24px)}
+.stage small{font-size:clamp(10px,2.8vw,13px);color:#fff;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(40vw,200px),1fr));gap:clamp(14px,3.6vw,24px) clamp(14px,3.6vw,26px);margin-top:clamp(12px,3vw,18px);padding-right:8px}
+
+.card{display:block;position:relative;color:#fff;text-decoration:none;outline:none;background:#000;border:4px solid #fff;box-shadow:5px 5px 0 var(--c), 9px 9px 0 #2a0a8c;transition:transform .08s steps(2)}
+.card:hover,.card:focus-visible{transform:translate(-3px,-3px);border-color:#ffd400;box-shadow:8px 8px 0 var(--c), 13px 13px 0 #2a0a8c}
+.card:hover::before,.card:focus-visible::before{content:"▶";position:absolute;left:-19px;top:34%;color:#ffd400;font-size:16px;animation:blink .4s steps(1) infinite}
+.pic{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;border-bottom:4px solid #fff}
+.pic img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(1.35) contrast(1.1)}
+.card:hover .pic img,.card:focus-visible .pic img{animation:hue 1.2s linear 1}
+.pp{position:absolute;left:0;top:0;padding:3px 6px;background:#000;color:var(--c);font-size:12px}
+.new{position:absolute;right:0;top:0;padding:3px 6px;background:#ff3b3b;color:#fff;font-size:12px;animation:blink .7s steps(1) infinite}
+.nm{display:block;padding:7px 8px 0;color:#ffd400;font-size:clamp(14px,4vw,19px);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.say{display:block;padding:4px 8px 9px;color:#7fe9ff;font-size:clamp(9.5px,2.6vw,12px);line-height:1.25;letter-spacing:.02em;min-height:3.4em}
+
+.coin{margin:clamp(30px,7vw,54px) 0 0;text-align:center;font-size:clamp(18px,5.4vw,30px);color:#fff;animation:blink 1s steps(1) infinite}
+footer{margin-top:16px;text-align:center;font-size:11px;color:#6f78b8;line-height:1.9}
+footer a{color:#39406e;text-decoration:none}
+footer a:hover,footer a:focus-visible{color:#ffd400}
+@media (prefers-reduced-motion:reduce){*,body{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hud"><div><span>1UP</span><b>004200</b></div><div><span>HI-SCORE</span><b>0999990</b></div><div><span>CREDIT</span><b>02</b></div></div>
+  <header class="title"><img src="/menu/logo.png" alt="Poop Friends"><h1>Select game</h1></header>
+  <div id="list"></div>
+  <p class="coin">Insert coin</p>
+  <footer>© 198X Poop Friends Co. &nbsp; All rights flushed.<br><a href="/legacy/" title="The original Poop Friends">Service mode</a></footer>
+</main>
+<script type="module">
+import { groups, shot, switcher } from './games.js';
+document.getElementById('list').innerHTML = groups().map((c, i) => `
+  <section style="--c:${c.c}">
+    <h2 class="stage" style="margin:0">Stage ${i + 1}: ${c.name}<small>${c.sub}</small></h2>
+    <div class="grid">${c.games.map((g) => `
+      <a class="card" href="${g.href}">
+        <span class="pic"><img src="${shot(g)}" alt="" loading="lazy"><span class="pp">${g.p}</span>${g.tag ? `<span class="new">${g.tag}</span>` : ''}</span>
+        <span class="nm">${g.name}</span><span class="say">${g.say}</span>
+      </a>`).join('')}
+    </div>
+  </section>`).join('');
+switcher('d');
+</script>
+</body>
+</html>
