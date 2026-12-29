@@ -4,7 +4,8 @@
 //                    stays unlocked and usable while the row is away. Its picture is an open padlock while
 //                    any group is unlocked; a yellow ring says that the row is showing.
 //   group padlock    toggles project.locks[key]  (song, sound, grid)
-//   lock everything  the last button of the row, a bunch of shut padlocks: every group shut at once.
+//   the snowflake    cool mode on or off (js/core/cool.js): fewer pictures a second, so that a phone does not get hot
+//   lock everything  the button before that, a bunch of shut padlocks: every group shut at once.
 //                    Nothing is deleted; tempo, effects, pitches, splits and extra bars made while
 //                    unlocked all keep playing. The row stays, so the padlocks are seen to snap shut.
 // Where it is kept:
@@ -34,7 +35,7 @@ import { fillBtn, iconEl, kick, setInert } from '../ui/dom.js';
 import * as seq from '../ui/sequencer.js';
 import { changeBars } from './actions.js';
 import { createCard } from './card.js';
-import { lockAllSVG } from './glyphs.js';
+import { coolSVG, lockAllSVG } from './glyphs.js';
 
 const GROUPS = [
   { key: 'song', icon: 'lockSong', color: 'var(--pink)', label: 'Part and song tools' },
@@ -93,6 +94,23 @@ export function init(app) {
   lockAll.style.setProperty('--i', GROUPS.length);
   lockAll.innerHTML = `<span class="face">${lockAllSVG()}</span>`;
   locks.append(lockAll);
+  // The snowflake: cool mode (js/core/cool.js), for a phone that gets hot (the owner, 2026-12-29). On by itself on phones; what is pressed here is kept.
+  const cooler = document.createElement('button');
+  cooler.className = 'btn coolsw';
+  cooler.style.setProperty('--c', 'var(--sky)');
+  cooler.style.setProperty('--r', '-3deg');
+  cooler.style.setProperty('--i', GROUPS.length + 1);
+  cooler.innerHTML = `<span class="face">${coolSVG()}</span>`;
+  const showCool = () => {
+    const on = !!app.cool?.on();
+    cooler.classList.toggle('t-dim', !on);
+    cooler.setAttribute('aria-pressed', on);
+    cooler.setAttribute('aria-label', `Keep this device cool: ${on ? 'on, the band moves in clay steps' : 'off, everything moves smoothly'}`);
+  };
+  cooler.addEventListener('click', () => { app.cool?.set(!app.cool.on()); kick(cooler, 'wig', 450); });
+  bus.on('cool', showCool);
+  showCool();
+  if (app.cool) locks.append(cooler);
 
   // ---------- song tools: tempo and undo ----------
   const songTools = document.createElement('div');

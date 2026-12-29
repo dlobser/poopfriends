@@ -64,6 +64,9 @@ const padlock = (x, y, k, fill) => `<g transform="translate(${x} ${y}) scale(${k
   `<path d="M2 11 Q12 9 22 11 L23 25 Q12 28 1 25Z" fill="${fill}" stroke-width="3"/><path d="M12 16 L12 21" fill="none" stroke-width="3.6"/></g>`;
 export const lockAllSVG = () => svg(padlock(1, 3, 0.86, '#FF4FA3') + padlock(26, 2, 0.86, '#3DDC97') + padlock(11, 17, 1.08, '#FFD23F'));
 
+// ---------- lock shelf: keep the phone cool ----------
+export const coolSVG = () => svg([0, 60, 120].map((d) => `<path d="M24 5 L24 43 M17.6 8.4 L24 14.4 L30.4 8.4 M17.6 39.6 L24 33.6 L30.4 39.6" transform="rotate(${d} 24 24)" fill="none" stroke-width="4"/>`).join(''));
+
 // ---------- zoom: only this bar goes round ----------
 // Two arrows chasing each other in a ring.
 export const loopSVG = () => {

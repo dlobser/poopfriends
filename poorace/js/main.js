@@ -6,6 +6,12 @@
 //   ?fresh         ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
+//
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The frame loop does no more than it has to:
+//   - it only runs while a race is being run, and for a few seconds after its result has come up;
+//   - paused, or with the result up and the stage at rest: one last picture, then no frames at all until play goes on. The menus draw nothing;
+//   - it draws at most 60 times a second, also on a 120 Hz screen (the race itself goes by the song, not by the frames);
+//   - whatever changes a picture that is standing still draws it once itself: still().
 import * as catalog from './core/catalog.js';
 
 const VIEW = catalog.VIEW, RACE = catalog.RACE, STEP = 1 / 60, SAVE_KEY = 'poorace.save', TAG = '[poorace]';
@@ -13,6 +19,7 @@ const params = new URLSearchParams(location.search);
 // ?timer: frames from a timer instead of the screen (a hidden or covered window gets no animation frames at all: tests only)
 const nextFrame = params.has('timer') ? (f) => setTimeout(() => f(performance.now()), 16) : (f) => requestAnimationFrame(f);
 const MANUAL = params.has('manual'), DEBUG = params.has('debug'), NOSAVE = params.has('fresh');
+const FRAME_MS = 1000 / 60, REST_AFTER = 4;      // a picture every sixtieth of a second at most; seconds the picture goes on behind a result before it stands still
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const now = () => performance.now(), NONE = Object.freeze([]);
@@ -133,6 +140,7 @@ async function boot() {
   };
   window.app = app;
   app.saveNow = () => { if (NOSAVE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
+  let alive = false, last = 0, due = 0, drawnAt = 0, overAt = 0;      // the frame loop (below): is it running, when it last drew, when the result came up (app.time)
 
   const setGLSize = () => { const k = [0.6, 0.8, 1][save.quality] || 0.8, pw = Math.round(VIEW.w * k), ph = Math.round(VIEW.h * k); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
   setGLSize();
@@ -149,7 +157,7 @@ async function boot() {
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
     if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.stage && app.stage.resize) safe(() => app.stage.resize(), 'stage.resize'); }
     if (app.ui && app.ui.resize) safe(() => app.ui.resize(), 'ui.resize');
-    if (MANUAL && app.stage) draw(0);
+    if (app.stage) still();
   }
   window.addEventListener('resize', layout); layout();
   app.toSheet = (e) => [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];
@@ -184,7 +192,7 @@ async function boot() {
   app.audio = (!params.has('mute') && audioM && audioM.createAudio && safe(() => audioM.createAudio(), 'createAudio')) || noAudio;
   for (const bus of ['music', 'fx']) safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume');
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
-  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); if (MANUAL) draw(0); };
+  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); still(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);
   const songTime = () => { if (MANUAL || !app.audio.songTime) return null; const t = safe(() => app.audio.songTime(), 'audio.songTime'); return typeof t === 'number' && isFinite(t) ? t : null; };
@@ -223,15 +231,15 @@ async function boot() {
     safe(() => app.renderer.setLevel(stage, backdrop), 'renderer.setLevel');
     app.screen = 'play'; ui('show', 'play', app.game);
     unveil();
+    still(); kick();
     if (!MANUAL) { try { await app.audio.startSong(song); } catch (err) { console.error(`${TAG} the song did not start`, err); } }      // from here audio.songTime() runs (count-in first); if it does not, main's own clock does
-    if (MANUAL) draw(0);
     return race;
   };
   app.again = () => (app.game ? app.start({ mode: app.game.mode, friends: app.game.friends, cpu: app.game.cpu, song: app.game.song }) : null);
-  app.menu = (screen = 'title') => { gen++; safe(() => app.audio.stopSong(), 'audio.stopSong'); app.race = null; app.stage = null; app.game = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) { veil.hidden = false; veil.classList.remove('gone'); } if (MANUAL) draw(0); };
+  app.menu = (screen = 'title') => { gen++; safe(() => app.audio.stopSong(), 'audio.stopSong'); app.race = null; app.stage = null; app.game = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) { veil.hidden = false; veil.classList.remove('gone'); } still(); };
   app.pause = (on = !app.paused) => {
     if (!app.race || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play';
-    safe(() => (on ? app.audio.pauseSong() : app.audio.resumeSong()), 'audio.pauseSong'); ui('show', on ? 'pause' : 'play', app.game);
+    safe(() => (on ? app.audio.pauseSong() : app.audio.resumeSong()), 'audio.pauseSong'); ui('show', on ? 'pause' : 'play', app.game); kick();
   };
   /** A key or a finger went down. `stamp`: the event's own timeStamp (milliseconds, performance.now's clock), so the rhythm is judged by when it happened, not when the frame got to it. */
   let pressBase = null;      // { at: performance.now() of the last tick, time: race.time then }
@@ -255,7 +263,7 @@ async function boot() {
       const was = b.solo || { score: 0, clean: 0, streak: 0 }, now = { score: me.score | 0, clean: me.clean | 0, streak: me.best | 0 }, fresh = {}; b.solo = {};
       for (const k in now) { fresh[k] = now[k] > was[k]; b.solo[k] = Math.max(was[k], now[k]); } solo = { best: b.solo, fresh }; app.saveNow();
     }
-    app.screen = 'result';
+    app.screen = 'result'; overAt = app.time;
     app.result = { mode: g.mode, players: g.players, friends: g.friends, song: g.song, cpu: g.cpu, winner: st.winner, won, gap: st.gap, runners: r.runners.map((q) => ({ clean: q.clean | 0, near: q.near | 0, off: q.off | 0, best: q.best | 0, trips: q.trips | 0, slips: q.slips | 0, splats: q.splats | 0, thrown: q.thrown | 0, hits: q.hits | 0, snacks: q.snacks | 0, score: q.score | 0, finishBeat: q.finishBeat })), best: b, ...(solo && { solo }) };
     ui('show', 'result', app.result); music('result', won || g.mode === 'two' ? 'won' : 'lost');
   }
@@ -291,11 +299,20 @@ async function boot() {
     octx.restore();
   }
 
-  let last = 0, fpsT = 0, fpsN = 0, stat = null, late = 0;
+  let fpsT = 0, fpsN = 0, stat = null, late = 0;
   if (DEBUG) { stat = document.createElement('div'); stat.id = 'apstat'; document.body.appendChild(stat); }
+  /* The loop (HEAT, at the top of this file). moving(): is there anything on the sheet that moves? With the result up, the stage goes on while it is busy and a few seconds more. */
+  const moving = () => !!app.race && !!app.stage && !app.paused && (app.screen === 'play' || (app.screen === 'result' && app.time - overAt < (app.stage.state && app.stage.state.busy ? 20 : REST_AFTER)));
+  /** Is a picture due? Every frame on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
+  function kick() { if (MANUAL || alive || !moving()) return; alive = true; last = 0; nextFrame(frame); }
+  /** The picture stands still and something about it has changed (its size, the quality, the screen over it): draw it once. */
+  function still() { if (!alive) draw(0); }
   function frame(t) {
+    if (!moving()) { alive = false; draw(0); return; }      // paused, over and at rest, or back in the menus: one last picture, and no more frames
     nextFrame(frame);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; app.time += dt;
+    if (!beat(t)) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; app.time += dt;
     const r = app.race;
     if (r && !app.paused) {
       // The song is the clock: step the race up to where the sound is. With no song running, count time ourselves.
@@ -339,7 +356,8 @@ async function boot() {
     if (at === 'pause') { app.menu('title'); return true; }
     return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen === 'play' && !MANUAL) app.pause(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { still(); return; } if (app.screen === 'play' && !MANUAL) app.pause(true); });
+  glCanvas.addEventListener('webglcontextrestored', () => setTimeout(still, 80));      // the picture was lost while it stood still (the renderer has built itself again by now)
 
   /* ---- go ---- */
   progress(1, 'Ready');
@@ -348,7 +366,7 @@ async function boot() {
     await app.start({ mode: params.get('mode') || 'one', friends: f, cpu: params.has('cpu') ? Number(params.get('cpu')) | 0 : undefined, song: params.get('song') || undefined });
   } else { app.screen = 'title'; ui('show', 'title'); music('title'); unveil(); }
   if (!app.race && !app.ui) { veil.hidden = false; veil.classList.remove('gone'); if (veilLine) veilLine.textContent = 'Still being built. Come back in a bit.'; }
-  if (!MANUAL) nextFrame(frame);
+  kick();
 }
 
 boot().catch((err) => { console.error(err); fatal('The Runs could not start. ' + (err && err.message ? err.message : '')); });

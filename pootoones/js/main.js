@@ -3,6 +3,7 @@
 // plus: app.presets   the { presetFor, isPreset, presetFamily } helpers below
 //       app.audition  plays a throw-away project without touching the real one (js/demos/audition.js)
 //       app.io        save a band or a song to a file, load one back in (js/io/actions.js)
+//       app.cool      { on(), set(on) }: do less, so that a phone stays cool (js/core/cool.js)
 //       app.swept     a promise: the start-up sweep of unused sounds and photos has finished
 
 import { art, audio } from './deps.js';
@@ -11,6 +12,7 @@ import { createStore, STORAGE_KEY } from './core/store.js';
 import { createBlobs } from './core/blobs.js';
 import * as model from './core/model.js';
 import { sweepBlobs } from './core/gc.js';
+import { createCool } from './core/cool.js';
 import { startWithDemo, isUntouchedStart } from './demos/index.js';
 import { createAudition } from './demos/audition.js';
 import { createBandIO } from './io/actions.js';
@@ -34,6 +36,7 @@ const $ = (id) => document.getElementById(id);
 
 const bus = createBus();
 const blobs = createBlobs();
+const cool = createCool(bus);
 
 // Built-in instruments take their family's default preset from whichever audio module is plugged in,
 // and stored presets the current audio module does not know are repaired the same way. A note's own
@@ -73,14 +76,14 @@ const els = {
   overlay: $('overlay'),
 };
 
-const app = { store, bus, blobs, art, audio, model, els, presets, audition };
+const app = { store, bus, blobs, art, audio, model, els, presets, audition, cool };
 app.io = createBandIO(app, {
   isFresh: (project) => isUntouchedStart(project, demoDeps),
   backdrops: art.BACKDROPS.map((b) => b.id),
 });
 
 // The engine reads the project through the audition, which hands over the real one unless a demo is being listened to.
-audio.init({ getProject: audition.getProject, emit: bus.emit, loadBlob: blobs.get });
+audio.init({ getProject: audition.getProject, emit: bus.emit, loadBlob: blobs.get, thrifty: cool.on });
 
 const features = { shell, transport, picker, sequencer, tray, drag, stage, tools, studio, chain, pad };
 for (const [name, feature] of Object.entries(features)) {

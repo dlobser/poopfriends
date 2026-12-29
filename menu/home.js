@@ -28,7 +28,7 @@
   var pad = function (cfg) {
     var go = function () { if (window.pfPad) window.pfPad.setup(cfg); };
     if (window.pfPad) return go();
-    var s = doc.createElement('script'); s.src = '/menu/pad.js?v=1'; s.onload = go; (doc.head || root).appendChild(s);
+    var s = doc.createElement('script'); s.src = '/menu/pad.js?v=2'; s.onload = go; (doc.head || root).appendChild(s);
   };
 
   /* ------------------------------------------------------------------ any other page: the way back, where the page asks for it */

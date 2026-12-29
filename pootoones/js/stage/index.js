@@ -98,7 +98,11 @@ export function init(app) {
   // Shared with the director, lights and particles; layout() keeps it current.
   const geo = { W: 0, H: 0, set: { x: 0, y: 0, w: 0, h: 0 }, floorY: 0, cw: 0, vd: 0, ah: 0, ext: 0, actors: new Map(), night: false, movie: false };
 
-  const quality = createQuality({ onChange: () => { layout(); syncFireflies(); } });
+  // Cool mode (js/core/cool.js), and never while a film is being recorded: that is over in a minute, and it is kept.
+  let holding = null;            // the fixed picture of a recording (holdPicture)
+  const cool = () => !!app.cool?.on() && !holding;
+  const quality = createQuality({ onChange: () => { layout(); syncFireflies(); }, cool });
+  bus.on('cool', () => quality.cooled());
   const cfg = () => quality.cfg();
   const particles = createParticles({ reduced, cfg });
   const lights = createLights({ geo, audio, reduced, cfg });
@@ -106,6 +110,7 @@ export function init(app) {
   const director = createDirector({ geo, lights, reduced, onCut: (shot) => {
     // whoever the shot is about gets a close-up bitmap at once; neighbours get theirs when they are seen in the frame
     const ids = shot.subjects ?? [];
+    poseTick = null;             // and in cool mode everybody is taken at once, at the size of the new shot
     for (const id of ids) closeUp(id, 4);
     planPatch(shot);
   },
@@ -175,6 +180,10 @@ export function init(app) {
     for (let i = 0; i < n; i++) poo.drop({ x: s.x - face * i * 0.01 * s.h, y: s.y, ground: a.feet.at() + s.h * 0.035, h: s.h, row: a.row, side: -face, character: a.inst.character, big: p.big, small: q.k ? 0.72 : 1, late: Math.min(0.03, late * beat.secs()) });
     wake();
   }
+  // On twos, the way clay is filmed: in cool mode the figures are struck a fixed number of times a BEAT, so that a pose lands on it whatever the tempo, and that
+  // is eight to twelve a second or so. In between they hold still. ("The characters don't necessarily need to be full motion", the owner, 2026-12-29.)
+  let poseTick = null, poseWho = '', poseAt = 0;
+  const strikes = () => { const secs = beat.secs(); let best = 4; for (const n of [4, 6, 8, 12, 16, 24]) if (n / secs <= 12.5) best = n; return best; };
   // Every figure in the picture, told what to do and pictured. Before the canvas is drawn.
   function pose(now, dt) {
     const b = band();
@@ -202,7 +211,13 @@ export function init(app) {
     };
     for (const a of leaving) one(a, a.inst.id);
     for (const id of order) { const a = actors.get(id); if (a) one(a, id); }
-    if (list.length && showCast) b.render(list, { time: now / 1000, dt, px: Math.min(cfg().tall, Math.max(24, Math.round(top))), quality: quality.level() });
+    let held = false;
+    if (cool()) {
+      const tick = Math.floor(beat.at(now) * strikes() + 0.02), who = list.map((p) => p.no ?? '-').join();
+      held = tick === poseTick && who === poseWho;      // (somebody new in the picture has to be taken)
+      if (!held) { poseTick = tick; poseWho = who; dt = Math.min(0.12, (now - poseAt) / 1000); poseAt = now; }
+    }
+    if (list.length && showCast && !held) b.render(list, { time: now / 1000, dt, all: cool(), px: Math.min(cfg().tall, Math.max(24, Math.round(top))), quality: quality.level() });
   }
   const goMs = (m) => (reduced() ? 200 : band()?.MOVES?.[m] ? clamp((band().MOVES[m].beats || 2) * 420, 420, 1300) : MOVES[m].ms);
   // Is any of it in the picture? (with room for a jump)
@@ -693,7 +708,6 @@ export function init(app) {
   // A picture of one size for a recording: the shape of the screen, REC.long pixels on its long side (and at
   // most REC.px in all, both sides even, as video encoders want), however small or sharp the screen is.
   const REC = { long: 1280, px: 1280 * 800 };
-  let holding = null;
   function holdPicture() {
     const W = view.clientWidth || 640, H = view.clientHeight || 360;
     const k = Math.min(REC.long / Math.max(W, H), Math.sqrt(REC.px / (W * H)));
@@ -993,20 +1007,55 @@ export function init(app) {
   }
 
   // ---------- the frame loop ----------
-  // Runs while something moves. Hops, the film, sparkle and changes of scenery are drawn every frame;
-  // when the only motion is the slow idle sway it draws every other frame; when nothing moves it stops.
-  let raf = 0, last = 0, skipped = false, playing = false, started = false, busyUntil = 0, fastBefore = false;
+  // Runs while something moves, ONE frame at a time. How often (2026-12-29, "my phone got pretty hot"):
+  //                                   as it was, less than          in cool mode
+  //   the film, things flying about   90 a second (a display        the film 30; the board's stage goes with the figures, so all of it is
+  //                                   of 120 or 144: every other)   filmed on twos, and something the finger set going 30
+  //   the band standing about         20                            5
+  //   nobody has touched anything     after a minute it stands      after 20 s
+  //   under a pop-up                  the same                      4: it is dim and half hidden
+  // Between two pictures there is a timer, not a frame asked for and thrown away: a page that asks for frames is kept awake at the full rate of the display.
+  // (Until then wake(), called while a frame was being drawn (every time somebody let one go), started a second loop beside the first, and those never ended:
+  // after a minute of film the stage was drawn five to nine times for every frame of the display, and quality.js took the 0 ms between them for a fast device.)
+  let raf = 0, nap = 0, inFrame = false, last = 0, due = 0, touched = pageNow(), playing = false, started = false, busyUntil = 0, fastBefore = false;
   function wake(ms = 0) {
-    if (ms) busyUntil = Math.max(busyUntil, pageNow() + ms);
+    if (ms > 0) busyUntil = Math.max(busyUntil, pageNow() + ms);      // (as a promise's answer it is called with a picture: that is no number, and made busyUntil one no more)
     dirty = true;
-    if (!raf && !document.hidden && !isHeld()) raf = requestAnimationFrame(frame);
+    if (!inFrame) ask();
   }
+  // The next frame, when it is due; sooner than was planned if it is wanted sooner.
+  function ask() {
+    if (raf || document.hidden || isHeld()) return;
+    const t = performance.now();
+    due = last ? last + gap(t) : t;
+    clearTimeout(nap); nap = 0;
+    if (due - t > 9) nap = setTimeout(() => { nap = 0; raf ||= requestAnimationFrame(frame); }, due - t - 5);
+    else raf = requestAnimationFrame(frame);
+  }
+  const COVERS = '.veil.open,.tveil.open,.sd-veil.open,.cveil';
+  // ms from the last picture to the next
+  function gap(now) {
+    const c = cool(), quick = c ? 1000 / 30 : 11;
+    if (c && !geo.movie && document.querySelector(COVERS)) return 250;
+    if (dirty && !playing || lively(now) < 2) return dirty ? quick : c ? 200 : 50;
+    if (!c || geo.movie || !playing || rush(now)) return quick;
+    const n = strikes();                                      // the board, playing: when the figures strike their next pose
+    return clamp(beat.when((Math.floor(beat.at(last) * n + 0.02) + 1) / n, now) + 1 - last, 25, 140);
+  }
+  // On the way in or out, or hopping. (A clay figure does not hop, its dance is its own: the word stays on it after its first note, and kept the stage at full rate for good.)
+  const going = (a) => a.move === 'enter' || a.move === 'leave' || !!a.move && !(a.pup && band());
+  // Something the finger set going: it has to follow at once.
+  const rush = (now) => now < busyUntil || dim.moving(now) || leaving.length > 0 || move.how !== 'none' || [...actors.values()].some((a) => going(a) || !a.seen || a.x.moving(now) || a.w.moving(now) || a.feet.moving(now));
+  const asleep = (now) => !playing && !holding && now - touched > (cool() ? 20000 : 60000);
+  // a hand on the screen (or a key, or a controller's made-up mouse) and the band breathes again
+  for (const type of ['pointerdown', 'keydown', 'pointermove']) addEventListener(type, (e) => { const slept = asleep(pageNow()); if (type === 'pointermove' && e.pointerType !== 'mouse' && !slept) return; touched = pageNow(); if (slept) { last = 0; wake(); } }, { capture: true, passive: true });
   let dirty = true, drawFailed = false, poseFailed = false, poseMs = 0, frameDt = 0;
   function lively(now) {
+    if (asleep(now) && now >= busyUntil && !particles.count() && !poo.active() && !leaving.length) return 0;
     if (geo.movie || playing || poo.active() || particles.count() || leaving.length || now < busyUntil || dim.moving(now)) return 2;
     let slow = 0;
     for (const a of actors.values()) {
-      if (a.move || a.x.moving(now) || a.w.moving(now) || a.feet.moving(now) || !a.seen) return 2;
+      if (going(a) || a.x.moving(now) || a.w.moving(now) || a.feet.moving(now) || !a.seen) return 2;
       slow = 1;
     }
     if (!order.length) slow = reduced() ? 0 : 1;              // the invitation breathes
@@ -1015,14 +1064,17 @@ export function init(app) {
   }
   function frame(now, once = false) {
     if (!once) raf = 0;
+    inFrame = true;
+    try { show1(now, once); } finally { inFrame = false; }
+  }
+  function show1(now, once) {
     if (!geo.W || (isHeld() ? !once : document.hidden)) return;
     if (!!band() !== liveWas) { liveWas = !liveWas; for (const a of [...actors.values(), ...leaving]) if (!liveWas) a.pup = null; placeActors(true); }      // the figures came or went: carry on with what there is
     const pace = lively(now);
-    if (!once && pace === 1 && !dirty && !skipped) { skipped = true; raf = requestAnimationFrame(frame); return; }
-    skipped = false;
-    const raw = last ? now - last : 16.7, dt = frameDt = Math.min(0.05, raw / 1000);
+    if (!once && last && now < due - 4) { ask(); return; }      // (a display of 120 or more: not yet)
+    const raw = last ? now - last : 16.7, dt = frameDt = Math.min(cool() ? 0.25 : 0.05, raw / 1000), late = cool() ? 16.7 + Math.max(0, now - due) : raw;
     last = now;
-    if (pace === 2 && fastBefore && !once) band() ? quality.feed(raw, 18, (lastDraw + poseMs) * 0.14) : quality.feed(raw, 16.7, lastDraw);      // (2026-12-27: the film is meant to run at 60 with live figures too, now that they are taken in turns; before, a steady 30 was let be. Live figures cost more by nature, and a third of a frame is still roomy)
+    if (pace === 2 && fastBefore && !once) band() ? quality.feed(late, cool() ? 30 : 18, (lastDraw + poseMs) * 0.14) : quality.feed(late, 16.7, lastDraw);      // (2026-12-27: the film is meant to run at 60 with live figures too, now that they are taken in turns; before, a steady 30 was let be. Live figures cost more by nature, and a third of a frame is still roomy)
     fastBefore = pace === 2 && !once;
     if (geo.movie) {
       camera = director.tick(now, dt);
@@ -1035,12 +1087,12 @@ export function init(app) {
     if (geo.movie && playing) show.tick(beat.at(now), now, part01);
     for (let left = dt; left > 0.0005; left -= 0.017) poo.tick(Math.min(left, 0.017), now, beat.at(now));
     if (!geo.movie && poo.any()) poo.fade(dt);
-    particles.tick(dt);
+    for (let left = dt; left > 0.0005; left -= 0.05) particles.tick(Math.min(left, 0.05));
     dirty = false;
     let moving = false;
     try { moving = draw(now); } catch (err) { if (!drawFailed) { drawFailed = true; console.error(err); } }      // one bad frame must not stop the show
     if (once || isHeld()) return;
-    if (pace || moving || dirty) raf = requestAnimationFrame(frame);
+    if (pace || moving || dirty || lively(now)) ask();
     else last = 0;
   }
 
@@ -1175,7 +1227,7 @@ export function init(app) {
     lastSong = e.songId;
   });
   bus.on('transport', (e) => {
-    playing = !!e?.playing;
+    playing = !!e?.playing; touched = pageNow(); poseTick = null;
     wake(400);
     if (playing) return;
     for (const a of actors.values()) { clearTimeout(a.timer); a.pose = 'idle'; }
@@ -1189,6 +1241,7 @@ export function init(app) {
     }
     hit(inst, 320);
     if (band()) dance.tap(inst, pageNow());
+    wake(900);                     // (he answers at once, however slowly the band is breathing)
   });
   // Back on show. A phone short of memory may have emptied our pictures while we were away: look, and
   // have the empty ones made again (the frame that follows asks for whatever is missing).

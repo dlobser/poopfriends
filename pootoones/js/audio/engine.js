@@ -39,7 +39,7 @@ let latencyHint = 'interactive';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const nowMs = () => (globalThis.performance ? performance.now() : Date.now());
 
-let cfg = { getProject: () => null, emit: () => {}, loadBlob: async () => null };
+let cfg = { getProject: () => null, emit: () => {}, loadBlob: async () => null, thrifty: () => false };
 let listening = false;
 
 let ctx = null;
@@ -79,15 +79,17 @@ const sched = { steps: 0, ms: 0, max: 0 };   // main-thread time spent schedulin
 
 /* ------------------------------------------------------------------ set-up */
 
-export function init({ getProject, emit, loadBlob } = {}) {
+export function init({ getProject, emit, loadBlob, thrifty } = {}) {
   cfg = {
     getProject: typeof getProject === 'function' ? getProject : () => null,
     emit: typeof emit === 'function' ? emit : () => {},
     loadBlob: typeof loadBlob === 'function' ? loadBlob : async () => null,
+    thrifty: typeof thrifty === 'function' ? thrifty : () => false,
   };
   if (!listening && typeof document !== 'undefined') {
     listening = true;
     document.addEventListener('visibilitychange', onVisibility);
+    for (const type of ['pointerdown', 'keydown']) globalThis.addEventListener(type, stir, { capture: true, passive: true });
     globalThis.addEventListener('pagehide', onHide);
     globalThis.addEventListener('pageshow', () => { if (!document.hidden) onShow(); });
     try {
@@ -190,6 +192,21 @@ function idleWatch() {
   if (playing) return;                 // while playing the step clock does it
   watch(nowMs());
   if (mixer.active.length) mixer.sweep(ctx.currentTime);     // let go of clips that have finished
+  doze();
+}
+
+// Cool mode (js/core/cool.js): a context that runs keeps the sound hardware and its thread awake even when it plays nothing. So when nothing has been heard or
+// touched for QUIET_MS (the longest echo is over by then) it is put to sleep. Whatever wants a sound wakes it (wake(), unlock()), and so does a finger on
+// the screen, a moment before what the finger wants is known. Never while the music plays, while a microphone or a film is on it, or on the old iPhones' silent loop.
+const QUIET_MS = 20000;
+let stirred = 0, dozing = false, users = 0;
+/** Somebody else has something on the context (a microphone, a film): it stays awake until the function that comes back is called. */
+export function stayAwake() { users++; stir(); let on = true; return () => { if (on) { on = false; users--; stir(); } }; }
+function stir() { stirred = nowMs(); if (dozing) { dozing = false; wake(); } }
+function doze() {
+  if (dozing || playing || users || !opened || !cfg.thrifty() || ctx.state !== 'running' || mixer.active.length || mixer.voices.size || nowMs() - Math.max(stirred, runningSince) < QUIET_MS) return;
+  dozing = true;
+  try { const p = ctx.suspend(); if (p && p.catch) p.catch(() => { dozing = false; }); } catch (e) { dozing = false; }
 }
 
 function startWatching() {
@@ -198,6 +215,7 @@ function startWatching() {
 
 function wake() {
   if (!ctx) return;
+  stirred = nowMs(); dozing = false;
   if (muted && (typeof document === 'undefined' || !document.hidden)) {
     muted = false;
     mixer.out.gain.setTargetAtTime(mixer.level, ctx.currentTime, 0.02);
@@ -259,6 +277,7 @@ export async function unlock() {
   const fresh = !opened;
   if (!ensureContext()) return false;
   opened = true;
+  stirred = nowMs(); dozing = false;
   claimPlayback();
   if (muted) wake();
   if (ctx.state !== 'running') {
@@ -830,10 +849,12 @@ export function capture() {
   const from = mixer.out;
   from.connect(late);
   late.connect(dest);
+  const done = stayAwake();
   return {
     stream: dest.stream,
     delay: late.delayTime.value,
     stop() {
+      done();
       try { from.disconnect(late); late.disconnect(); } catch (e) { /* already gone */ }
       for (const t of dest.stream.getTracks()) t.stop();
     },

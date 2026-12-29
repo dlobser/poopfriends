@@ -162,6 +162,7 @@ const VARS = {
   lockAll: () => all(at(0.4, 1, 0.52, all(shut, lockBody(PINK))), at(23, 0, 0.52, all(shut, lockBody(MINT))), at(9.4, 14.6, 0.68, all(shut, lockBody(YEL)))),
   loopOne: () => all(fat('M9 27 Q7 10 24 9 L33 9', PINK, 3.4), p('M31 1 L43 9.5 L31 18Z', PINK, 2.6), fat('M39 21 Q41 38 24 39 L15 39', PINK, 3.4), p('M17 30 L5 38.5 L17 47Z', PINK, 2.6)),
   home: () => all(p('M22 44 L22 31 Q22 27 26 27 L40 27 Q44 27 44 31 L44 44Z', PAPER, 2.4), p('M18 30 L33 16 L48 30Z', PINK, 2.4), p('M30 44 L30 36 Q33 33 36 36 L36 44Z', K.wal, 1.4), ln('M24 12 Q8 4 5 18 Q3 30 13 35', 4.4, K.tealD), p('M10 40 L21 35 L11 27Z', K.tealD, 2)),
+  cool: () => all(...[0, 60, 120].map((d) => turn(d, 24, 24, all(ln('M24 5 L24 43', 5.4, W), ln('M17.6 8.4 L24 14.4 L30.4 8.4 M17.6 39.6 L24 33.6 L30.4 39.6', 4, W)))), e(24, 24, 4.6, 4.6, SKY, 1)),      // a snowflake: the switch that keeps a phone cool
   burst: () => p(spiky(14, 17.6, 22.4), PINK, 2, { t: 3, r: 2.4 }),
   burstY: () => p(spiky(14, 17.6, 22.4), YEL, 2, { t: 3, r: 2.4 }),
   link: () => ring(24, 24, 17, 8, YEL, 7, -7),

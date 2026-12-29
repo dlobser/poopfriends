@@ -6,11 +6,18 @@
 //   ?fresh         ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
+//
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The frame loop does no more than it has to:
+//   - it only runs while a match is being played, and for a few seconds after its result has come up;
+//   - paused, or with the result up and the stage at rest: one last picture, then no frames at all until play goes on. The menus draw nothing;
+//   - it draws at most 60 times a second, also on a 120 Hz screen (the game itself has always gone in sixtieths of a second);
+//   - whatever changes a picture that is standing still draws it once itself: still().
 import * as catalog from './core/catalog.js';
 
 const VIEW = catalog.VIEW, BOARD = catalog.BOARD, MATCH = catalog.MATCH, STEP = 1 / 60, SAVE_KEY = 'poopuzzle.save', TAG = '[poopuzzle]';
 const params = new URLSearchParams(location.search);
 const MANUAL = params.has('manual'), DEBUG = params.has('debug'), NOSAVE = params.has('fresh');
+const FRAME_MS = 1000 / 60, REST_AFTER = 4;      // a picture every sixtieth of a second at most; seconds the picture goes on behind a result before it stands still
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const now = () => performance.now(), NONE = Object.freeze([]);
@@ -128,6 +135,7 @@ async function boot() {
   };
   window.app = app;
   app.saveNow = () => { if (NOSAVE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
+  let alive = false, last = 0, due = 0, drawnAt = 0, overAt = 0;      // the frame loop (below): is it running, when it last drew, when the result came up (app.time)
 
   const setGLSize = () => { const k = [0.6, 0.8, 1][save.quality] || 0.8, pw = Math.round(VIEW.w * k), ph = Math.round(VIEW.h * k); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
   setGLSize();
@@ -144,7 +152,7 @@ async function boot() {
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
     if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.stage && app.stage.resize) safe(() => app.stage.resize(), 'stage.resize'); }
     if (app.ui && app.ui.resize) safe(() => app.ui.resize(), 'ui.resize');
-    if (MANUAL && app.stage) draw(0);
+    if (app.stage) still();
   }
   window.addEventListener('resize', layout); layout();
   app.toSheet = (e) => [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];      // a pointer event, in sheet units
@@ -179,7 +187,7 @@ async function boot() {
   app.audio = (!params.has('mute') && audioM && audioM.createAudio && safe(() => audioM.createAudio(), 'createAudio')) || noAudio;
   for (const bus of ['music', 'fx']) safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume');
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
-  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); if (MANUAL) draw(0); };
+  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); still(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);       // a finger only counts as a gesture (and may start sound) when it lifts
 
@@ -220,13 +228,13 @@ async function boot() {
     safe(() => app.renderer.setLevel(stage, backdrop), 'renderer.setLevel');
     app.screen = 'play'; ui('show', 'play', app.game); music('play', theme);
     veil.classList.add('gone');
-    if (MANUAL) draw(0);
+    still(); kick();
     return match;
   };
   app.rematch = () => (app.game ? app.start({ mode: app.game.mode, friends: app.game.friends, cpu: app.game.cpu, rung: app.game.rung >= 0 ? app.game.rung : undefined, theme: app.game.theme }) : null);
   app.nextRung = () => { const g = app.game; if (!g || g.rung < 0 || g.rung + 1 >= g.ladder.length) return app.menu(); return app.start({ mode: 'one', friends: [g.friends[0]], rung: g.rung + 1 }); };
-  app.menu = (screen = 'title') => { gen++; app.match = null; app.stage = null; app.game = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) veil.classList.remove('gone'); if (MANUAL) draw(0); };
-  app.pause = (on = !app.paused) => { if (!app.match || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.game); };
+  app.menu = (screen = 'title') => { gen++; app.match = null; app.stage = null; app.game = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) veil.classList.remove('gone'); still(); };
+  app.pause = (on = !app.paused) => { if (!app.match || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.game); kick(); };
   app.press = (p, key, down) => { const m = app.match; if (!m || (down && (app.paused || app.screen !== 'play'))) return; safe(() => m.press(p, key, !!down), 'match.press'); };      // a key let go always reaches the match, or it would stay held into the next round
   app.skip = () => { const s = app.stage; if (s && s.skip && s.state && s.state.busy) safe(() => s.skip(), 'stage.skip'); };
 
@@ -239,7 +247,7 @@ async function boot() {
     const g = app.game, st = m.state, won = st.champion === 0;
     let hasNext = false;
     if (g.mode === 'one' && g.rung >= 0) { if (won) { save.ladder[g.friends[0]] = Math.max(save.ladder[g.friends[0]] || 0, g.rung + 1); app.saveNow(); } hasNext = won && g.rung + 1 < g.ladder.length; }
-    app.screen = 'result';
+    app.screen = 'result'; overAt = app.time;
     app.result = { mode: g.mode, players: g.players, friends: g.friends, rung: g.rung, ladder: g.ladder, champion: st.champion, wins: (st.wins || [0, 0]).slice(), won, hasNext, top: g.mode === 'one' && won && g.rung >= 0 && !hasNext, ...tally };
     ui('show', 'result', app.result); music('result', won || g.mode === 'two' ? 'won' : 'lost');
   }
@@ -278,11 +286,20 @@ async function boot() {
     octx.restore();
   }
 
-  let acc = 0, last = 0, fpsT = 0, fpsN = 0, stat = null;
+  let acc = 0, fpsT = 0, fpsN = 0, stat = null;
   if (DEBUG) { stat = document.createElement('div'); stat.id = 'apstat'; document.body.appendChild(stat); }
+  /* The loop (HEAT, at the top of this file). moving(): is there anything on the sheet that moves? With the result up, the stage goes on while it is busy (the champion's turn) and a few seconds more. */
+  const moving = () => !!app.match && !!app.stage && !app.paused && (app.screen === 'play' || (app.screen === 'result' && app.time - overAt < (app.stage.state && app.stage.state.busy ? 20 : REST_AFTER)));
+  /** Is a picture due? Every frame on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
+  function kick() { if (MANUAL || alive || !moving()) return; alive = true; last = 0; requestAnimationFrame(frame); }
+  /** The picture stands still and something about it has changed (its size, the quality, the screen over it): draw it once. */
+  function still() { if (!alive) draw(0); }
   function frame(t) {
+    if (!moving()) { alive = false; draw(0); return; }      // paused, over and at rest, or back in the menus: one last picture, and no more frames
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; app.time += dt; acc += dt;
+    if (!beat(t)) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; app.time += dt; acc += dt;
     let n = 0; while (acc >= STEP && n < 4) { logic(); acc -= STEP; n++; } if (acc > STEP) acc = 0;
     draw(dt);
     if (stat) { fpsN++; fpsT += dt; if (fpsT > 0.5) { const m = app.match, s = app.stage; stat.textContent = `${Math.round(fpsN / fpsT)} fps  draw ${drawMs.toFixed(1)} ms  ${m ? `${m.state.phase} items ${s.itemN} parts ${s.fx ? s.fx.partN : 0}` : app.screen}`; fpsN = fpsT = 0; } }
@@ -315,7 +332,8 @@ async function boot() {
     if (at === 'pause') { app.menu('title'); return true; }
     return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen === 'play' && !MANUAL) app.pause(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { still(); return; } if (app.screen === 'play' && !MANUAL) app.pause(true); });
+  glCanvas.addEventListener('webglcontextrestored', () => setTimeout(still, 80));      // the picture was lost while it stood still (the renderer has built itself again by now)
 
   /* ---- go ---- */
   progress(1, 'Ready');
@@ -324,7 +342,7 @@ async function boot() {
     await app.start({ mode: params.get('mode') || 'one', friends: f, cpu: params.has('cpu') ? Number(params.get('cpu')) | 0 : undefined, rung: params.has('rung') ? Number(params.get('rung')) | 0 : undefined });
   } else { app.screen = 'title'; ui('show', 'title'); music('title'); veil.classList.add('gone'); }
   if (!app.match && !app.ui) { veil.classList.remove('gone'); if (veilLine) veilLine.textContent = 'Still being built. Come back in a bit.'; }
-  if (!MANUAL) requestAnimationFrame(frame);
+  kick();
 }
 
 boot().catch((err) => { console.error(err); fatal('Backed Up could not start. ' + (err && err.message ? err.message : '')); });

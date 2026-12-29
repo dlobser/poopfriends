@@ -25,6 +25,14 @@ export const LEVELS = [
     normal: { dpr: 3, px: 2.6e6 }, movie: { dpr: 2, long: 1920, px: 2.1e6 } },   // (the film was 2560 long, 3.7e6, until 2026-12-27: full screen it ran at about 35 a second)
 ];
 
+// Cool mode (js/core/cool.js): the same two lower levels with a smaller picture. A phone's three device pixels to a CSS pixel are finer than clay needs, and
+// every light, puff and figure is paid for by the pixel. "Full" is never used: a phone that keeps up with less is not a phone that should be given more.
+const COOL = [
+  { ...LEVELS[0], normal: { dpr: 1.6, px: 0.4e6 }, movie: { dpr: 1.3, long: 1024, px: 0.6e6 } },
+  { ...LEVELS[1], goo: { live: 420, bed: 256, res: 0.7, px: 0.4e6, div: 3, run: 15 }, tall: 460, cap: 150, amount: 0.6, close: 480, flies: 6,
+    normal: { dpr: 2, px: 0.62e6 }, movie: { dpr: 1.75, long: 1440, px: 0.85e6 } },
+];
+
 const WINDOW = 40;             // frames judged at a time
 
 export function startLevel() {
@@ -37,15 +45,16 @@ export function startLevel() {
 
 const UP_SHARE = 0.05;      // climb a level only while the stage's own drawing takes under this share of a frame (0.8 ms of 16.7)
 
-export function createQuality({ onChange = () => {} } = {}) {
-  let level = startLevel();
+export function createQuality({ onChange = () => {}, cool = () => false } = {}) {
+  const top = () => (cool() ? COOL : LEVELS).length - 1;
+  let level = Math.min(startLevel(), top());
   let slow = 0, seen = 0, badWindows = 0, goodWindows = 0, skip = 30, cost = 0, costAvg = 0;
   const blocked = [0, 0, 0];           // level -> do not climb back to it before this time
   const backoff = [0, 30000, 30000];   // how long a failed level stays blocked (doubles each time)
   const history = [];
 
   function set(next, why) {
-    next = Math.max(0, Math.min(LEVELS.length - 1, next));
+    next = Math.max(0, Math.min(top(), next));
     if (next === level) return;
     const now = performance.now();
     if (next < level) { blocked[level] = now + backoff[level]; backoff[level] = Math.min(backoff[level] * 2, 480000); }
@@ -79,12 +88,13 @@ export function createQuality({ onChange = () => {} } = {}) {
     else if (share < 0.06 && roomy) { goodWindows++; badWindows = 0; }
     else { badWindows = Math.max(0, badWindows - 1); goodWindows = 0; }
     if (badWindows >= 2 && level > 0) set(level - 1, `slow frames ${(share * 100).toFixed(0)}%`);
-    else if (goodWindows >= 12 && level < LEVELS.length - 1 && performance.now() > blocked[level + 1]) set(level + 1, 'headroom');
+    else if (goodWindows >= 12 && level < top() && performance.now() > blocked[level + 1]) set(level + 1, 'headroom');
   }
 
   return {
     level: () => level,
-    cfg: () => LEVELS[level],
+    cfg: () => (cool() ? COOL[Math.min(level, COOL.length - 1)] : LEVELS[level]),
+    cooled() { level = cool() ? Math.min(level, top()) : Math.max(level, startLevel()); slow = seen = badWindows = goodWindows = cost = 0; skip = 90; onChange(level, LEVELS[level]); },      // the switch was thrown
     feed,
     pause(frames = 12) { skip = Math.max(skip, frames); },      // something heavy and one-off is happening (a resize, entering the film)
     set: (n) => set(n, 'forced'),          // testers

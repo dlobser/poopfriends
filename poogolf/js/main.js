@@ -7,12 +7,19 @@
 //   ?mute          no sound                                             ?q=0|1|2    picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
+//
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The frame loop does no more than it has to:
+//   - it only runs while a hole is being played;
+//   - paused: one last picture, then no frames at all until play goes on. The menus draw nothing;
+//   - it draws at most 60 times a second, also on a 120 Hz screen (the game itself has always gone in sixtieths of a second);
+//   - whatever changes a picture that is standing still draws it once itself: still().
 import * as catalog from './core/catalog.js';
 import { setupPad } from './pad.js';
 
 const VIEW = catalog.VIEW, STEP = 1 / 60, SAVE_KEY = 'poogolf.save';
 const params = new URLSearchParams(location.search);
 const MANUAL = params.has('manual'), DEBUG = params.has('debug');
+const FRAME_MS = 1000 / 60;      // a picture every sixtieth of a second at most
 const GOLF = catalog.GOLF, NOSAVE = ['fresh', 'hole', 'seed', 'dev'].some((k) => params.has(k));      // a visit that must leave the saved game alone
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -128,6 +135,7 @@ async function boot() {
   };
   window.app = app;
   app.saveNow = () => { if (NOSAVE && !app.forceSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
+  let alive = false, last = 0, due = 0, drawnAt = 0;      // the frame loop (below): is it running, when it last drew
 
   const setGLSize = () => { const k = [0.6, 0.8, 1][save.quality] || 0.8, pw = Math.round(VIEW.w * k), ph = Math.round(VIEW.h * k); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
   setGLSize();
@@ -144,7 +152,7 @@ async function boot() {
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
     if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.world && app.world.resize) safe(() => app.world.resize(), 'world.resize'); }
     if (app.ui && app.ui.resize) app.ui.resize();
-    if (MANUAL && app.world) draw(0);
+    if (app.world) still();
   }
   window.addEventListener('resize', layout); layout();
 
@@ -186,7 +194,7 @@ async function boot() {
   app.audio = (!params.has('mute') && audioM && audioM.createAudio && safe(() => audioM.createAudio(), 'createAudio')) || noAudio;
   for (const bus of ['music', 'fx']) safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume');
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
-  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); if (MANUAL) draw(0); };
+  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); still(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);       // a finger only counts as a gesture (and may start sound) when it lifts
 
@@ -216,7 +224,7 @@ async function boot() {
     if (devIndex < 0 && catalog.placeOf(n + 1) !== level.theme) Promise.resolve().then(() => app.art.backdrop(catalog.placeOf(n + 1))).catch(() => {});      // the next place's backdrop bakes a hole early, so the change of place does not wait for it
     app.screen = 'play'; ui('show', 'play', app.golf); music('level', level.theme);
     veil.classList.add('gone');
-    if (MANUAL) draw(0);
+    still(); kick();
     return world;
   }
 
@@ -229,10 +237,10 @@ async function boot() {
   };
   /** A new course: hole 1, the totals at nothing. The records (holes in one, best run, best nine) stay. */
   app.newCourse = () => { Object.assign(save, { seed: newSeed(), hole: 1, strokes: 0, lie: null, from: 'tee', held: [], total: { holes: 0, strokes: 0, par: 0 }, run: 0, card: [] }); app.saveNow(); return app.play(); };
-  app.setAnimal = (id) => { if (!catalog.ANIMALS[id]) return false; save.animal = id; const w = app.world; if (w && w.setAnimal) safe(() => w.setAnimal(id), 'world.setAnimal'); app.saveNow(); if (MANUAL) draw(0); return true; };
+  app.setAnimal = (id) => { if (!catalog.ANIMALS[id]) return false; save.animal = id; const w = app.world; if (w && w.setAnimal) safe(() => w.setAnimal(id), 'world.setAnimal'); app.saveNow(); still(); return true; };
   app.giveUp = () => { const w = app.world; if (w && w.giveUp && !ending) safe(() => w.giveUp(), 'world.giveUp'); };
-  app.menu = (screen = 'title') => { persist(); gen++; banked = false; app.world = null; app.golf = null; app.paused = false; app.screen = screen; ui('show', screen); music(screen === 'card' ? 'card' : 'title'); if (!app.ui) veil.classList.remove('gone'); if (MANUAL) draw(0); };
-  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.golf); };
+  app.menu = (screen = 'title') => { persist(); gen++; banked = false; app.world = null; app.golf = null; app.paused = false; app.screen = screen; ui('show', screen); music(screen === 'card' ? 'card' : 'title'); if (!app.ui) veil.classList.remove('gone'); still(); };
+  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.golf); kick(); };
 
   /** Write down where he is, if that has changed. */
   function persist() {
@@ -262,7 +270,7 @@ async function boot() {
     const n = app.golf.hole, my = gen, nine = n % GOLF.nine === 0;
     if (!banked) { banked = true; bank(); }
     await wipe(true); if (my !== gen) return;
-    if (nine && app.ui) { app.world = null; app.golf = null; app.screen = 'card'; ui('show', 'card', { nine: true, next: catalog.placeOf(n + 1), from: n - GOLF.nine + 1 }); music('card'); await wipe(false); if (MANUAL) draw(0); return; }      // the card's button calls app.play()
+    if (nine && app.ui) { app.world = null; app.golf = null; app.screen = 'card'; ui('show', 'card', { nine: true, next: catalog.placeOf(n + 1), from: n - GOLF.nine + 1 }); music('card'); await wipe(false); still(); return; }      // the card's button calls app.play()
     await startHole(n + 1, { resume: { lie: null, from: 'tee', strokes: 0, held: save.held.slice() }, arrive: 'pipe' }); if (my + 1 !== gen) return;
     await wipe(false);
   }
@@ -296,11 +304,20 @@ async function boot() {
     octx.restore();
   }
 
-  let acc = 0, last = 0, fpsT = 0, fpsN = 0, stat = null;
+  let acc = 0, fpsT = 0, fpsN = 0, stat = null;
   if (DEBUG) { stat = document.createElement('div'); stat.id = 'apstat'; document.body.appendChild(stat); }
+  /* The loop (HEAT, at the top of this file). moving(): is there anything on the sheet that moves? */
+  const moving = () => !!app.world && !app.paused && app.screen === 'play';
+  /** Is a picture due? Every frame on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
+  function kick() { if (MANUAL || alive || !moving()) return; alive = true; last = 0; requestAnimationFrame(frame); }
+  /** The picture stands still and something about it has changed (its size, the quality, the screen over it): draw it once. */
+  function still() { if (!alive) draw(0); }
   function frame(t) {
+    if (!moving()) { alive = false; draw(0); return; }      // paused, over and at rest, or back in the menus: one last picture, and no more frames
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; app.time += dt; acc += dt;
+    if (!beat(t)) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; app.time += dt; acc += dt;
     let n = 0; while (acc >= STEP && n < 4) { logic(); acc -= STEP; n++; } if (acc > STEP) acc = 0;
     draw(dt);
     if (stat) { fpsN++; fpsT += dt; if (fpsT > 0.5) { const w = app.world; stat.textContent = `${Math.round(fpsN / fpsT)} fps  draw ${drawMs.toFixed(1)} ms  ${w ? `${w.state.phase} items ${w.itemN} parts ${w.fx ? w.fx.partN : 0}` : app.screen}`; fpsN = fpsT = 0; } }
@@ -367,8 +384,9 @@ async function boot() {
     if (at === 'pause') { app.menu('title'); return true; }
     return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); persist(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { still(); return; } letGo(); persist(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
   window.addEventListener('pagehide', () => persist());
+  glCanvas.addEventListener('webglcontextrestored', () => setTimeout(still, 80));      // the picture was lost while it stood still (the renderer has built itself again by now)
 
   safe(() => setupPad(app), 'setupPad');
 
@@ -378,7 +396,7 @@ async function boot() {
   if (!app.ui || ['play', 'hole', 'dev'].some((k) => params.has(k))) await app.play();
   else { app.screen = 'title'; ui('show', 'title'); music('title'); veil.classList.add('gone'); }
   if (!app.world && !app.ui) { veil.classList.remove('gone'); if (veilLine) veilLine.textContent = 'Still being built. Come back in a bit.'; }
-  if (!MANUAL) requestAnimationFrame(frame);
+  kick();
 }
 
 boot().catch((err) => { console.error(err); fatal('Poo Golf could not start. ' + (err && err.message ? err.message : '')); });

@@ -216,9 +216,12 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
 
   // ---- state ----
   state = 'title'; let time = 0, forced = null, toastT = 0, wonT = 0, userQuality = false, slow = 0, back = 'play', fresh = 0, busy = false;
+  let looping = false, alive = false, stale = true, last = 0, heldFor = 0;      // the frame loop (at the end of this file, where HEAT explains it)
+  /** the picture has changed, or may have: draw it, also where it stands still (and start the loop again if it had stopped) */
+  function redraw() { stale = true; heldFor = 0; if (looping && !alive) { alive = true; last = 0; requestAnimationFrame(loop); } }
   const show = (id, on) => { $(id).hidden = !on; };
   function setState(s) {
-    state = s; show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
+    state = s; redraw(); show('title', s === 'title'); show('pause', s === 'pause'); show('won', s === 'won' && wonT <= 0);
     const pg = !!(level && level.playground); show('cannons', s === 'cannons'); show('meter', s !== 'title' && !pg); show('clock', s !== 'title' && !pg); show('totitle', true); $('totitle').textContent = pg ? 'Leave the playground' : 'Quit to title'; show('hud', s === 'play' || s === 'pause' || s === 'cannons');
     if (s === 'cannons') drawPanel();
     touch.update(world, s === 'play' && !busy);
@@ -229,7 +232,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** resolves once the browser has had the chance to paint (at once when the game is driven by hand) */
   const paint = () => q.has('manual') ? Promise.resolve() : new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 160); });
   async function veiled(text, work) {
-    if (busy) return; busy = true; $('veilnote').textContent = text; show('veil', true); const t = performance.now(); await paint();
+    if (busy) return; busy = true; redraw(); $('veilnote').textContent = text; show('veil', true); const t = performance.now(); await paint();
     try { await work(); } catch (e) { console.error(e); toast('That did not work: ' + (e && e.message || e), 3); }
     await paint(); const left = 380 - (performance.now() - t); if (left > 0 && !q.has('manual')) await new Promise(r => setTimeout(r, left));   // never a flicker
     show('veil', false); busy = false;
@@ -485,7 +488,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     if (is('mute', e.code)) { audio.setMuted(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on', 1); }
     if (e.code === 'KeyH') $('numbers').hidden = !$('numbers').hidden;
     if (is('full', e.code)) { if (document.fullscreenElement) document.exitFullscreen(); else $('stage').requestFullscreen && $('stage').requestFullscreen().catch(() => {}); }
-    if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { userQuality = true; renderer.setQuality(+e.code.slice(5) - 1); }
+    if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { userQuality = true; renderer.setQuality(+e.code.slice(5) - 1); redraw(); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => { keys.clear(); mouse.b1 = mouse.b2 = mouse.b3 = false; if (state === 'play' && !q.has('manual')) setState('pause'); });
@@ -563,7 +566,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     tune, stream, sprites, loadMs,
     go, newLevel: async (s, carry) => { await newLevel(s, carry); setState(state === 'title' ? 'title' : 'play'); drawHud(); return level; },
     setTune(k, v) { tune[k] = v; if (world.tune) world.tune[k] = v; }, equip(c, s, id) { equip(c, s, id); drawHud(); }, panel,
-    press(o) { forced = o; },                                   // e.g. app.press({ x: -1, eat: true, aim: { x: 600, y: 3000 } }); app.press(null)
+    press(o) { forced = o; redraw(); },                                   // e.g. app.press({ x: -1, eat: true, aim: { x: 600, y: 3000 } }); app.press(null)
     step(n = 1) { for (let i = 0; i < n; i++) simStep(); draw(); ui(); numbers(); return { state, hero: { x: +world.hero.x.toFixed(1), y: +world.hero.y.toFixed(1), hearts: world.hero.hearts }, cam: +world.cam.y.toFixed(1) }; },
     bench(n = 120) {                                                 // real cost per frame, waiting for the graphics card each time
       let sim = 0, drw = 0, worst = 0;
@@ -576,14 +579,39 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   if (q.has('dev')) dev(true);
   if (q.has('start')) go(q.get('start') === 'hard' ? 'hard' : 'easy');
   if (q.has('manual')) { app.step(1); document.title = 'Flushed: the climb (manual)'; return; }
-  let last = performance.now(), acc = 0;
-  (function loop(now) {
-    const dtMs = Math.min(100, now - last); last = now; acc += dtMs / 1000;
+  // HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The whole lit picture is the cost here, so it is drawn no more than it has to be:
+  //   - at most 60 times a second, also on a 120 Hz screen (the world has always gone in sixtieths of a second);
+  //   - paused, and in the cannon panel, where nothing moves: once, and again when something may have changed it (a key, a click, a new size). With no
+  //     controller to read, the loop itself stops there; a key, a click, a controller or a new state starts it again (redraw);
+  //   - behind the title, and behind the "Out you pop" card: for a few seconds, then the picture is held (the world still goes on, as it did).
+  const FRAME_MS = 1000 / 60, HOLD = { title: 3, won: 4 };      // seconds of a state before its picture is held (won: counted from the card, 1.6 s after the win; a freed friend's hop, cheer and exit are over 4.2 s after it)
+  let acc = 0, due = 0, drawnAt = 0, seen = '';
+  /** Is a frame due? Every one on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = t => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
+  const frozen = () => state === 'pause' || state === 'cannons';
+  /** does the picture stand still? (never while the developer panel is open: its sliders change the picture as they move) */
+  const resting = () => !busy && $('dev').hidden && (frozen() || (heldFor > HOLD[state] && (state === 'title' || (state === 'won' && wonT <= 0))));
+  /** may the loop itself stop? only where the world stands still as well, and there is no controller to read */
+  const idle = () => !stale && !forced && state === seen && frozen() && resting() && !thePad();
+  function loop(now) {
+    if (idle()) { alive = false; return; }
+    requestAnimationFrame(loop);
+    if (!beat(now)) return;
+    const dtMs = last ? Math.min(100, now - last) : 1000 / 60; last = now; acc += dtMs / 1000;
     let s = 0, n = 0; while (acc >= DT && n < 3) { s += simStep(); acc -= DT; n++; } if (acc > DT) acc = 0;
-    padMenus(now); const d = draw(); ui();
-    ema.frame += (dtMs - ema.frame) * .05; ema.sim += (s - ema.sim) * .1; ema.draw += (d - ema.draw) * .1;
+    padMenus(now);
+    if (state !== seen) { seen = state; heldFor = 0; stale = true; } else heldFor += dtMs / 1000;      // (a win changes the state without setState)
+    const rest = resting(); let d = 0;
+    if (!rest || stale) { stale = false; d = draw(); ui(); }
+    ema.frame += (dtMs - ema.frame) * .05; ema.sim += (s - ema.sim) * .1; if (!rest) ema.draw += (d - ema.draw) * .1;
     // a machine that cannot keep up gets a lighter picture, once, unless the player chose a quality
-    if (!userQuality && renderer.stats && renderer.stats.quality > 0) { slow = ema.frame > 21 ? slow + 1 : 0; if (slow > 150) { renderer.setQuality(renderer.stats.quality - 1); slow = 0; ema.frame = 16.7; } }
-    numbers(); requestAnimationFrame(loop);
-  })(last);
+    if (!rest && !userQuality && renderer.stats && renderer.stats.quality > 0) { slow = ema.frame > 21 ? slow + 1 : 0; if (slow > 150) { renderer.setQuality(renderer.stats.quality - 1); slow = 0; ema.frame = 16.7; } }
+    numbers();
+  }
+  // whatever the player does where the world stands still may change its picture (a cannon loaded), or end the pause; and a controller has to be read
+  const nudge = () => { if (frozen()) redraw(); };
+  for (const t of ['keydown', 'pointerdown', 'pointerup', 'click', 'input', 'change', 'gamepadconnected', 'pageshow']) addEventListener(t, nudge, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) redraw(); });
+  canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 80));
+  looping = true; redraw();
 })().catch(e => { console.error(e); const m = String(e && e.message || e); sorry('The game could not start here', /shader|webgl|picture/i.test(m) ? 'This phone or browser cannot draw it. Updating the browser may help; otherwise try a computer.' : 'Something did not load. Check the connection and try again.', m); document.title = 'ERROR'; });

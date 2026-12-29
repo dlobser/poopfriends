@@ -589,6 +589,8 @@ function light() {
 // A copy stands exactly where its plate does, the tilt and lift of the playing card included
 // (pose), and is as big and as opaque as the lit plate always was, so it hides the plate under it.
 const UNPOP = { dish: 'scale(.8333) rotate(5deg)', zspot: 'scale(.9524) rotate(1deg)' };     // undoes .spot.on .dish / .zspot.on (app.css)
+// In cool mode (js/core/cool.js) nothing here glides: two or three positions and done, so there is nothing for the screen to do in between.
+const inSteps = (n, or = 'linear') => (app?.cool?.on() ? `steps(${n}, jump-both)` : or);
 const POP_EASE = 'cubic-bezier(.3,1.9,.5,1)', POP_MS = 120;                                 // as .dish and .zspot move
 const CARD_EASE = 'cubic-bezier(.3,1.7,.5,1)', CARD_MS = 160, CARD_ON = { lift: -6, turn: -2.6, grow: 1.035 };     // as .card.on (app.css)
 
@@ -649,8 +651,8 @@ function showLit() {
     stopAnims(cur);
     cur.el.style.opacity = '0';
     if (cur.el.animate) {
-      cur.anims.push(cur.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90 }),
-        cur.pop.animate([{ transform: 'none' }, { transform: UNPOP[cur.kind] }], { duration: POP_MS, easing: POP_EASE }));
+      cur.anims.push(cur.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: inSteps(2) }),
+        cur.pop.animate([{ transform: 'none' }, { transform: UNPOP[cur.kind] }], { duration: POP_MS, easing: inSteps(2, POP_EASE) }));
     }
     cur.spot = null;
   }
@@ -668,8 +670,8 @@ function showLit() {
   L.el.style.opacity = '1';
   if (L.el.animate) {
     // its card has only just started to lift: go up with it
-    if (card && card !== cardWas) L.anims.push(L.el.animate([{ transform: pose(g, false) }, { transform: to }], { duration: CARD_MS, easing: CARD_EASE }));
-    L.anims.push(L.pop.animate([{ transform: UNPOP[kind] }, { transform: 'none' }], { duration: POP_MS, easing: POP_EASE }));
+    if (card && card !== cardWas) L.anims.push(L.el.animate([{ transform: pose(g, false) }, { transform: to }], { duration: CARD_MS, easing: inSteps(2, CARD_EASE) }));
+    L.anims.push(L.pop.animate([{ transform: UNPOP[kind] }, { transform: 'none' }], { duration: POP_MS, easing: inSteps(2, POP_EASE) }));
   }
   litNow = L;
 }
@@ -681,7 +683,10 @@ function size(L, g) {
   L.el.style.height = `${g.h}px`;
 }
 
+let turn = 0;
+const cool = () => !!app.cool?.on();
 function onStep(ev) {
+  if (cool()) { turn = (turn + 360 / 28 * 2.5) % 360; for (const el of [app.els.btnPlay.querySelector('.burst'), root.querySelector('.zloop svg')]) el?.style.setProperty('--turn', `${turn.toFixed(1)}deg`); }      // (two and a half of its 28 points: seen to move, never the same place)
   const song = app.model.currentSong(app.store.get());
   clearTimeout(hopTimer);
   if (ev.songId !== song.id || !song.steps[ev.step]) {      // another part of the song is playing
@@ -787,6 +792,6 @@ function moveBug(spot, ms) {
       { transform: `translateY(${-hop.toFixed(1)}px) scale(.9,1.14)`, offset: 0.5 },
       { transform: 'translateY(0) scale(1.16,.84)', offset: 0.94 },
       { transform: 'translateY(0) scale(1,1)' },
-    ], { duration: ms, easing: 'ease-in-out' });
+    ], { duration: ms, easing: inSteps(4, 'ease-in-out') });
   }
 }

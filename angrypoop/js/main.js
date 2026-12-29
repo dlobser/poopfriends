@@ -7,6 +7,12 @@
 //   ?mute          no sound                                 ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
+//
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The frame loop does no more than it has to:
+//   - it only runs while a level is being played, and for a few seconds after its result has come up (things still fall, the dust settles);
+//   - paused, or with the result up and the level at rest: one last picture, then no frames at all until play goes on. The menus draw nothing;
+//   - it draws at most 60 times a second, also on a 120 Hz screen (the game itself has always gone in sixtieths of a second);
+//   - whatever changes a picture that is standing still draws it once itself: still().
 import * as catalog from './core/catalog.js';
 
 const VIEW = catalog.VIEW, STEP = 1 / 60, SAVE_KEY = 'angrypoop.save';
@@ -15,6 +21,7 @@ const MANUAL = params.has('manual'), DEBUG = params.has('debug');
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const now = () => performance.now(), NONE = Object.freeze([]);
+const FRAME_MS = 1000 / 60, REST_AFTER = 4;      // a picture every sixtieth of a second at most; seconds the level goes on behind its result before it stands still
 
 function fatal(msg) { const d = document.createElement('div'); d.className = 'ap-fatal'; d.textContent = msg; document.body.appendChild(d); }
 async function load(name) {
@@ -106,6 +113,7 @@ async function boot() {
   };
   window.app = app;
   app.saveNow = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
+  let alive = false, last = 0, due = 0, drawnAt = 0, overAt = 0;      // the frame loop (below): is it running, when it last drew, when the result came up (app.time)
 
   const setGLSize = () => { const k = [0.6, 0.8, 1][save.quality] || 0.8, pw = Math.round(VIEW.w * k), ph = Math.round(VIEW.h * k); if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; } };
   setGLSize();
@@ -122,7 +130,7 @@ async function boot() {
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
     if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.world && app.world.resize) safe(() => app.world.resize(), 'world.resize'); }
     if (app.ui && app.ui.resize) app.ui.resize();
-    if (MANUAL && app.world) draw(0);
+    if (app.world) still();
   }
   window.addEventListener('resize', layout); layout();
 
@@ -165,7 +173,7 @@ async function boot() {
   app.audio = (!params.has('mute') && audioM && audioM.createAudio && safe(() => audioM.createAudio(), 'createAudio')) || noAudio;
   for (const bus of ['music', 'fx']) safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume');
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
-  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); if (MANUAL) draw(0); };
+  app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); still(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);       // a finger only counts as a gesture (and may start sound) when it lifts
 
@@ -195,13 +203,13 @@ async function boot() {
     app.backdrop = backdrop; safe(() => app.renderer.setLevel(world, backdrop), 'renderer.setLevel');
     app.screen = 'play'; ui('show', 'play', app.play); music(mode === 'wars' ? 'wars' : 'level', level.theme);
     veil.classList.add('gone');
-    if (MANUAL) draw(0);
+    still(); kick();
     return world;
   };
   app.retry = () => (app.play ? app.start({ ...app.play, seed: app.play.mode === 'wars' ? undefined : app.play.seed }) : null);
   app.next = () => (app.play && app.play.index >= 0 && app.play.index + 1 < app.levels.length ? app.start({ ...app.play, level: null, index: app.play.index + 1 }) : app.menu());
-  app.menu = (screen = 'title') => { gen++; app.world = null; app.play = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) veil.classList.remove('gone'); if (MANUAL) draw(0); };
-  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.play); };
+  app.menu = (screen = 'title') => { gen++; app.world = null; app.play = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) veil.classList.remove('gone'); still(); };
+  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.play); kick(); };
 
   function finish() {
     const w = app.world, st = w.state, p = app.play, id = p.level.id || `level-${p.index}`, score = st.score ? st.score[0] || 0 : 0;
@@ -212,7 +220,7 @@ async function boot() {
       save.levels[id] = { stars: Math.max(old.stars || 0, st.phase === 'won' ? res.stars : 0), best: Math.max(old.best || 0, score), cleared: !!old.cleared || st.phase === 'won' };
       res.best = save.levels[id].best; app.saveNow();
     }
-    app.result = res; app.screen = 'result'; ui('show', 'result', res);
+    app.result = res; app.screen = 'result'; overAt = app.time; ui('show', 'result', res);
     music(st.phase === 'lost' ? 'lost' : 'won', p.theme);
   }
 
@@ -245,11 +253,20 @@ async function boot() {
     octx.restore();
   }
 
-  let acc = 0, last = 0, fpsT = 0, fpsN = 0, stat = null;
+  let acc = 0, fpsT = 0, fpsN = 0, stat = null;
   if (DEBUG) { stat = document.createElement('div'); stat.id = 'apstat'; document.body.appendChild(stat); }
+  /* The loop (HEAT, at the top of this file). moving(): is there anything on the sheet that moves? */
+  const moving = () => !!app.world && !app.paused && (app.screen === 'play' || (app.screen === 'result' && app.time - overAt < REST_AFTER));
+  /** Is a picture due? Every frame on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
+  function kick() { if (MANUAL || alive || !moving()) return; alive = true; last = 0; requestAnimationFrame(frame); }
+  /** The picture stands still and something about it has changed (its size, the quality, the screen over it): draw it once. */
+  function still() { if (!alive) draw(0); }
   function frame(t) {
+    if (!moving()) { alive = false; draw(0); return; }      // paused, over and at rest, or back in the menus: one last picture, and no more frames
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; app.time += dt; acc += dt;
+    if (!beat(t)) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; app.time += dt; acc += dt;
     let n = 0; while (acc >= STEP && n < 4) { logic(); acc -= STEP; n++; } if (acc > STEP) acc = 0;
     draw(dt);
     if (stat) { fpsN++; fpsT += dt; if (fpsT > 0.5) { const w = app.world; stat.textContent = `${Math.round(fpsN / fpsT)} fps  draw ${drawMs.toFixed(1)} ms  ${w ? `${w.state.phase} items ${w.itemN} parts ${w.fx ? w.fx.partN : 0}` : app.screen}`; fpsN = fpsT = 0; } }
@@ -317,7 +334,8 @@ async function boot() {
     if (at === 'pause') { app.menu('title'); return true; }
     return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { still(); return; } letGo(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
+  glCanvas.addEventListener('webglcontextrestored', () => setTimeout(still, 80));      // the picture was lost while it stood still (the renderer has built itself again by now)
 
   /* ---- go ---- */
   progress(1, 'Ready');
@@ -326,7 +344,7 @@ async function boot() {
   else if (params.has('start') || (!app.ui && app.levels.length)) await app.start({ mode, index: Number(params.get('start')) || 0 });
   else { app.screen = 'title'; ui('show', 'title'); music('title'); veil.classList.add('gone'); }
   if (!app.world && !app.ui) { veil.classList.remove('gone'); if (veilLine) veilLine.textContent = 'Still being built. Come back in a bit.'; }
-  if (!MANUAL) requestAnimationFrame(frame);
+  kick();
 }
 
 boot().catch((err) => { console.error(err); fatal('Angry Poop could not start. ' + (err && err.message ? err.message : '')); });

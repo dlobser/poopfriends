@@ -267,7 +267,17 @@
     held.length = list.length;
     return mode;
   }
-  function loop(t) { try { poll(t); } catch (e) { if (!loop.said) { loop.said = true; console.error('[pad]', e); } } requestAnimationFrame(loop); }
+  // HEAT (2026-12-29): the loop only lives while there is a controller to ask (a real one, or the made-up ones of `fake`). A page with none is
+  // left alone: one look after `setup` (a controller that was already there; `onPads` is told how many), then nothing until the browser says
+  // one has arrived. The last look after the last one has gone lets go of whatever it held.
+  function loop(t) {
+    try { poll(t); } catch (e) { if (!loop.said) { loop.said = true; console.error('[pad]', e); } }
+    if (cfg && pads().length) requestAnimationFrame(loop); else running = false;
+  }
+  function wake() { if (!running && cfg) { running = true; requestAnimationFrame(loop); } }
+  addEventListener('gamepadconnected', wake); addEventListener('gamepaddisconnected', wake);
+  // a browser that did not say so (or said so while the page was put away): look once when the page comes back
+  addEventListener('pageshow', wake); addEventListener('focus', wake); doc.addEventListener('visibilitychange', function () { if (!doc.hidden) wake(); });
 
   var css = doc.createElement('style');
   css.textContent = '.pf-padmark{--pf-ring:0 0 0 calc(var(--pf-u,1px)*5) rgba(50,18,42,.92);outline:calc(var(--pf-u,1px)*3) dashed var(--pf-yel,#F8BC34)!important;outline-offset:calc(var(--pf-u,1px)*2)}input.pf-padmark{outline-offset:calc(var(--pf-u,1px)*6)}' +
@@ -280,11 +290,11 @@
     /** True from a controller's last button or stick until a real key, mouse or finger is used: for pages that show button names. */
     active: false,
     /** Say what a controller does on this page. Call it again to change it. */
-    setup: function (c) { if (cfg) { letGo(); ptrUp(); unmark(); } cfg = c || null; api.mode = ''; count = -1; if (!running) { running = true; requestAnimationFrame(loop); } return api; },
+    setup: function (c) { if (cfg) { letGo(); ptrUp(); unmark(); } cfg = c || null; api.mode = ''; count = -1; wake(); return api; },
     /** One frame by hand (tests, and pages whose frames do not run). Returns the mode: '' | 'menu' | 'keys' | 'pointer' | 'idle'. */
     poll: poll,
     /** Made-up controllers for tests: an array of { buttons: [{ pressed }], axes: [] }, or null for the real ones again. */
-    fake: function (list) { fakes = list || null; },
+    fake: function (list) { fakes = list || null; wake(); },
     /** A made-up controller: pfPad.pad({ b: ['a', 'up'], lx: 1 }) */
     pad: function (o) {
       o = o || {}; var b = [], on = o.b || [], idx = { up: 12, down: 13, left: 14, right: 15 };

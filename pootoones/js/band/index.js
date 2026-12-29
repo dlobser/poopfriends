@@ -101,17 +101,17 @@ export const band = {
   /** How many figure units the tallest figure is: scale = px / band.TALL draws everybody in proportion. */
   TALL,
   actor: createActor,
-  render(actors, { time = performance.now() / 1000, dt = 1 / 60, px = 200, quality = 2 } = {}) {
+  render(actors, { time = performance.now() / 1000, dt = 1 / 60, px = 200, quality = 2, all: whole = false } = {}) {      // (all: everybody is taken now, nobody waits for a turn; for a stage that asks only a few times a second, and is thrifty with the texels too: js/core/cool.js)
     const t0 = performance.now(), G = GRADE[clamp(Math.round(num(quality, 2)), 0, 2)], n = Math.min(16, actors.length); lastT = time; dt = clamp(num(dt), 0, 0.12); tick++;
     for (const a of actors) { try { a.pose(time, dt); } catch (err) { if (moan++ < 5) console.error('[band]', err); } }
     if (!band.ok || !n) { for (const a of actors) a.shot = null; stats.n = n; stats.took = 0; return; }
     // how fine: what is asked for, as far as the sheet's budget goes; changed only when it is well off, because everybody is taken again then
     let area = 0; for (let i = 0; i < n; i++) area += (actors[i].want.w + 4) * (actors[i].want.h + 4); const cast = actors.slice(0, n).map((a) => (a.no ??= ++ids)).join(); if (cast !== who) { who = cast; lim = Infinity; }
-    const ask = Math.min(lim, Math.max(0.3, Math.min(num(px, 200) / TALL * G.fine, Math.sqrt(G.area / area), 5)));
-    if (!(S0 >= ask * 0.98 && S0 <= ask * 1.25)) S0 = Math.min(ask * 1.06, lim, Math.max(ask, Math.sqrt(G.area / area)));
+    const room = whole ? G.area * 0.65 : G.area, ask = Math.min(lim, Math.max(0.3, Math.min(num(px, 200) / TALL * G.fine, Math.sqrt(room / area), 5)));
+    if (!(S0 >= ask * 0.98 && S0 <= ask * 1.25)) S0 = Math.min(ask * 1.06, lim, Math.max(ask, Math.sqrt(room / area)));
     let all = cam.epochWas !== cam.epoch || layoutKey !== S0 + '|' + cast + '|' + G.light;
     if (all) { let s = S0; while (!arrange(actors.slice(0, n), s, G.sheet) && s > 0.2) s *= 0.93; if (s < S0) lim = S0 = s; layoutKey = S0 + '|' + cast + '|' + G.light; epoch++; cam.epochWas = cam.epoch; }
-    const every = all ? 1 : G.every(n), jobs = []; let t1 = performance.now();
+    const every = all || whole ? 1 : G.every(n), jobs = []; let t1 = performance.now();
     for (let i = 0; i < n; i++) {
       const a = actors[i]; if (every > 1 && (tick + i) % every && a.shot && a.shot.ok === epoch) continue;
       const k = pool[jobs.length] ??= createLumps(); let m; try { m = a.sculpt(k, time); } catch (err) { k.reset(); if (moan++ < 5) console.error('[band]', err); } if (!m || !k.n) { a.shot = null; continue; }

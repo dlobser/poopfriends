@@ -46,6 +46,8 @@ Button names: `a b x y lb rb lt rt select start ls rs`, `up down left right` (th
 
 What counts as reachable in a menu is decided by what is really on top (`elementFromPoint`), so a dialog over a menu over a paused game needs no special care: only the dialog's buttons are reachable. Buttons scrolled out of sight inside a scrolling list are reachable, and the list scrolls to them.
 
+The helper's frame loop only runs while a controller is connected (or `pfPad.fake` is on): it looks once after `setup`, then waits for the browser's `gamepadconnected`, and stops after the last controller has gone. A page with no controller is not woken at all (the heat report of 2026-12-29: that loop alone cost a still page 17 to 20 ms of every second).
+
 The mark is a class (`pf-padmark`), not the browser's focus, so the keyboard behaves exactly as before. Made-up events carry `event.pfPad === true`. Real mouse movement hides the pointer and the mark until the controller is used again.
 
 ## Testing without a controller

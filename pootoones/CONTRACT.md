@@ -176,3 +176,11 @@ crossings at the ends). No git commands that change anything. No network: everyt
 ## Reports
 Short and plain: what you built, what you checked and how (numbers), what you did NOT check, what is unfinished,
 "Changes wanted" in files of others. A claim like "looks good" needs a screenshot you looked at; say what you saw.
+
+## Cool mode (2026-12-29)
+The owner: "my phone got hotter than i wanted to", "The characters don't necessarily need to be full motion". `js/core/cool.js`, `app.cool.on()`: on by
+itself on phones and in the Android app, switched by the snowflake at the end of the row of padlocks, `?cool=1` / `?cool=0` for tests. Rules for whatever is added:
+- No animation that never ends (CSS `infinite`, a frame loop) on the board or the stage: move on a `step`, or stop.
+- One frame loop in the stage: ask for a frame with `wake()`, never with `requestAnimationFrame`.
+- The sound engine's clock and the pictures' never wait for each other. Something else that uses the AudioContext holds it awake with `audio.stayAwake()`.
+- `node pootoones/dev/heat.mjs` says what a second costs; compare two runs on the same machine, one at a time.

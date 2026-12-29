@@ -162,6 +162,8 @@ export function init(app) {
 
   const ui = {
     get screen() { return screen; },
+    /** the menus' own room is up and hides the whole stage: main does not draw the scene behind it */
+    get covered() { return !set.hidden; },
     /** for tests: jump to a screen */
     show,
     update(st, dt) {

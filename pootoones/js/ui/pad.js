@@ -93,7 +93,9 @@ export function init(app) {
   const more = () => { const m = P.marked; if (m) { const [x, y] = middle(m); m.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y })); } };
   const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
-  P.setup({
+  // The helper asks for a frame of every beat of the display, for ever, to look whether a controller is there: on a phone that alone keeps the page
+  // awake 60 or 120 times a second (2026-12-29, "my phone got hotter than i wanted to"). So it starts when the browser says there is one.
+  const start = () => { removeEventListener('gamepadconnected', start); P.setup({
     menu, home, back,
     menuKeys: { start: press(play), y: press(undo), x: press(more), lt: press(() => side(-1)), rt: press(() => side(1)), lb: press(() => tab(-1)), rb: press(() => tab(1)), rup: press(() => roll(-1)), rdown: press(() => roll(1)) },
     // in the music video the clay ball would be in the picture
@@ -106,7 +108,10 @@ export function init(app) {
     },
     stick() { if (P.pointer.on || inMovie()) { if (!inMovie()) use(true); } else use(false); },
     onPads: (n) => { if (!n) { use(false); showKeys(false); } },
-  });
+  }); };
+  addEventListener('gamepadconnected', start);
+  try { if ([...(navigator.getGamepads?.() ?? [])].some(Boolean)) start(); } catch { /* not allowed here */ }
+  app.padStart = start;      // for testers with a made-up controller (pfPad.fake)
 
   // a button pressed with the made-up mouse does not keep the keyboard's focus
   addEventListener('click', (e) => { if (e.pfPad && els.app.contains(document.activeElement)) document.activeElement.blur(); });

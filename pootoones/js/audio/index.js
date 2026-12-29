@@ -35,5 +35,5 @@
 export { FAMILIES, PRESETS } from './presets.js';
 export {
   init, unlock, play, stop, isPlaying, preview, previewPreset, invalidateSample, analyser, context, setLoop, getLoop,
-  mixInfo, renderMix, capture,
+  mixInfo, renderMix, capture, stayAwake,
 } from './engine.js';

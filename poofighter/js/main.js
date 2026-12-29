@@ -4,6 +4,12 @@
 //   ?manual    no animation loop: call app.step(dt) yourself (tests; a hidden tab throttles rAF)
 //   ?mods=a,b  load only these modules
 //   ?q=low|high   render resolution (default 1280x720)
+//
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"). The frame loop does no more than it has to:
+//   - it ticks at most 60 times a second, also on a 120 Hz screen (the game itself has always gone in sixtieths of a second);
+//   - the scene is not drawn where nobody can see it: behind the clay room of the title, the select screen and the how-to (ui.covered);
+//   - paused, and a few seconds after the results have come up: one last picture, and then no drawing until something changes it (`stale`).
+// The tick itself never stops: the menus are steered by keys and controllers that are read in it.
 import { PSTRIDE } from './core/consts.js';
 import * as catalog from './core/catalog.js';
 import { WORLD } from './core/catalog.js';
@@ -14,6 +20,7 @@ import { createInput } from './core/input.js';
 
 const MODULES = ['render', 'gas', 'sim', 'audio', 'music', 'cast', 'game', 'art', 'ui'];
 const STEP = 1 / 60;
+const FRAME_MS = 1000 / 60, REST_AFTER = 4;      // a tick every sixtieth of a second at most; seconds the scene goes on behind the results before it stands still
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const MANUAL = params.has('manual');
@@ -128,10 +135,12 @@ async function boot() {
     backCtx.setTransform(doc.pxPerUnit, 0, 0, doc.pxPerUnit, 0, 0);
     art.drawBackdrop(backCtx, level);
     renderer.setBackdrop(backCanvas);
+    stale = true;
   });
 
   // the clay room was not ready in time and replaced the stand-in in backCanvas (js/art/backdrop.js)
-  window.addEventListener('pf-backdrop', (e) => { if (e.detail === backCanvas) renderer.setBackdrop(backCanvas); });
+  window.addEventListener('pf-backdrop', (e) => { if (e.detail === backCanvas) { renderer.setBackdrop(backCanvas); stale = true; } });
+  bus.on('layout', () => { stale = true; });      // the 2D canvas on top was wiped by its new size
 
   // the first key or click wakes the sound
   const wake = () => { audio.unlock(); music.unlock(); };
@@ -140,6 +149,7 @@ async function boot() {
 
   const packed = new Float32Array((sim.max || 6000) * PSTRIDE);
   let acc = 0, fpsT = 0, fpsN = 0, statEl = null;
+  let stale = true, rested = false, overFor = 0;      // HEAT: a standing picture has to be drawn once more; it stood still last tick; seconds the results have been up
   if (DEBUG) {
     statEl = document.createElement('div');
     statEl.style.cssText = 'position:fixed;left:6px;bottom:4px;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;z-index:50;pointer-events:none';
@@ -177,19 +187,25 @@ async function boot() {
     if (!paused) gas.step(dt, { paintLive: false });
     music.update(dt, st);
 
+    // HEAT: nothing to draw behind the menus' own room, and a standing picture (paused, or the results after a while) is drawn once
+    overFor = ui.screen === 'results' ? overFor + dt : 0;
+    const rests = ui.covered === true || !!paused || overFor > REST_AFTER;
     const t1 = performance.now();
-    actorCtx.setTransform(1, 0, 0, 1, 0, 0);
-    actorCtx.clearRect(0, 0, doc.pw, doc.ph);
-    actorCtx.setTransform(doc.pxPerUnit, 0, 0, doc.pxPerUnit, 0, 0);
-    art.drawActors(actorCtx, st, app.time);
-    renderer.setActors(actorCanvas);
-    const count = game.simActive ? sim.pack(packed) : 0;
-    renderer.render(packed, count, { time: sim.time || 0, dt, gas, props: game.props || null });
-    const v = app.view, k = v.scale * v.dpr;
-    overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
-    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
-    overlayCtx.setTransform(k, 0, 0, k, 0, 0);
-    art.drawOverlay(overlayCtx, st, app.time);
+    if (!rests || stale || !rested) {
+      actorCtx.setTransform(1, 0, 0, 1, 0, 0);
+      actorCtx.clearRect(0, 0, doc.pw, doc.ph);
+      actorCtx.setTransform(doc.pxPerUnit, 0, 0, doc.pxPerUnit, 0, 0);
+      art.drawActors(actorCtx, st, app.time);
+      renderer.setActors(actorCanvas);
+      const count = game.simActive ? sim.pack(packed) : 0;
+      renderer.render(packed, count, { time: sim.time || 0, dt, gas, props: game.props || null });
+      const v = app.view, k = v.scale * v.dpr;
+      overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+      overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+      overlayCtx.setTransform(k, 0, 0, k, 0, 0);
+      art.drawOverlay(overlayCtx, st, app.time);
+    }
+    rested = rests; stale = false;
     ui.update(st, dt);
     bus.emit('frame', dt);
 
@@ -213,8 +229,11 @@ async function boot() {
     app.step = (dt = STEP) => { clock += dt; tick(dt, clock * 1000); };
     return;
   }
-  let last = performance.now();
+  let last = performance.now(), due = 0, drawnAt = 0;
+  /** Is a tick due? Every frame on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+  const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
   function frame(now) {
+    if (!beat(now)) { requestAnimationFrame(frame); return; }
     const dt = (now - last) / 1000;
     last = now;
     try { tick(dt, now); } catch (err) { console.error('[poofighter] frame', err); }

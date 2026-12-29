@@ -314,6 +314,11 @@ body.playing .bug-art{animation:none}
 .burst svg *{display:none}
 body.playing .burst{animation:spin 6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* cool mode (js/core/cool.js): a turning that never ends has the whole screen put together again at every beat of the display, all the while the music plays.
+   So the burst and the little arrows go on by a notch a step (--turn, js/ui/sequencer.js) and the bug sits still until there is music. */
+body.cool .bug-art{animation:none}
+body.cool.playing .burst,body.cool.playing .zloop svg{animation:none;rotate:var(--turn,0deg)}
+body.cool .bug{transition-timing-function:steps(3)}
 /* two-state buttons: .i-a shows normally, .i-b when the state is on */
 .face .i-b{display:none}
 body.playing .btn.play .i-a,body.movie .btn.movie .i-a,body.unlocked .btn.lock .i-a{display:none}

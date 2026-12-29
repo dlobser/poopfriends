@@ -28,7 +28,7 @@ export function createRecorder(app, { onLevel, onTake, onLost }) {
   let token = 0;                // bumps on every drop, so late async work can tell it is stale
   let mic = null, asking = null;
   let recording = false, raf = 0, level = 0, buf = null, t0 = 0, lastScan = 0, hardStop = 0;
-  let src = null;
+  let src = null, awake = null;
 
   function connect() {
     if (mic) return Promise.resolve(mic);
@@ -43,6 +43,7 @@ export function createRecorder(app, { onLevel, onTake, onLost }) {
         const m = await openMic(ctx);
         if (mine !== token) { m.close(); return null; }
         mic = m;
+        awake?.(); awake = app.audio.stayAwake?.() ?? null;      // (js/audio/engine.js: the sound engine does not doze off under a microphone)
         m.onended = () => { if (mic === m) { const was = recording; drop(); if (was) onLost(); } };
         return m;
       } catch (err) {
@@ -114,6 +115,7 @@ export function createRecorder(app, { onLevel, onTake, onLost }) {
   }
 
   function drop() {
+    awake?.(); awake = null;
     token++;
     recording = false;
     clearTimeout(hardStop);

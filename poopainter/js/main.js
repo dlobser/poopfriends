@@ -273,10 +273,17 @@ function stepFlush(dt) {
 /* ───────────────────────────── the loop ───────────────────────────── */
 let liveBuf = new Float32Array(PSTRIDE * 4096);
 let last = 0, statT = 0, statN = 0, statSim = 0;
+// HEAT (the owner, 2026-12-29, about another game: "my phone got hotter than i wanted to"): a frame at most 60 times a second, also on a 120 Hz screen,
+// which used to run the paint, the tools and the whole picture twice as often for nothing anyone asked for.
+const FRAME_MS = 1000 / 60;
+let due = 0, drawnAt = 0;
+/** Is a frame due? Every one on a 60 Hz screen; 60 a second on a faster one (120 Hz: every other frame, 90 Hz: two of three). */
+const beat = (t) => { if (t - drawnAt < FRAME_MS - 3 && t < due - 3) return false; due = t - due > FRAME_MS ? t + FRAME_MS : Math.min(due + FRAME_MS, t + FRAME_MS); drawnAt = t; return true; };
 const octx = els.overlay.getContext('2d');
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!beat(now)) return;
   now /= 1000;
   let dt = now - last;
   last = now;

@@ -336,12 +336,17 @@ export function createGoo({ geo, cfg = () => ({}), reduced = () => false }) {
   const empty = () => { box.x0 = box.y0 = 1e9; box.x1 = box.y1 = -1e9; };
   const cut = (cw, ch) => { box.x0 = Math.max(0, Math.floor(box.x0)); box.y0 = Math.max(0, Math.floor(box.y0)); box.x1 = Math.min(cw, Math.ceil(box.x1)); box.y1 = Math.min(ch, Math.ceil(box.y1)); return box.x1 - box.x0 > 1 && box.y1 - box.y0 > 1; };
 
+  let was = [], last = [];                                                       // the last picture's lanes, and where the camera was
   /** Make this frame's picture. m: the stage canvas's transform for world coordinates; cw, ch: its size. */
   function frame(m, cw, ch, dt) {
     bands.length = 0;
     if (!ok || (!n && !held && !nStamp)) return;
+    // nothing has moved, neither the liquid nor the camera: the last picture will do (the board's stage, where a puddle lies for a while)
+    const same = shot && !nStamp && !wiping && !dirty && !api.moving() && was.length && [m.a, m.b, m.c, m.d, m.e, m.f, cw, ch].every((v, i) => v === last[i]);
+    if (same) { bands.push(...was); return; }
     const t0 = performance.now();
     try { picture(m, cw, ch, dt); } catch (err) { const lost = gl.isContextLost(); if (!lost && moan++ < 3) console.error('[goo]', err); if (lost || moan > 2) { ok = false; clear(); } bands.length = 0; }
+    was = bands.slice(); [m.a, m.b, m.c, m.d, m.e, m.f, cw, ch].forEach((v, i) => { last[i] = v; });
     count.gpuJs += performance.now() - t0;
   }
   function picture(m, cw, ch, dt) {
@@ -430,12 +435,12 @@ export function createGoo({ geo, cfg = () => ({}), reduced = () => false }) {
   // The richest place: { x, y, n }, for the flies.
   function fullest() { let best = -1, m = 0; for (let i = 2; i < COLS - 2; i++) { const v = ledger[i - 2] + ledger[i - 1] + ledger[i] + ledger[i + 1] + ledger[i + 2]; if (v > m) { m = v; best = i; } } return best < 0 ? null : { x: (best + 0.5) / COLS, y: deep[best] || front() - 0.05, n: m }; }
   function clear() {
-    n = 0; jets.length = 0; ledger.fill(0); corns = cornAt = 0; nStamp = 0; wiping = false; dirty = held = null; unrest = 0; wob = wobV = sq = sqV = 0; carried = 0; fading = 1; bands.length = 0;
+    n = 0; was = []; jets.length = 0; ledger.fill(0); corns = cornAt = 0; nStamp = 0; wiping = false; dirty = held = null; unrest = 0; wob = wobV = sq = sqV = 0; carried = 0; fading = 1; bands.length = 0;
     if (ok && bed && !gl.isContextLost()) for (const r of [bed.a, bed.b]) { gl.bindFramebuffer(gl.FRAMEBUFFER, r.f); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   }
   /** Outside the film it dries up after a while: k is what is left of it after each step. */
   function fade(k) { fading = k; if (k < 1 && held) { dirty = { ...held }; for (let i = 0; i < COLS; i++) ledger[i] *= k; if (total() < 0.03) { clear(); } } }
-  return {
+  const api = {
     get ok() { return ok; }, spray, tick, thump, wipe, mopGone, frame, put, clear, fade, total, fullest, count,
     live: () => n, spraying: () => jets.length > 0, any: () => !!held || n > 0,
     moving: () => n > 0 || jets.length > 0 || unrest > 0 || fading < 1 || Math.abs(wob) + Math.abs(sq) + (Math.abs(wobV) + Math.abs(sqV)) * 0.05 > 0.004,
@@ -444,4 +449,5 @@ export function createGoo({ geo, cfg = () => ({}), reduced = () => false }) {
     lose() { const x = gl?.getExtension('WEBGL_lose_context'); x?.loseContext(); return x; }, last: () => ({ shot, bands, m: M }), finish() { if (gl && bed) { const p = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); } },
     size: () => ({ bed: bed ? [bed.w, bed.h] : null, air: air ? [air.w, air.h] : null, picture: canvas ? [canvas.width, canvas.height] : null }),
   };
+  return api;
 }
