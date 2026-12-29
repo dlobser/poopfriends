@@ -29,8 +29,8 @@ float map(vec3 p){
   float d=1e3,far=1e3; gId=0;
   for(int j=0;j<vT.y;j++){
     int i=int(texelFetch(tI,ivec2(j,vT.x),0).r); vec4 M=LP(i,5); float lb=length(p-M.xyz)-M.w;
-    if(lb>d+uSoft) continue;                    // cannot matter: something else is nearer
-    vec4 K=LP(i,4); bool cut=K.y>.5; if(lb>d+K.x) continue;
+    if(lb>abs(d)+uSoft) continue;               // cannot matter: something else is nearer
+    vec4 K=LP(i,4); bool cut=K.y>.5; if(lb>(cut?K.x-d:d+K.x)) continue;      // (a hole matters inside the clay: how deep, not how far)
     if(lb>2.+uSoft){ if(!cut) far=min(far,lb); continue; }
     vec4 A=LP(i,0),Q=LP(i,1),S=LP(i,2); vec3 q=p-A.xyz; float e,t; int ty=int(A.w+.5);
     if(ty==2){ e=bez(q,S.xyz,Q.xyz,t); e-=mix(S.w,Q.w,t); q=vec3(q.xy,t*20.); }
@@ -44,13 +44,13 @@ float map(vec3 p){
   }
   return min(d,far); }
 void main(){
-  float px=1./uMap.x,hit=px*.5,e=px*.8,z=vZ.x; int st=0,id=0; vec3 p=vec3(vP,z),k=vec3(0.),n=vec3(0.),lq=vec3(0.);
-  for(int i=0;i<52;i++){                      // one loop for the ray and then the four normal taps: map() is compiled once
-    float d=map(st==0?p:p+k*e);
-    if(st==0){ if(d<hit||(i>=46&&d<px*1.5)){ id=gId; lq=gQ; } else { p.z-=max(d*.97,hit); if(p.z<vZ.y||i>=46) discard; continue; } }
-    else n+=k*d;
-    if(st==4) break;
-    k=.5773*(2.*vec3(float(((st+3)>>1)&1),float((st>>1)&1),float(st&1))-1.); st++;
+  float px=1./uMap.x,hit=px*.5,z=vZ.x; int st=0,id=0; vec3 p=vec3(vP,z),n=vec3(0.),lq=vec3(0.); float e=max(px*.8,.28),d0=0.;
+  for(int i=0;i<52;i++){                      // one loop for the ray and then the three normal taps: map() is compiled once
+    float d=map(st==0?p:st==1?p+vec3(e,0.,0.):st==2?p+vec3(0.,e,0.):p+vec3(0.,0.,e));
+    if(st==0){ if(d<hit||(i>=46&&d<px*1.5)){ id=gId; lq=gQ; d0=d; } else { p.z-=max(d*.97,hit); if(p.z<vZ.y||i>=46) discard; continue; } }
+    else n[st-1]=d-d0;
+    if(st==3) break;
+    st++;
   }
   vec4 c=LP(id,3); n=normalize(n);
   // thumb marks, dents, grain: they belong to the lump, so they move with it
@@ -85,7 +85,7 @@ void main(){
   if(mat<.5){ // the marks tilt the surface
     vec4 x1=texelFetch(g0,ip+ivec2(1,0),0),x0=texelFetch(g0,ip-ivec2(1,0),0),y1=texelFetch(g0,ip+ivec2(0,1),0),y0=texelFetch(g0,ip-ivec2(0,1),0);
     vec2 g=vec2(x1.g-x0.g,y1.g-y0.g)*s*.5; g*=vec2(step(abs(x1.r-z)+abs(x0.r-z),5.),step(abs(y1.r-z)+abs(y0.r-z),5.)); g=clamp(g,-.9,.9);
-    n=normalize(n-vec3(g,0.)*.62*max(n.z,.25)); }
+    n=normalize(n-vec3(g,0.)*.42*max(n.z,.25)); }
   float gloss=mat<.5?.10:mat<1.5?1.:mat<2.5?.75:.05;
   // slime: brown and wet, from the top down
   if(uWet.x>.02){ float w=vn(P*.11+7.)*.62+vn(P*.31)*.3+n0.y*.16, th=1.02-uWet.x*.72, m=smoothstep(th,th+.05,w)*.94; al=mix(al,vec3(.115,.058,.018)*(.8+.5*vn(P*.4)),m); gloss=mix(gloss,.7,m); }

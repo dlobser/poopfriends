@@ -22,6 +22,7 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
   // keys the browser must not act on; the players' own are looked up live, because the Keys screen changes them
   const mine = new Set(['Enter', 'Escape', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
   const padPrev = [{}, {}];
+  const stickUp = [false, false];                     // per player, for one poll: the stick went up (menus only: js/ui/index.js)
   let anyHit = false;
   /** scripted input for tests: input.inject[i] = {left:true, ...} is OR-ed in until set to null */
   const inject = [null, null];
@@ -57,6 +58,7 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
     const list = pads();
     let padAny = false;
     for (const k in menu) menu[k] = false;
+    stickUp[0] = stickUp[1] = false;
     for (let i = 0; i < 2; i++) {
       const p = players[i], keys = KEYS[i], now = {};
       if (cpu[i]) {
@@ -80,7 +82,9 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
           if (B(9) && !prev.start) { menu.pause = true; padAny = true; }
           if (B(0) && !prev.ok) { menu.ok = true; padAny = true; }
           if (B(1) && !prev.back) menu.back = true;
-          prev.start = B(9); prev.ok = B(0); prev.back = B(1);
+          // the stick pushed up: nothing in a fight (A jumps), but it is "up" in a menu
+          const sUp = ay < -0.55; stickUp[i] = sUp && !prev.sUp; if (stickUp[i]) padAny = true;
+          prev.start = B(9); prev.ok = B(0); prev.back = B(1); prev.sUp = sUp;
         }
         if (inject[i]) for (const b of BUTTONS) if (inject[i][b]) now[b] = true;
       }
@@ -111,7 +115,7 @@ export function createInput(target = typeof window !== 'undefined' ? window : nu
   }
 
   const input = {
-    players, menu, any: false, inject,
+    players, menu, stickUp, any: false, inject,
     poll,
     /** fn(playerIndex) -> {left, right, up, down, poop, a, b} booleans, or null for a human */
     setCpu(i, fn) { cpu[i] = fn || null; },

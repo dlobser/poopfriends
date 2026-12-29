@@ -80,6 +80,7 @@ export function init(app) {
         const isOk = m.ok && pr.up && input.players[i].device === 'pad';
         for (const b of PBTN) if (pr[b] && !(isOk && b === 'up')) E.p[i][b] = true;
         if (isOk) { padOk = true; E.p[i].poop = true; }
+        if (input.stickUp && input.stickUp[i]) E.p[i].up = true;      // the stick is not Jump, but it is up in a menu
       }
       const by = (b) => (!input.isCpu(0) && input.players[0].pressed[b]) || (!input.isCpu(1) && input.players[1].pressed[b]);
       for (const d of DIRS) if (m[d] && !by(d)) E.arrows[d] = true;

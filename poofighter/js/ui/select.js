@@ -8,7 +8,9 @@ const FOES = [['Second player', 'on this keyboard'], ['CPU: easy', 'Constipated'
 const TARGETS = [[50, 'Quick one'], [100, 'Proper sit-down'], [150, 'Marathon']];
 // where: '' is a surprise. ?world=<id> in the address chooses one from the start
 const PLACES = [{ id: '', name: 'Surprise me', line: 'Never the same one twice running' }, ...WORLDS];
-const PAD_NEXT = 8;          // the pad's Back / Select button: the only one no menu uses
+// pad buttons no fighter uses, so they are free here: Back / Select turns the world, the left trigger changes who is on the right,
+// a stick pressed in changes the score to play to. Their names show beside the keys' while a pad is plugged in.
+const PAD_NEXT = 8, PAD_FOE = 6, PAD_TARGET = [10, 11];
 const span = (f) => { const v = CAST.map(f); return [Math.min(...v), Math.max(...v)]; };
 const BARS = [['Speed', (c) => c.speed], ['Jump', (c) => c.jump], ['Weight', (c) => c.weight], ['Gut', (c) => c.gut]]
   .map(([name, f]) => ({ name, f, r: span(f) }));
@@ -31,11 +33,11 @@ export function createSelect(app, act, sound) {
         ${CAST.map((c, k) => `<button tabindex="-1" class="pf-btn pf-cell" data-k="${k}" style="--c:${rgb(c.accent)}"><canvas width="240" height="240"></canvas><b>${c.name}</b></button>`).join('')}
         <div class="pf-cur pf-p0"><b>P1</b></div><div class="pf-cur pf-p1"><b>P2</b></div>
       </div>
-      <div class="pf-opt"><label>${capText('Tab')} Who is on the right?</label>
+      <div class="pf-opt"><label>${capText('Tab')}<span data-pad hidden> ${capText('L2')}</span> Who is on the right?</label>
         <div class="pf-seg" data-seg="foe">${FOES.map((f, k) => `<button tabindex="-1" class="pf-btn" data-v="${k}">${f[0]}<small>${f[1]}</small></button>`).join('')}</div></div>
-      <div class="pf-opt"><label>${capText('T')} First to</label>
+      <div class="pf-opt"><label>${capText('T')}<span data-pad hidden> ${capText('L3')}</span> First to</label>
         <div class="pf-seg" data-seg="target">${TARGETS.map((t) => `<button tabindex="-1" class="pf-btn" data-v="${t[0]}">${t[0]}<small>${t[1]}</small></button>`).join('')}</div></div>
-      <div class="pf-opt pf-world"><label>${capSpare('world', 0)} ${capSpare('world', 1)} World</label>
+      <div class="pf-opt pf-world"><label>${capSpare('world', 0)} ${capSpare('world', 1)}<span data-pad hidden> ${capText('Select')}</span> World</label>
         <div class="pf-slab sunk pf-world-pick"><button tabindex="-1" class="pf-btn icon" data-world="-1" aria-label="Previous world">&#8249;</button><canvas width="184" height="104"></canvas><b><span data-wname></span><small data-wline></small></b><button tabindex="-1" class="pf-btn icon" data-world="1" aria-label="Next world">&#8250;</button></div></div>
       <div class="pf-foot"><button tabindex="-1" class="pf-btn" data-go="title">${capText('Esc')} Back</button>
         <button tabindex="-1" class="pf-btn" data-go="how">${capText('H')} How to play</button>
@@ -72,13 +74,23 @@ export function createSelect(app, act, sound) {
     store.set('options.world', PLACES[(Math.max(0, k) + d + PLACES.length) % PLACES.length].id);
     sound('tick'); paintWorld();
   }
-  /** the pad button is read here: js/core/input.js has no name for it */
+  /** these pad buttons are read here: js/core/input.js has no names for them */
+  let padFoe = false, padTarget = false, padSeen = null;
   function padTurn() {
-    let now = false;
-    try { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.buttons[PAD_NEXT] && p.buttons[PAD_NEXT].pressed) now = true; } catch (e) { /* not allowed: no pad */ }
+    let now = false, f = false, t = false, any = false;
+    try {
+      for (const p of navigator.getGamepads ? navigator.getGamepads() : []) {
+        if (!p || !p.connected) continue; any = true; const B = (n) => !!(p.buttons[n] && p.buttons[n].pressed);
+        if (B(PAD_NEXT)) now = true; if (B(PAD_FOE)) f = true; if (PAD_TARGET.some(B)) t = true;
+      }
+    } catch (e) { /* not allowed: no pad */ }
     if (now && !padWas) turnWorld(1);
-    padWas = now;
+    if (f && !padFoe) { sound('tick'); setFoe((foe() + 1) % FOES.length); }
+    if (t && !padTarget) { sound('tick'); nextTarget(); }
+    padWas = now; padFoe = f; padTarget = t;
+    if (any !== padSeen) { padSeen = any; node.querySelectorAll('[data-pad]').forEach((e) => { e.hidden = !any; }); }
   }
+  function nextTarget() { const at = TARGETS.findIndex((x) => x[0] === store.state.options.target); setTarget(TARGETS[(at + 1) % TARGETS.length][0]); }
 
   const cpu = () => !!store.state.options.cpu[1];
   const foe = () => (cpu() ? store.state.options.cpuLevel + 1 : 0);
@@ -189,9 +201,7 @@ export function createSelect(app, act, sound) {
       if (e.keys.has(prev)) turnWorld(-1);
       if (e.keys.has('Tab')) { sound('tick'); setFoe((foe() + 1) % FOES.length); }
       if (e.keys.has('KeyT')) {
-        const at = TARGETS.findIndex((x) => x[0] === store.state.options.target);
-        sound('tick');
-        setTarget(TARGETS[(at + 1) % TARGETS.length][0]);
+        sound('tick'); nextTarget();
       }
       if (e.keys.has('KeyH')) { act('how'); return; }
       if (e.keys.has(spareKeys('keys')[0])) { act('keys'); return; }
@@ -201,7 +211,9 @@ export function createSelect(app, act, sound) {
       }
       if (cpu()) {
         // one person drives both cursors, one after the other. Arrows and Enter count as player 1 too.
-        const p = merge(e.p[0], e.arrows, e.enter);
+        // (a lone pad belongs to player 2 until the fight starts, so both players' buttons count here)
+        const both = {}; for (const k of new Set([...Object.keys(e.p[0]), ...Object.keys(e.p[1])])) both[k] = e.p[0][k] || e.p[1][k];
+        const p = merge(both, e.arrows, e.enter);
         if (p.a) lock(locked[1] ? 1 : 0, false);
         else drive(locked[0] ? 1 : 0, p);
       } else {
