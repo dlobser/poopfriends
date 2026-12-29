@@ -117,9 +117,11 @@ const THING_LINES = D((c) => {
 const PICK = (words, hints = {}, w = 60) => A(Object.keys(words).map((s, i) => P(s, 'word', w - i, hints[s] || '', words[s].slice(1))));
 const NEWNAMES = ['Unko', 'Momo', 'Kevin', 'Captain Plop', 'Barbara', 'Mister Whiff', 'Dave', 'Princess'];
 const ROLE = D((c) => A(ANIMAL_IDS.filter((id) => !c.given.has(id)).map((id, i) => P(ANIMALS[id].words[0], 'friend', 60 - i, c.show[id] + ' until now', ANIMALS[id].words.slice(1)))));
+/** Is anybody on stage besides whoever did the last thing? (time.js means the same by "everybody else".) */
+const OTHERS = (c) => { const did = c.joined && c.actor ? (c.group.length ? c.group : c.subject ? [c.subject] : null) : c.lately; return !!did && c.onStage.size > 1 && [...c.onStage].some((id) => !did.includes(id)); };
 const LINE = D((c) => {
   const l = [...whoDoes(c, 100)], several = c.onStage.size > 1, all = D((q) => { q.subject = null; q.group = NONE; return DOES; });
-  if (c.onStage.size) l.push(S(P('everybody', 'friend', several ? 76 : 12, 'all of them', ['everyone']), all)); if (several) l.push(S(P('everybody else', 'friend', 46, 'all but the last one', ['everyone else']), all));
+  if (c.onStage.size) l.push(S(P('everybody', 'friend', several ? 76 : 12, 'all of them', ['everyone']), all)); if (OTHERS(c)) l.push(S(P('everybody else', 'friend', 46, 'all but the last one', ['everyone else']), all));
   l.push(CAMERA_LINE, THING_LINES); if (c.cued && c.last) l.push(S(P('they', 'friend', 11, 'whoever it was last'), D((q) => { q.subject = q.last; q.group = NONE; q.many = true; return DOES; })));
   l.push(S(P('wait', 'word', 67, 'nothing happens for a moment'), O(TIME()))); l.push(P('pause', 'word', 4, 'one second'));
   l.push(S(P('caption:', 'word', 63, 'words along the bottom'), FREE('caption')), S(P('title:', 'word', c.cued ? 57 : 72, 'big words over the picture'), FREE('title')));
@@ -181,7 +183,7 @@ export function completeLine(line, at, before, info) {
   if (/^\s*(#|\/\/)/.test(line)) { res.expects = 'anything you like'; return res; } if (line.length > 2000) return res;
   const { names, sounds } = info, seen = new Set(before.on), given = names.given, heldBy = {}, count = {}; for (const p of before.props) { count[p.type] = (count[p.type] || 0) + 1; if (p.by) heldBy[p.by] = p.type; }
   const list = ANIMAL_IDS.map((id, i) => { const on = seen.has(id), k = before.on.indexOf(id), called = [...names.map].filter(([, v]) => v === id).map(([n]) => n); return { id, name: names.show[id], held: heldBy[id], lying: !!before.low && before.low.includes(id), w: (on ? 40 - k * 4 : given.has(id) ? 24 : before.cast.includes(id) ? 16 : 6) - i * 0.3, hint: 'the ' + ANIMALS[id].words[0] + (on ? ', on stage' : ''), syn: [...new Set([...called, names.show[id].replace(/-/g, ' '), ...ANIMALS[id].words.map((w) => 'the ' + w)])] }; });
-  const make = (partial, n) => ({ friends: list, onStage: seen, count, anyHold: before.props.some((p) => PROPS[p.type].hold), anyFood: before.props.some((p) => PROPS[p.type].eat), poop: before.poop, cued: before.cued, begun: before.begun, set: before.set, music: before.music, given, show: names.show, taken: (n1) => names.map.has(n1.toLowerCase()), sounds, last: before.last[0], subject: null, held: null, lying: false, quiet: 0, group: NONE, many: false, actor: false, joined: 0, led: false, acted: false, partial, n });
+  const make = (partial, n) => ({ friends: list, onStage: seen, count, anyHold: before.props.some((p) => PROPS[p.type].hold), anyFood: before.props.some((p) => PROPS[p.type].eat), poop: before.poop, cued: before.cued, begun: before.begun, set: before.set, music: before.music, given, show: names.show, taken: (n1) => names.map.has(n1.toLowerCase()), sounds, last: before.last[0], lately: before.last, subject: null, held: null, lying: false, quiet: 0, group: NONE, many: false, actor: false, joined: 0, led: false, acted: false, partial, n });
   const keysOf = (ws) => { const k = ws.map(key); return k.filter((w, i) => w && !((W.SLOW.has(w) || W.QUICK.has(w)) && i < k.length - 1 && i > 0 && !/^(and|while|twice|\d+)$/.test(k[i + 1]))); };
   const run = (ws, part) => {
     const ks = keysOf(ws).map((w) => (/^\d+([.,]\d+)?$/.test(w) && !/^([2345]|10)$/.test(w) ? '5' : w));      // any number will do where one is wanted

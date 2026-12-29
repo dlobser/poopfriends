@@ -5,6 +5,7 @@
      From a script (add ?manual: nothing moves until told to): V.set({ id, pose, turn, look, lookY, talk, mess, mood, left, four, zoom }), V.step(n, dt);
      V.grid({ poses, ids, t, z, w, h, e }) everybody asked for in every pose asked for at `t` seconds; V.strip(id, pose, { n, gap, from, before, e }) one pose as a film strip;
      V.play(id, [[pose, seconds, entry], ...], gap) several poses one after another; (jumps between frames and sliding feet are looked for by figure-test.mjs, in node);
+     V.sheet({ pose, e }) the nine laid out as in dev/cast-v2/reference.png (?cast=1 for the first version, as everywhere);
      V.bench(ids, w, h, zoom) ms a frame. V.bare() hides everything but the sheets, for screenshots. -->
 <div id="bar"><select id="id"></select><select id="pose"></select><select id="mood"></select>
 <label>turn <input id="turn" type="range" min="-1" max="1" step="0.05" value="0"></label><label>look <input id="look" type="range" min="-1" max="1" step="0.05" value="0.4"></label><label>lookY <input id="lookY" type="range" min="-1" max="1" step="0.05" value="0"></label>
@@ -66,6 +67,15 @@ window.V = { F, gl, f, crew, step, act, built, gpu, POSES, dots: false,
     const total = list.reduce((a, b) => a + b[1], 0), m = Math.min(n, Math.floor((total - from) / gap)), per = Math.floor(1280 / w), [c, x] = paper(per * w, Math.ceil(m / per) * h); let i = 0;
     const see = (e, a) => { if (i < m && a >= from + i * gap - 1e-6) { shot(x, e, z, (i % per) * w, Math.floor(i / per) * h, w, h, `${e.pose} ${e.poseT.toFixed(2)}`); i++; } }; see.z = z; act(id, list, see); return put(c);
   },
+  /** The nine where they are in dev/cast-v2/reference.png, on its olive ground, each as tall as there, so the two can be laid side by side. e: the entry; at: { id: another pose or entry }; only: these; k: how big */
+  sheet({ pose = 'idle', t = 0.98, e = { turn: 1, look: 0 }, at = {}, only, k = 1 } = {}) {
+    const c = document.createElement('canvas'); c.width = 1312 * k; c.height = 1199 * k; const x = c.getContext('2d'); x.fillStyle = 'rgb(192,186,130)'; x.fillRect(0, 0, c.width, c.height);
+    for (const [id, X, Y, H] of [['wombat', 269, 356, 289], ['cow', 646, 356, 314], ['bird', 1038, 359, 237], ['hippo', 269, 751, 322], ['rabbit', 649, 754, 271], ['elephant', 1047, 752, 293], ['penguin', 268, 1152, 330], ['goose', 646, 1156, 383], ['kengo', 1041, 1151, 269]]) {
+      if (only && !only.includes(id)) continue; const o = { pose, t, ...e, ...at[id] }, top = CAT.STAGE.figure * 900 * CAT.ANIMALS[id].size / (id === 'rabbit' || id === 'kengo' ? 1.06 : 1), s = F.still(id, o.pose, o.t, H * k / top, o); if (!s) continue;
+      const im = document.createElement('canvas'); im.width = s.data.width; im.height = s.data.height; im.getContext('2d').putImageData(s.data, 0, 0); x.save(); x.shadowColor = 'rgba(70,64,30,.45)'; x.shadowBlur = 16 * k; x.shadowOffsetX = 7 * k; x.shadowOffsetY = 8 * k; x.drawImage(im, Math.round(X * k - s.ax), Math.round(Y * k - s.ay)); x.restore();
+    }
+    return put(c);
+  },
   /** ms a frame, everything included, by waiting for the GPU. w, h: the picture's size. frame: units across. Everybody visible. */
   bench(ids = IDS.slice(0, 4), w = 720, unitsW = 900, zoom = 1, { poses = ['idle', 'walk', 'dance1', 'talk'], n = 60, levels = [0], e = {} } = {}) {
     const px = new Uint8Array(4), out = {}, sync = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }, L0 = ids.map((id, i) => mk({ id, pose: poses[i % poses.length], x: 100 + i * 230, y: 500, ...e }));
@@ -76,5 +86,5 @@ $('snap').onclick = () => F.snap(); $('all').onclick = () => V.grid({ ids: [$('i
 $('bench').onclick = () => { const [c, x] = paper(900, 130); x.textAlign = 'left'; x.font = '13px system-ui'; let y = 20; for (const [w, name] of [[720, '720 x 1280'], [1080, '1080 x 1920']]) for (const n of [1, 2, 4]) { const r = V.bench(IDS.slice(0, n), w); x.fillStyle = '#234'; x.fillText(`${name}, ${n} of them: ${r.ms[0]} ms a frame (${r.tiles} tiles, ${r.lumps} lumps, ${r.texels} texels a unit)`, 10, y); y += 18; } put(c); };
 $('pose').onchange = () => { f.poseT = 0; };
 if (!Q.has('manual')) { let was = 0; const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - was) / 1000); was = n; if (dt > 0) step(1, dt); }; requestAnimationFrame(loop); }
-step(); window.ready = true;
+step(); window.ready = true; if (Q.has('run')) { V.bare(); document.title = JSON.stringify(await eval(Q.get('run'))) || ''; }      // ?run=V.sheet() for a screenshot from the command line
 </script>

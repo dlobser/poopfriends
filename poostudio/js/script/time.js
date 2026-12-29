@@ -242,10 +242,11 @@ export function perform(parsed, names) {
     const keep = save(S), nCues = cues.length, nCast = cast.length, start = p.together ? S.prev : S.now;
     scale = p.speed < 0 ? TIME.slowly : p.speed > 0 ? TIME.quickly : 1; own = p.dur || 0; speaking = p.together || p.nodes.some((n) => n.with);
     try {
-      let t = start, from = start, end = start; const reps = p.times > 1 && !p.nodes.some((n) => n.op === 'act') ? p.times : 1; S.times = p.times || 1;
+      let t = start, from = start, end = start, rest = null; const reps = p.times > 1 && !p.nodes.some((n) => n.op === 'act') ? p.times : 1; S.times = p.times || 1;
       for (let r = 0; r < reps; r++) for (const n of p.nodes) {
         const t0 = n.with ? from : r || n !== p.nodes[0] ? end : start; from = t0; let e = t0;
-        if (n.who) { const group = people(n.who, t0); S.group = group; if (n.op === 'touch' && n.target.who === '@each') { if (group.length < 2) stop('It takes two.', []); e = act({ ...n, target: { who: group[1] } }, S.fr[group[0]], t0, 0); } else group.forEach((id, k) => { seen(id); e = Math.max(e, act(n, S.fr[id], t0, k)); }); S.last = group; }
+        if (n.who) { const others = n.who[0] === '@others', group = others && rest ? rest : people(n.who, t0); if (others) rest = group; S.group = group;      // "everybody else" is the same friends to the end of the line
+          if (n.op === 'touch' && n.target.who === '@each') { if (group.length < 2) stop('It takes two.', []); e = act({ ...n, target: { who: group[1] } }, S.fr[group[0]], t0, 0); } else group.forEach((id, k) => { seen(id); e = Math.max(e, act(n, S.fr[id], t0, k)); }); S.last = group; }
         else e = Math.max(e, other(n, t0));
         if (n.op === 'card' && n.how === 'title' && !out.title) out.title = n.text; end = Math.max(end, e);
       }

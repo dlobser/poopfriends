@@ -39,8 +39,8 @@ float map(vec3 p){
   float d=1e3,far=1e3; gId=0;
   for(int j=0;j<vT.y;j++){
     int i=int(texelFetch(tI,ivec2(j,vT.x),0).r); vec4 M=LP(i,5); float lb=length(p-M.xyz)-M.w;
-    if(lb>d+uSoft) continue;                    // cannot matter: something else is nearer
-    vec4 K=LP(i,4); bool cut=K.y>.5; if(lb>d+K.x) continue;
+    if(lb>abs(d)+uSoft) continue;               // cannot matter: something else is nearer
+    vec4 K=LP(i,4); bool cut=K.y>.5; if(lb>(cut?K.x-d:d+K.x)) continue;      // (a hole matters inside the clay: how deep, not how far)
     if(lb>2.+uSoft){ if(!cut) far=min(far,lb); continue; }
     vec4 A=LP(i,0),Q=LP(i,1),S=LP(i,2); vec3 q=p-A.xyz; float e,t; int ty=int(A.w+.5);
     if(ty==2){ e=bez(q,S.xyz,Q.xyz,t); e-=mix(S.w,Q.w,t); q=vec3(q.xy,t*20.); }
@@ -102,7 +102,7 @@ void main(){
   if(mat<.5){ // the marks tilt the surface
     vec4 x1=texelFetch(g0,ip+ivec2(1,0),0),x0=texelFetch(g0,ip-ivec2(1,0),0),y1=texelFetch(g0,ip+ivec2(0,1),0),y0=texelFetch(g0,ip-ivec2(0,1),0);
     vec2 g=vec2(x1.g-x0.g,y1.g-y0.g)*s*.5; g*=vec2(step(abs(x1.r-z)+abs(x0.r-z),5.),step(abs(y1.r-z)+abs(y0.r-z),5.)); g=clamp(g,-.9,.9);
-    n=normalize(n-vec3(g,0.)*.62*max(n.z,.25)); }
+    n=normalize(n-vec3(g,0.)*.42*max(n.z,.25)); }
   float gloss=mat<.5?.10:mat<1.5?1.:mat<2.5?.75:.05;
   // what closes in on this point: creases, armpits, under the chin
   float ph=h12(vec2(ip&7))*6.283,ao=0.;

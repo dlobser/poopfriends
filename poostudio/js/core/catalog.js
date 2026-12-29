@@ -46,6 +46,7 @@ export const ANIMALS = {
   hippo:    { name: 'Propeller', animal: 'Hippo',    words: ['hippo'],               size: 1.12, voice: -9,  poo: { color: [86, 58, 34] } },
   bird:     { name: 'Splat',     animal: 'Pigeon',   words: ['pigeon', 'bird'],      size: 0.88, voice: 11,  poo: { color: [236, 232, 220] } },
   elephant: { name: 'Dumpy',     animal: 'Elephant', words: ['elephant'],            size: 1.20, voice: -12, poo: { color: [100, 78, 40] } },
+  kengo:    { name: 'Kengo',     animal: 'Poop friend', words: ['kengo'],            size: 0.92, voice: 2,   poo: { color: [107, 69, 39] } },
 };
 export const ANIMAL_IDS = Object.keys(ANIMALS);
 

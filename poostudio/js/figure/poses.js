@@ -39,20 +39,20 @@ let D = null, PHI = 0, SIDE = 1;      // this figure's measurements; where forwa
 
 const set = (o) => Object.assign(q, o), meta = (o) => Object.assign(M, o);
 const trunk = (name) => { const t = TRUNK[name]; for (let i = 0; i < 12; i++) q['t' + i] = t[i]; };
-const pelvis = (f, y, tilt, l = 0) => { q.pf = f * D.W; q.py = D.rr * 0.8 + y * (D.H - 1.6 * D.rr); q.pl = l * D.W; if (tilt !== undefined) q.tilt = tilt; };
-const chest = (f, y, l = 0) => { q.cf = f * D.W; q.cy = max(D.cr + y * (D.H - 2 * D.cr) * 0.9, D.cr * 0.95); q.cl = l * D.W; };
+const pelvis = (f, y, tilt, l = 0) => { q.pf = f * D.W; q.py = D.rr * 0.8 + y * D.hip * (D.H - 1.6 * D.rr); q.pl = l * D.W; if (tilt !== undefined) q.tilt = tilt; };
+const chest = (f, y, l = 0) => { q.cf = f * D.W; q.cy = max(D.cr + y * D.up * (D.H - 2 * D.cr) * 0.9, D.cr * 0.95); q.cl = l * D.W; };
 const head = (f, y, ha = 0, hp = 0, l = 0) => { q.hf = f * D.W; q.hy = D.hr + y * (D.H - 2 * D.hr); q.ha = ha; q.hp = hp; q.hl = l * D.W; };
 const twist = (rump, body) => { q.yr = rump * RAD; q.yb = body * RAD; };
-const feet = (nf, ny, ff, fy, w = 0.62) => { q.nff = nf * D.W; q.nfy = ny * D.H; q.fff = ff * D.W; q.ffy = fy * D.H; q.nfl = -w * D.rr; q.ffl = w * D.rr; };
+const feet = (nf, ny, ff, fy, w = 0.62) => { q.nff = nf * D.W; q.nfy = ny * D.H; q.fff = ff * D.W; q.ffy = fy * D.H; w *= w < 0.8 ? D.stand : max(1, D.stand * 0.8); q.nfl = -w * D.rr; q.ffl = w * D.rr; };
 const toes = (na, np, fa, fp) => { q.nfa = -na; q.nfp = np; q.ffa = fa; q.ffp = fp; };      // na, fa: splayed outward
-const hands = (nf, ny, ff, fy, nl = 0.44, fl = nl) => { q.nhf = nf * D.W; q.nhy = ny * D.H; q.fhf = ff * D.W; q.fhy = fy * D.H; q.nhl = -nl * D.W; q.fhl = fl * D.W; };
+const hands = (nf, ny, ff, fy, nl = 0.44, fl = nl) => { q.nhf = nf * D.W; q.nhy = ny * D.H; q.fhf = ff * D.W; q.fhy = fy * D.H; q.nhl = -nl * D.W * D.side; q.fhl = fl * D.W * D.side; };
 const near = (f, y, l) => { q.nhf = f * D.W; q.nhy = y * D.H; q.nhl = -l * D.W; }, farH = (f, y, l) => { q.fhf = f * D.W; q.fhy = y * D.H; q.fhl = l * D.W; };
 const nHead = (x, y, z, w = 1) => set({ nw: w, nX: -x, nY: y, nZ: z }), fHead = (x, y, z, w = 1) => set({ fw: w, fX: x, fY: y, fZ: z });      // x: outward
 /** The f hand to a place in the PICTURE: x to the way he faces, z toward us. For pointing: a finger at somebody must read from the side whatever way he stands. */
 const aim = (x, y, z) => { q.fhf = (x * S(PHI) + z * K(PHI)) * D.W; q.fhl = (x * K(PHI) - z * S(PHI)) * D.W; q.fhy = y * D.H; };
 
 /** How far above the pelvis chest and head are when he stands: a body that sits or squats keeps its length. (A fat one's chest is inside his belly: that is how they are made.) */
-const risen = () => { const p = D.rr * 0.8 + 0.34 * (D.H - 1.6 * D.rr); return [D.cr + 0.27 * (D.H - 2 * D.cr) - p, D.H - D.hr - p]; };
+const risen = () => { const p = D.rr * 0.8 + 0.34 * D.hip * (D.H - 1.6 * D.rr); return [D.cr + 0.27 * D.up * (D.H - 2 * D.cr) - p, D.H - D.hr - p]; };
 
 /** Standing about, the way every pose starts out. */
 function stand() {
@@ -73,8 +73,8 @@ function tip(th, f0 = -0.1) {
 /** One foot of a gait. p: where in its cycle (0 = touches down), duty: how much of the cycle it is on the ground, A: how far ahead it lands, up: how high it swings. */
 function pace(k, p, duty, A, up, heel = 0.4, push = 0.75) {
   p = mod(p, 1); let f, y = 0, t;
-  if (p < duty) { const u = p / duty; f = A - 2 * A * u; t = -heel * (1 - ease(u * 6)) + push * ease((u - 0.72) / 0.28); y = t > 0 ? D.L.footL * D.m * 0.45 * t : 0; }
-  else { const u = (p - duty) / (1 - duty), e = mix(u, ease(u), 0.7); f = -A + 2 * A * e; y = up * S(PI * u) ** 0.8 + D.L.footL * D.m * 0.45 * push * (1 - ease(u * 3)); t = mix(push, -heel, ease(u * 1.15)); }
+  if (p < duty) { const u = p / duty; f = A - 2 * A * u; t = -heel * (1 - ease(u * 6)) + push * ease((u - 0.72) / 0.28); y = t > 0 ? D.footL * D.m * 0.45 * t : 0; }
+  else { const u = (p - duty) / (1 - duty), e = mix(u, ease(u), 0.7); f = -A + 2 * A * e; y = up * S(PI * u) ** 0.8 + D.footL * D.m * 0.45 * push * (1 - ease(u * 3)); t = mix(push, -heel, ease(u * 1.15)); }
   a[k + 'ff'] = f - q[k + 'ff']; a[k + 'fy'] = y; a[k + 'fp'] = t; return f / A;
 }
 /** cycles gone by: STRIDE says how fast the ground goes by, A and duty how much of it a cycle covers */
@@ -176,7 +176,7 @@ const POSE = {
     meta({ w: 18, z: 0.7, eyes: wipe > 0.5 ? 'squeeze' : 'sob', mouth: wipe > 0.5 ? 'wobble' : 'wail', blink: false });
   },
   gasp(t, T) {
-    const k = Math.exp(-t * 9), j = S(T * 50) * 0.6; pelvis(-0.05, 0.40 - 0.2 * k, -0.05); chest(-0.05, 0.38 - 0.12 * k); head(-0.07, 1.05 - 0.12 * k, -0.12); feet(-0.06, 0, 0.06, 0, 0.42); toes(-0.1, 0.45, -0.1, 0.45); nHead(0.74, -0.42, 0.82); fHead(0.74, -0.42, 0.82); a.nfy = a.ffy = D.L.footL * D.m * 0.2;
+    const k = Math.exp(-t * 9), j = S(T * 50) * 0.6; pelvis(-0.05, 0.40 - 0.2 * k, -0.05); chest(-0.05, 0.38 - 0.12 * k); head(-0.07, 1.05 - 0.12 * k, -0.12); feet(-0.06, 0, 0.06, 0, 0.42); toes(-0.1, 0.45, -0.1, 0.45); nHead(0.74, -0.42, 0.82); fHead(0.74, -0.42, 0.82); a.nfy = a.ffy = D.footL * D.m * 0.2;
     set({ hsy: 1.07, hsx: 0.96, ear: 0.15, brow: -1 }); a.hf = j * 0.4; a.nX = a.fX = j * 0.01; a.ear = j * 0.05; trunk('up'); meta({ w: 34, z: 0.42, eyes: t < 0.55 ? 'bulge' : 'wide', mouth: 'gape', blink: false });
   },
   cheer(t, T) {
@@ -210,7 +210,7 @@ const POSE = {
   /* Wind up, twice round on one toe, and a stagger. */
   spin(t, T) {
     const wind = hump(t, 0, 0.12, 0.13, 0.24), g = clamp((t - 0.13) / 0.72, 0, 1), go = hump(t, 0.13, 0.25, 0.70, 0.90), st = ease((t - 0.85) / 0.1) * Math.exp(-max(0, t - 0.9) * 2.5); a.phi = -0.6 * wind + 4 * PI * (0.75 * ease(g) + 0.25 * g); pelvis(0, 0.36 - 0.12 * wind); chest(0.02, 0.34 - 0.08 * wind); head(0.03, 1.02 - 0.08 * wind);
-    feet(0, 0, 0.0, 0.17 * go, mix(0.62, 0.12, go)); q.ffl = mix(0.62, 0.7, go) * D.rr; toes(0.3, 0.55 * go, 0.3, 0.8 * go); q.nfy = go * D.L.footL * D.m * 0.2; hands(0.0, mix(0.27, 0.56, go), 0.05, mix(0.27, 0.56, go), mix(0.44, 0.90, go)); a.hl = S(T * 9) * D.W * 0.08 * st; a.hr = S(T * 9) * 0.25 * st; a.pl = -S(T * 9) * D.W * 0.03 * st;
+    feet(0, 0, 0.0, 0.17 * go, mix(0.62, 0.12, go)); q.ffl = mix(0.62, 0.7, go) * D.rr; toes(0.3, 0.55 * go, 0.3, 0.8 * go); q.nfy = go * D.footL * D.m * 0.2; hands(0.0, mix(0.27, 0.56, go), 0.05, mix(0.27, 0.56, go), mix(0.44, 0.90, go)); a.hl = S(T * 9) * D.W * 0.08 * st; a.hr = S(T * 9) * 0.25 * st; a.pl = -S(T * 9) * D.W * 0.03 * st;
     set({ ear: 0.25 * go, fat: 1 - 0.03 * go }); trunk('fwd'); meta({ w: 30, eyes: st > 0.2 ? 'dizzy' : 'happy', mouth: st > 0.2 ? 'wobble' : 'o', blink: false, own: true });
   },
   tremble(t, T) {
@@ -235,13 +235,13 @@ const POSE = {
   /* On the floor with his legs out. With `seat` (units above his y) on something: knees over the edge, feet swinging. */
   sit(t, T, f) {
     breathe(T); const sw = S(T * 3.1), up = num(f.seat) / D.u, [dc, dh] = risen(); M.free = true;
-    if (up > 4) { const lg = D.L.legL * D.H * 0.95, fy = max(0, up - lg) / D.H; pelvis(0, 0, -0.35); q.py = up + D.rr * 0.62; q.pf = -D.rr * 0.1; q.cf = 0; q.cy = q.py + dc + D.rr * 0.12; q.hf = D.W * 0.05; q.hy = q.py + dh; feet(0, fy, 0, fy, 0.7); q.nff = q.fff = D.rr * 1.25; toes(0.25, 0, 0.25, 0); if (fy > 0.02) { a.nff = sw * D.W * 0.07; a.fff = -a.nff; a.nfp = -sw * 0.25; a.ffp = sw * 0.25; } hands(0, 0, 0, 0, 0.42); q.nhf = q.fhf = D.rr * 0.9; q.nhy = q.fhy = up + D.rr * 0.30; }
-    else { pelvis(-0.10, 0, -0.45); q.py = D.rr * 0.92; q.cf = q.pf + D.W * 0.02; q.cy = q.py + dc + D.rr * 0.12; q.hf = q.pf + D.W * 0.09; q.hy = max(q.py + dh, D.hr * 1.2); feet(0, 0, 0, 0, 0.72 + 0.35 * (1 - SIDE)); q.nff = q.pf + D.rr * 1.95; q.fff = q.nff + D.W * 0.05; q.nfy = q.ffy = D.L.footL * D.m * 0.35; toes(0.35, -1.15, 0.35, -1.15); a.nfa = sw * 0.14; a.ffa = -sw * 0.14; hands(-0.16, 0, -0.06, 0, 0.46); if (D.wing) hands(-0.05, 0.05, 0, 0.05, 0.62); }
+    if (up > 4) { const lg = D.legL * D.H * 0.95, fy = max(0, up - lg) / D.H; pelvis(0, 0, -0.35); q.py = up + D.rr * 0.62; q.pf = -D.rr * 0.1; q.cf = 0; q.cy = q.py + dc + D.rr * 0.12; q.hf = D.W * 0.05; q.hy = q.py + dh; feet(0, fy, 0, fy, 0.7); q.nff = q.fff = D.rr * 1.25; toes(0.25, 0, 0.25, 0); if (fy > 0.02) { a.nff = sw * D.W * 0.07; a.fff = -a.nff; a.nfp = -sw * 0.25; a.ffp = sw * 0.25; } hands(0, 0, 0, 0, 0.42); q.nhf = q.fhf = D.rr * 0.9; q.nhy = q.fhy = up + D.rr * 0.30; }
+    else { pelvis(-0.10, 0, -0.45); q.py = D.rr * 0.92; q.cf = q.pf + D.W * 0.02; q.cy = q.py + dc + D.rr * 0.12; q.hf = q.pf + D.W * 0.09; q.hy = max(q.py + dh, D.hr * 1.2); feet(0, 0, 0, 0, 0.72 + 0.35 * (1 - SIDE)); q.nff = q.pf + D.rr * 1.95; q.fff = q.nff + D.W * 0.05; q.nfy = q.ffy = D.footL * D.m * 0.35; toes(0.35, -1.15, 0.35, -1.15); a.nfa = sw * 0.14; a.ffa = -sw * 0.14; hands(-0.16, 0, -0.06, 0, 0.46); if (D.wing) hands(-0.05, 0.05, 0, 0.05, 0.62); }
     trunk('rest'); a.hl = S(T * 1.5) * D.W * 0.015;
   },
   /* On his side with his cheek on his hands, the belly going up and down like bread. */
   sleep(t, T) {
-    const b = S(T * 2.0), k = 0.5 + 0.5 * b; pelvis(-0.22, 0, -0.5); q.py = D.rr * 0.92; twist(-20, -18); q.cf = q.pf + D.rr * 0.75 + D.cr * 0.55; q.cy = D.cr * 1.02; q.hf = q.cf + D.cr * 0.5 + D.hr * 0.95 + (D.id === 'goose' ? D.H * 0.14 : 0); q.hy = D.hr * 0.98; q.ha = 1.42; q.bow = 1.1; q.yh = 0.10;
+    const b = S(T * 2.0), k = 0.5 + 0.5 * b; pelvis(-0.22, 0, -0.5); q.py = D.rr * 0.92; twist(-20, -18); q.cf = q.pf + D.rr * 0.75 + D.cr * 0.55 + D.longC; q.cy = D.cr * 1.02; q.hf = q.cf + D.cr * 0.5 + D.hr * 0.95 + D.longH - D.longC; q.hy = D.hr * 0.98; q.ha = 1.42; q.bow = 1.1; q.yh = 0.10;
     q.tilt = -0.1; feet(0, 0, 0, 0, 0.5); q.nff = q.pf + D.rr * 0.55; q.fff = q.pf + D.rr * 1.0; q.ffy = D.rr * 0.25; toes(0.2, 0.2, 0.2, 0.2); nHead(0.30, -0.86, 0.72); fHead(-0.02, -0.98, 0.60); a.fat = k * 0.09; a.cy = k * D.cr * 0.16; a.py = k * D.rr * 0.05; a.hsy = k * 0.015; a.cheek = k * 0.03;
     set({ ear: -0.5 }); trunk('curl'); meta({ w: 13, z: 0.8, eyes: 'asleep', mouth: k > 0.55 ? 'smallo' : 'flat', blink: false, flat: true, own: true });
   },
@@ -309,15 +309,15 @@ const POSE = {
   },
   /* One foot flat and sliding back, the other up on its toe, and they change over. He goes backward for four beats, turns on his heel and does it again. */
   dance4(t, T, f) {
-    const b = beats(t, f), leg = mod(b, 8), d = leg < 4 ? 1 : -1, go = mod(b, 4) / 4, w = mod(b, 2), A = D.W * 0.36, foot = (o) => { const p = mod(w + o, 2); return p < 1 ? [mix(A, -A, p), 0, 0] : [mix(-A, A, ease(p - 1)), D.L.footL * D.m * 0.45, 0.95 * S((p - 1) * PI) ** 0.5]; }, n = foot(0), g = foot(1); M.turn = 0;
+    const b = beats(t, f), leg = mod(b, 8), d = leg < 4 ? 1 : -1, go = mod(b, 4) / 4, w = mod(b, 2), A = D.W * 0.36, foot = (o) => { const p = mod(w + o, 2); return p < 1 ? [mix(A, -A, p), 0, 0] : [mix(-A, A, ease(p - 1)), D.footL * D.m * 0.45, 0.95 * S((p - 1) * PI) ** 0.5]; }, n = foot(0), g = foot(1); M.turn = 0;
     a.phi = -152 * RAD * snap(b / 4, [0, 1], 0.12, 0.03); a.of = (0.5 - go) * d * D.W * 1.1; const tip2 = max(0, K(2 * PI * b)) ** 2; pelvis(-0.04, 0.33, 0.05); chest(0.10, 0.30); head(0.16, 0.95, 0.10, 0.04); q.bow = 0.22; feet(0, 0, 0, 0, 0.42); toes(0.05, 0, 0.05, 0); a.nff = n[0]; a.nfy = n[1] * n[2]; a.nfp = n[2]; a.fff = g[0]; a.ffy = g[1] * g[2]; a.ffp = g[2];
     a.hf = K(2 * PI * b) * D.W * 0.045; a.hy = -tip2 * D.H * 0.02; a.py = -tip2 * D.H * 0.012; hands(0, 0.20, 0.1, 0.2, 0.42); a.nhf = S(PI * b) * D.W * 0.24; fHead(0.45, 0.62, 0.72, 1); if (d < 0) { fHead(0.45, 0.62, 0.72, 0); nHead(0.45, 0.62, 0.72, 1); a.fhf = S(PI * b) * D.W * 0.24; a.nhf = 0; } set({ ear: 0.15 }); trunk('curl');      // the hand at the brim of a hat he does not have
     meta({ w: 34, z: 0.7, eyes: 'smug', mouth: 'smug', blink: false });
   },
   /* On his belly, a wave from the chin to the toes. */
   dance5(t, T, f) {
-    const b = beats(t, f), w = PI * b, W = (o) => 0.5 + 0.5 * S(w - o), rr = D.rr, L = rr * 0.7 + D.cr * 0.9, long = D.id === 'goose' ? D.H * 0.12 : 0; M.turn = 0; meta({ flat: true, own: true }); twist(10, 0); q.yh = 0.45;
-    q.pf = -D.W * 0.10; q.py = rr * 0.95; q.cf = q.pf + L * 1.15; q.cy = D.cr * 1.05; q.hf = q.cf + D.cr * 0.6 + D.hr * 0.9 + long; q.hy = D.hr * 1.02; q.bow = 1.45; q.tilt = 1.2; feet(0, 0, 0, 0, 0.55); q.nff = q.fff = q.pf - rr * 1.55 - D.H * 0.10; q.nfp = q.ffp = 1.35; q.nfy = q.ffy = 2; hands(0, 0.02, 0, 0.02, 0.40); q.nhf = q.fhf = q.cf + D.cr * 0.9;
+    const b = beats(t, f), w = PI * b, W = (o) => 0.5 + 0.5 * S(w - o), rr = D.rr, L = rr * 0.7 + D.cr * 0.9, long = D.longH - D.longC; M.turn = 0; meta({ flat: true, own: true }); twist(10, 0); q.yh = 0.45;
+    q.pf = -D.W * 0.10; q.py = rr * 0.95; q.cf = q.pf + L * 1.15 + D.longC; q.cy = D.cr * 1.05; q.hf = q.cf + D.cr * 0.6 + D.hr * 0.9 + long; q.hy = D.hr * 1.02; q.bow = 1.45; q.tilt = 1.2; feet(0, 0, 0, 0, 0.55); q.nff = q.fff = q.pf - rr * 1.55 - D.H * 0.10; q.nfp = q.ffp = 1.35; q.nfy = q.ffy = 2; hands(0, 0.02, 0, 0.02, 0.40); q.nhf = q.fhf = q.cf + D.cr * 0.9;
     a.hy = D.H * 0.30 * W(0); a.cy = D.H * 0.20 * W(0.7); a.py = D.H * 0.24 * W(2.1); a.nfy = a.ffy = D.H * 0.26 * W(3.4); a.ha = -0.55 * S(w + 0.4); a.bow = -0.65 * S(w - 0.4); a.tilt = 0.45 * S(w - 2.1); a.hf = -D.W * 0.05 * W(0); a.of = S(w * 0.5) * D.W * 0.16; a.cheek = W(2.4) * 0.12; q.tup = 0.7; q.ear = 0.3; a.ear = S(w - 1) * 0.35;
     trunk('fwd'); meta({ w: 30, z: 0.7, eyes: W(0) > 0.55 ? 'happy' : 'squeeze', mouth: W(0) > 0.5 ? 'grin' : 'o', blink: false });
   },
@@ -337,7 +337,7 @@ const POSE = {
     meta({ w: 17, eyes: 'smug', mouth: 'flat', talk: 'whisper', peek: 0.85 });
   },
   /* Hands behind his back, up on his toes and down again, eyes on the bubble. */
-  thinking(t, T, f) { const r = S(t * 2.6), u = max(0, r); breathe(T, 0.7); pelvis(0, 0.35); chest(0.03, 0.32); head(0.05, 1.0, -0.06, -0.10); near(-0.36, 0.28, 0.20); farH(-0.36, 0.28, 0.16); a.nfp = a.ffp = u * 0.55; a.nfy = a.ffy = u * D.L.footL * D.m * 0.25; a.py = u * D.H * 0.03; a.cy += u * D.H * 0.03; a.hy += u * D.H * 0.03; a.hr = S(t * 1.3) * 0.10; set({ ly: -0.85, lx: 0.5 }); q.brow = -0.4; meta({ own: true, eyes: 'open', mouth: 'flat', free: true, w: 18 }); trunk('back'); },
+  thinking(t, T, f) { const r = S(t * 2.6), u = max(0, r); breathe(T, 0.7); pelvis(0, 0.35); chest(0.03, 0.32); head(0.05, 1.0, -0.06, -0.10); near(-0.36, 0.28, 0.20); farH(-0.36, 0.28, 0.16); a.nfp = a.ffp = u * 0.55; a.nfy = a.ffy = u * D.footL * D.m * 0.25; a.py = u * D.H * 0.03; a.cy += u * D.H * 0.03; a.hy += u * D.H * 0.03; a.hr = S(t * 1.3) * 0.10; set({ ly: -0.85, lx: 0.5 }); q.brow = -0.4; meta({ own: true, eyes: 'open', mouth: 'flat', free: true, w: 18 }); trunk('back'); },
 
   /* ---------------------------------------------------------------- pooping */
   /* Getting down to it: a look round, a wiggle, and still. */
@@ -406,7 +406,7 @@ const POSE = {
 };
 /** The limbs of somebody on his back: k 0 as they were .. 1 flopped. */
 function laid(k) {
-  const F0 = q.pf, m2 = (n, v) => { q[n] = mix(q[n], v, k); }; m2('py', D.rr * 0.92); m2('cy', D.cr * 1.0); m2('hy', D.hr * 0.97); m2('nfl', -D.rr * 0.7); m2('ffl', D.rr * 0.7); const leg = D.L.legL * D.H * 0.85 + D.rr * 0.35; m2('nff', F0 + leg); m2('fff', F0 + leg * 1.02); m2('nfy', D.L.footL * D.m * 0.5); m2('ffy', D.L.footL * D.m * 0.5); m2('nfp', -1.35); m2('ffp', -1.35); q.nfa = mix(q.nfa, -0.5, k); q.ffa = mix(q.ffa, 0.5, k);
+  const F0 = q.pf, m2 = (n, v) => { q[n] = mix(q[n], v, k); }; m2('py', D.rr * 0.92); m2('cy', D.cr * 1.0); m2('hy', D.hr * 0.97); m2('nfl', -D.rr * 0.7); m2('ffl', D.rr * 0.7); const leg = D.legL * D.H * 0.85 + D.rr * 0.35; m2('nff', F0 + leg); m2('fff', F0 + leg * 1.02); m2('nfy', D.footL * D.m * 0.5); m2('ffy', D.footL * D.m * 0.5); m2('nfp', -1.35); m2('ffp', -1.35); q.nfa = mix(q.nfa, -0.5, k); q.ffa = mix(q.ffa, 0.5, k);
   m2('nhf', q.cf - D.W * 0.05); m2('nhy', 0); m2('nhl', -D.W * 0.62); m2('fhf', q.cf - D.W * 0.52); m2('fhy', D.H * 0.02); m2('fhl', D.W * 0.55); m2('ear', -0.4); m2('hf', min(q.hf, q.cf - D.cr * 0.55 - D.hr * 0.85)); m2('hl', -D.rr * 0.3); q.of += D.H * 0.22 * k; trunk('fwd'); if (D.wing) { m2('nhy', D.H * 0.09); m2('fhy', D.H * 0.12); }
 }
 const beats = (t, f) => (Number.isFinite(f.beat) ? f.beat : t * 2);
