@@ -500,3 +500,7 @@ The game should end with both floors and both runners in a state. All of this is
   lane's depth) and gives them a black shadow: at 96 they looked a lane further away. A jet is lower than `THINGS.jet.h` for the same reason (at most 1.75 lanes), always comes out
   of the floor in the far lane, and goes thin in front of whatever stands behind it.
 - **Never asked for**: `.hit` pictures of `thing.jet`, `thing.jet.drain`, `thing.lob`; there are none.
+- **Controllers (2026-12-29).** Menus and Start: the site's `/menu/pad.js`, set up at the end of `js/ui/index.js`. The beat, and the taps of the timing
+  check: `js/ui/pads.js`, which looks at the controllers itself every 4 ms (the helper's made-up keys come once a frame, too late and too uneven for a
+  rhythm) and calls `input.pad(k, act, stamp)`. Lanes: d-pad or left stick; jump: A or RB; blast off: X or LB; throw: B, RT or LT. Two players: controller 1 is
+  player 1, controller 2 player 2; with only one, player 2 has the keyboard. The names on screen come from `PAD_NAME` through `caps()` in `screens.js`.

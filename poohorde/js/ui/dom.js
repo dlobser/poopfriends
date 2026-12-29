@@ -12,16 +12,20 @@ export const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`
 export const any = (list) => list[Math.floor(Math.random() * list.length)];
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ESC[c]);
-/** Fingers or a mouse? Whatever was used last; before that, what the machine says it has. A laptop with a touch screen has both. */
-let finger = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const told = [];
-const used = (f) => { if (f !== finger) { finger = f; for (const g of told) g(f); } };
+/** Fingers, a mouse or a controller? Whatever was used last; before that, what the machine says it has. A laptop with a touch screen has both. */
+let finger = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, pad = false;
+const told = [], tell = () => { for (const g of told) g(coarse()); };
+const used = (f) => { if (f === finger && !pad) return; finger = f; pad = false; tell(); };
 window.addEventListener('pointerdown', (e) => used(e.pointerType !== 'mouse'), true);
 window.addEventListener('pointermove', (e) => { if (finger && e.pointerType === 'mouse' && (e.movementX || e.movementY)) used(false); }, { capture: true, passive: true });
-export const coarse = () => finger;
+export const coarse = () => finger && !pad;
+/** A controller was used last (until a key, a finger or a mouse button is). */
+export const padOn = () => pad;
+export const setPad = (v) => { if (pad !== v) { pad = v; tell(); } };
+/** Told whenever coarse() or padOn() changes. */
 export const onCoarse = (g) => { told.push(g); };
 /** Texts are written for fingers ("tap"); with a mouse the word is "click". */
-export const words = (s) => (finger ? String(s) : String(s).replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click'));
+export const words = (s) => (coarse() ? String(s) : String(s).replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click'));
 /** Runs f; a module that is missing or broken must not take the menus down with it. */
 export function safely(f, fallback) {
   try { const v = f(); return v === undefined ? fallback : v; } catch (e) { console.warn('ui:', e); return fallback; }

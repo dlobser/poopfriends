@@ -8,6 +8,7 @@
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
 import * as catalog from './core/catalog.js';
+import { setupPad } from './pad.js';
 
 const VIEW = catalog.VIEW, STEP = 1 / 60, SAVE_KEY = 'poogolf.save';
 const params = new URLSearchParams(location.search);
@@ -368,6 +369,8 @@ async function boot() {
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); persist(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
   window.addEventListener('pagehide', () => persist());
+
+  safe(() => setupPad(app), 'setupPad');
 
   /* ---- go ---- */
   progress(1, 'Ready');

@@ -237,6 +237,8 @@
 @keyframes sk-throb{to{transform:scale(1.06)}}
 @keyframes sk-pop{from{transform:scale(1.7)}}
 @keyframes sk-pop2{from{scale:.8}}
+/* a controller chooses with the stick: no number keys on the cards */
+.is-pad .sk-card .pf-key{display:none}
 @keyframes sk-deal{from{transform:translateY(calc(var(--u) * 26)) scale(.97)}}
 @keyframes sk-jig{to{transform:rotate(8deg) translateY(-5%)}}
 @keyframes sk-drop{from{transform:translateY(-14%) scale(.9)}}

@@ -1,7 +1,7 @@
 // The HUD: thin, at the edges, and it lets the pointer through except on its own few buttons (the player drags on the canvas).
 // update() runs every frame, compares with what it last wrote and touches the DOM only on a change. Nothing waits for an animation.
 import { FOOD, GOLF, THEMES, VIEW, scoreName } from '../core/catalog.js';
-import { el, num, any, coarse, setText, setOn, setHidden, safely, vs, many, ICON } from './dom.js';
+import { el, num, any, coarse, pad, setText, setOn, setHidden, safely, vs, many, ICON } from './dom.js';
 import { setPic, foodName, foodText } from './art.js';
 import { hintFor, giveUpScore } from './hints.js';
 import { createOverlay } from './overlay.js';
@@ -26,7 +26,7 @@ export function createHud(app, act) {
   </div>`);
   const q = (s) => node.querySelector(s), qa = (s) => [...node.querySelectorAll(s)];
   const nEl = q('.pg-n'), name = q('.pg-what b'), par = q('.pg-what span'), strokes = q('[data-k=strokes]'), total = q('[data-k=total]'), look = q('[data-look]'), tray = q('.pg-tray'), tag = q('.pg-tray p'), hint = q('.pg-hint'), move = q('.pg-move'), intro = q('.pg-intro'), banner = q('.pg-banner');
-  const slots = qa('.pg-slot').map((n) => ({ n, pic: n.querySelector('.pg-pic'), does: n.querySelector('small'), id: null, off: null }));
+  const slots = qa('.pg-slot').map((n) => ({ n, pic: n.querySelector('.pg-pic'), key: n.querySelector('kbd'), does: n.querySelector('small'), id: null, off: null }));
   q('.pg-bits').innerHTML = Array.from({ length: 26 }, (_, i) => `<u style="--x:${(i * 37 % 100)}%;--d:${(i * 0.13 % 1.1).toFixed(2)}s;--r:${i * 47 % 360}deg;--c:${['#fbf5e8', '#f0227a', '#fabc34', '#4fd6cf'][i % 4]}"></u>`).join('');
   const over = createOverlay(app);
 
@@ -89,14 +89,15 @@ export function createHud(app, act) {
       held = h.slice();
     }
     fedN = fed.length;
-    const open = ph === 'aim' && fed.length < 2 && h.length > 0 && !st.look; setHidden(tray, !h.length || !!st.result); setOn(tray, 'is-open', open); setHidden(tag, !open); if (open) setText(tag, fed.length ? 'One more?' : coarse() ? 'Tap to eat' : 'Click to eat');
+    const open = ph === 'aim' && fed.length < 2 && h.length > 0 && !st.look; setHidden(tray, !h.length || !!st.result); setOn(tray, 'is-open', open); setHidden(tag, !open); if (open) setText(tag, fed.length ? 'One more?' : pad() ? 'Eat one' : coarse() ? 'Tap to eat' : 'Click to eat');
     slots.forEach((s, k) => {
+      setText(s.key, pad() ? ['X', 'Y', 'RB'][k] : String(k + 1));
       const id = h[k] || ''; if (s.id !== id) { s.id = id; setPic(s.pic, id ? 'food.' + id : ''); setText(s.does, id ? (FOOD[id] || {}).does || '' : ''); setHidden(s.n, !id); s.n.setAttribute('aria-label', id ? `Eat: ${foodName(id)}. ${foodText(id)}` : ''); }
       const off = !id || !open; if (s.off !== off) { s.off = off; s.n.disabled = off; }
     });
 
-    const give = !!st.canGiveUp && ph === 'aim' && !st.result; setHidden(move, !give); if (give) setText(move.lastElementChild, `scores ${giveUpScore(num(st.par, golf.par))}`);
-    const f = (w.figures || [])[0], p = ph === 'pull' ? num(f && f.pull, num(w.pull && w.pull.power)) : 0, line = introT > 0 && ph !== 'pull' ? { text: '', kind: '' } : hintFor(st, { touch: coarse(), hole: golf.hole, pulls, pull: p, won });
+    const give = !!st.canGiveUp && ph === 'aim' && !st.result; setHidden(move, !give); if (give) setText(move.lastElementChild, `${pad() ? 'Select: ' : ''}scores ${giveUpScore(num(st.par, golf.par))}`);
+    const f = (w.figures || [])[0], p = ph === 'pull' ? num(f && f.pull, num(w.pull && w.pull.power)) : 0, line = introT > 0 && ph !== 'pull' ? { text: '', kind: '' } : hintFor(st, { touch: coarse(), pad: pad(), hole: golf.hole, pulls, pull: p, won });
     setText(hint, line.text); setHidden(hint, !line.text); setOn(hint, 'is-act', line.kind === 'act'); setOn(hint, 'is-bad', line.kind === 'bad');
   }
 
@@ -107,7 +108,7 @@ export function createHud(app, act) {
     /** The next world is a new round even if it is the same hole again (back from the menu). */
     forget() { told = ''; introT = 0; intro.hidden = true; banner.hidden = true; world = null; },
     handle(events) { for (const e of events) if (e && e.type === 'food') wonAt = { x: num(e.x), y: num(e.y) }; },
-    overlay(g, w) { const st = w.state || {}; over.draw(g, w, { dt: dtNow, big: app.uiBig || 1, hand: introT <= 0 && st.phase === 'aim' && !st.look && (pulls === 0 && num(st.strokes) === 0 && (golf.hole || 1) <= 2 || idle > 14 && pulls < 3) }); },
+    overlay(g, w) { const st = w.state || {}; over.draw(g, w, { dt: dtNow, big: app.uiBig || 1, hand: !pad() && introT <= 0 && st.phase === 'aim' && !st.look && (pulls === 0 && num(st.strokes) === 0 && (golf.hole || 1) <= 2 || idle > 14 && pulls < 3) }); },
     refresh() { for (const s of slots) s.id = null; },
   };
 }

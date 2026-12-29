@@ -113,7 +113,8 @@ export function createTips(ui) {
 
   function show(t, ms) {
     name.textContent = t.dataset.tip;
-    key.textContent = t.dataset.key || ''; key.hidden = !t.dataset.key;
+    const k = ui.pad && ui.pad.pointing ? t.dataset.pad : t.dataset.key; // a controller's button, for whoever holds one
+    key.textContent = k || ''; key.hidden = !k;
     blurb.textContent = t.dataset.blurb || ''; blurb.hidden = !t.dataset.blurb;
     el.classList.add('on');
     const r = t.getBoundingClientRect(), W = innerWidth, H = innerHeight, w = el.offsetWidth, hh = el.offsetHeight, g = 9;

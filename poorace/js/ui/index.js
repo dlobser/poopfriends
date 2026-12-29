@@ -6,6 +6,7 @@ import { el, num, safely, coarse, onCoarse } from './dom.js';
 import { useApp, stalePics, fillPics } from './art.js';
 import { createKeys } from './keys.js';
 import { createInput } from './input.js';
+import { createPads } from './pads.js';
 import { createHud } from './hud.js';
 import { createBackdrop, createLoading, createTitle, createPause, createResult, createHow, createSettings, createKeysScreen } from './screens.js';
 import { createSetup } from './setup.js';
@@ -20,10 +21,12 @@ const SMALL = 0.625, ROOM = 1.5, WIDE = 1.28;
 export function createUI(app) {
   useApp(app);
   const root = document.getElementById('ui') || document.body.appendChild(el('<div id="ui"></div>'));
-  let screen = '', from = 'title', timingFrom = 'settings', gameData = null, resultData = null, busy = false, opened = false;
+  let screen = '', from = 'title', timingFrom = 'settings', gameData = null, resultData = null, busy = false, opened = false, since = 0;
 
-  const keys = createKeys(app), input = createInput(app, keys), hud = createHud(app, (what) => act(what), keys, input), wipe = createWipe(), back = createBackdrop();
-  const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app, keys, (what) => act(what)), pause: createPause(app, keys), result: createResult(app, input), how: createHow(app, keys), settings: createSettings(app), keys: createKeysScreen(app, keys), timing: createTiming(app) };
+  const keys = createKeys(app), input = createInput(app, keys),
+    pads = createPads(app, { mode: () => (wipe.on ? '' : screen === 'play' ? 'race' : screen === 'timing' && screens.timing.tapping ? 'tap' : ''), press: input.pad, tap: (stamp) => screens.timing.tap(stamp), lost: () => act('pause'), idle: () => hush() }),
+    hud = createHud(app, (what) => act(what), keys, input, pads), wipe = createWipe(), back = createBackdrop();
+  const screens = { loading: createLoading(), title: createTitle(app, pads), setup: createSetup(app, keys, (what) => act(what), pads), pause: createPause(app, keys, pads), result: createResult(app, input), how: createHow(app, keys, pads), settings: createSettings(app), keys: createKeysScreen(app, keys, pads), timing: createTiming(app, pads) };
   root.textContent = ''; root.append(hud.node, back);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
   root.append(wipe.node);
@@ -57,10 +60,10 @@ export function createUI(app) {
     if (SIDE.includes(name) && !SIDE.includes(screen)) from = OVER.includes(screen) ? screen : 'title'; if (name === 'timing') timingFrom = screen === 'settings' ? 'settings' : 'from';
     if (name === 'title' || name === 'setup') { hud.forget(); gameData = null; from = 'title'; }
     if ((name === 'play' || name === 'pause') && data) gameData = data; if (name === 'result' && data) resultData = data; if (screen === 'timing' && from !== 'pause' && app.audio && app.audio.music) safely(() => app.audio.music('title'));          // the check had silenced it
-    screen = name; root.dataset.screen = name;
+    screen = name; since = performance.now(); root.dataset.screen = name;
     if (name === 'play') { hud.setGame(gameData); if (busy && !opened) { opened = true; ui.wipe(false); } }
     input.setOn(name === 'play', !!(gameData && gameData.mode === 'two'));
-    for (const k in screens) screens[k].node.hidden = k !== name;
+    for (const k in screens) screens[k].node.hidden = k !== name; mum.hidden = true;
     const overGame = name === 'pause' || name === 'result' || (SIDE.includes(name) && OVER.includes(from));
     back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; root.classList.toggle('is-over-game', overGame);
     for (const k in screens) if (k !== 'loading') { screens[k].node.classList.toggle('pf-table', overGame); screens[k].node.classList.toggle('veil', overGame); }      // over the game: a see-through sheet of the kit's clay
@@ -124,8 +127,31 @@ export function createUI(app) {
     },
     /** The real pictures have arrived after a screen was drawn: draw them again. */
     refresh() { stalePics(root); fillPics(root); },
-    keys, input,
+    keys, input, pads,
   };
+
+  /* A controller. In a menu the site's helper moves its mark over the buttons (A presses, B is Escape, Start is what Enter does). In a race it only pauses: the
+     beat is read by pads.js. Choosing for two is neither: every controller moves its own friend (setup.js). */
+  pads.onChange(() => { const s = screens[screen]; if (s && s.repaint) safely(() => s.repaint()); });
+  /* A browser may keep the sound locked until there has been a click or a key, and a controller's button may not count as one. Then say so: this is a game about a beat. */
+  const mum = el('<p class="ru-mum pf-toast" hidden>No sound yet: your browser wants one click or key press first.</p>'); root.append(mum); let locked = 0;
+  function hush() {
+    const c = app.audio && app.audio.desk && app.audio.desk.ctx, off = !!c && c.state === 'suspended' && pads.using && !wipe.on && ['title', 'setup', 'pause'].includes(screen);
+    if (!off) locked = 0; else locked ||= performance.now(); mum.hidden = !off || performance.now() - locked < 900;
+  }
+  const early = () => screen === 'result' && performance.now() - since < 600;      // the hands are still playing when the result comes up
+  const padKey = (name) => (down, k) => {
+    if (!down) return; if (screen === 'setup') screens.setup.pad(name, k);
+    else if (screen === 'play') { if (name === 'start' || name === 'select') act('pause'); } else if (screen === 'timing' && name === 'b') act('back');
+  };
+  if (window.pfPad) window.pfPad.setup({
+    playing: () => screen !== 'loading' && !wipe.on,
+    menu: () => (screen === 'play' || (screen === 'setup' && screens.setup.two) || (screen === 'timing' && screens.timing.tapping) ? null : (screens[screen] || {}).node),
+    home: () => (screen === 'title' || screen === 'keys' ? screens[screen].node.querySelector(`[data-act="${screens[screen].primary}"]`) : null),
+    skip: '.ru-tapper', onPress: () => !early(),
+    menuKeys: { start: (down) => { const s = screens[screen]; if (down && !early() && s && s.primary) act(s.primary); } },
+    keys: Object.fromEntries(['a', 'b', 'lb', 'rb', 'lt', 'rt', 'up', 'down', 'left', 'right', 'start', 'select'].map((n) => [n, padKey(n)])),
+  });
   ui.resize(); show('loading');
   return ui;
 }

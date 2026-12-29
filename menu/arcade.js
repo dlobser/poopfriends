@@ -226,16 +226,16 @@ body.wide{overflow:hidden;display:flow-root}
 #sheet a .shot img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .15s,transform .3s}
 #sheet .need{position:absolute;left:6%;right:6%;bottom:6%;padding:3px 4px;border-radius:7px;background:#F6EBD6;color:#3A1C2C;font-size:11px;font-style:normal;font-weight:700;line-height:1.15;text-align:center;box-shadow:0 2px 0 rgba(58,28,44,.55)}
 #sheet a .shot::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 3px 5px rgba(62,18,50,.55),inset -1px -1.4px 2px rgba(255,250,232,.35)}
-/* under the pointer: the screen gets brighter (and a touch bigger, inside its frame), the icon rocks, the buttons flash */
-#sheet a:hover .shot img,#sheet a:focus-visible .shot img{filter:brightness(1.22) saturate(1.18);transform:scale(1.06)}
-#sheet a:focus-visible{outline:3px dashed #F8BC34;outline-offset:2px}
+/* under the pointer (or the keyboard's focus, or a controller's mark: /menu/pad.js): the screen gets brighter (and a touch bigger, inside its frame), the icon rocks, the buttons flash */
+#sheet a:hover .shot img,#sheet a:is(:focus-visible,.pf-padmark) .shot img{filter:brightness(1.22) saturate(1.18);transform:scale(1.06)}
+#sheet a:is(:focus-visible,.pf-padmark){outline:3px dashed #F8BC34;outline-offset:2px}
 #sheet .ico,#sheet .btn{pointer-events:none}
 #sheet .ico{transform-origin:50% 82%}
-#sheet a:hover + .ico,#sheet a:focus-visible + .ico{animation:rock .56s ease-in-out infinite;filter:brightness(1.18)}
-#sheet a:hover + .ico + .btn,#sheet a:focus-visible + .ico + .btn{animation:flash .44s steps(1,end) infinite}
+#sheet a:hover + .ico,#sheet a:is(:focus-visible,.pf-padmark) + .ico{animation:rock .56s ease-in-out infinite;filter:brightness(1.18)}
+#sheet a:hover + .ico + .btn,#sheet a:is(:focus-visible,.pf-padmark) + .ico + .btn{animation:flash .44s steps(1,end) infinite}
 @keyframes rock{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
 @keyframes flash{0%{filter:brightness(1.9) saturate(1.4) drop-shadow(0 0 6px rgba(255,224,130,.95))}50%{filter:brightness(1.15)}}
-@media (prefers-reduced-motion:reduce){#sheet a:hover + .ico,#sheet a:focus-visible + .ico{animation:none}#sheet a:hover + .ico + .btn,#sheet a:focus-visible + .ico + .btn{animation:none;filter:brightness(1.6)}#sheet a .shot img{transition:none}#sheet a:hover .shot img{transform:none}}
+@media (prefers-reduced-motion:reduce){#sheet a:hover + .ico,#sheet a:is(:focus-visible,.pf-padmark) + .ico{animation:none}#sheet a:hover + .ico + .btn,#sheet a:is(:focus-visible,.pf-padmark) + .ico + .btn{animation:none;filter:brightness(1.6)}#sheet a .shot img{transition:none}#sheet a:hover .shot img{transform:none}}
 #sheet .logo img{position:absolute;left:12%;top:9%;width:76%;height:82%;object-fit:contain;filter:drop-shadow(1px 2px 1.5px rgba(48,14,40,.45))}
 #sheet .pal{pointer-events:none;object-fit:contain;object-position:50% 100%;filter:drop-shadow(2px 4px 4px rgba(48,14,40,.45))}
 #sheet a.old{border-radius:50%}
@@ -260,7 +260,7 @@ function cut(src, box, px, cls) {
 export function arcade(id = 'c', o = {}) {
   const look = LOOKS[id] || LOOKS.c, st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const sheet = document.createElement('div'); sheet.id = 'sheet'; document.body.appendChild(sheet);
-  let last = '';
+  let last = ''; const links = {}, link = (href) => links[href] || (links[href] = document.createElement('a'));      // a new drawing keeps its links, so a controller's mark stays on its game when the window changes size (full screen)
   function draw() {
     const edge = getComputedStyle(document.body), inset = (a, b) => (parseFloat(edge['padding' + a]) || 0) + (parseFloat(edge['padding' + b]) || 0);      // what a camera cutout takes
     const vw = document.documentElement.clientWidth - inset('Left', 'Right'), vh = innerHeight - inset('Top', 'Bottom'), isWide = vw / vh >= 1.05 || vw >= 700, dpr = Math.min(devicePixelRatio || 1, 2);
@@ -277,13 +277,13 @@ export function arcade(id = 'c', o = {}) {
     sheet.textContent = ''; cv.className = 'base'; sheet.appendChild(cv);
     for (const l of pic.links) {
       const box = `left:${pc(l.x, W)};top:${pc(l.y, H)};width:${pc(l.w, W)};height:${pc(l.h, H)}`;
-      if (l.kind === 'game') { const a = document.createElement('a'); a.href = l.g.href; a.title = `${l.g.name}: ${l.g.say}`; a.setAttribute('aria-label', `${l.g.name}. ${l.g.say}${l.g.need ? ` ${l.g.need}.` : ''}`); a.style.cssText = box + (l.tilt ? `;transform:rotate(${l.tilt.toFixed(2)}deg)` : '');
+      if (l.kind === 'game') { const a = link(l.g.href); a.href = l.g.href; a.title = `${l.g.name}: ${l.g.say}`; a.setAttribute('aria-label', `${l.g.name}. ${l.g.say}${l.g.need ? ` ${l.g.need}.` : ''}`); a.style.cssText = box + (l.tilt ? `;transform:rotate(${l.tilt.toFixed(2)}deg)` : '');
         a.innerHTML = `<span class="shot" style="left:${(l.shot[0] * 100).toFixed(2)}%;top:${(l.shot[1] * 100).toFixed(2)}%;width:${(l.shot[2] * 100).toFixed(2)}%;height:${(l.shot[3] * 100).toFixed(2)}%"><img src="${shot(l.g)}" alt="">${l.g.need ? `<i class="need">${l.g.need}</i>` : ''}</span>`; sheet.appendChild(a);
         sheet.appendChild(cut(ci, l.ibox, px, 'ico')); if (cb && l.bbox) sheet.appendChild(cut(cb, l.bbox, px, 'btn')); }
       else if (l.kind === 'logo') { const d = document.createElement('div'); d.className = 'logo'; d.style.cssText = box; d.innerHTML = '<img src="/menu/logo.png" alt="Poop Friends">'; sheet.appendChild(d); }
       else if (l.kind === 'tag') { const d = document.createElement('div'); d.className = 'say'; d.style.cssText = box; d.textContent = 'I \u{1F4A9} poop'; sheet.appendChild(d); }
       else if (l.kind === 'pal') { const im = document.createElement('img'); im.className = 'pal'; im.src = l.src; im.alt = ''; im.style.cssText = box + (l.flip ? ';transform:scaleX(-1)' : ''); sheet.appendChild(im); }
-      else if (l.kind === 'old') { const a = document.createElement('a'); a.className = 'old'; a.href = '/legacy/'; a.title = 'The original Poop Friends'; a.setAttribute('aria-label', 'The original Poop Friends'); a.style.cssText = box; sheet.appendChild(a); }
+      else if (l.kind === 'old') { const a = link('/legacy/'); a.classList.add('old'); a.href = '/legacy/'; a.title = 'The original Poop Friends'; a.setAttribute('aria-label', 'The original Poop Friends'); a.style.cssText = box; sheet.appendChild(a); }
     }
     const plain = document.getElementById('plain'); if (plain) plain.hidden = true;      // the list of links the page starts with, in case this never runs
   }

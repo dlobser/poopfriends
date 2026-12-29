@@ -2,7 +2,8 @@
 import { el, btn, any, num, clamp01, coarse, onCoarse, many, ICON, cap, setText, setOn } from './dom.js';
 import { fillPics, pooSVG, ROLL, foodAt, pooAt, faceAt, animalName, picTag } from './art.js';
 import { ANIMAL_IDS, SONGS } from '../core/catalog.js';
-import { ACTS, ACT_NAME, SETS, isFixed } from './keys.js';
+import { ACTS, ACT_NAME, SETS, PAD, isFixed } from './keys.js';
+import { PAD_NAME } from './pads.js';
 import { createLogo } from './logo.js';
 import { duel } from './duel.js';
 
@@ -31,34 +32,39 @@ export function createLoading() {
 /** Only where the browser can, and only for fingers (index.js shows it). */
 const FULL = `<button type="button" class="pf-btn icon sky ru-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
 
-export function createTitle(app) {
+export function createTitle(app, pads) {
   const node = el(`<section class="ru-screen ru-title"><div class="ru-title-name"></div>
     <div class="ru-title-go">${btn('one', 'One player', 'pink lg')}<div class="ru-more">${btn('two', 'Two players')}${btn('solo', 'Fun Run<small>nobody to beat</small>')}${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>
     <div class="ru-title-pic"></div>${FULL}</section>`);
   if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the kit's own, first thing in the menu
   node.querySelector('.ru-title-name').append(createLogo()); const pic = node.querySelector('.ru-title-pic');
-  const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
+  const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() && !pads.count ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
   return {
     node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && !coarse() ? 'two' : app.save && app.save.last && app.save.last.mode === 'solo' ? 'solo' : 'one'; },
-    enter() { say(); const a = any(ANIMAL_IDS), b = any(ANIMAL_IDS.filter((x) => x !== a)); pic.replaceChildren(duel(a, b)); },
+    repaint: say, enter() { say(); const a = any(ANIMAL_IDS), b = any(ANIMAL_IDS.filter((x) => x !== a)); pic.replaceChildren(duel(a, b)); },
   };
 }
 
 /* ------------------------------------------------------------------ what the hands do, in one line. drop: false in a fun run, where there is nobody to throw one at */
-export function keyRow(keys, i, drop = true) { const k = (a) => cap(keys.of(i, a)); return `<span>${k('up')}${k('down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span>${drop ? `<span>${k('drop')} throw a poo</span>` : ''}`; }
+/** The key caps for some of the things one can do. i: which keys, or PAD: then the controller's buttons, one or the other (several things: the first of each) */
+export function caps(keys, i, ...acts) {
+  if (i !== PAD) return acts.map((a) => cap(keys.of(i, a))).join('');
+  const all = [...new Set(acts.map((a) => PAD_NAME[a]).map(String))].map((s) => s.split(',')); return all.length > 1 ? all.map((n) => cap(n[0])).join('') : all[0].map(cap).join(' or ');
+}
+export function keyRow(keys, i, drop = true) { const k = (...a) => caps(keys, i, ...a); return `<span>${k('up', 'down')} change lane</span><span>${k('jump')} jump</span><span>${k('boost')} blast off</span>${drop ? `<span>${k('drop')} throw a poo</span>` : ''}`; }
 export const thumb = (drop = true) => '<span><b>Swipe up, down</b> change lane</span><span><b>Tap</b> jump</span><span><b>Swipe right</b> blast off</span>' + (drop ? '<span><b>Swipe left</b> throw a poo</span>' : '');
 
 /* ------------------------------------------------------------------ pause */
-export function createPause(app, keys) {
+export function createPause(app, keys, pads) {
   const node = el(`<section class="ru-screen ru-pause"><div class="ru-box pf-slab"><h1 class="pf-plate big">Paused</h1>
     <div class="pf-col ru-menu">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
     <div class="ru-sides"></div></div>${FULL}</section>`);
-  const sides = node.querySelector('.ru-sides');
+  const sides = node.querySelector('.ru-sides'); let shown;
   return {
-    node, primary: 'resume', back: 'resume',
+    node, primary: 'resume', back: 'resume', repaint() { this.enter(shown); },
     enter(g) {
-      g = g || app.game || {}; const two = g.mode === 'two', drop = g.mode !== 'solo', f = (g.friends || []).slice(0, two ? 2 : 1);
-      sides.innerHTML = f.map((a, p) => `<div class="ru-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two ? keyRow(keys, p) : coarse() ? thumb(drop) : keyRow(keys, 2, drop)}</p></div></div>`).join('');
+      shown = g; g = g || app.game || {}; const two = g.mode === 'two', drop = g.mode !== 'solo', f = (g.friends || []).slice(0, two ? 2 : 1);
+      sides.innerHTML = f.map((a, p) => `<div class="ru-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, player ${p + 1}` : ', you'}</b><p class="ru-keyline">${two || pads.using ? keyRow(keys, pads.on(p, two) ? PAD : p, drop) : coarse() ? thumb(drop) : keyRow(keys, 2, drop)}</p></div></div>`).join('');
       fillPics(sides);
     },
   };
@@ -122,12 +128,12 @@ const PADS = [
   ['Throw one at them', ['drop'], '<b>Swipe left</b>. Half a gut each.', S(`${TARGET(246, 122)}${RUN('penguin', 66, 118)}${RUN('cow', 250, 118)}${ARROW('M92 62Q150-22 226 38m-1-19 1 19-19-1')}${pooAt('penguin', 128, -2, 44)}`)],
   ['One toilet. First one in wins', null, 'The other one does not make it.', '<div class="ru-pad-duel"></div>'],
 ];
-export function createHow(app, keys) {
+export function createHow(app, keys, pads) {
   const node = el(`<section class="ru-screen ru-how"><h1 class="pf-plate big">How to play</h1><div class="ru-pads">${PADS.map(([t, , , p]) => `<article class="pf-slab"><div class="ru-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
     <div class="pf-row ru-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
-  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && !coarse() ? k.map((a) => cap(keys.of(2, a))).join('') + (k[0] === 'drop' ? ' Half a gut each.' : k.length > 2 ? ' Jump it or change lane.' : i === 4 ? ' Change lane. No jumping these.' : '') : touch; });
+  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, k, touch], i) => { lines[i].innerHTML = k && (pads.using || !coarse()) ? caps(keys, pads.using ? PAD : 2, ...k) + (k[0] === 'drop' ? ' Half a gut each.' : k.length > 2 ? ' Jump it or change lane.' : i === 4 ? ' Change lane. No jumping these.' : '') : touch; });
   onCoarse(() => { if (!node.hidden) paint(); });
-  return { node, primary: 'back', back: 'back', enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 5; });      // from a fun run: not the two about somebody else
+  return { node, primary: 'back', back: 'back', repaint: paint, enter() { paint(); const g = app.game && app.game.friends, alone = !!app.game && app.game.mode === 'solo'; setOn(node, 'is-solo', alone); [...node.querySelectorAll('article')].forEach((a, i) => { a.hidden = alone && i > 5; });      // from a fun run: not the two about somebody else
     if (!alone) node.querySelector('.ru-pad-duel').replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit')); } };
 }
 
@@ -157,8 +163,8 @@ export function createSettings(app) {
 }
 
 /** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
-export function createKeysScreen(app, keys) {
-  const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.';
+export function createKeysScreen(app, keys, pads) {
+  const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.', hello = () => (pads.using ? 'These are for the keyboard. The buttons of a controller stay as they are.' : HELLO);
   const node = el(`<section class="ru-screen ru-keyset"><h1 class="pf-plate big">Keys</h1><div class="ru-binds">${Array.from({ length: SETS }, (_, i) => `<div class="ru-bind pf-slab is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" class="pf-item" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd class="pf-key"></kbd></button>`).join('')}</div>`).join('')}</div>
     <p class="ru-line pf-toast" aria-live="polite">${HELLO}</p><div class="pf-row ru-foot">${btn('usual', 'The usual keys')}${btn('back', 'Done', 'mint')}</div></section>`);
   const note = node.querySelector('.ru-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
@@ -170,10 +176,10 @@ export function createKeysScreen(app, keys) {
     const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. Esc leaves it as it was.`);
   });
   return {
-    node, primary: 'back', back: 'back', enter() { wait = null; paint(HELLO); }, leave() { wait = null; },
+    node, primary: 'back', back: 'back', repaint() { if (!wait) paint(hello()); }, enter() { wait = null; paint(hello()); }, leave() { wait = null; },
     /** true = the key was meant for this */
     take(code) {
-      if (!wait) return false; const { i, a } = wait; if (code === 'Escape') { wait = null; paint(HELLO); return true; }
+      if (!wait) return false; const { i, a } = wait; if (code === 'Escape') { wait = null; paint(hello()); return true; }
       if (isFixed(code)) { paint('The game keeps that one for itself. Press another, or Esc.'); return true; }
       wait = null; const had = keys.bind(i, a, code); paint(`${who(i, a)} is now ${keys.label(code)}.${had ? ` ${who(had.set, had.act)} is now ${keys.of(had.set, had.act)}.` : ''}`); return true;
     },

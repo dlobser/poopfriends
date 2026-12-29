@@ -536,3 +536,14 @@ input.tempo::-moz-range-track{box-shadow:var(--dent)}
 .chip>.shape:has([fill="#7C3AED"]){background-image:var(--ci-shape6)}
 .chip>.shape:has([fill="#FFF8E7"]){background-image:var(--ci-shape7)}
 @supports not selector(:has(a)){ .chip>svg *{display:inline} .chip>.shape path{stroke:rgba(62,18,50,.3)} }
+
+/* a game controller is being used (js/ui/pad.js): which button is which, on the buttons themselves and once on a card */
+body.pad .btn[data-pad]::before{content:attr(data-pad);position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);z-index:3;padding:2px 7px 3px;border-radius:8px 9px 7px 9px;
+  background-color:var(--ink);color:var(--paper);font:800 11px/1.1 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+body.movie .btn[data-pad]::before{display:none}
+.padkeys{position:fixed;left:50%;top:max(66px,calc(env(safe-area-inset-top) + 66px));transform:translateX(-50%);z-index:45;display:grid;grid-template-columns:repeat(2,auto);gap:7px 20px;
+  max-width:calc(100vw - 24px);padding:14px 18px 16px;border-radius:20px 24px 18px 22px;background:var(--m-skin) 0 0/300px 300px var(--paper);color:var(--ink);box-shadow:var(--s3);font:700 14px/1.2 system-ui,sans-serif;pointer-events:none}
+.padkeys[hidden],body.movie .padkeys{display:none}
+.padkeys span{display:flex;align-items:center;gap:8px}
+.padkeys kbd{flex:none;min-width:22px;padding:3px 7px 4px;border-radius:8px;background-color:var(--yel);box-shadow:var(--s1);font:800 12px/1.1 system-ui,sans-serif;text-align:center;white-space:nowrap}
+@media (max-width:560px){ .padkeys{grid-template-columns:auto;gap:6px;font-size:13px;padding:12px 14px} }

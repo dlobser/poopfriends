@@ -69,7 +69,7 @@ export function init(a) {
   // keyboard users: Enter or Space on a tray sticker auditions it
   a.els.tray.addEventListener('click', (e) => {
     const b = e.target.closest('.stk');
-    if (b && e.detail === 0) audition(b.dataset.inst, b);
+    if (b && e.detail === 0 && !e.pfPad) audition(b.dataset.inst, b);
   });
 }
 

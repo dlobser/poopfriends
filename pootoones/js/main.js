@@ -25,6 +25,7 @@ import * as stage from './stage/index.js';
 import * as tools from './tools/index.js';
 import * as studio from './record/studio.js';
 import * as chain from './chain/index.js';
+import * as pad from './ui/pad.js';
 
 // PooToones: the clay art module may need a moment (a WebGL context, its first pictures) before it can answer.
 if (art.ready) { try { await art.ready; } catch (err) { console.error('[main] art.ready failed', err); } }
@@ -81,7 +82,7 @@ app.io = createBandIO(app, {
 // The engine reads the project through the audition, which hands over the real one unless a demo is being listened to.
 audio.init({ getProject: audition.getProject, emit: bus.emit, loadBlob: blobs.get });
 
-const features = { shell, transport, picker, sequencer, tray, drag, stage, tools, studio, chain };
+const features = { shell, transport, picker, sequencer, tray, drag, stage, tools, studio, chain, pad };
 for (const [name, feature] of Object.entries(features)) {
   try { feature.init(app); } catch (err) { console.error(`[main] ${name}.init failed`, err); }
 }

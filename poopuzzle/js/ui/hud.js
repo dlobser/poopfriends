@@ -5,6 +5,7 @@ import { BOARD, VIEW } from '../core/catalog.js';
 import { el, num, coarse, cap, setText, setOn, setHidden, ICON } from './dom.js';
 import { animalName } from './art.js';
 import { keyRow, THUMB } from './screens.js';
+import { hasPad, onPads, PAD_CAP, PAD_ROW } from './pads.js';
 import { createLessons } from './lessons.js';
 import { createOverlay } from './overlay.js';
 
@@ -13,8 +14,8 @@ export function createHud(app, act, keys, input) {
   const node = el(`<div class="bu-hud" hidden>${[0, 1].map((p) => `<div class="bu-name pf-toast is-p${p}"><b></b></div><div class="bu-score pf-num is-p${p}"></div><div class="bu-tank is-p${p}" hidden><b></b></div><div class="bu-card pf-slab is-p${p}" hidden></div><p class="bu-hint pf-toast is-p${p}" hidden></p>`).join('')}
     <p class="bu-skip pf-toast" hidden></p><button type="button" tabindex="-1" class="pf-btn icon bu-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const all = (s) => [...node.querySelectorAll(s)], names = all('.bu-name'), scores = all('.bu-score'), tanks = all('.bu-tank'), cards = all('.bu-card'), hints = all('.bu-hint'), skip = node.querySelector('.bu-skip'), over = createOverlay(app);
-  const hand = (p) => (game.mode === 'two' ? p : num(input.set, 2)), k = (p, a) => cap(keys.of(hand(p), a)), touch = () => coarse() && game.mode !== 'two';
-  const words = { move: (p) => (touch() ? '<b>Drag</b> sideways to move it' : `${k(p, 'left')}${k(p, 'right')} move it`), turn: (p) => (touch() ? '<b>Tap</b> to turn it' : `${k(p, 'cw')} turns it`), drop: (p) => (touch() ? '<b>Flick down</b> to drop it' : `${k(p, 'drop')} drops it`) };
+  const hand = (p) => (game.mode === 'two' ? p : num(input.set, 2)), k = (p, a) => cap(keys.of(hand(p), a)), touch = () => coarse() && game.mode !== 'two', pad = (p) => hasPad(p, game.mode === 'two');
+  const words = { move: (p) => (pad(p) ? `${PAD_CAP.move} moves it` : touch() ? '<b>Drag</b> sideways to move it' : `${k(p, 'left')}${k(p, 'right')} move it`), turn: (p) => (pad(p) ? `${PAD_CAP.cw} turns it` : touch() ? '<b>Tap</b> to turn it' : `${k(p, 'cw')} turns it`), drop: (p) => (pad(p) ? `${PAD_CAP.drop} drops it` : touch() ? '<b>Flick down</b> to drop it' : `${k(p, 'drop')} drops it`) };
   const lessons = createLessons(app, input, words);
   let game = {}, match = null, placed = '', cardT = 0, busyT = 0, targets = [null, null];
   node.addEventListener('click', (e) => { const b = e.target.closest('button[data-act]'); if (b) act(b.dataset.act); });
@@ -36,11 +37,13 @@ export function createHud(app, act, keys, input) {
       setOn(tanks[p], 'is-small', !big);
     }
   }
+  const write = (p, mine) => { const two = game.mode === 'two'; cards[p].innerHTML = !mine ? '' : `<b>${two ? `Player ${p + 1}` : 'You'}</b>${pad(p) ? PAD_ROW : touch() ? THUMB : keyRow(keys, two ? p : 2)}`; };
+  onPads(() => { if (match) for (const p of [0, 1]) write(p, people().includes(p)); });
   function begin(m) {
     match = m; cardT = CARD_TIME; busyT = 0; targets = [null, null]; input.fresh(); lessons.begin(people());
-    const two = game.mode === 'two', f = game.friends || (game.players || []).map((q) => q.friend);
+    const f = game.friends || (game.players || []).map((q) => q.friend);
     for (const p of [0, 1]) { setText(names[p].firstChild, animalName(f[p])); setHidden(hints[p], true); }
-    for (const p of [0, 1]) { const mine = people().includes(p); cards[p].innerHTML = !mine ? '' : `<b>${two ? `Player ${p + 1}` : 'You'}</b>${touch() ? THUMB : keyRow(keys, two ? p : 2)}`; setOn(cards[p], 'has', mine); setHidden(cards[p], !mine); }
+    for (const p of [0, 1]) { const mine = people().includes(p); write(p, mine); setOn(cards[p], 'has', mine); setHidden(cards[p], !mine); }
   }
 
   function update(m, stage, dt) {
@@ -54,7 +57,7 @@ export function createHud(app, act, keys, input) {
     for (const p of [0, 1]) {
       const l = busy ? null : lessons.line(p, m, dt); targets[p] = l && l.at; if (l) { if (hints[p]._h !== l.html) { hints[p]._h = l.html; hints[p].innerHTML = l.html; hints[p].style.animation = 'none'; void hints[p].offsetWidth; hints[p].style.animation = ''; } } setHidden(hints[p], !l);
     }
-    busyT = busy ? busyT + dt : 0; const say = busyT > 1.6; if (say) setText(skip, coarse() ? 'Tap to skip' : 'Any key skips'); setHidden(skip, !say);
+    busyT = busy ? busyT + dt : 0; const say = busyT > 1.6; if (say) setText(skip, hasPad(0, false) ? 'Any button skips' : coarse() ? 'Tap to skip' : 'Any key skips'); setHidden(skip, !say);
   }
   return {
     node, update,

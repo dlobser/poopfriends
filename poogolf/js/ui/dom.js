@@ -19,7 +19,11 @@ const told = [];
 const used = (f) => { if (f !== finger) { finger = f; for (const g of told) g(f); } };
 window.addEventListener('pointerdown', (e) => used(e.pointerType !== 'mouse'), true);
 window.addEventListener('pointermove', (e) => { if (finger && e.pointerType === 'mouse' && (e.movementX || e.movementY)) used(false); }, { capture: true, passive: true });
-export const coarse = () => finger;
+/** A controller, if that was used last (js/pad.js says so). The texts then name its buttons. */
+let withPad = false;
+export const pad = () => withPad;
+export function usePad(on) { if (on !== withPad) { withPad = on; for (const g of told) g(coarse()); } }
+export const coarse = () => finger && !withPad;
 export const onCoarse = (g) => { told.push(g); };
 /** Texts are written for fingers ("tap"); with a mouse the word is "click". */
 export const words = (s) => (finger ? String(s) : String(s).replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click'));

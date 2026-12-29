@@ -60,8 +60,11 @@ export function createInput(app, keys) {
   addEventListener('pointerdown', down); addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', (e) => up(e, false)); addEventListener('pointercancel', (e) => up(e, true));
   addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
+  /** a controller's button (pads.js). act '': one that does nothing in a race, but ends the finish scene like any other */
+  function pad(k, act, stamp) { if (!on) return; if (over()) { skip(); return; } if (act) press(two ? Math.min(k, 1) : me, act, stamp); }
+
   return {
-    key, release, did,
+    key, pad, release, did,
     /** which of the three sets of keys was used last */
     get set() { return lastSet; },
     /** the play screen is up (or not), for one player or two */

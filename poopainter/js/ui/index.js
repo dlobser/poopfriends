@@ -11,6 +11,7 @@ import { createMenus } from './menus.js';
 import { openGallery } from './gallery.js';
 import { createKeys } from './keys.js';
 import { createStart } from './start.js';
+import { createPad } from './pad.js';
 
 export function init(app) {
   const { store, bus, actions } = app, root = app.els.ui, docEl = document.documentElement;
@@ -97,7 +98,7 @@ export function init(app) {
   for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
   addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   // a click with a pointer leaves no focus behind, so Space and Tab keep meaning what the painter expects
-  root.addEventListener('click', (e) => { const b = e.target.closest('button,[role=slider]'); if (b && e.detail > 0) b.blur(); });
+  root.addEventListener('click', (e) => { const b = e.target.closest('button,[role=slider]'); if (b && (e.detail > 0 || e.pfPad)) b.blur(); });
   root.addEventListener('pointerup', (e) => { if (e.target.closest('[role=slider]')) document.activeElement?.blur?.(); });
 
   if (new URLSearchParams(location.search).has('debug')) {
@@ -108,6 +109,7 @@ export function init(app) {
 
   ui.start = createStart(ui);
   createKeys(ui);
+  createPad(ui);
 
   /** The phone app's Back button: closes what is open, or brings the buttons back. false: not used, leave the page. */
   window.appBack = () => {

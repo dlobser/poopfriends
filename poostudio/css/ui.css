@@ -174,3 +174,5 @@
 .ps-root.is-big{display:flex;flex-direction:column;justify-content:center;padding:4px 10px;background:#000}.is-big>:not(.ps-film,.ps-toast){display:none!important}
 .is-rec :is(.ps-head,.ps-box,.ps-tools,.ps-trans){opacity:.4}
 @media (prefers-reduced-motion:reduce){.ps-root *{transition:none!important;animation:none!important}}
+/* a controller in a panel: Y presses what a message offers (js/ui/pad.js) */
+.is-pad .ps-panel:not([hidden])~.ps-toast .ps-btn::after{content:'Y';margin-left:8px;padding:1px 7px 2px;border-radius:7px;background-color:#432536;color:#F6EBD6;font-size:.8em}

@@ -10,6 +10,7 @@ import { createHud } from './hud.js';
 import { createBackdrop, createLoading, createTitle, createPause, createResult, createHow, createSettings, createKeysScreen } from './screens.js';
 import { createSetup } from './setup.js';
 import { createWipe } from './wipe.js';
+import { startPads } from './pads.js';
 
 const SIDE = ['how', 'settings', 'keys'];
 /* --u, the unit of ui.css. A screen lying down is about 1067 x 600 of them on a phone and 1250 x 703 on anything bigger; standing up it is 580 (a phone) to
@@ -126,5 +127,11 @@ export function createUI(app) {
     keys, input,
   };
   ui.resize(); show('loading');
+  const pairing = () => screen === 'setup' && screens.setup.two;      // two friends are picked at once, each with their own buttons: no mark there
+  startPads({
+    screen: () => screen, ready: () => !wipe.on && !busy && screen !== 'loading', menu: () => (screen === 'play' || pairing() ? null : screens[screen].node),
+    back: () => ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }), start: () => act(screen === 'play' ? 'pause' : screens[screen].primary),
+    play: input.pad, pick: (k, what) => { if (pairing()) screens.setup.pad(k, what); }, gone: (had) => { if (screen === 'play' && (had || (gameData && gameData.mode === 'two'))) act('pause'); },
+  });
   return ui;
 }

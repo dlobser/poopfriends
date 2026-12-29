@@ -1,5 +1,5 @@
 // The small screens: loading, title, pause, how to play, settings.
-import { el, btn, any, num, clamp01, coarse, onCoarse, vs, many, ICON, setText, setOn } from './dom.js';
+import { el, btn, any, num, clamp01, coarse, onCoarse, pad, vs, many, ICON, setText, setOn } from './dom.js';
 import { fillPics, setPic, pooSVG, TOILET, foodSVG, animalName, pooText, picTag } from './art.js';
 import { ANIMALS, ANIMAL_IDS } from '../core/catalog.js';
 import { createLogo } from './logo.js';
@@ -50,13 +50,15 @@ export function createTitle(app) {
   q('.pg-title-name').append(createLogo());
   const who = () => { const a = (app.save && app.save.animal) || 'rabbit'; setPic(pic, 'poo.' + a); setText(q('.pg-who b'), `${animalName(a)}, ${(ANIMALS[a] || {}).title || ''}`); setText(q('.pg-who small'), pooText(a)); };
   const paint = wirePicker(node, app, who);
+  const line0 = () => (pad() ? 'Left stick pulls back, A lets go. Get it in the toilet' : 'Drag back, let go, and get it in the toilet'), sofar = () => { const line = standing(app.save || {}); setText(q('.pg-sofar'), line ? `You are ${line.replace(/^Level/, 'level')}` : line0()); };
+  onCoarse(() => { if (!node.hidden) sofar(); });
   const used = () => { const s = app.save || {}; return num(s.hole, 1) > 1 || num(s.strokes) > 0; };
   return {
     node, get primary() { return sure.hidden ? 'play' : 'keep'; }, get back() { return sure.hidden ? '' : 'keep'; },
     enter() {
-      const s = app.save || {}, line = standing(s); sure.hidden = true;
+      const s = app.save || {}; sure.hidden = true;
       setText(q('[data-act=play]'), used() ? `Hole ${num(s.hole, 1)}: go on` : 'Play');
-      setText(q('.pg-sofar'), line ? `You are ${line.replace(/^Level/, 'level')}` : 'Drag back, let go, and get it in the toilet');
+      sofar();
       q('[data-act=new]').hidden = !used(); fillPics(node); paint(); who();
     },
     /** New course: at once if nothing would be lost. */
@@ -108,7 +110,9 @@ export function createHow() {
   const node = el(`<section class="pf-table pg-screen pg-how"><h1 class="pf-plate big yel">How to play</h1><div class="pg-pads">${PADS.map(([t, s, p]) => `<article class="pf-slab"><div class="pg-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <div class="pg-foot"><p class="pg-keys"></p>${btn('back', 'Got it', 'pink')}</div></section>`);
   const K = (k) => `<kbd class="pf-key">${k}</kbd>`;
-  const paint = () => { node.querySelector('.pg-keys').innerHTML = coarse() ? 'Two fingers look around and zoom. The eye shows the whole hole.' : `Right drag looks around, the wheel zooms, ${K('V')} shows the whole hole. ${K(1)} ${K(2)} ${K(3)} eat a snack, ${K('P')} pauses.`; };
+  const first = node.querySelector('article');
+  const paint = () => { const P = pad(); setText(first.querySelector('h3'), P ? 'Left stick pulls, A lets go' : PADS[0][0]); setText(first.querySelector('p'), P ? 'Back is on, down is up, further is harder. B puts it back.' : PADS[0][1]);
+    node.querySelector('.pg-keys').innerHTML = P ? `${K('D-pad')} the last stroke again, then a hair at a time. ${K('X')} ${K('Y')} ${K('RB')} eat a snack. ${K('Right stick')} looks around, with ${K('LT')} it zooms. ${K('LB')} the whole hole. ${K('Start')} pauses.` : coarse() ? 'Two fingers look around and zoom. The eye shows the whole hole.' : `Right drag looks around, the wheel zooms, ${K('V')} shows the whole hole. ${K(1)} ${K(2)} ${K(3)} eat a snack, ${K('P')} pauses.`; };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter: paint };
 }

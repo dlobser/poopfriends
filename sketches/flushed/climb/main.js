@@ -11,6 +11,7 @@ import { VW, VH, VIEW, STREAM, POWERUPS, TUNE } from './consts.js';
 import { createAudio } from './audio.js';
 import { STAGES, stageOf, nextStage } from './stages.js';
 import { createTouch } from './touch.js';
+import { createPadNav } from './padnav.js';
 
 const q = new URLSearchParams(location.search), bust = window.__stamp ? '' : '?t=' + Date.now();   // stamped (the live site): index.html's import map gives every file a versioned address instead
 const $ = id => document.getElementById(id);
@@ -69,7 +70,8 @@ if (q.has('touch') || matchMedia('(hover: none) and (pointer: coarse)').matches)
 const held = n => KEYMAP[n].some(k => keys.has(k));
 // the mouse: where it is in the VIEW (0..VIEW.w, 0..VIEW.h), which buttons are down, and when it last did anything
 const mouse = { x: VIEW.w / 2, y: VIEW.h / 2, b1: false, b2: false, b3: false, t: -1e9 };   // b1 left, b2 right, b3 middle (eat)
-let padStart = false, aimView = null;                         // aimView: the target in the view (0..VIEW.w, 0..VIEW.h), or null
+let padStart = false, padSelect = false, padWait = false, aimView = null;   // padWait: buttons still held from a menu do nothing in the game until let go
+const thePad = () => (navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null) || null;                         // aimView: the target in the view (0..VIEW.w, 0..VIEW.h), or null
 const camX = world => world.cam.x || 0;                       // (a world from before round 6 has no x)
 function readInput(forced, world, now) {
   const mouseOn = mouse.b1 || mouse.b2 || mouse.b3 || now - mouse.t < 4000;
@@ -77,11 +79,13 @@ function readInput(forced, world, now) {
     fire1: held('fire1') || mouse.b1, fire2: held('fire2') || mouse.b2, aim: mouseOn ? { x: mouse.x + camX(world), y: mouse.y + world.cam.y } : null };
   // by a noodle or on one, W climbs (it is Jump everywhere else, and Jump lets go of a noodle): Space still jumps
   if (keys.has('KeyW') && KEYMAP.jump.includes('KeyW') && world.hero && (world.hero.byRope || world.hero.rope)) { inp.y = inp.y || -1; inp.jump = KEYMAP.jump.some(k => k !== 'KeyW' && keys.has(k)) || (mouseOn && held('up')); }
-  const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
+  const pad = thePad();
   if (pad) {
     const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), dz = v => Math.abs(v) > .3 ? Math.sign(v) : 0;
     inp.x = inp.x || dz(pad.axes[0]) || (b(15) ? 1 : 0) - (b(14) ? 1 : 0); inp.y = inp.y || dz(pad.axes[1]) || (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
-    inp.jump = inp.jump || b(0); inp.eat = inp.eat || b(2); inp.fire1 = inp.fire1 || b(7) || b(1); inp.fire2 = inp.fire2 || b(6) || b(3);
+    // A or the left bumper jumps, X or the right bumper eats, the triggers are the two cannons (B and Y too)
+    if (padWait && ![0, 1, 2, 3, 4, 5, 6, 7].some(b)) padWait = false;
+    if (!padWait) { inp.jump = inp.jump || b(0) || b(4); inp.eat = inp.eat || b(2) || b(5); inp.fire1 = inp.fire1 || b(7) || b(1); inp.fire2 = inp.fire2 || b(6) || b(3); }
     const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (!inp.aim && Math.hypot(rx, ry) > .35) inp.aim = { x: world.hero.x + rx * 240, y: world.hero.y - 30 + ry * 240 };   // right stick aims
     inp.start = b(9); inp.select = b(8);
   }
@@ -409,7 +413,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     const jump = KEYMAP.jump.slice(0, 2).flatMap((k, i) => i ? [' or ', kbd(keyName(k))] : [kbd(keyName(k))]);
     h.append(words(M('left'), M('right'), ' move', sp, ...jump, ' jump', sp, 'mouse aims', sp, kbd('left button'), ' first cannon', sp, kbd('right button'), ' second cannon'), el('br'),
       words(M('eat'), ' or ', kbd('middle button'), ' hold to eat toward the cursor, tap to keep eating', sp, K('cannons'), ' load your cannons', sp, K('pause'), ' pause', sp, K('restart'), ' restart', sp, K('another'), ' new shaft'), el('br'),
-      words(K('mute'), ' sound', sp, K('full'), ' full screen', sp, kbd('`'), ' developer', sp, 'no mouse: ', K('fire1'), ' ', K('fire2'), ' fire, ', K('up'), ' ', K('down'), ' aim', sp, 'gamepad: A jump, X eat, triggers fire, right stick aims'));
+      words(K('mute'), ' sound', sp, K('full'), ' full screen', sp, kbd('`'), ' developer', sp, 'no mouse: ', K('fire1'), ' ', K('fire2'), ' fire, ', K('up'), ' ', K('down'), ' aim', sp, 'gamepad: A or left bumper jump, X or right bumper eat, triggers fire, right stick aims, Select cannons, Start pause; in menus: stick, A, B'));
   }
   const KEYNOTE = 'Click a key to change it, or + to add another. The mouse buttons, the gamepad and Esc stay as they are.';
   function drawKeys(note) {
@@ -508,11 +512,21 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll compass on the middle button
   canvas.addEventListener('auxclick', e => e.preventDefault()); canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+  // ---- the menus by controller (padnav.js): whichever menu is on top; B backs out of it ----
+  const PANES = ['sorry', 'keysmenu', 'cannons', 'won', 'pause', 'title'];
+  const isUp = id => { const e = $(id); return !!e && !e.hidden; };
+  const nav = createPadNav({
+    pane: () => { if (busy || isUp('veil') || isUp('load')) return null; for (const id of PANES) if (isUp(id)) return $(id); return null; },
+    back: () => { if (isUp('keysmenu')) keyMenuKey({ code: 'Escape', preventDefault() {} }); else if (state === 'cannons') panel(false); else if (state === 'pause') setState('play'); },
+  });
+  const padMenus = (now, pad = thePad()) => { if (nav.poll(pad, now)) padWait = true; };
+
   // ---- one step, one picture ----
   const simStep = () => {
     const a = performance.now(), inp = readInput(forced, world, a);
     if (inp.start && !padStart && (state === 'play' || state === 'pause')) setState(state === 'pause' ? 'play' : 'pause'); padStart = !!inp.start;
-    if (state === 'title' && !busy && (inp.jump || inp.start) && !keys.size) start('easy');
+    if (inp.select && !padSelect && !busy && (state === 'play' || state === 'cannons') && $('keysmenu').hidden) panel(state === 'play'); padSelect = !!inp.select;   // Select: the cannons
+    if (state === 'title' && !busy && inp.start && !keys.size && $('keysmenu').hidden) start('easy');      // (A presses whatever the mark is on: padnav.js)
     if (state === 'pause' || state === 'cannons' || busy) return 0;
     world.step(DT, state === 'play' ? inp : NONE); time += DT; lean();
     if (world.events.length) { for (const e of world.events) { hear(e); onEvent(e); } world.events.length = 0; }
@@ -544,7 +558,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   $('load').remove();
 
   // app: for driving the game by hand (the pane this is tested in throttles animation while hidden)
-  const app = window.app = {
+  const app = window.app = { nav, padMenus,
     get level() { return level; }, get world() { return world; }, get renderer() { return renderer; }, audio, touch, get state() { return state; }, get seed() { return seed; }, get genMs() { return genMs; },
     tune, stream, sprites, loadMs,
     go, newLevel: async (s, carry) => { await newLevel(s, carry); setState(state === 'title' ? 'title' : 'play'); drawHud(); return level; },
@@ -566,7 +580,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   (function loop(now) {
     const dtMs = Math.min(100, now - last); last = now; acc += dtMs / 1000;
     let s = 0, n = 0; while (acc >= DT && n < 3) { s += simStep(); acc -= DT; n++; } if (acc > DT) acc = 0;
-    const d = draw(); ui();
+    padMenus(now); const d = draw(); ui();
     ema.frame += (dtMs - ema.frame) * .05; ema.sim += (s - ema.sim) * .1; ema.draw += (d - ema.draw) * .1;
     // a machine that cannot keep up gets a lighter picture, once, unless the player chose a quality
     if (!userQuality && renderer.stats && renderer.stats.quality > 0) { slow = ema.frame > 21 ? slow + 1 : 0; if (slow > 150) { renderer.setQuality(renderer.stats.quality - 1); slow = 0; ema.frame = 16.7; } }

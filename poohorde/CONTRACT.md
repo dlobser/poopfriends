@@ -330,7 +330,7 @@ only places them and adds this game's own few pieces. No rule for buttons or key
 - **Input is yours** (`js/ui/input.js`): keys from `catalog.KEYS`, changeable (`app.save.keys`); one player: both sets walk.
   Touch, one player: a finger anywhere is the stick, **starting where it lands** (show it faintly), a Big One button low on the
   right; two players on one touch screen: the left half is player 1's, the right half player 2's, a Big One button each.
-  Gamepads if they are there (left stick, any face button). Everything reaches the game as `app.move(p, x, y)` and `app.big(p)`.
+  Gamepads if they are there (left stick; any face button, bumper or trigger; Start pauses; `/menu/pad.js` steers the menus). Everything reaches the game as `app.move(p, x, y)` and `app.big(p)`.
 - `app` (from main): `catalog`, `art`, `figures`, `save`, `saveNow()`, `start({ players: [friend, ..] })`, `resume()`, `again()`,
   `menu()`, `pause(bool)`, `move`, `big`, `pick(p, i)`, `reroll(p)`, `skip(p)`, `setVolume(bus, v)`, `setQuality(q)`, `run`, `stage`, `view`.
   `ui.show(screen, data)`, `ui.update(run, stage, dt)`, `ui.overlay(ctx, run, stage, view)` (the 2D canvas over the picture, in

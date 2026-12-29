@@ -297,7 +297,8 @@ The engine as copied, made this game's.
   moves the pair a column for every cell's width travelled (anywhere on the sheet, relative to where the finger went down), a tap
   turns it (right half clockwise, left half the other way), a quick swipe down drops it, a slow drag down is `down` held. It must be
   possible to play well with one thumb. Everything reaches the game as `app.press(p, key, down)`. Any key or tap in a ceremony calls
-  `app.skip()`. `Escape` / `KeyP` pause.
+  `app.skip()`. `Escape` / `KeyP` pause. Controllers: `js/ui/pads.js`
+  on top of `/menu/pad.js` (its mark steers the menus; in a match its buttons go to `input.pad(k, button, act, down)`).
 - `app` (from main): `catalog`, `art` (icons), `figures` (portraits), `save` (`{ ladder: { [friend]: beaten up to n }, vol, keys, seen,
   last: { friend, mode } }`, `saveNow()`), `start({ mode: 'one' | 'two', friends: [id, id], cpu, rung })`, `rematch()`, `nextRung()`,
   `menu()`, `pause(bool)`, `press(p, key, down)`, `skip()`, `setVolume(bus, v)`, `match`, `stage`, `view`.

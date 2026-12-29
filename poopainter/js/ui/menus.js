@@ -8,11 +8,21 @@ import { createPicker } from './picker.js';
 export function createMenus(ui) {
   const { app, brush, over } = ui, { store, actions, catalog } = app;
 
+  /** A slider the controller's mark can work (left and right): the site's own, instead of the rubber ball. */
+  function plainSlider(o) {
+    const words = h('span', { class: 'pp-say' }), r = h('input', { type: 'range', class: 'pf-slider', min: '0', max: '100', 'aria-label': o.label, oninput: () => o.set(r.value / 100) });
+    const refresh = () => { r.value = Math.round(o.get() * 100); words.textContent = `${o.say(o.get())} ${r.value}`; };
+    refresh();
+    return { el: h('div', { class: 'pp-slider' }, h('div', { class: 'pp-slabel' }, h('b', null, o.label), words), r), refresh };
+  }
+
   /* ── everything else ── */
   const item = (id, label, fn, o = {}) => h('button', { type: 'button', class: 'pf-item pp-item', 'aria-pressed': o.on, onclick: () => { ui.sfx('click'); over.closePops(); fn(); }, html: icon(o.icon || id) }, h('span', null, label));
   function openMenu(anchor) {
     const s = store.state, act = (id) => () => actions.run(id);
-    const vol = slider(ui, { label: 'Volume', get: () => (store.state.audio.muted ? 0 : store.state.audio.volume), set: (v) => store.patch('audio', { volume: v, muted: v === 0 }), say: (v) => (v === 0 ? 'Silent but deadly' : v < 0.4 ? 'Library' : v < 0.8 ? 'Normal' : 'Whole house') });
+    const pad = ui.pad && ui.pad.on; // a controller is plugged in
+    const V = { label: 'Volume', get: () => (store.state.audio.muted ? 0 : store.state.audio.volume), set: (v) => store.patch('audio', { volume: v, muted: v === 0 }), say: (v) => (v === 0 ? 'Silent but deadly' : v < 0.4 ? 'Library' : v < 0.8 ? 'Normal' : 'Whole house') };
+    const vol = pad ? plainSlider(V) : slider(ui, V);
     const mute = h('button', { type: 'button', class: 'pf-btn pp-tile', 'aria-label': 'Sound on or off', 'data-tip': 'Sound on / off', 'data-key': 'M', onclick: () => { actions.run('mute'); ui.sfx('click'); } });
     const sound = () => { mute.innerHTML = icon(store.state.audio.muted ? 'muted' : 'sound'); mute.setAttribute('aria-pressed', store.state.audio.muted); vol.refresh(); };
     sound();
@@ -32,7 +42,8 @@ export function createMenus(ui) {
           item('pause', s.paused ? 'Let time go' : 'Freeze time', act('pause'), { on: s.paused, icon: s.paused ? 'play' : 'pause' }),
           item('museum', 'Museum mode', act('museum')),
           ui.canFullscreen && item('fullscreen', ui.isFullscreen() ? 'Leave full screen' : 'Full screen', act('fullscreen')),
-          item('hide-ui', 'Hide the buttons', act('hide-ui'))),
+          item('hide-ui', 'Hide the buttons', act('hide-ui')),
+          pad && item('pad', 'Controller', ui.pad.help)),
         h('div', { class: 'pp-sound' }, mute, vol.el),
       ],
     });

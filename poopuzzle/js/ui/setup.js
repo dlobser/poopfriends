@@ -3,6 +3,7 @@
 import { ANIMALS, ANIMAL_IDS, MATCH } from '../core/catalog.js';
 import { el, btn, num, cap, coarse, setText, setOn, setHidden } from './dom.js';
 import { fillPics, setPic, animalName, picTag } from './art.js';
+import { padCount, onPads } from './pads.js';
 
 const COLS = 4, SHARP = ['', 'takes it easy', 'knows a thing or two', 'means it'];
 const card = (p) => `<div class="bu-friend pf-slab is-p${p}" data-card="${p}"><header class="pf-plate"></header><i class="bu-pic"></i><h2></h2><h3></h3><div class="bu-attack pf-slab sunk"><i class="bu-pic"></i><p><b></b><span></span></p></div></div>`;
@@ -28,8 +29,10 @@ export function createSetup(app, keys, go) {
     }
     for (const b of grid.children) { setOn(b, 'is-one', b.dataset.animal === pick[0]); setOn(b, 'on', !two && b.dataset.animal === pick[0]); setOn(b, 'is-two', two && b.dataset.animal === pick[1]); }
     const k = (p, a) => cap(keys.of(p, a)), line = q('.bu-setup-mid .bu-line');
-    line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${k(p, 'left')}${k(p, 'right')}${k(p, 'drop')}${k(p, 'down')} choose, ${k(p, 'cw')} ready</span>`).join('') : '';
-    setHidden(line, !two || coarse()); setHidden(q('.bu-ladder'), two);
+    // one controller for two: it picks for player 1, and once they are ready for player 2 as well, who may also use their keys
+    const pads = padCount(), lone = pads === 1, hand = (p) => (pads > p ? (lone && ready[0] ? `${cap('B')} change` : `${cap('Stick')} choose, ${cap('A')} ready`) : `${lone && ready[0] ? `${cap('Stick')}${cap('A')} or ` : ''}${k(p, 'left')}${k(p, 'right')}${k(p, 'drop')}${k(p, 'down')} choose, ${k(p, 'cw')} ready`);
+    line.innerHTML = two ? [0, 1].map((p) => `<span class="is-p${p}"><b>Player ${p + 1}</b> ${hand(p)}</span>`).join('') : '';
+    setHidden(line, !two || (coarse() && !pads)); setHidden(q('.bu-ladder'), two);
     if (!two) {
       const L = ladder(), n = beaten(), done = n >= L.length; rung = Math.min(rung, L.length - 1);
       setText(q('.bu-ladder h3'), done ? 'You have beaten them all. Pick anybody' : n ? `${n} of ${L.length} beaten` : `${L.length} friends to beat`);
@@ -44,17 +47,25 @@ export function createSetup(app, keys, go) {
     if (b) { if (two) { ready[turn] = false; choose(turn, b.dataset.animal); turn = 1 - turn; } else choose(0, b.dataset.animal); }
     else if (r && !r.disabled) { rung = +r.dataset.rung; sound('move'); paint(); } else if (c) { turn = +c.dataset.card; ready[turn] = false; paint(); }
   });
-  keys.onChange(() => { if (!node.hidden) paint(); });
+  keys.onChange(() => { if (!node.hidden) paint(); }); onPads(() => { if (!node.hidden) paint(); });
+  const setReady = (p, v) => { ready[p] = v; sound(v ? 'lock' : 'move'); paint(); if (ready[0] && ready[1]) go('fight'); };
   return {
     node, back: 'title', primary: 'fight',
     enter(d) { const s = (app.save && app.save.last) || {}; if (d && d.mode) two = d.mode === 'two'; pick = [ANIMALS[s.friend] ? s.friend : 'rabbit', ANIMALS[s.friend2] ? s.friend2 : 'cow']; turn = 0; ready = [false, false]; rung = Math.min(beaten(), ladder().length - 1); fillPics(node); paint(); },
+    get two() { return two; },
+    /** controller k, while two pick: 'left' | 'right' | 'up' | 'down' | 'ready' | 'back' */
+    pad(k, what) {
+      const lone = padCount() === 1, p = lone ? (ready[0] ? 1 : 0) : k, D = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[what]; if (p > 1) return;
+      if (D) move(p, ...D); else if (what === 'ready') { if (!ready[p]) setReady(p, true); }
+      else if (what === 'back') { const q = lone ? 0 : p; if (ready[q]) setReady(q, false); else go('title'); }
+    },
     /** what to start */
     get choice() { return two ? { mode: 'two', friends: pick.slice() } : { mode: 'one', friends: [pick[0]], rung }; },
     key(e) {
       const k = keys.find(e.code); if (!k) return false; const p = two ? k.set : 0; if (p > 1) return false;
       const D = { left: [-1, 0], right: [1, 0], drop: [0, -1], down: [0, 1] }, arrow = { ArrowUp: [0, -1] }[e.code];
       if (!two && e.code === 'Space') return false; if (!two && arrow) { move(0, ...arrow); return true; }
-      if (D[k.act]) move(p, ...D[k.act]); else if (!e.repeat) { if (!two) { go('fight'); return true; } ready[p] = k.act === 'cw' ? !ready[p] : false; sound(ready[p] ? 'lock' : 'move'); paint(); if (ready[0] && ready[1]) go('fight'); }
+      if (D[k.act]) move(p, ...D[k.act]); else if (!e.repeat) { if (!two) { go('fight'); return true; } setReady(p, k.act === 'cw' && !ready[p]); }
       return true;
     },
   };

@@ -5,6 +5,7 @@ import { ANIMALS, ANIMAL_IDS } from '../core/catalog.js';
 import { ACTS, ACT_NAME, SETS, isFixed } from './keys.js';
 import { createLogo } from './logo.js';
 import { duel } from './duel.js';
+import { hasPad, onPads, padCount, PAD_ROW, PAD_ALL } from './pads.js';
 
 const SILLY = ['Holding it in', 'Rolling out the clay', 'Icing the donuts', 'Counting the peas', 'Teaching the corn to come back', 'Bending the pipes', 'Counting the sheets. Two-ply', 'Putting the lid down. Putting it up again',
   'Asking the hippo to face the other way', 'Unblocking something. Do not ask', 'Lighting a match', 'Hiding the plunger', 'Washing hands. Briefly'];
@@ -37,9 +38,9 @@ export function createTitle(app) {
     <div class="bu-title-pic"></div>${FULL}</section>`);
   if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the kit's own, first thing in the menu
   node.querySelector('.bu-title-name').append(createLogo()); const pic = node.querySelector('.bu-title-pic');
-  const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() ? 'Two players<small>needs a keyboard</small>' : 'Two players'; }; onCoarse(say);
+  const two = node.querySelector('[data-act=two]'), say = () => { two.innerHTML = coarse() && padCount() < 2 ? `Two players<small>needs ${padCount() ? 'one more controller' : 'a keyboard'}</small>` : 'Two players'; }; onCoarse(say); onPads(say);
   return {
-    node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && !coarse() ? 'two' : 'one'; },
+    node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' && (!coarse() || padCount() > 1) ? 'two' : 'one'; },
     enter() { say(); const a = any(ANIMAL_IDS), b = any(ANIMAL_IDS.filter((x) => x !== a)); pic.replaceChildren(duel(a, b, 0.42)); },
   };
 }
@@ -53,15 +54,17 @@ export function createPause(app, keys) {
   const node = el(`<section class="bu-screen bu-pause"><div class="bu-box pf-slab"><h1 class="pf-plate big">Paused</h1>
     <div class="pf-col bu-menu">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
     <div class="bu-sides"></div></div>${FULL}</section>`);
-  const sides = node.querySelector('.bu-sides');
-  return {
+  const sides = node.querySelector('.bu-sides'); let last = null;
+  const it = {
     node, primary: 'resume', back: 'resume',
     enter(g) {
-      g = g || app.game || {}; const two = g.mode === 'two', f = g.friends || [];
-      sides.innerHTML = f.map((a, p) => `<div class="bu-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, ${handsOf(p)}` : p ? '' : ', you'}</b><small>${(ANIMALS[a] || {}).attackName || ''}. ${(ANIMALS[a] || {}).text || ''}</small>${two ? `<p class="bu-keyline">${keyRow(keys, p)}</p>` : p ? '' : `<p class="bu-keyline">${coarse() ? THUMB : keyRow(keys, 2)}</p>`}</div></div>`).join('');
+      last = g; g = g || app.game || {}; const two = g.mode === 'two', f = g.friends || [];
+      sides.innerHTML = f.map((a, p) => `<div class="bu-side pf-slab sunk is-p${p}">${picTag('face.' + a)}<div><b>${animalName(a)}${two ? `, ${hasPad(p, true) ? `controller ${p + 1}` : handsOf(p)}` : p ? '' : ', you'}</b><small>${(ANIMALS[a] || {}).attackName || ''}. ${(ANIMALS[a] || {}).text || ''}</small>${two ? `<p class="bu-keyline">${hasPad(p, true) ? PAD_ROW : keyRow(keys, p)}</p>` : p ? '' : `<p class="bu-keyline">${hasPad(0, false) ? PAD_ROW : coarse() ? THUMB : keyRow(keys, 2)}</p>`}</div></div>`).join('');
       fillPics(sides);
     },
   };
+  onPads(() => { if (!node.hidden) it.enter(last); });
+  return it;
 }
 
 /* ------------------------------------------------------------------ the result of a match */
@@ -109,7 +112,8 @@ const PADS = [
 export function createHow(app, keys) {
   const node = el(`<section class="bu-screen bu-how"><h1 class="pf-plate big">How to play</h1><div class="bu-pads">${PADS.map(([t, s, p]) => `<article class="pf-slab"><div class="bu-pad-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <div class="pf-row bu-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
-  const line = node.querySelector('article p'), paint = () => { line.className = 'bu-keyline'; line.innerHTML = coarse() ? THUMB : keyRow(keys, 2); };
+  const line = node.querySelector('article p'), paint = () => { line.className = 'bu-keyline'; line.innerHTML = hasPad(0, false) ? PAD_ROW : coarse() ? THUMB : keyRow(keys, 2); };
+  onPads(() => { if (!node.hidden) paint(); });
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { paint(); const h = node.querySelector('.bu-pad-duel'), g = app.game && app.game.friends; h.replaceChildren(duel(g ? g[0] : 'elephant', g ? g[1] : 'rabbit', 0.5)); } };
 }
@@ -140,22 +144,22 @@ export function createSettings(app) {
 
 /** Changing the keys. While it waits for one it takes the whole keyboard (index.js asks take() first). */
 export function createKeysScreen(app, keys) {
-  const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.';
+  const HEAD = [['Player 1', 'one player as well'], ['Player 2', 'one player as well'], ['One player', 'on top of the others']], HELLO = 'Choose one, then press its new key.', hello = () => (padCount() ? PAD_ALL : HELLO);
   const node = el(`<section class="bu-screen bu-keyset"><h1 class="pf-plate big">Keys</h1><div class="bu-binds">${Array.from({ length: SETS }, (_, i) => `<div class="bu-bind pf-slab is-p${i}"><h3>${HEAD[i][0]}<small>${HEAD[i][1]}</small></h3>${ACTS.map((a) => `<button type="button" class="pf-item" data-bind="${i} ${a}"><span>${ACT_NAME[a]}</span><kbd class="pf-key"></kbd></button>`).join('')}</div>`).join('')}</div>
     <p class="bu-line pf-toast" aria-live="polite">${HELLO}</p><div class="pf-row bu-foot">${btn('usual', 'The usual keys')}${btn('back', 'Done', 'mint')}</div></section>`);
   const note = node.querySelector('.bu-line'), binds = [...node.querySelectorAll('[data-bind]')]; let wait = null;
   const paint = (text) => { if (text) setText(note, text); for (const b of binds) { const [i, a] = b.dataset.bind.split(' '), on = !!wait && wait.i === +i && wait.a === a; setOn(b, 'on', on); setText(b.lastElementChild, on ? '...' : keys.of(+i, a)); } };
   const who = (i, a) => `${HEAD[i][0]}, ${ACT_NAME[a].toLowerCase()}`;
-  keys.onChange(() => { if (!node.hidden) paint(); });
+  keys.onChange(() => { if (!node.hidden) paint(); }); onPads(() => { if (!node.hidden && !wait) paint(hello()); });
   node.addEventListener('click', (e) => {
     const b = e.target.closest('[data-bind]'), u = e.target.closest('[data-act=usual]'); if (u) { wait = null; keys.reset(); paint('Back to the usual keys.'); } if (!b) return;
-    const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. Esc leaves it as it was.`);
+    const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. ${hasPad(0, false) ? 'B' : 'Esc'} leaves it as it was.`);
   });
   return {
-    node, primary: 'back', back: 'back', enter() { wait = null; paint(HELLO); }, leave() { wait = null; },
+    node, primary: 'back', back: 'back', enter() { wait = null; paint(hello()); }, leave() { wait = null; },
     /** true = the key was meant for this */
     take(code) {
-      if (!wait) return false; const { i, a } = wait; if (code === 'Escape') { wait = null; paint(HELLO); return true; }
+      if (!wait) return false; const { i, a } = wait; if (code === 'Escape') { wait = null; paint(hello()); return true; }
       if (isFixed(code)) { paint('The game keeps that one for itself. Press another, or Esc.'); return true; }
       wait = null; const had = keys.bind(i, a, code); paint(`${who(i, a)} is now ${keys.label(code)}.${had ? ` ${who(had.set, had.act)} is now ${keys.of(had.set, had.act)}.` : ''}`); return true;
     },

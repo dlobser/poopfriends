@@ -2,21 +2,21 @@
 // or a finger may take any card. Nothing is taken by accident: a key that was already down counts for nothing until it has been let go, for a moment
 // after the cards are dealt nobody is listened to, and somebody still hammering the Big One has to stop for a moment first.
 import { WAVES, ROOMS, BOSSES, GROW } from '../core/catalog.js';
-import { el, btn, num, clamp01, coarse, onCoarse, esc, safely, setText, setOn, setHidden, ICON } from './dom.js';
+import { el, btn, cap, num, clamp01, coarse, onCoarse, esc, safely, setText, setOn, setHidden, ICON } from './dom.js';
 import { fillPics, picTag, setPic, animalName } from './art.js';
 import { paintHolds } from './holds.js';
 
 const TALLY = 700, WAIT = 500, NEXT = 320, HAMMER = 350;          // ms: the tally alone; then nobody is listened to; after the next deal; after a press that came too soon
 const now = () => performance.now();
 
-export function createBreak(app, keys) {
+export function createBreak(app, keys, input) {
   const side = (p) => `<div class="sk-side is-p${p}" data-side="${p}"><header>${picTag('')}<div><b class="sk-side-name"><span></span><small></small></b><div class="sk-hp"><i></i><b></b></div></div><span class="sk-left"></span></header>
       <div class="sk-cards"></div><p class="sk-done" hidden></p>
       <div class="sk-tray"><div class="sk-holds"></div><div class="sk-tray-btns"><button type="button" class="pf-btn sk-mini-btn" data-roll="${p}">${picTag('reroll')}<span></span></button><button type="button" class="pf-btn sk-mini-btn" data-skip="${p}">${picTag('skip')}<span></span></button></div></div></div>`;
   const node = el(`<section class="sk-screen sk-break pf-table veil"><header class="sk-tally"><h1 class="pf-plate big"></h1><div class="sk-chips"></div><p class="sk-next"></p></header><div class="sk-sides">${side(0)}${side(1)}</div><p class="sk-keys"></p>
     <button type="button" class="pf-btn icon sk-breakmenu" data-act="pause" aria-label="Menu">${ICON.pause}</button></section>`);
   const q = (s) => node.querySelector(s), S = [...node.querySelectorAll('[data-side]')].map((n) => { const f = (s) => n.querySelector(s); return { n, face: f('header .sk-pic'), name: f('.sk-side-name'), hp: f('.sk-hp'), left: f('.sk-left'), cards: f('.sk-cards'), done: f('.sk-done'), tray: f('.sk-tray-btns'), holds: f('.sk-holds'), roll: f('[data-roll]'), skip: f('[data-skip]'), sel: 0, until: 0, deal: null, count: 0 }; });
-  let two = false, dealt = false, timer = 0, which = null;
+  let two = false, dealt = false, over = 0, timer = 0, which = null;
   const run = () => app.run, state = () => (run() && run().state) || {}, pick = (p) => { const k = (state().picks || [])[p]; return k && num(k.left) > 0 && Array.isArray(k.cards) && k.cards.length ? k : null; };
   const sound = (n) => { if (app.audio && app.audio.play) safely(() => app.audio.play(n)); }, upright = () => !!(app.view && app.view.upright);
   const heal = (p) => Math.max(0, Math.min(GROW.skipHeal, Math.round(num(p && p.hpMax) - num(p && p.hp)))), listening = (p) => dealt && now() >= S[p].until;
@@ -53,8 +53,8 @@ export function createBreak(app, keys) {
     q('.sk-next').innerHTML = N ? `Next: ${N.boss ? `<b>${BOSSES[N.boss].name}</b>` : `wave ${w + 2}`}${N.room !== W.room ? `, in <b>${ROOMS[N.room].name}</b>. A clean floor!` : N.boss ? '' : ` of ${WAVES.length}`}` : '';
   }
   function legend() {
-    const n = num(app.save && app.save.seen && app.save.seen.cards), first = n <= 2 ? '<b>What you take is yours for the whole run.</b> ' : '';
-    q('.sk-keys').innerHTML = first + (coarse() ? 'Tap a card to take it' : two ? [0, 1].map((p) => `<span class="is-p${p}">${keys.cap(p, 'left')}${keys.cap(p, 'right')} choose ${keys.cap(p, 'big')} take ${keys.cap(p, 'alt')} deal again</span>`).join('') : `<span>${keys.cap(0, 'left')}${keys.cap(0, 'right')} choose ${keys.cap(0, 'big')} take ${keys.cap(0, 'alt')} deal again</span>`);
+    const how = (p) => (input.padFor(p) ? `<b>Stick</b> choose ${cap('A')} take ${cap('X')} deal again` : `${keys.cap(p, 'left')}${keys.cap(p, 'right')} choose ${keys.cap(p, 'big')} take ${keys.cap(p, 'alt')} deal again`), n = num(app.save && app.save.seen && app.save.seen.cards), first = n <= 2 ? '<b>What you take is yours for the whole run.</b> ' : '';
+    q('.sk-keys').innerHTML = first + (coarse() ? 'Tap a card to take it' : two ? [0, 1].map((p) => `<span class="is-p${p}">${how(p)}</span>`).join('') : `<span>${how(0)}</span>`);
   }
   node.addEventListener('click', (e) => {
     const c = e.target.closest('[data-card]'), a = e.target.closest('[data-roll]'), b = e.target.closest('[data-skip]'); if (!c && !a && !b) return; const p = +e.target.closest('[data-side]').dataset.side; if (!listening(p)) return;
@@ -81,6 +81,12 @@ export function createBreak(app, keys) {
       if (what === 'big') { if (s.sel < n) take(p, s.sel); else if (s.sel === n) roll(p); else skip(p); return true; } if (what === 'alt') { roll(p); return true; }
       if (s.sel >= n) { if (dx) s.sel = s.sel === n ? n + 1 : num(k.rerolls) ? n : n + 1; else if (dy < 0) s.sel = n - 1; } else if (dx) s.sel = (s.sel + dx + n) % n; else if (dy) { const t = s.sel + dy * cols; s.sel = t >= n ? (num(k.rerolls) ? n : n + 1) : Math.max(t, cols === 1 ? 0 : t < 0 ? s.sel : t); }
       sound('tick'); mark(p); return true;
+    },
+    /** a controller. If there is only one for two players it chooses for the second when the first is done, but not in the same breath. */
+    pad(p, what) {
+      if (!two || input.padN > 1 || what === 'back' || what === 'start') return self.press(p, what);
+      if (pick(0) || !pick(1)) { self.press(0, what); if (!pick(0)) over = now() + 1000; return true; }
+      if (now() < over) { over = Math.max(over, now() + HAMMER); return true; } return self.press(1, what);
     },
     key(e) {
       const d = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (d && !two) { if (!e.repeat) { if (listening(0)) take(0, d[1] - 1); } return true; }

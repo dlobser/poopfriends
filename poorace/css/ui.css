@@ -100,6 +100,9 @@
 .ru-side .ru-pic{flex:none;width:calc(var(--u) * 86);height:calc(var(--u) * 86);border-radius:46% 54% 50% 50%/52% 46% 54% 48%;background:var(--pf-m-dent) center/100% 100% #f0a5c5}.ru-side.is-p1 .ru-pic{background-color:#7fc4bd}
 .ru-side b{font-size:calc(var(--u) * 21);font-weight:900}.ru-side .ru-keyline{margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 17);font-weight:700}.ru-side .ru-keyline b{font-size:inherit;color:#8c0a42}
 
+/* a controller, and the browser still keeps the sound locked */
+.ru-mum{position:absolute;z-index:5;right:calc(var(--u) * 14);top:calc(var(--u) * 12);max-width:calc(var(--u) * 250);padding:.4em 1em .55em;font-size:calc(var(--u) * 17);line-height:1.2;font-weight:800;text-align:center}
+
 /* the result */
 .ru-result{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:calc(var(--u) * 44);align-items:center;padding:calc(var(--u) * 16) calc(var(--u) * 60)}
 .ru-result-pic{justify-self:end;width:min(100%,calc(var(--u) * 440))}.ru-result-say{text-align:center;max-width:calc(var(--u) * 640)}

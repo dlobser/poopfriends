@@ -16,6 +16,9 @@
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   #frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; container-type: inline-size; }
   #c { width: 100%; height: 100%; display: block; touch-action: none; border-radius: 6px; }
+  /* where a controller is in a menu (padnav.js): the kit's own focus ring, on a class so the keyboard's focus is left alone */
+  .padfocus { outline: calc(var(--pf-u, 1px) * 3) dashed var(--pf-yel, #ffcf3f) !important; outline-offset: calc(var(--pf-u, 1px) * 2); }
+  input.padfocus { outline-offset: calc(var(--pf-u, 1px) * 6); }
   /* ---- the menus: the site's clay kit (/menu/clay-ui.css, /menu/CLAY-UI.md) on this page's own elements. Here: only where things lie, and the few
      parts the kit has not got (a drop-down, a number box, a loading bar, the cannons' slots). Everything is in em of .over's font-size ---- */
   .over { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; font-size: max(1.25cqw, 10px); line-height: 1.4; text-align: center; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(246, 235, 214, .4) transparent; border-radius: 6px; padding: 1.1em 1.4em; }
@@ -109,7 +112,7 @@
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"5566a13088","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"506e02b117","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"7cf6ef9dd3","mocklevel.js":"daab467a24","music.js":"9e0853945a","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"b0d8b05ec4","stubworld.js":"9cf48fdba5","touch.css":"5928e64602","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"5566a13088","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"506e02b117","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"23d361501e","mocklevel.js":"daab467a24","music.js":"9e0853945a","padnav.js":"58ac035db3","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"b0d8b05ec4","stubworld.js":"9cf48fdba5","touch.css":"5928e64602","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }

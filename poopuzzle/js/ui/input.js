@@ -22,9 +22,17 @@ export function createInput(app, keys) {
   function skip() { if (busySince && performance.now() - busySince > SKIP_WAIT && app.skip) safely(() => app.skip()); }
   function release() { for (const h of held.values()) press(h.p, h.act, false); held.clear(); endTouch(); }
 
+  /* ---- a controller's button (pads.js): held under a name of its own, like a key */
+  function pad(k, button, act, down) {
+    const id = `pad${k} ${button}`; if (!down) { lift(id); return; }
+    if (!on || (two && k > 1)) return; if (busy()) { skip(); return; }
+    const p = two ? k : me, already = /^(left|right|down)$/.test(act) && isHeld(p, act); held.set(id, { p, act }); if (!already) press(p, act, true);
+  }
+  function lift(id) { const h = held.get(id); if (!h) return false; held.delete(id); if (!isHeld(h.p, h.act)) press(h.p, h.act, false); return true; }
+
   /* ---- keys: true = used */
   function key(e) {
-    if (e.type === 'keyup') { const h = held.get(e.code); if (!h) return false; held.delete(e.code); if (!isHeld(h.p, h.act)) press(h.p, h.act, false); return true; }
+    if (e.type === 'keyup') return lift(e.code);
     if (!on || e.ctrlKey || e.metaKey || e.altKey) return false; const k = keys.find(e.code);
     if (busy()) { if (!e.repeat) skip(); return !!k || e.code === 'Space' || e.code === 'Enter'; }
     if (!k || (two && k.set > 1)) return false; if (e.repeat || held.has(e.code)) return true;
@@ -68,7 +76,7 @@ export function createInput(app, keys) {
   addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
   return {
-    key, release, did,
+    key, pad, release, did,
     /** which of the three sets of keys was used last */
     get set() { return lastSet; },
     /** the play screen is up (or not), for one player or two */

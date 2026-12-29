@@ -378,6 +378,14 @@
 .pp-scrim:not(.under){z-index:6}
 .pp-layer{z-index:6}
 
+/* ── a game controller (js/ui/pad.js): over the painting the brush's own ring is the pointer, so the clay ball steps back ── */
+.pad-paint .pf-padcursor{opacity:.3}
+.pp-padhelp{width:min(430px,calc(100% - 20px))}
+.pp-padlist{margin:0;display:grid;gap:7px}
+.pp-padlist>div{display:grid;grid-template-columns:138px 1fr;gap:12px;align-items:center}
+.pp-padlist dt{text-align:right}
+.pp-padlist dd{margin:0}
+
 @media (prefers-reduced-motion:reduce){
   .pp *,.pp *::before,.pp *::after{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01s!important}
   .pp-start.lift .pp-lid{animation:none!important}

@@ -5,7 +5,7 @@ import { el, btn, num, clamp, coarse, safely, setText, ICON } from './dom.js';
 import { offsetWords } from './screens.js';
 
 const TAPS = 8, BEAT = 0.6, LEAD = 4, MAX = 300;
-export function createTiming(app) {
+export function createTiming(app, pads) {
   const node = el(`<section class="ru-screen ru-timing"><div class="ru-panel pf-slab"><h1 class="pf-plate big yel">Timing check</h1><p class="ru-line"></p>
     <div class="ru-tapper" role="button" aria-label="Tap here on the beat"><i class="ru-bounce"></i><u></u></div><div class="ru-taps">${'<i></i>'.repeat(TAPS)}</div>
     <div class="ru-set"><b class="pf-label">By hand</b><button type="button" class="pf-btn icon" data-nudge="-5" aria-label="Earlier">${ICON.minus}</button><label><input class="pf-slider" type="range" min="${-MAX}" max="${MAX}" step="5" aria-label="Presses count earlier or later"></label><button type="button" class="pf-btn icon" data-nudge="5" aria-label="Later">${ICON.plus}</button></div><p class="ru-found"></p>
@@ -16,7 +16,7 @@ export function createTiming(app) {
   const clock = (stamp) => { const t = audio().checkTime ? safely(() => audio().checkTime(stamp), null) : null; if (typeof t === 'number') { own = 0; return t; } const now = stamp === undefined ? performance.now() : stamp; own ||= now + LEAD * BEAT * 1000; return (now - own) / 1000; };
   function paint(text) { const v = offset(); range.value = v; setText(found, `Presses count ${offsetWords(v)}.`); if (text) setText(line, text); dots.forEach((d, i) => d.classList.toggle('is-on', i < errs.length)); go.textContent = on ? 'Stop' : errs.length ? 'Once more' : 'Start the beat'; }
   function set(ms) { if (app.save) app.save.offset = clamp(Math.round(ms), -MAX, MAX); if (app.saveNow) app.saveNow(); }
-  const HELLO = () => `Start the beat, then ${coarse() ? 'tap the drum' : 'press any key'} along with what you hear. Eight times.`;
+  const HELLO = () => `Start the beat, then ${pads.using ? 'press A' : coarse() ? 'tap the drum' : 'press any key'} along with what you hear. Eight times.`;
   function frame() { if (!on) return; const t = clock() / BEAT, f = t - Math.floor(t); ball.style.transform = `translate(-50%,${(-260 * f * (1 - f)).toFixed(1)}%) scale(${f < 0.12 ? '1.18,.8' : '1'})`; raf = requestAnimationFrame(frame); }
   async function start() { errs = []; own = 0; on = true; paint('Listen. Four ticks, then join in on the thumps.'); if (audio().music) safely(() => audio().music('play')); if (audio().startCheck) { try { await audio().startCheck(); } catch { /* by the picture, then */ } } cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
   function stop() { on = false; cancelAnimationFrame(raf); if (audio().stopCheck) safely(() => audio().stopCheck()); ball.style.transform = ''; }
@@ -32,6 +32,7 @@ export function createTiming(app) {
   range.addEventListener('input', () => { set(+range.value); paint(); }); range.addEventListener('change', () => range.blur());
   return {
     node, back: 'back', get primary() { return on ? '' : 'back'; },
+    repaint() { if (!on && !errs.length) paint(HELLO()); }, get tapping() { return on; }, tap,
     enter() { errs = []; on = false; paint(HELLO()); }, leave() { stop(); },
     /** while the beat goes every key is a tap */
     take(code, e) { if (!on || code === 'Escape') return false; if (!e.repeat) tap(e.timeStamp); return true; },

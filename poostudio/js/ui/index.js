@@ -1,10 +1,12 @@
 // The editor: the page around the film (CONTRACT.md section 7). createUI(app) builds it into #ui.
 //   index.js   the layout, the transport, the keys, messages        editor.js  the script box: text, completion, what is wrong
+//   pad.js     a game controller
 //   panels.js  cast, set, music, shape, films, video, how-to        lines.js   reading and rewriting set-up lines        dom.js  small things
 // Three layouts, chosen from the window: a phone (film above, script below), a wide window, and a wide window with room for the panel to stay open.
 import { el, clamp, coarse, onCoarse, safely, setText, setOn, setHidden, btn, round, clock, ICON } from './dom.js';
 import { createEditor } from './editor.js';
 import { createPanels } from './panels.js';
+import { createPad } from './pad.js';
 
 export function createUI(app) {
   const host = document.getElementById('ui'), F = app.catalog.FORMATS;
@@ -124,6 +126,7 @@ export function createUI(app) {
     setHidden(tap, P || !!scrub || busy() || (t > 0.02 && t < d - 0.05)); ed.lit(P || t > 0.02 && t < d - 0.05 ? (app.line == null ? -1 : app.line) : -1);
   }
   layout();
+  createPad({ app, ed, panels, root, toast, toggle, playHere, full, big, busy, flush });
   return {
     show(what, data) { showFilm(); layout(); update(); if (data && data.first && !(app.save && app.save.seen && app.save.seen.note)) { note(true); if (app.save) (app.save.seen = app.save.seen || {}).note = 1; } },
     update, resize: layout, progress() {},

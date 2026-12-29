@@ -1,5 +1,5 @@
 // The small screens: loading, title, pause, result, how to play, settings, the keys. (Choosing friends is in setup.js, the break in break.js.)
-import { el, btn, any, num, clamp01, coarse, onCoarse, many, ICON, setText, setOn } from './dom.js';
+import { el, btn, cap, any, num, clamp01, coarse, onCoarse, padOn, many, ICON, setText, setOn } from './dom.js';
 import { fillPics, pooSVG, foeAt, pooAt, faceAt, animalName, picTag, iconSVG } from './art.js';
 import { ANIMAL_IDS, ANIMALS, WEAPONS, ROOMS, WAVES } from '../core/catalog.js';
 import { ACTS, ACT_NAME, SETS, isFixed } from './keys.js';
@@ -52,25 +52,27 @@ export function createTitle(app) {
 }
 
 /* ------------------------------------------------------------------ what the hands do, in one line */
-export function hands(keys, p, two) {
+export function hands(keys, p, two, input) {
   if (coarse()) return `<span><b>Drag</b> ${two ? `on the ${p ? 'right' : 'left'} half` : 'anywhere'} to walk</span><span><b>Big button</b> lets it all go</span>`;
+  if (input.padFor(p)) return `<span><b>Left stick</b> walk</span><span>${cap('A')} the Big One (or any other button)</span><span>${cap('Start')} pause</span>`;
   return `<span>${keys.walk(p)} walk</span><span>${keys.cap(p, 'big')} the Big One</span>` + (two ? '' : `<span>or ${keys.walk(1)} and ${keys.cap(1, 'big')}</span>`);
 }
 
 /* ------------------------------------------------------------------ pause */
-export function createPause(app, keys) {
+export function createPause(app, keys, input) {
   const node = el(`<section class="sk-screen sk-pause pf-table veil"><div class="sk-box pf-slab"><h1 class="pf-plate big">Hold it!</h1>
     <div class="sk-col">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div>
     <div class="sk-who"><div class="sk-sides2"></div><p class="sk-line"></p></div></div>${FULL}</section>`);
-  const sides = node.querySelector('.sk-sides2');
-  return {
+  const sides = node.querySelector('.sk-sides2'); onCoarse(() => { if (!node.hidden) self.enter(); });
+  const self = {
     node, primary: 'resume', back: 'resume',
     enter(g) {
       g = g || app.game || {}; const P = (app.run && app.run.players) || [], two = P.length > 1 || !!g.two, F = P.length ? P : (g.players || []).map((friend) => ({ friend }));
-      sides.innerHTML = F.map((p, i) => `<div class="sk-side2 pf-slab sunk is-p${i}">${picTag('face.' + p.friend)}<div><b>${animalName(p.friend)}${two ? `, player ${i + 1}` : ''}</b><p class="sk-keyline">${hands(keys, i, two)}</p><div class="sk-holds">${holdsHTML(p, false)}</div></div></div>`).join('');
+      sides.innerHTML = F.map((p, i) => `<div class="sk-side2 pf-slab sunk is-p${i}">${picTag('face.' + p.friend)}<div><b>${animalName(p.friend)}${two ? `, player ${i + 1}` : ''}</b><p class="sk-keyline">${hands(keys, i, two, input)}</p><div class="sk-holds">${holdsHTML(p, false)}</div></div></div>`).join('');
       fillPics(sides); const w = savedWave(app); setText(node.querySelector('.sk-line'), w ? `If you quit, you can carry on from wave ${w}.` : 'If you quit now, this run is gone.');
     },
   };
+  return self;
 }
 
 /* ------------------------------------------------------------------ the result of a run */
@@ -103,17 +105,17 @@ const icon = (id, x, y, s) => iconSVG(id).replace('<svg ', `<svg x="${x}" y="${y
 const WALK = (id, x, y) => `<g transform="translate(${x} ${y})">${line('M-8-14Q-14-8-14 0M8-14Q14-8 12 0', 8, INK)}<ellipse cx="0" cy="-24" rx="17" ry="15" fill="#e9ddc6" stroke="${INK}" stroke-width="3"/>${faceAt(id, -24, -76, 48)}</g>`;
 const DEAL = (x, i, a) => `<g transform="rotate(${a} ${x + 34} 90)"><rect x="${x}" y="34" width="68" height="100" rx="13" fill="#fbf5e8" stroke="${INK}" stroke-width="4"/>${icon(i, x + 12, 44, 44)}<path d="M${x + 14} 102h40M${x + 20} 116h28" stroke="#b9a98d" stroke-width="6" stroke-linecap="round"/></g>`;
 const PADS = [
-  ['Just walk', (k) => (coarse() ? 'Drag anywhere. ' : `${k.walk(0)} or ${k.walk(1)} `) + 'Everything fires by itself.', S(`${TRAIL('M20 132Q80 132 118 116')}${WALK('rabbit', 150, 122)}${ARROW('M196 86H286m-16-15 16 15-16 15')}`)],
+  ['Just walk', (k) => (coarse() ? 'Drag anywhere. ' : padOn() ? 'The left stick. ' : `${k.walk(0)} or ${k.walk(1)} `) + 'Everything fires by itself.', S(`${TRAIL('M20 132Q80 132 118 116')}${WALK('rabbit', 150, 122)}${ARROW('M196 86H286m-16-15 16 15-16 15')}`)],
   ['You never stop', () => 'What you leave slows them and hurts them. Lead them through it.', S(`${TRAIL('M-10 120Q70 70 160 112T300 104', 34)}${foeAt('soap', 34, 42, 62)}${foeAt('roll', 120, 50, 54)}${WALK('goose', 270, 104)}`)],
   ['Eat the corn', () => 'It fills your gut, and it takes you up a level.', S(`${[[44, 96], [88, 60], [104, 116], [142, 84]].map(([x, y]) => icon('corn', x - 17, y - 17, 34)).join('')}${WALK('elephant', 236, 132)}${ARROW('M170 92q14-3 26 0m-11-11 12 11-13 10')}`)],
-  ['Gut full? The Big One', (k) => (coarse() ? 'The big button. ' : `${k.cap(0, 'big')} or ${k.cap(1, 'big')} `) + 'Everything near you goes flying.', S(`<path d="M160 4l20 34 42-20-4 44 52-2-30 36 36 30-48 6 8 44-44-16-32 28-32-28-44 16 8-44-48-6 36-30-30-36 52 2-4-44 42 20z" fill="#f0227a" stroke="${INK}" stroke-width="5"/>${WALK('hippo', 160, 132)}<g transform="rotate(-28 40 50)">${foeAt('soap', 10, 26, 54)}</g><g transform="rotate(32 280 60)">${foeAt('sponge', 254, 34, 56)}</g>`)],
+  ['Gut full? The Big One', (k) => (coarse() ? 'The big button. ' : padOn() ? `${cap('A')} or any other button. ` : `${k.cap(0, 'big')} or ${k.cap(1, 'big')} `) + 'Everything near you goes flying.', S(`<path d="M160 4l20 34 42-20-4 44 52-2-30 36 36 30-48 6 8 44-44-16-32 28-32-28-44 16 8-44-48-6 36-30-30-36 52 2-4-44 42 20z" fill="#f0227a" stroke="${INK}" stroke-width="5"/>${WALK('hippo', 160, 132)}<g transform="rotate(-28 40 50)">${foeAt('soap', 10, 26, 54)}</g><g transform="rotate(32 280 60)">${foeAt('sponge', 254, 34, 56)}</g>`)],
   ['Choose something', () => 'After every wave: a weapon, or something to eat.', S(`${DEAL(48, 'w.squirt', -7)}${DEAL(206, 'f.beans', 7)}${DEAL(127, 'w.pats', 0)}`)],
   ['They clean it up', () => 'Sponges, mops, robots. Get those first: a dirty floor pays corn.', S(`${TRAIL('M-10 112Q90 96 170 110', 40)}${foeAt('sponge', 150, 48, 92)}<path d="M262 66l8 18 18 8-18 8-8 18-8-18-18-8 18-8zM296 38l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="#fff"/>${pooAt('cow', 24, 46, 46)}`)],
 ];
 export function createHow(app, keys) {
   const node = el(`<section class="sk-screen sk-how"><h1 class="pf-plate big">How to play</h1><div class="sk-pads">${PADS.map(([t, , p]) => `<article class="pf-slab"><div class="sk-pad-pic">${p}</div><h3>${t}</h3><p></p></article>`).join('')}</div>
-    <div class="sk-foot"><p class="sk-line">Two players: if your friend goes down, stand by them and they get up.</p>${btn('back', 'Got it', 'pink')}</div></section>`);
-  const lines = [...node.querySelectorAll('article p')], paint = () => PADS.forEach(([, say], i) => { lines[i].innerHTML = say(keys); });
+    <div class="sk-foot"><p class="sk-line"></p>${btn('back', 'Got it', 'pink')}</div></section>`);
+  const lines = [...node.querySelectorAll('article p')], foot = node.querySelector('.sk-foot .sk-line'), paint = () => { PADS.forEach(([, say], i) => { lines[i].innerHTML = say(keys); }); foot.innerHTML = (padOn() ? `${cap('Start')} is pause. ` : '') + 'Two players: if your friend goes down, stand by them and they get up.'; };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter: paint };
 }
@@ -152,7 +154,7 @@ export function createKeysScreen(app, keys) {
   keys.onChange(() => { if (!node.hidden) paint(); });
   node.addEventListener('click', (e) => {
     const b = e.target.closest('[data-bind]'), u = e.target.closest('[data-act=usual]'); if (u) { wait = null; keys.reset(); paint('Back to the usual keys.'); } if (!b) return;
-    const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. Esc leaves it as it was.`);
+    const [i, a] = b.dataset.bind.split(' '); wait = { i: +i, a }; paint(`Press the new key for ${who(+i, a)}. ${padOn() ? 'B' : 'Esc'} leaves it as it was.`);
   });
   return {
     node, primary: 'back', back: 'back', enter() { wait = null; paint(HELLO); }, leave() { wait = null; },

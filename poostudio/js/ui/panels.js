@@ -3,6 +3,7 @@
 import { el, esc, coarse, safely, setText, setHidden, setOn, btn, round, face, clock, ICON } from './dom.js';
 import { createSetPictures } from './sets.js';
 import { names, valueOf, withValue, renamed } from './lines.js';
+import { padHelp } from './pad.js';
 
 /** u: the pieces from index.js: { app, ed, root, flush(), toast(text, action), layout(), showFilm(), playHere() } */
 export function createPanels(u) {
@@ -159,7 +160,7 @@ export function createPanels(u) {
     return `<ol class="ps-how"><li>One line, one thing that happens. They play from top to bottom.</li><li>Start with <b>who</b>, then <b>what</b>: the row under the script shows what can come next, and what you can add to a line that already works.</li><li>Begin a line with <b>meanwhile</b> and it happens together with the line above.</li><li>Give a friend a new name with the pencil in <b>Cast</b>, or write it: <b>Unko is the rabbit</b>.</li></ol>
       <h3>Add one of these</h3><div class="ps-starters">${(tried.length ? tried : tries()).map((t, i) => `<button type="button" class="pf-btn ps-chip is-try" data-act="try" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
       + Object.keys(w).filter((k) => !ELSEWHERE.has(k)).map((k) => { const l = flat(w[k]); return l.length ? `<h3>${esc(TITLES[k] || k[0].toUpperCase() + k.slice(1))}</h3><p class="ps-vocab">${l.map((q) => `<span>${esc(q)}</span>`).join('')}</p>` : ''; }).join('')
-      + (coarse() ? '' : '<h3>Keys</h3><p class="ps-keys"><span><kbd class="pf-key">Tab</kbd> take the first choice</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Space</kbd> show the choices</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Enter</kbd> play or pause</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Shift</kbd> <kbd class="pf-key">Enter</kbd> play from this line</span></p>');
+      + (coarse() ? '' : '<h3>Keys</h3><p class="ps-keys"><span><kbd class="pf-key">Tab</kbd> take the first choice</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Space</kbd> show the choices</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Enter</kbd> play or pause</span><span><kbd class="pf-key">Ctrl</kbd> <kbd class="pf-key">Shift</kbd> <kbd class="pf-key">Enter</kbd> play from this line</span></p>') + padHelp();
   }, close() { tried = []; } };
 
   /* ------------------------------------------------------------ open, close, draw */
@@ -221,7 +222,20 @@ export function createPanels(u) {
   node.addEventListener('mousedown', (e) => { if (dock && e.target.closest('button')) e.preventDefault(); });      // a click beside the text does not take the caret away from it
 
   return {
-    node, open, close, refresh, surprise, get name() { return name; }, get busy() { return rec.on === 'busy'; },
+    node, open, close, refresh, surprise,
+    /** For a controller, in "make a line": the line before or after this one (an empty one is not left behind). */
+    toLine(by) {
+      if (name !== 'build') return; u.flush(); let n = ed.caretLine;
+      if (!ed.line.trim() && ed.lines.length > 1) { const s = ed.startOf(n), e = s + ed.line.length; if (n) ed.replace(s - 1, e, ''); else ed.replace(0, e + 1, ''); if (by > 0) n--; }
+      steps = []; began = false; ed.goTo(Math.max(0, Math.min(ed.lines.length - 1, n + by))); nextPick();
+    },
+    /** And its last bit away: the last choice, or in a line that was there already the last word; an empty line goes. */
+    lessLine() {
+      if (name !== 'build') return; if (steps.length) { ACT.stepback(); return; }
+      const s = ed.startOf(ed.caretLine), l = ed.line, e = s + l.length;
+      if (l.trim()) ed.replace(s, e, l.replace(/\s*\S+\s*$/, '')); else if (ed.caretLine > 0) { ed.replace(s - 1, e, ''); began = false; } else if (ed.lines.length > 1) ed.replace(0, e + 1, '');
+      ed.shut(); nextPick();
+    }, get name() { return name; }, get busy() { return rec.on === 'busy'; },
     toggle(n) { if (name === n && !(dock && n === 'cast')) close(); else open(n); },
     setDock(d) { if (d === dock) return; dock = d; if (d && !name) open('cast'); else if (!d && name === 'cast') { name = ''; refresh(true); } else refresh(true); },
   };

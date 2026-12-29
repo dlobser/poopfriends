@@ -2,7 +2,7 @@
 // the keys mean there. main owns the game: ui calls app.start / resume / again / menu / pause / move / big / pick / reroll / skip.
 //   title -> setup -> play <-> break, play <-> pause, play -> result -> play | setup | title;  'how' and 'settings' open from title or pause and go back to
 //   where they came from; 'keys' opens from settings. The pause over a break is this module's own: main only pauses a wave, and a break waits anyway.
-import { el, num, safely, coarse, onCoarse } from './dom.js';
+import { el, num, safely, coarse, onCoarse, padOn, setPad } from './dom.js';
 import { useApp, stalePics, fillPics } from './art.js';
 import { createKeys } from './keys.js';
 import { createInput } from './input.js';
@@ -20,10 +20,10 @@ const SMALL = 0.625, ROOM = 1.5, WIDE = 1.28;
 export function createUI(app) {
   useApp(app);
   const root = document.getElementById('ui') || document.body.appendChild(el('<div id="ui"></div>'));
-  let screen = '', from = 'title', gameData = null, resultData = null, busy = false, opened = false, resting = false;          // resting: the pause (or what opened from it) is over a break
+  let screen = '', from = 'title', gameData = null, resultData = null, busy = false, opened = false, resting = false, since = 0;          // resting: the pause (or what opened from it) is over a break
 
   const keys = createKeys(app), input = createInput(app, keys, { pad: (p, what) => padPress(p, what), pause: () => act('pause') }), hud = createHud(app, (what) => act(what), keys, input), wipe = createWipe(), back = createBackdrop();
-  const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app, keys, (what) => act(what)), break: createBreak(app, keys), pause: createPause(app, keys), result: createResult(app), how: createHow(app, keys), settings: createSettings(app), keys: createKeysScreen(app, keys) };
+  const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app, keys, (what) => act(what), input), break: createBreak(app, keys, input), pause: createPause(app, keys, input), result: createResult(app), how: createHow(app, keys), settings: createSettings(app), keys: createKeysScreen(app, keys) };
   root.classList.add('pf-label');          // any class of the kit will do: its shadows are then known everywhere in #ui, the HUD too
   root.textContent = ''; root.append(back, hud.node);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
@@ -50,7 +50,7 @@ export function createUI(app) {
   const doc = document, page = doc.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, isFull = () => doc.fullscreenElement || doc.webkitFullscreenElement;
   const canFull = !!goFull && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) !== false;
   const full = () => { try { if (isFull()) (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); else { const p = goFull.call(page); if (p && p.catch) p.catch(() => {}); } } catch { /* no harm done */ } };
-  function paintFingers() { root.classList.toggle('is-touch', coarse()); for (const n of root.querySelectorAll('.sk-full')) n.hidden = !(canFull && coarse()) || !!window.IN_APP; }
+  function paintFingers() { root.classList.toggle('is-touch', coarse()); root.classList.toggle('is-pad', padOn()); for (const n of root.querySelectorAll('.sk-full')) n.hidden = !(canFull && coarse()) || !!window.IN_APP; }
   onCoarse(paintFingers); paintFingers();
 
   const inBreak = () => !!(app.run && app.run.state && app.run.state.phase === 'break');
@@ -61,12 +61,12 @@ export function createUI(app) {
     if (name === 'title' || name === 'setup') { hud.forget(); screens.break.forget(); gameData = null; from = 'title'; }
     if ((name === 'play' || name === 'pause' || name === 'break') && data) gameData = data; if (name === 'result' && data) resultData = data;
     if (name === 'pause') resting = inBreak(); else if (!SIDE.includes(name)) resting = false;
-    screen = name; root.dataset.screen = name;
+    screen = name; since = performance.now(); root.dataset.screen = name;
     if (name === 'play') { hud.setGame(gameData); if (busy && !opened) { opened = true; ui.wipe(false); } }
     for (const k in screens) screens[k].node.hidden = k !== name;
     const overGame = name === 'pause' || name === 'break' || name === 'result' || (SIDE.includes(name) && from === 'pause');
     back.hidden = name === 'play' || overGame; hud.node.hidden = name !== 'play'; for (const k of SIDE) for (const c of ['pf-table', 'veil']) screens[k].node.classList.toggle(c, overGame);          // over a game they bring their own see-through sheet; from the title they lie on the backdrop
-    input.setOn(name === 'play', !!(gameData && gameData.two) || !!(app.run && app.run.players && app.run.players.length > 1));
+    input.setOn(name === 'play', name === 'setup' ? (data && data.mode ? data.mode === 'two' : screens.setup.two) : !!(gameData && gameData.two) || !!(app.run && app.run.players && app.run.players.length > 1));
     if (screens[name]) safely(() => screens[name].enter && screens[name].enter(data));
   }
 
@@ -93,10 +93,22 @@ export function createUI(app) {
       default: break;
     }
   }
+  /** A controller where friends are chosen and in the break: there it does what the keys do, two players at once. */
   function padPress(p, what) {
-    if (wipe.on) return; const s = screens[screen]; if (!s) return; if (s.press && s.press(p, what)) return;
+    if (wipe.on) return; const s = screens[screen]; if (!s || (window.pfPad && !s.press)) return; if (s.press && (s.pad || s.press)(p, what)) return;
     if (what === 'back' || (what === 'start' && (screen === 'pause' || screen === 'break'))) { if (s.back) act(s.back); } else if ((what === 'big' || what === 'start') && s.primary) act(s.primary); else if (what === 'down' && screen === 'title') act('two');
   }
+
+  /* Every other screen with a controller: the site's helper (/menu/pad.js, see /menu/PAD.md) moves a mark over the buttons. A run that has just ended
+     has somebody still hammering the Big One: the result listens a moment later. */
+  const esc = () => ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }), heard = () => screen !== 'result' || performance.now() - since > 900;
+  if (window.pfPad) window.pfPad.setup({
+    playing: () => !wipe.on && screen !== 'play' && screen !== 'loading',
+    menu: () => { const s = screens[screen]; return s && !s.press ? s.node : null; },
+    home: () => (screen === 'settings' ? screens.settings.node.querySelector('[data-range]') : null), skip: '[data-vol]',          // (left and right move the slider itself)
+    onPress: () => { setPad(true); return heard(); }, back: () => { if (heard()) esc(); },
+    menuKeys: { start: (down) => { const s = screens[screen]; if (!down || !s || !heard()) return; if (s.back && screen !== 'result') esc(); else if (s.primary) act(s.primary); } },
+  });
 
   const ui = {
     get screen() { return screen; },
@@ -118,7 +130,7 @@ export function createUI(app) {
     still: wipe.still,
     /** main asks here first, for every keydown and keyup; true = used. */
     key(e) {
-      const c = e.code; if (e.type === 'keyup') return input.key(e);
+      const c = e.code; if (e.type === 'keyup') return input.key(e); if (e.isTrusted) setPad(false);
       const used = input.key(e); if (used) return true;          // (it remembers what is down on every screen, and acts on it only in a wave)
       if (wipe.on && screen !== 'play') return !/^F\d+$/.test(c) && !e.ctrlKey && !e.metaKey;
       const s = screens[screen];

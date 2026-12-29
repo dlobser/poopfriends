@@ -86,6 +86,7 @@ const I = {
   muted: `<path d="M5 17H14L25 7V41L14 31H5Z" fill="${C.grey}"/>${fat('M32 18L43 30M43 18L32 30', C.red, 3)}`,
   'hide-ui': `<path d="M4 21C14 35 34 35 44 21" fill="${C.white}"/><path d="M9 28L5 34M18 32L16 39M30 32L32 39M39 28L43 34" stroke-width="3"/>`,
   'show-ui': `<path d="M3 24C13 8 35 8 45 24C35 40 13 40 3 24Z" fill="${C.white}"/>${dot(24, 24, 8, C.brown)}${bead(24, 24, 3.500)}${hi('M20.500 21.500c.8-1.300 1.800-2 3-2.200')}`,
+  pad: `<path d="M15 14H33C41 14 45 25 44 33C43 40 36 39 32 32H16C12 39 5 40 4 33C3 25 7 14 15 14Z" fill="${C.blue}"/>${fat('M11 23H19M15 19V27', C.brown, 4)}${fat('M31 26v.1M36 21v.1', C.brown, 5)}`,
   menu: `${fat('M10 11H38', C.brown, 6)}${fat('M9 24H39', C.brown, 6)}${fat('M11 37H37', C.brown, 6)}${hi('M11 9.800h8M11 22.800h5M13 35.800h9', 2)}`,
   room: `<path d="M11 3H29V20H11Z" fill="${C.white}"/><path d="M15 8h5" stroke-width="3"/><path d="M9 20H40C42 30 36 34 30 35L32 45H15L17 34C11 32 8 27 9 20Z" fill="${C.white}"/><path d="M7 20H42" stroke="${edge(C.mint)}" stroke-width="7"/><path d="M8 20H41" stroke="${C.mint}" stroke-width="2.600"/>${hi('M15 14h2')}`,
   close: fat('M12 12L36 36M36 12L12 36', C.white, 5),

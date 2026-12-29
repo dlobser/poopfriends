@@ -114,6 +114,7 @@ export function createOverlays(ui) {
     place: () => stack.forEach((l) => l.place()),
     get blocking() { return stack.some((l) => l.blocks); },
     get any() { return stack.length > 0; },
+    get top() { return stack[stack.length - 1] || null; },
     has: (id) => stack.some((l) => l.id === id),
     closeTop() { const l = stack[stack.length - 1]; if (l) l.close(); return !!l; },
     closeAll() { for (const l of stack.slice()) l.close(); },

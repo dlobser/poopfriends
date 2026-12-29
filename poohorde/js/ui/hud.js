@@ -25,10 +25,10 @@ export function createHud(app, act, keys, input) {
   let game = {}, run = null, time = 0, bossHp = '', bossName = '';
 
   const two = () => !!(game.two || (run && run.players && run.players.length > 1)), set = (p) => (two() ? p : input.set);
-  const bigKey = (p) => (coarse() ? '' : input.pad ? 'A' : keys.of(set(p), 'big')), bigCap = (p) => (coarse() ? '<b>the big button</b>' : input.pad ? '<kbd class="pf-key">A</kbd>' : keys.cap(set(p), 'big'));
+  const bigKey = (p) => (coarse() ? '' : input.padFor(p) ? 'A' : keys.of(set(p), 'big')), bigCap = (p) => (coarse() ? '<b>the big button</b>' : input.padFor(p) ? '<kbd class="pf-key">A</kbd>' : keys.cap(set(p), 'big'));
   const name = (p) => animalName(((run && run.players[p]) || {}).friend);
   const words = {
-    walk: (p) => (coarse() ? `Drag ${two() ? 'on your half' : 'anywhere'} to walk.` : `${two() ? `<b>${name(p)}:</b> ` : ''}${keys.walk(p)}${two() ? '' : ` or ${keys.walk(1)}`} to walk.`) + (two() ? '' : ' The rest happens by itself.'),
+    walk: (p) => (coarse() ? `Drag ${two() ? 'on your half' : 'anywhere'} to walk.` : `${two() ? `<b>${name(p)}:</b> ` : ''}${input.padFor(p) ? '<b>Left stick</b>' : `${keys.walk(p)}${two() ? '' : ` or ${keys.walk(1)}`}`} to walk.`) + (two() ? '' : ' The rest happens by itself.'),
     full: (p) => (coarse() ? 'Gut full! Press <b>BIG ONE</b>' : `Gut full! ${bigCap(p)} lets it <b>all</b> go`), down: (p) => `${name(1 - p)} is down! Stand by them to get them up`,
     trail: () => 'Never stop walking. <b>Your trail hurts them:</b> lead them through it', corn: () => 'Walk near <b>corn</b> to eat it. It fills your gut', level: () => 'A level! You <b>choose something</b> after this wave',
     floor: () => 'The more floor you cover, the more corn you get', soak: () => 'That one <b>cleans up</b> your mess. Get it first',
