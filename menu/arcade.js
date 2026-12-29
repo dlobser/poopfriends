@@ -71,9 +71,14 @@ const ICONS = {
     { parts: [{ d: 'M3 3.3L3.9 5M5.6 2.7L6.5 4.3M8.2 2L9.1 3.7', w: 1 }], c: K.ink, t: 0.5, r: 0.3 }] },
   plunger: { w: 8, h: 18, tilt: -8, max: 2, pieces: [{ d: 'M4 1.2L4 11', w: 1.8, c: K.wal, t: 0.9, r: 0.8 }, { d: 'M1 16.4Q.8 11.4 4 10.8Q7.2 11.4 7 16.4Z', grow: 0.8, c: K.red, t: 1.8, r: 1.4, gloss: 0.6 }] },
   watch: { w: 11, h: 13.5, max: 5, pieces: [{ d: 'M5.5 1L5.5 2.8', w: 2.2, c: K.iron, t: 0.9, r: 0.7, gloss: 0.6 }, { d: round(5.5, 8, 5.2), c: K.pink, t: 1.4, r: 1.2, gloss: 0.6 }, { d: round(5.5, 8, 3.9), c: K.paper, t: 0.6, r: 0.5 }, { parts: [{ d: 'M5.5 8L5.5 5.2M5.5 8L7.6 9.2', w: 0.8 }], c: K.ink, t: 0.4, r: 0.3 }] },
+  pie: { w: 13, h: 13.5, max: 2, pieces: [{ parts: [{ d: 'M4.2 5Q2.9 3.8 4.1 2.8Q5.2 1.8 4.2 .6M8.8 5Q7.5 3.8 8.7 2.8Q9.8 1.8 8.8 .6', w: 1.1 }], c: K.paper, t: 0.7, r: 0.55, lit: 1 }, { d: 'M2 9.6L3.2 12.7H9.8L11 9.6Z', grow: 0.8, c: K.iron, t: 1, r: 0.8, gloss: 0.6 },
+    { d: 'M1.4 9.6Q1.8 5.6 6.5 5.6Q11.2 5.6 11.6 9.6Z', grow: 0.7, c: K.caramel, t: 1.9, r: 1.6, gloss: 0.4 }, { d: 'M1.3 9.7H11.7', w: 1.8, c: K.oat, t: 1.3, r: 0.8 }, { parts: [{ d: 'M4.6 7.1L4.1 8.2M6.5 6.7V8M8.4 7.1L8.9 8.2', w: 0.7 }], c: K.choc, t: 0.4, r: 0.3 }] },
   golf: { w: 10, h: 16, max: 2, pieces: [{ d: 'M.6 15.4Q5 11 9.4 15.4Z', grow: 0.6, c: GREEN, t: 1.2, r: 1 }, { d: 'M4 13.6L4 1.4', w: 0.9, c: K.paper, t: 0.6, r: 0.45 }, { d: 'M4.5 1.5L9.4 3.3L4.5 5.3Z', grow: 0.5, c: K.red, t: 0.8, r: 0.6, gloss: 0.4 }, { d: round(7.3, 12.4, 1.5), c: K.white, t: 1.4, r: 1.4, gloss: 0.8 }] },
 };
-const KIND = { flushed: 'stick', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
+// the unfinished ones (2026-12-29): a bend of pipe with a poop coming out, and a few pachinko pins with one on its way down
+ICONS.bend = { w: 12, h: 12, max: 2, pieces: [{ d: 'M3 1.2L3 5.6Q3 9 6.4 9L9.2 9', w: 3.6, c: K.iron, t: 1.5, r: 1.2, gloss: 0.6 }, { parts: [{ d: 'M.8 1.5H5.2', w: 1.5 }, { d: 'M9.3 6.6V11.4', w: 1.5 }], c: K.iron, t: 1, r: 0.7, gloss: 0.7 }, { d: round(10.6, 9, 1.4), c: K.choc, t: 1.5, r: 1.4, gloss: 0.4 }] };
+ICONS.pins = { w: 11, h: 13, max: 2, pieces: [{ parts: [{ d: round(2.2, 2.4, 1.6) }, { d: round(8.8, 2.4, 1.6) }, { d: round(5.5, 6.6, 1.6) }, { d: round(2.2, 10.8, 1.6) }, { d: round(8.8, 10.8, 1.6) }], c: K.gold, t: 1.3, r: 1.2, gloss: 0.7, lit: 1 }, { d: round(6.4, 2.7, 2.1), c: K.choc, t: 1.9, r: 1.8, gloss: 0.4 }] };
+const KIND = { drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
 // the one in the tagline, where the heart would be
 const POO = { w: 10, h: 10, pieces: [{ d: el(5, 8, 4.6, 2), c: K.wal, t: 1.6, r: 1.4, gloss: 0.4 }, { d: el(5, 5.6, 3.5, 1.8), c: K.wal, t: 1.5, r: 1.3, gloss: 0.4 }, { d: el(5, 3.5, 2.3, 1.5), c: K.wal, t: 1.3, r: 1.1, gloss: 0.4 }, { d: 'M4.6 2.8Q4.3 .9 6.2 .7', w: 1.3, c: K.wal, t: 0.8, r: 0.6, gloss: 0.4 },
   { parts: [{ d: round(3.7, 5.4, 0.9) }, { d: round(6.3, 5.4, 0.9) }], c: K.white, t: 0.5, r: 0.5, gloss: 0.8 }, { parts: [{ d: round(3.9, 5.5, 0.4) }, { d: round(6.1, 5.5, 0.4) }], c: K.ink, t: 0.3, r: 0.3, gloss: 0.9 }, { d: 'M3.9 7.6Q5 8.5 6.1 7.6', w: 0.5, c: K.ink, t: 0.3, r: 0.25 }] };
@@ -85,15 +90,17 @@ function stamp(out, ic, M, x, y, s, deg = 0, glow = 0) {
 }
 const join = (a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b);
 
-/* ---------- where things go. Units: the wide sheet is 320 x 180, the tall one 180 x 474. ---------- */
+/* ---------- where things go. Units: the wide sheet is 320 x 180, the tall one 180 x 494. ---------- */
 const WIDE = { W: 320, H: 180,
-  logo: [6, 7, 78, 48], tag: [6, 58.2, 78, 12.8], fill: [[192, 58, 24, 12], [220, 58, 30, 12], [62, 135, 9, 39], [212, 123, 38, 20]],
-  games: { flushed: [92, 9, 92, 61], skid: [192, 9, 58, 45], angry: [258, 9, 56, 47], golf: [258, 61, 56, 59], fighter: [6, 82, 66, 45], puzzle: [78, 82, 56, 39], runs: [140, 82, 110, 35, 'wide'],
-           painter: [6, 135, 52, 39], studio: [78, 129, 62, 45], toones: [146, 123, 60, 51] },
-  tabs: { adventure: [100, 3], shots: [262, 3], versus: [10, 76], make: [10, 129] },
-  streets: [[4, 72.6, 250, 4], [252.4, 4, 4, 172], [186, 6, 4, 66], [140, 118.4, 112, 3.6], [72.4, 78, 4, 98], [4, 129.6, 68, 3.6], [256, 121.6, 60, 3.6]],
-  pals: [[212, 145, 40, 31, '/menu/studio-wombat.png'], [258, 127, 30, 47, '/menu/runs-rabbit.png'], [286, 131, 30, 43, '/menu/skid-cow.png', true]],
-  old: [303, 121.4, 4.2] };
+  logo: [6, 7, 78, 48], tag: [6, 58.2, 78, 12.8], fill: [[152, 82, 20, 34]],
+  // the right-hand side is two columns of four: finished games in the upper half, the unfinished ones (and two friends) in the lower
+  games: { flushed: [92, 9, 79, 61], skid: [181, 9, 69, 38], runs: [181, 52, 69, 37], angry: [258, 9, 56, 38], golf: [258, 52, 56, 37], fighter: [6, 82, 66, 45], puzzle: [80, 82, 66, 38],
+           drain: [181, 103, 69, 35], quest: [258, 103, 56, 35], chinko: [181, 142, 69, 34],
+           painter: [6, 135, 50, 39], studio: [60, 129, 57, 45], toones: [121, 127, 56, 47] },
+  tabs: { adventure: [100, 3], shots: [262, 3], versus: [10, 76], make: [10, 129], wip: [185, 96.6] },
+  streets: [[4, 72.6, 170, 4], [252.4, 4, 4, 172], [174.4, 4, 4, 92], [178, 92.6, 138, 3.6], [73.6, 78, 4, 46], [76, 121.8, 98, 3.4], [4, 129.6, 54, 3.6]],
+  pals: [[258, 141, 27, 35, '/menu/runs-rabbit.png'], [287, 143, 27, 33, '/menu/skid-cow.png', true]],
+  old: [303, 92.4, 4.2] };
 // a second way to lay the wide sheet: the sign in the middle, the games round it
 const WIDE2 = { W: 320, H: 180,
   logo: [116, 63, 90, 46], tag: [178, 162.2, 54, 12.4], fill: [[72, 83, 34, 7], [114, 56.6, 56, 4.6], [232, 116, 26, 7]],
@@ -103,12 +110,13 @@ const WIDE2 = { W: 320, H: 180,
   streets: [[4, 77.4, 104, 3.6], [108.2, 4, 3.6, 172], [112, 110.6, 146, 3.4], [209.4, 62, 3.4, 48], [4, 131.4, 102, 3.6]],
   pals: [[72, 91, 34, 42, '/menu/skid-cow.png'], [231, 124, 30, 52, '/menu/runs-rabbit.png']],
   old: [246, 112.3, 4.2] };
-const TALL = { W: 180, H: 474,
+const TALL = { W: 180, H: 594,
   logo: [20, 4, 140, 37], tag: [56, 42.4, 104, 11.8], fill: [[6, 8, 10, 30], [164, 8, 10, 30], [116, 114, 26, 20], [146, 114, 28, 20], [96, 204, 78, 6], [122, 410, 52, 16]],
   games: { flushed: [6, 60, 104, 74], skid: [116, 60, 58, 50], fighter: [6, 146, 84, 60], puzzle: [96, 146, 78, 54], runs: [6, 214, 168, 42, 'wide'], angry: [6, 268, 80, 60], golf: [92, 268, 82, 66],
-           painter: [6, 344, 84, 62], studio: [96, 344, 78, 58], toones: [6, 412, 110, 54] },
-  tabs: { adventure: [10, 54], versus: [10, 140], shots: [10, 262], make: [10, 338] },
-  streets: [[4, 136.6, 172, 4], [4, 258.4, 172, 4], [4, 334.4, 172, 4], [110.4, 58, 3.6, 78], [90.4, 142, 3.6, 68]],
+           painter: [6, 344, 84, 62], studio: [96, 344, 78, 58], toones: [6, 412, 110, 54],
+           drain: [6, 480, 94, 62], quest: [106, 480, 68, 56], chinko: [6, 548, 168, 42, 'wide'] },
+  tabs: { adventure: [10, 54], versus: [10, 140], shots: [10, 262], make: [10, 338], wip: [10, 474] },
+  streets: [[4, 136.6, 172, 4], [4, 258.4, 172, 4], [4, 334.4, 172, 4], [4, 470.4, 172, 4], [110.4, 58, 3.6, 78], [90.4, 142, 3.6, 68], [100.4, 476, 3.6, 68]],
   pals: [[120, 428, 30, 44, '/menu/runs-rabbit.png'], [146, 430, 30, 42, '/menu/skid-cow.png', true]],
   old: [168, 258.2, 4.2] };
 
@@ -161,7 +169,7 @@ function build(look, wideSheet, H) {
   // the games
   for (const g of GAMES) {
     const rect = L.games[g.id]; if (!rect) continue;
-    const [x, y0, w, h0, shape] = rect, y = Y(y0), h = h0 * sy, tilt = tiltOf(), M = at(x, y, tilt, w / 2, h / 2), C = look.group[g.cat], ink = inkOn(C), pad = 3, ic = ICONS[KIND[g.id]], lean = (ic.tilt || 0) + (R() - 0.5) * 6;
+    const [x, y0, w, h0, shape] = rect, y = Y(y0), h = h0 * sy, tilt = tiltOf(), M = at(x, y, tilt, w / 2, h / 2), C = look.group[g.cat] || (look.group.shots === K.tan ? K.rose : K.tan), ink = inkOn(C), pad = 3, ic = ICONS[KIND[g.id]], lean = (ic.tilt || 0) + (R() - 0.5) * 6;
     pieces.push({ d: slab(0, 0, w, h, 3.4, R), m: M, c: C, t: 3.4, r: 2.4, lump: 0.65, box: boxOf(M, 0, 0, w, h, 4) });
     const nameW = wide(g.name), plW = wide(g.p) * 0.5, col = [K.pink, K.gold, K.sky, K.mint, K.tan, K.paper].filter((c) => c !== C), sY = pad;
     let sw, sh, sx, nx = pad + 0.8, ny, ns, ibox = null, bbox = null;
@@ -188,10 +196,10 @@ function build(look, wideSheet, H) {
         const r = Math.min(qw * 0.3, 3.2), by = qy + ic.h * s + 2.6, n = Math.max(0, Math.min(ic.max, Math.floor((qy + qh - by) / (r * 2.4))));
         for (let k = 0; k < n; k++) button(qx + qw / 2 + (k % 2 ? 1 : -1) * Math.min(1.2, qw * 0.12), by + r + k * r * 2.4, r, col[k % col.length]);
         pieces.push(word(g.p, w - pad - plW - 0.6, ny + 6 * ns - 3.2, 0.5, ink, M, { fat: 1.5 }));
-      } else {      // the screen fills the width: the icon stands beside the name
-        sx = (w - sw) / 2; const a = under - 0.6, s = Math.min(a / ic.h, a / ic.w, 1.7);
-        ibox = stamp(icons, ic, M, w - pad - 0.6 - (a + ic.w * s) / 2, sY + sh + 1 + (a - ic.h * s) / 2, s, lean, glow);
-        ns = Math.min(1, (w - pad * 2 - a - 4) / nameW); ny = sY + sh + 1 + (a - 6 * ns - 4.4) / 2;
+      } else {      // the screen fills the width: the icon stands beside the name (and takes no more than 14 of its width, however tall the tile)
+        sx = (w - sw) / 2; const room = under - 0.6, a = Math.min(room, 14), s = Math.min(a / ic.h, a / ic.w, 1.7);
+        ibox = stamp(icons, ic, M, w - pad - 0.6 - (a + ic.w * s) / 2, sY + sh + 1 + (room - ic.h * s) / 2, s, lean, glow);
+        ns = Math.min(1, (w - pad * 2 - a - 4) / nameW); ny = sY + sh + 1 + (room - 6 * ns - 4.4) / 2;
         pieces.push(word(g.p, nx, ny + 6 * ns + 1.5, 0.5, ink, M, { fat: 1.5 }));
       }
     }

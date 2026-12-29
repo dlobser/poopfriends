@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poop Quest: the screens, with made-up data</title>
+<!-- ?s=loading|title|play|kitchen|full|suits|buy|bus|away|dev|pause|how|settings   &touch   &tip=cow &wx=0.1 &wy=0.2 (play: what the worm says, and where it stands, as parts of the picture)   &save (the title with a game to carry on)   &art (the real pictures: slow) -->
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../css/ui.css">
+<style>#sheet{background:#9fb06f}#nav{position:fixed;left:0;bottom:0;z-index:99;font:11px monospace;background:#000a;padding:2px 5px}#nav a{color:#fff;margin-right:7px}#nav.gone{display:none}</style></head>
+<body><div id="stage"><div id="sheet"><canvas id="overlay"></canvas><div id="ui"></div></div></div><div id="nav"></div>
+<script type="module">
+import * as catalog from '../js/core/catalog.js';
+import { createUI } from '../js/ui/index.js';
+const { VIEW, KITCHEN, RECIPES, UPGRADES, POOP_IDS, SUITS, CROPS, TIPS, AREAS, CREW_IDS } = catalog, P = new URLSearchParams(location.search), S = P.get('s') || 'title';
+nav.innerHTML = ['loading', 'title', 'play', 'kitchen', 'full', 'suits', 'buy', 'bus', 'away', 'dev', 'pause', 'how', 'settings'].map((s) => `<a href="?s=${s}">${s}</a>`).join(''); if (P.has('nonav')) nav.className = 'gone';
+
+/** Just enough of a game for the screens to have something to show and to press. The real rules are js/game. */
+function fakeGame(o = {}) {
+  const g = { area: 'yard', time: 0, now: Date.now(), up: { oven: 1, heat: 1, pantry: 0, belly: 1, pack: 1 }, crew: { cook: true }, stats: { eaten: 3 }, animals: [], shots: [], zones: [], drops: [], friends: [], events: [],
+    things: [{ uid: 1, kind: 'nest', x: 500, y: 560, state: 2 }, { uid: 2, kind: 'cob', x: 900, y: 640, state: 2 }],
+    garden: [{ crop: 'corn', state: 2, grow: 1 }, { crop: 'berry', state: 1, grow: 0.4 }, { crop: 'pumpkin', state: 2, grow: 1 }, { crop: null, state: 0, grow: 0 }],
+    player: { x: 0, y: 0, hp: 2, hpMax: 3, gut: { plop: 4, pellet: 3, pie: 1 }, gutN: 8, gutCap: 12, sel: 'pellet', cool: 0, suit: 'cow', suits: ['cow'], pack: [{ kind: 'suit', id: 'cow' }, { kind: 'food', id: 'bun' }, null], packCap: 3, basket: { egg: 2, 'tuft.goose': 1 }, corn: 34, prompt: null, out: 0 },
+    kitchen: { ovens: [{ recipe: 'bun', t: 3, need: 8, state: 'bake', n: 0 }, { recipe: 'eggroll', t: 0, need: 20, state: 'need', n: 0 }], pantry: { bun: 5, eggroll: 2, pie: 1 }, pantryN: 8, cap: 12, stock: { egg: 0, milk: 2, 'tuft.cow': 1, 'tuft.goose': 3 }, last: 0, away: null } };
+  const p = g.player, k = g.kitchen, sum = (b) => Object.values(b).reduce((a, n) => a + n, 0), tidy = () => { p.gutN = sum(p.gut); k.pantryN = sum(k.pantry); };
+  g.move = () => {}; g.select = (id) => { p.sel = id; }; g.next = () => { p.sel = POOP_IDS[(POOP_IDS.indexOf(p.sel) + 1) % 3]; }; g.jump = () => {}; g.use = () => g.events.push({ type: 'bus' });
+  g.poop = () => { if (g.area === 'kitchen') k.ovens.forEach((_, i) => g.tap(i)); else if (p.gut[p.sel]) { p.gut[p.sel]--; tidy(); } else g.events.push({ type: 'nope', why: 'load' }); };
+  g.slot = (i) => { const s = p.pack[i]; if (s && s.kind === 'suit') p.suit = p.suit === s.id ? null : s.id; };
+  g.tap = (i) => { const v = k.ovens[i]; if (v.state === 'bake') { v.t += KITCHEN.tap; g.events.push({ type: 'tap', oven: i }); } }; g.recipe = (i, id) => { const v = k.ovens[i]; v.recipe = id; v.need = RECIPES[id].secs; v.t = 0; v.state = 'bake'; };
+  g.eat = (id, n = 1) => { while (n-- > 0 && k.pantry[id] > 0 && p.gutN + RECIPES[id].loads <= p.gutCap) { k.pantry[id]--; p.gut[RECIPES[id].poop] += RECIPES[id].loads; tidy(); } };
+  g.buy = (id) => { const c = UPGRADES[id].cost[g.up[id] || 0]; if (!(c <= p.corn)) return g.events.push({ type: 'nope', why: 'corn' }); p.corn -= c; g.up[id] = (g.up[id] || 0) + 1; if (id === 'oven') k.ovens.push({ recipe: 'bun', t: 0, need: 8, state: 'bake', n: 0 }); if (id === 'pantry') k.cap = UPGRADES.pantry.cap[g.up[id]]; };
+  g.sew = (id) => { p.suits.push(id); k.stock[SUITS[id].tuft] -= SUITS[id].need; }; g.stow = (kind, id) => { const i = p.pack.indexOf(null); if (i >= 0) { p.pack[i] = { kind, id }; if (kind === 'food') { k.pantry[id]--; tidy(); } } }; g.unstow = (i) => { p.pack[i] = null; }; g.seenAway = () => { k.away = null; };
+  g.debug = { give(w, id, n) { if (w === 'corn') p.corn += n; if (w === 'food') k.pantry[id] += n; if (w === 'load') p.gut[id] += n; if (w === 'stock') k.stock[id] += n; tidy(); }, goto(a) { g.area = a; }, up(id, l) { g.up[id] = l; }, rescue(id) { g.crew[id] = true; }, unrescue(id) { delete g.crew[id]; }, away(secs) { k.away = { secs, baked: { bun: 9 }, full: true, ripe: 2 }; }, ripen() { for (const b of g.garden) if (b.crop) b.state = 2; }, plant(id) { for (const b of g.garden) if (!b.crop) Object.assign(b, { crop: CROPS[id] && id, state: 1, grow: 0 }); } };
+  g.step = (dt) => { g.time += dt; for (const v of k.ovens) { if (v.state !== 'need') v.state = k.pantryN >= k.cap ? 'full' : 'bake'; if (v.state === 'bake' && (v.t += dt) >= v.need) { v.t = 0; k.pantry[v.recipe]++; tidy(); g.events.push({ type: 'bake', oven: k.ovens.indexOf(v), recipe: v.recipe }); } } };
+  return Object.assign(g, o);
+}
+const app = window.app = { catalog, params: P, debug: S === 'dev', art: { icons: {} }, figures: null, save: { vol: { music: 0.7, fx: 0.4 }, quality: 1, seen: { 'had.egg': 1 } }, game: null, stage: null, log: [],
+  view: {}, saveNow() {}, hasSave: () => P.has('save') || !!app.game, newGame() { app.game = fakeGame(); app.stage = fakeStage; app.ui.show('play', app.game); }, carryOn() { app.newGame(); }, menu() { app.game = null; app.ui.show('title'); }, pause(on) { app.ui.show(on ? 'pause' : 'play', app.game); }, reset() { app.log.push('reset'); app.menu(); },
+  move(x, y) { app.log.push(['move', +x.toFixed(2), +y.toFixed(2)]); }, act(n, ...a) { app.log.push([n, ...a]); const o = n.startsWith('debug.') ? app.game.debug : app.game, f = o[n.replace('debug.', '')]; if (f) return f(...a); }, setVolume(b, v) { app.save.vol[b] = v; }, setQuality(q) { app.save.quality = q; } };
+const fakeStage = { setInset(i) { app.inset = i; }, toSheet: (x, y) => [x, y], get layout() { return { off: [{ kind: 'exit', text: 'The Pond', x: VIEW.w / 2, y: VIEW.h, a: 1.57 }], labels: S === 'play' ? [{ x: VIEW.w / 2, y: 260, text: 'The Pasture', kind: 'name' }, { x: VIEW.w / 2, y: 310, text: AREAS.pasture.wants, kind: 'need' }, { x: VIEW.w - 150, y: 520, text: 'The Farmyard', kind: 'exit' }, { x: VIEW.w * 0.7, y: 640, text: '!', kind: 'ask' }, { x: VIEW.w * +(P.get('wx') || 0.45), y: VIEW.h * +(P.get('wy') || 0.6), text: TIPS[P.get('tip')] || TIPS.bus, kind: 'say' }] : [] }; } };
+const g2 = overlay.getContext('2d');
+function layout() {          // as js/main.js does it
+  const W = innerWidth, H = innerHeight, up = H > W * 1.15, v = app.view; VIEW.w = up ? 900 : 1600; VIEW.h = up ? Math.max(1035, Math.min(2000, Math.round(900 * H / W))) : 900; const s = Math.min(W / VIEW.w, H / VIEW.h);
+  Object.assign(v, { upright: up, scale: s, width: VIEW.w * s, height: VIEW.h * s, left: (W - VIEW.w * s) / 2, top: (H - VIEW.h * s) / 2, dpr: 1 }); sheet.style.cssText = `left:${v.left}px;top:${v.top}px;width:${v.width}px;height:${v.height}px;--u:${s}px`; overlay.width = v.width; overlay.height = v.height; if (app.ui) app.ui.resize();
+}
+layout(); app.ui = createUI(app); addEventListener('resize', layout);
+for (const t of ['keydown', 'keyup']) addEventListener(t, (e) => { if (app.ui.key(e)) e.preventDefault(); });
+app.step = (n = 1) => { for (let i = 0; i < n; i++) if (app.game) { app.game.step(1 / 60); const ev = app.game.events.splice(0); app.ui.handle(ev, app.game, fakeStage); app.ui.update(app.game, fakeStage, 1 / 60); } g2.setTransform(app.view.scale, 0, 0, app.view.scale, 0, 0); g2.clearRect(0, 0, VIEW.w, VIEW.h); app.ui.overlay(g2, app.game, fakeStage, app.view); };
+if (P.has('art')) import('../js/art/index.js').then((m) => m.bakeArt({})).then((a) => { app.art = a; app.ui.refresh(); });
+if (P.has('touch')) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+
+const play = (o) => { app.game = fakeGame(o); app.stage = fakeStage; app.ui.show('play', app.game); };
+if (S === 'loading') app.ui.progress(0.6, 'Rolling out the clay'); else if (S === 'how' || S === 'settings') { app.ui.show('title'); app.ui.show(S); }
+else if (S === 'title') app.ui.show('title'); else if (S === 'pause') { play(); app.pause(true); }
+else if (S === 'dev') { app.ui.show('title'); app.ui.key({ type: 'keydown', code: 'Backquote' }); }
+else {
+  play(S === 'play' ? { area: 'pasture' } : { area: 'kitchen' }); const g = app.game, k = g.kitchen;
+  if (S === 'play') g.player.prompt = 'bus'; if (S === 'full') { k.cap = 8; k.ovens.push({ recipe: 'pie', t: 0, need: 40, state: 'bake' }, { recipe: 'bun', t: 0, need: 8, state: 'bake' }); }
+  if (S === 'away') k.away = { secs: 29000, baked: { bun: 9, eggroll: 3 }, full: true, ripe: 2 }; app.step(2); if (S === 'bus') app.act('use'); if (S === 'suits' || S === 'buy') document.querySelector(`[data-tab=${S}]`).click();
+}
+app.step(2); let last = performance.now(), left = 0; const frame = (t) => { requestAnimationFrame(frame); left = Math.min(0.1, left + (t - last) / 1000); last = t; let n = 0; while (left >= 1 / 60) { left -= 1 / 60; n++; } if (n) app.step(n); }; requestAnimationFrame(frame);
+</script></body></html>

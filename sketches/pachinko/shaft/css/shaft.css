@@ -1,0 +1,24 @@
+/* Poochinko: what is up during play, and the shaft's own part of the result. The clay is the kit's (/menu/clay-ui.css); see ui.css. */
+#ui>.ap-hud{position:absolute;inset:0;pointer-events:none;z-index:0;font-size:calc(var(--u) * 26)}
+.ap-hud *{pointer-events:none}
+.ap-hud .ps-pause{pointer-events:auto}
+/* up while a poo falls: they must not hop when they come back */
+.ap-hud .pf-toast{--pf-c:#5a3a66;--pf-on:var(--pf-paper);--pf-lo:rgba(48,14,40,.55);animation:none;font-weight:900}
+.ps-top{position:absolute;left:calc(var(--u)*12);top:calc(var(--u)*12);display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*9)}
+.ps-score.pf-toast{align-items:baseline;padding:.22em .8em .36em}
+.ps-score small{font-size:.85em}.ps-score b{font-size:1.75em;line-height:1;color:var(--pf-yel);font-variant-numeric:tabular-nums}
+.ps-who.pf-toast{gap:.4em;padding:.2em .8em .32em .3em}.ps-who .ap-pic{width:2.15em;height:2.15em}
+.ps-who b{display:block;line-height:1.1}.ps-who small{display:block;font-size:.77em;font-weight:700;color:#bfeaf2;white-space:nowrap}
+.ps-next{display:flex;gap:.08em;padding-left:.25em}.ps-next .ap-pic{width:1.5em;height:1.5em;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.ps-pause.pf-btn{position:absolute;right:calc(var(--u)*12);top:calc(var(--u)*12)}
+.ps-hint.pf-toast{--pf-c:var(--pf-paper);--pf-on:var(--pf-ink);--pf-lo:rgba(255,250,232,.55);position:absolute;left:50%;bottom:calc(var(--u)*18);transform:translateX(-50%);width:max-content;max-width:calc(var(--u)*440);font-size:.92em;text-align:center;display:block}
+.ps-floor{position:absolute;left:0;right:0;top:calc(var(--u)*232);text-align:center;opacity:0;transition:opacity .3s}.is-named .ps-floor{opacity:1}
+
+.ps-drops{display:grid;grid-template-columns:repeat(6,1fr);gap:.5em}
+.ps-drops span{padding:.4em .2em .5em;border-radius:.9em 1.1em .85em 1.15em;background:var(--pf-m-skin) 0 0/12.5em 12.5em rgba(62,18,50,.16);box-shadow:inset .1em .15em .25em rgba(62,18,50,.4),inset -.06em -.09em .1em rgba(255,250,232,.38)}
+.ps-drops .is-top{background-color:var(--pf-yel)}.ps-drops .is-none{opacity:.75}
+.ps-drops .ap-pic{width:2em;height:2em;margin:0 auto}.ps-drops b{display:block;font-size:1.12em;font-weight:900}.ps-drops small{display:block;font-size:.74em;line-height:1.1;font-weight:700}
+.ps-found{margin-top:.8em}
+.ps-found h3{font-size:1.05em;font-weight:900}.ps-found p{font-size:.88em;font-weight:700;opacity:.55}.ps-found .is-got{opacity:1}.ps-found em{font-style:normal;font-weight:900;color:#b3124f}
+#ui:not(.is-upright) .ps-found{columns:2;column-gap:1.4em}#ui:not(.is-upright) .ps-found h3{column-span:all}.ps-found p{break-inside:avoid}
+.is-upright .ps-drops{grid-template-columns:repeat(3,1fr)}

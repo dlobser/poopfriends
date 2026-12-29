@@ -1,0 +1,49 @@
+// The stage alone, as outlines on a 2D canvas (after createDebugRenderer in js/main.js, but it draws every item, part, word and the layout).
+// ?manual: no loop, view.step(n) sixtieths   ?real: the real rules (&seed= &size=)   ?mode=one|two   ?nobar   ?ask: you steer (A D / arrows)   ?do=<code with R (race), S (stage), view>
+import * as C from '../js/core/catalog.js';
+import { createStage } from '../js/stage/index.js';
+import { fakeRace } from './stage-fake.mjs';
+const Q = new URLSearchParams(location.search), { VIEW } = C, cv = document.getElementById('c'), x = cv.getContext('2d'), P = {}, hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6), ZC = ['#7d8f94', '#8a5634', '#4d555e', '#84452c', '#54362c'], mode = Q.get('mode') || 'two', bar = document.getElementById('bar');
+let R, S, scale = 1; if (Q.has('nobar')) bar.hidden = true;
+const SIZE = { poop: [64, 44], face: [64, 44], ring: [64, 64], arrow: [30, 24], shield: [80, 80], bowl: [760, 900], outfall: [900, 700], splat: [70, 70], skid: [120, 30], drop: [12, 12], bub: [16, 16], puff: [40, 40], spark: [30, 30], star: [40, 40], pick: [46, 46], 'thing.hair': [48, 48], 'thing.toy': [42, 42], 'thing.duck': [44, 44], 'thing.brush': [120, 22], 'thing.root': [120, 24], 'thing.valve': [150, 20], 'thing.fish': [40, 26], 'thing.berg': [100, 100], 'thing.slime': [100, 100], 'thing.jet': [70, 60] };
+const COL = { bowl: '#dcd6c8', outfall: '#3d7f8c', shield: '#cfefff', pick: '#ffd400', 'thing.slime': '#8fbf3a', 'thing.jet': '#88b7c4', 'thing.duck': '#ffb020', star: '#fff2c0' }, short = (s) => s.split('.').slice(0, 2).join('.'), look = (T, s) => T[short(s)] || T[s.split('.')[0]];
+export async function start() {
+  const f = innerHeight > innerWidth * 1.15, W = innerWidth, H = innerHeight - (bar.hidden ? 0 : bar.offsetHeight); VIEW.w = f ? 900 : 1600; VIEW.h = f ? Math.max(1035, Math.min(2000, Math.round(900 * H / W))) : 900;
+  if (Q.has('real')) { const G = await import('../js/game/index.js'), seed = Number(Q.get('seed') || 5), drain = G.buildDrain({ seed, size: Q.get('size') || 'short' }); R = G.createRace({ drain, diff: 'easy', seed, players: [{ friend: 'rabbit', name: 'Bun-Bun', cpu: 0 }, { friend: 'penguin', name: 'Squirt', cpu: 2 }] }); if (!Q.has('ask')) R.debug.auto(0, 3); } else { R = fakeRace(); if (Q.has('ask')) R.poops[0].auto = false; }
+  S = createStage({ race: R, drain: R.drain, mode }); fit(); draw(); Object.assign(view, { R, S });
+}
+function fit() { const H = innerHeight - (bar.hidden ? 0 : bar.offsetHeight); scale = Math.min(innerWidth / VIEW.w, H / VIEW.h); cv.width = VIEW.w * scale; cv.height = VIEW.h * scale; x.setTransform(scale, 0, 0, scale, 0, 0); }
+function one(v, o) {
+  if (o.view >= 0 && S.views[o.view] !== v) return; C.toView(v, o.x, o.y, P); const z = v.cam.zoom * o.k, n = look(SIZE, o.s) || [30, 30], s = o.s; if (P.x < v.x - 600 || P.x > v.x + v.w + 600) return;
+  x.save(); x.translate(P.x, P.y); x.rotate(o.a + v.cam.rot); x.scale(z * o.kx, z * o.ky); x.globalAlpha = Math.max(0, Math.min(1, o.al)); x.fillStyle = o.tint ? hex(o.tint) : look(COL, s) || (s.startsWith('thing') ? '#d2604f' : '#fff'); x.strokeStyle = '#1a1016'; x.lineWidth = 3;
+  const w = n[0], h = n[1]; x.beginPath();
+  if (s === 'ring') { x.arc(0, 0, 28, 0, 7); x.lineWidth = 7; x.strokeStyle = x.fillStyle; x.stroke(); } else if (s === 'spark.0' || s === 'shield') { x.arc(0, 0, w / 2, 0, 7); x.strokeStyle = x.fillStyle; x.stroke(); }
+  else if (s === 'arrow') { x.moveTo(15, 0); x.lineTo(-11, 14); x.lineTo(-5, 0); x.lineTo(-11, -14); x.closePath(); x.fill(); x.stroke(); }
+  else if (s.startsWith('face')) { const side = s === 'face.left' ? -4 : s === 'face.right' ? 4 : 0, ouch = s === 'face.ouch' || s === 'face.out'; x.fillStyle = '#111'; for (const e of [-9, 9]) { x.beginPath(); x.ellipse(10 + (ouch ? -2 : 0), e + side, ouch ? 2 : 6, 5, 0, 0, 7); x.fill(); } x.beginPath(); x.arc(20, side, s === 'face.win' ? 6 : 3, 0, 7); x.fill(); }
+  else if (s === 'bowl') { x.ellipse(0, -190, 360, 430, 0, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#7db3bd'; x.beginPath(); x.ellipse(0, -190, 280, 330, 0, 0, 7); x.fill(); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, 60, 0, 7); x.fill(); }
+  else if (s === 'outfall') { x.fillRect(-450, -120, 900, 700); x.fillStyle = '#8d8478'; x.fillRect(-450, -120, 900, 125); x.fillStyle = '#222'; x.fillRect(-90, -120, 180, 120); }
+  else if (/brush|root|jet/.test(s)) { x.rect(s === 'thing.jet' ? -w : 0, -h / 2, w, h); x.fill(); x.stroke(); } else if (/valve/.test(s)) { x.rect(-w / 2, -h / 2, w, h); x.fill(); x.stroke(); } else { x.ellipse(0, 0, w / 2, h / 2, 0, 0, 7); x.fill(); if (/^(thing|pick|poop)/.test(s)) x.stroke(); }
+  if (s.startsWith('pick') || s.startsWith('thing')) { x.fillStyle = '#111'; x.font = '700 12px system-ui'; x.textAlign = 'center'; x.fillText(s.split('.')[1], /brush|root/.test(s) ? 40 : 0, 4); }
+  x.restore();
+}
+function pipe(v, seg, wall, col, al) { x.strokeStyle = col; x.globalAlpha = al; x.lineCap = wall < 0 ? 'butt' : 'round'; const z = v.cam.zoom, far = Math.hypot(v.w, v.h) / z; for (let i = 0; i < seg.n - 1; i += 4) { const j = Math.min(seg.n - 1, i + 5); if (Math.abs(seg.x[i] - v.cam.x) > far || Math.abs(seg.y[i] - v.cam.y) > far) continue; x.lineWidth = (seg.w[i] * 2 + wall) * z; x.beginPath(); C.toView(v, seg.x[i], seg.y[i], P); x.moveTo(P.x, P.y); for (let k = i + 1; k <= j; k++) { C.toView(v, seg.x[k], seg.y[k], P); x.lineTo(P.x, P.y); } x.stroke(); } x.globalAlpha = 1; }
+export function draw() {
+  x.fillStyle = '#120d11'; x.fillRect(0, 0, VIEW.w, VIEW.h);
+  S.views.forEach((v, n) => { x.save(); x.beginPath(); x.rect(v.x, v.y, v.w, v.h); x.clip(); x.fillStyle = '#3a2d38'; x.fillRect(v.x, v.y, v.w, v.h);
+    for (const top of [false, true]) { const A = (s) => (top && S.ghost[n].includes(s.id) ? 0.3 : 1); for (const s of R.drain.segs) if (!!s.bridge === top) pipe(v, s, 24, '#15101a', A(s)); for (const s of R.drain.segs) if (!!s.bridge === top) pipe(v, s, 0, ZC[s.zone], A(s)); for (let l = 0; l < 4; l++) { for (let i = 0; i < S.itemN; i++) { const o = S.items[i]; if (o.over === top && o.layer === l) one(v, o); } for (let i = 0; i < S.partN; i++) { const o = S.parts[i]; if (o.over === top && o.layer === l) one(v, o); } } }
+    if (v.dim) { x.fillStyle = `rgba(0,0,0,${v.dim})`; x.fillRect(v.x, v.y, v.w, v.h); } x.restore(); });
+  x.textAlign = 'center'; for (const t of S.texts) { x.globalAlpha = Math.min(1, (1 - t.t) * 4); x.font = `800 ${t.size}px system-ui`; x.lineWidth = 8; x.strokeStyle = '#1a1016'; x.fillStyle = '#fff3d8'; x.strokeText(t.text, t.x, t.y); x.fillText(t.text, t.x, t.y); } x.globalAlpha = 1;
+  const L = S.layout, g = L.gauge, at = (f) => (g.upright ? [g.x, g.y + g.h * f] : [g.x + g.w * f, g.y]); g.zones.forEach((z, i) => { x.fillStyle = ZC[i]; const [a, b] = at(z.from), d = z.to - z.from; x.fillRect(a, b, g.upright ? g.w : g.w * d, g.upright ? g.h * d : g.h); });
+  for (const p of g.pips) { const [a, b] = at(p.f); x.fillStyle = `rgb(${C.PLAYER_COLORS[p.player]})`; x.beginPath(); x.arc(a + (g.upright ? g.w / 2 : 0), b + (g.upright ? 0 : g.h / 2), 15, 0, 7); x.fill(); }
+  L.names.forEach((n, p) => { x.textAlign = n.align; x.font = '700 26px system-ui'; x.fillStyle = '#fff'; x.fillText(R.poops[p].name, n.x, n.y + 9); const l = L.lives[p]; x.fillText('o '.repeat(R.poops[p].lives).trim(), l.x, l.y + 9); }); x.textAlign = 'center'; x.fillText('II', L.pause.x, L.pause.y + 9);
+}
+const tick = (dt, act) => { R.step(dt); if (act) act(); S.step(dt); };
+export const view = window.view = { C, start, draw, step(n = 1, act) { for (let i = 0; i < n; i++) tick(1 / 60, i ? null : act); draw(); return R.time.toFixed(2); }, async until(f, max = 6000) { let i = 0; while (i++ < max && !f(R, S)) tick(1 / 60); draw(); return R.time.toFixed(2); } };
+const b = (name, f) => { const e = document.createElement('button'); e.textContent = name; e.onclick = f; bar.appendChild(e); }, later = (f) => () => view.step(1, f), warpTo = (f) => () => { const s = R.drain.segs.find(f); if (s) { R.debug.warp(0, s.s0 - 300); view.step(1); } };
+b('again', () => view.start()); b('hit', later(() => R.debug.hit(0))); b('hit 2', later(() => R.debug.hit(1))); for (const k in C.THINGS) if (C.THINGS[k].pick) b(k, later(() => R.debug.give(0, k)));
+b('fork', () => { const s = R.drain.segs.find((q) => q.next.length > 1); R.debug.warp(0, s.s1 - 300); }); b('bridge', warpTo((s) => s.bridge)); b('stuck', async () => { for (let i = 0; i < 4; i++) { view.step(170, () => R.debug.hit(0)); } }); b('end', later(() => R.debug.finish(0))); b('skip', () => { S.skip(); draw(); });
+addEventListener('keydown', (e) => { for (let p = 0; p < 2; p++) for (const k of ['left', 'right']) if (C.KEYS[p][k].includes(e.code)) R.steer(mode === 'two' ? p : 0, k === 'left' ? -1 : 1); });
+await start(); if (Q.has('do')) await (new Function('R', 'S', 'view', 'return (async()=>{' + Q.get('do') + '})()'))(R, S, view); draw();
+let last = 0; if (!Q.has('manual')) (function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; if (dt > 0) { tick(dt); draw(); } })(0);
+/** Several moments on one sheet: await view.sheet([(R, S) => R.poops[0].seg === 1, ...]) runs on to each and lays the stills side by side. A number is that many steps. */
+view.sheet = async (list, cols = 2) => { const w = cv.width, h = cv.height, m = document.createElement('canvas'), rows = Math.ceil(list.length / cols); m.width = w * cols + 6 * (cols - 1); m.height = h * rows + 6 * (rows - 1); const c = m.getContext('2d'), at = []; for (let i = 0; i < list.length; i++) { at.push(typeof list[i] === 'number' ? view.step(list[i]) : await view.until(list[i])); c.drawImage(cv, (i % cols) * (w + 6), Math.floor(i / cols) * (h + 6)); } cv.replaceWith(m); m.style.cssText = `display:block;margin:0 auto;max-width:100vw;max-height:100vh`; return at.join(' '); };

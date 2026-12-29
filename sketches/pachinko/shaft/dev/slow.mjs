@@ -1,0 +1,4 @@
+// Where poos linger: node dev/slow.mjs <player> [drops] [late]
+import { QUEUE } from '../js/shaft/layout.js'; import { drop } from './run.mjs';
+const [, , player, N = 120, late = 0] = process.argv, all = {}, out = []; for (let i = 0; i < +N; i++) { const heat = {}, r = drop({ player, animal: QUEUE[i % 6], seed: 1000 + i * 7, late: +late, heat }); for (const k in heat) all[k] = (all[k] || 0) + heat[k]; out.push([r.q.t, QUEUE[i % 6], r.q.nudges, r.q.path.join('>'), Object.entries(heat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v.toFixed(1)}`).join(' ')]); }
+out.sort((a, b) => b[0] - a[0]); for (const o of out.slice(0, 7)) console.log(o[0].toFixed(1), ...o.slice(1)); console.log('NUDGED'); for (const o of out.filter((o) => o[2]).slice(0, 12)) console.log(o[0].toFixed(1), ...o.slice(1)); console.log(Object.entries(all).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => `${k}: ${(v / N).toFixed(2)}`).join('   '));

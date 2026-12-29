@@ -1,0 +1,136 @@
+/* Poochinko: the menus. The look is the site's clay kit (/menu/clay-ui.css, contract in /menu/CLAY-UI.md): this file only says where things lie, and holds the
+   few parts the kit does not have (a bar that fills, the bowl of cards). Everything is sized in em from #ui, and #ui from --u (CSS px per sheet unit, js/ui/index.js resize()).
+   No rule here may set a colour or a shape on a button by #ui: an id beats the kit. */
+#ui,#veil{--pf-table:#4a7090;font-family:var(--pf-font);color:var(--pf-paper);line-height:1.25;-webkit-font-smoothing:antialiased}
+#ui{font-size:calc(var(--u) * 26)}
+#ui.is-small:not(.is-upright){font-size:calc(var(--u) * 23)}
+#ui [hidden]{display:none!important}
+:where(#ui) :is(h1,h2,h3,p){margin:0;padding:0}
+#ui input[type=range]{touch-action:pan-y}
+.ap-pic{display:block}.ap-pic>*{width:100%;height:100%;display:block;object-fit:contain}
+.ap-screen{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.8em}
+.is-small .pf-btn.sm{min-height:3.5em}.is-small:not(.is-upright) .ap-set .pf-btn.icon{font-size:.98em}
+
+/* behind the menus: the table, a bathroom at the top and a sump at the bottom */
+.ap-back,.ap-loading{position:absolute;inset:0;overflow:hidden}
+.ap-back i,.ap-loading>i,#veil>i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,246,222,.2),rgba(255,246,222,0) 34%,rgba(48,20,52,.12) 58%,rgba(48,20,52,.62));pointer-events:none}
+
+/* loading, and the veil before it (index.html): the same picture */
+.ap-loading{z-index:6}
+.ap-loading>div,#veilbox{position:relative;display:flex;flex-direction:column;align-items:center;gap:.7em;text-align:center}
+.ap-loading .pf-title,#veil .pf-title{font-size:4em}
+.ap-silly{font-size:1.25em;font-weight:900;min-height:1.3em;text-shadow:0 .08em .05em rgba(48,14,40,.6)}
+.ap-loadnote{min-height:1.3em;font-weight:700;opacity:.85}
+.ap-load{position:relative;width:min(24em,calc(var(--u) * 540));height:5.4em}
+.ap-load u,.ap-bar{position:absolute;left:0;right:3.4em;bottom:.7em;height:1.5em;border-radius:.8em .7em .85em .72em;overflow:hidden;background:rgba(62,18,50,.36);box-shadow:inset .1em .15em .25em rgba(62,18,50,.55),inset -.06em -.09em .1em rgba(255,250,232,.34)}
+.ap-load u i,.ap-bar i{display:block;height:100%;border-radius:.7em;background:var(--pf-m-skin) 0 0/12.5em 12.5em #7a4a22;box-shadow:inset .08em .12em .1em rgba(255,250,232,.4),inset -.12em -.18em .24em rgba(40,14,20,.45);transform:translateX(-98%);transition:transform .25s}
+.ap-load b{position:absolute;bottom:.95em;width:3.1em;height:3.1em;margin-left:-1.2em;transition:left .25s;animation:ap-jig .5s ease-in-out infinite alternate}
+.ap-load span{position:absolute;right:-.4em;bottom:.1em;width:4.7em;height:4.7em}
+
+/* title: the way back, the name, one pink thing, the other choices, the small things */
+.ap-title{justify-content:flex-start;gap:.75em}
+.ap-title .pf-home{position:absolute;left:.7em;top:.6em;z-index:2}
+.ap-logo-slot{flex:0 1 19em;min-height:0;width:100%;margin-top:.3em}
+.ap-logo{width:100%;height:100%;animation:ap-drop .6s cubic-bezier(.2,1.5,.5,1)}
+.ap-logo svg{display:block;width:100%;height:100%;overflow:visible}
+.ap-lt text{font-weight:900;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;text-anchor:middle}
+.ap-lt{stroke-linejoin:round;stroke-linecap:round;stroke-width:16}
+.ap-lt-shadow{fill:#1b1218;stroke:#1b1218;stroke-width:24;opacity:.32}
+.ap-lt-edge{fill:#5c2666;stroke:#5c2666;stroke-width:32}
+.ap-lt-hot{fill:url(#apHot);stroke:url(#apHot)}
+.ap-lt-bone{fill:url(#apBone);stroke:url(#apBone)}
+.ap-lt-pour{fill:#7a4524;stroke:#7a4524;stroke-width:18}
+.ap-logo-poo{animation:ap-fume 1.7s ease-in-out infinite;transform-origin:300px 300px}
+.ap-logo-brow{animation:ap-brow 1.7s ease-in-out infinite}
+.ap-tag{font-size:1.15em;font-weight:900;text-align:center;text-shadow:0 .08em .05em rgba(48,14,40,.6)}
+.ap-main,.ap-links,.ap-foot{position:relative;z-index:1;flex:none;display:flex;justify-content:center;gap:.8em}
+.ap-main .pf-btn{flex-direction:column;gap:.1em;min-width:12em}.ap-main small{font-size:.62em;font-weight:700}
+.ap-links .pf-btn{min-width:10.5em}
+.ap-foot{margin-top:auto;align-items:center}
+.ap-scene{display:contents}
+.ap-title-who{position:absolute;left:.4em;bottom:2em;width:10.4em;height:10.4em;animation:ap-fume 1.7s ease-in-out infinite;transform-origin:50% 100%;filter:drop-shadow(.15em .4em .3em rgba(48,14,40,.5))}
+.ap-title-bowl{position:absolute;right:1em;bottom:2em;width:9.2em;height:9.2em;filter:drop-shadow(.15em .4em .3em rgba(48,14,40,.5));transform:scaleX(-1)}
+.ap-title-bowl svg{display:block;width:100%;height:100%}
+.ap-arc{position:absolute;left:calc(var(--u) * 250);bottom:calc(var(--u) * 260);width:0;height:0}
+.ap-arc-x,.ap-arc-y{display:block}
+.ap-arc u{position:absolute;left:-1.35em;top:-1.35em;width:2.7em;height:2.7em;animation:ap-spin 3.6s linear infinite}
+.ap-arc-x{animation:ap-arcx 3.6s linear infinite}.ap-arc-y{animation:ap-arcy 3.6s infinite}
+.is-small:not(.is-upright) .ap-title{gap:.5em}
+.is-small:not(.is-upright) .ap-arc{display:none}
+.is-small:not(.is-upright) .ap-title-who{bottom:4.2em;width:8em;height:8em}.is-small:not(.is-upright) .ap-title-bowl{bottom:4.4em;width:7em;height:7em}
+.is-small:not(.is-upright) .ap-foot{position:absolute;left:.8em;right:.8em;bottom:.7em;justify-content:space-between;pointer-events:none}.is-small:not(.is-upright) .ap-foot>*{pointer-events:auto}
+.is-small:not(.is-upright) .ap-links{margin-top:auto;margin-bottom:0}.is-small:not(.is-upright) .ap-links .pf-btn{min-width:9em}
+
+/* pause, settings, how to play, result: a slab on the table (see-through over a game). A slab never scrolls; the pf-scroll in it does */
+.ap-box{display:flex;flex-direction:column;gap:.7em;width:min(100%,24em);max-height:100%;text-align:center}
+.ap-box>*{flex:none}
+.ap-box>.pf-scroll{flex:0 1 auto;min-height:0;touch-action:pan-y}
+.pf-scroll :is(.pf-btn,label){touch-action:pan-y}
+.ap-box>.pf-plate{align-self:center}
+.ap-line{font-weight:700}
+.ap-corner{position:absolute;right:.6em;top:.6em;z-index:2}
+.ap-duo{display:grid;grid-template-columns:1fr 1fr;gap:.7em}
+.ap-pause{--pf-c:#c3d3dc}
+.ap-pause .ap-set{margin:0}
+
+.ap-set{display:grid;grid-template-columns:6.6em auto 1fr auto 3.2em;align-items:center;gap:.15em .7em;text-align:left}
+.ap-set>output{font-weight:900;font-size:1.15em;text-align:right;font-variant-numeric:tabular-nums}
+.ap-set>.pf-seg{grid-column:2/6}
+.ap-set label{min-width:0}
+.ap-set .pf-btn.icon{font-size:.92em}
+.ap-set .pf-seg .pf-btn{flex-direction:column;gap:.1em;padding-inline:.5em}.ap-set .pf-seg small{font-size:.72em;font-weight:700;opacity:.85}
+.ap-settings .ap-box{width:min(100%,38em)}
+.ap-rows{display:flex;flex-direction:column;gap:.55em}
+
+.ap-how{justify-content:flex-start;gap:.7em}
+.ap-how>*{flex:none}
+.ap-pads{flex:0 1 auto;min-height:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:1em;margin:auto 0;touch-action:pan-y}
+.ap-pads article{display:grid;grid-template-columns:6.2em 1fr;grid-template-rows:auto 1fr;column-gap:.7em;padding:.75em .9em .9em .75em}
+.ap-pad-pic{grid-row:1/3;height:5.6em;border-radius:.9em 1.1em .85em 1.15em;overflow:hidden;background:var(--pf-m-skin) 0 0/12.5em 12.5em #56aeb0;box-shadow:inset .1em .15em .28em rgba(62,18,50,.45),inset -.06em -.09em .1em rgba(255,250,232,.38)}
+.ap-pad-pic>svg{width:100%;height:100%;display:block}
+.ap-pads h3{display:flex;align-items:center;gap:.4em;margin-top:.1em;font-size:1.05em;line-height:1.15;font-weight:900}
+.ap-pads p{margin-top:.25em;font-size:.86em;line-height:1.22;font-weight:600}
+.ap-keys{max-width:52em;text-align:center;font-size:.86em;font-weight:700}
+.ap-done{min-width:12em}
+#ui:not(.is-small) .ap-how{gap:.5em}#ui:not(.is-small) .ap-how .pf-plate{font-size:1.55em}#ui:not(.is-small) .ap-keys{max-width:none;font-size:.8em}#ui:not(.is-small) .ap-pads{gap:.7em}#ui:not(.is-small) .ap-pads p{font-size:.81em}
+
+.ap-result .ap-box{width:min(100%,42em)}
+.ap-tally{display:flex;align-items:center;justify-content:center;gap:1em}
+.ap-tally .pf-num{font-size:3em}
+.ap-tally small{font-weight:900;opacity:.85}
+.ap-tally .pf-plate{animation:ap-drop .4s cubic-bezier(.2,1.5,.5,1)}
+
+.is-upright .ap-title{gap:.9em;padding-top:4.6em}
+.is-upright .ap-title .pf-home{left:.6em;top:.55em}
+.is-upright .ap-logo-slot{flex:0 1 11.7em}
+.is-upright :is(.ap-main,.ap-links){flex-direction:column;align-items:stretch;width:min(18em,88%)}
+.is-upright .ap-scene{display:block;position:relative;flex:0 0 8.4em;width:20em}
+.is-upright .ap-title-who{left:.6em;bottom:0;width:8em;height:8em}.is-upright .ap-title-bowl{right:.6em;bottom:0;width:6.8em;height:6.8em}
+.is-upright .ap-arc{left:calc(var(--u) * 150);bottom:calc(var(--u) * 130)}
+.is-upright .ap-arc-x{animation-name:ap-arcxu}.is-upright .ap-arc-y{animation-name:ap-arcyu}
+.is-squat .ap-scene{display:none}
+:is(.is-upright,.ap-pause) .ap-set:not(.is-pick){grid-template-columns:auto 1fr auto;grid-template-areas:"n n o" "a s b"}
+:is(.is-upright,.ap-pause) .ap-set:not(.is-pick)>:nth-child(1){grid-area:n}:is(.is-upright,.ap-pause) .ap-set:not(.is-pick)>:nth-child(2){grid-area:a}:is(.is-upright,.ap-pause) .ap-set:not(.is-pick)>:nth-child(3){grid-area:s}:is(.is-upright,.ap-pause) .ap-set:not(.is-pick)>:nth-child(4){grid-area:b}:is(.is-upright,.ap-pause) .ap-set:not(.is-pick)>:nth-child(5){grid-area:o}
+.is-upright .ap-set.is-pick{grid-template-columns:1fr}.is-upright .ap-set>.pf-seg{grid-column:1}
+.is-upright .ap-pads{grid-template-columns:1fr;margin:0}.is-small:not(.is-upright) .ap-pads{grid-template-columns:1fr 1fr}
+.is-upright .ap-loading .pf-title,html.is-upright #veil .pf-title{font-size:3.4em}
+/* a phone lying down: everything a size smaller, the pause slab in two columns */
+.is-small:not(.is-upright) .ap-box{gap:.5em;width:min(100%,34em)}
+.is-small:not(.is-upright) :is(.ap-settings,.ap-result) .ap-box{width:min(100%,43em)}
+.is-small:not(.is-upright) .ap-box.pf-slab{padding:.7em 1.3em .95em}
+.is-small:not(.is-upright) .ap-box .pf-plate.big{font-size:1.45em}
+.is-small:not(.is-upright) .ap-pause .ap-line{display:none}
+.is-small:not(.is-upright) .ap-keys{display:none}
+
+@keyframes ap-arcxu{0%,30%{transform:translateX(0);opacity:0}31%{opacity:1}78%{transform:translateX(calc(var(--u) * 240));opacity:1}79%,100%{transform:translateX(calc(var(--u) * 240));opacity:0}}
+@keyframes ap-arcyu{0%,30%{transform:none;animation-timing-function:cubic-bezier(.2,.75,.45,1)}54%{transform:translateY(calc(var(--u) * -105));animation-timing-function:cubic-bezier(.55,0,.8,.3)}78%,100%{transform:translateY(calc(var(--u) * 20))}}
+@keyframes ap-jig{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes ap-drop{from{transform:translateY(-5em) scale(.9)}}
+@keyframes ap-fume{0%,100%{transform:none}45%{transform:scale(1.045,.94)}60%{transform:scale(.97,1.05)}}
+@keyframes ap-brow{0%,40%,100%{transform:none}55%,75%{transform:translateY(7px)}}
+@keyframes ap-spin{to{transform:rotate(720deg)}}
+@keyframes ap-arcx{0%,30%{transform:translateX(0);opacity:0}31%{opacity:1}78%{transform:translateX(calc(var(--u) * 1130));opacity:1}79%,100%{transform:translateX(calc(var(--u) * 1130));opacity:0}}
+@keyframes ap-arcy{0%,30%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.75,.45,1)}54%{transform:translateY(calc(var(--u) * -400));animation-timing-function:cubic-bezier(.55,0,.8,.3)}78%,100%{transform:translateY(calc(var(--u) * 30))}}
+@media (prefers-reduced-motion:reduce){.ap-screen *,.ap-hud *{animation-duration:.01s!important;animation-iteration-count:1!important}.ap-arc{display:none}}
+/* in the phone app (menu/inapp.js) it fills the screen already */
+.in-app #ui .ap-full{display:none!important}

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Poop Quest: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin: 0 22px 8px 0 } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px }
+</style>
+<h1>Poop Quest: sound test</h1><p>The first button you press switches the sound on (browsers insist).</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label></div>
+<h2>Music</h2><div id="tunes"></div>
+<h2>Every event of the game and the stage</h2><div id="events"></div>
+<h2>Every sound, bare</h2><div id="sounds"></div>
+<h2>Measure (makes no sound)</h2><button id="m1">Every event, through the whole desk</button><button id="m2">Ten busy seconds</button><button id="m3">The tunes</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { clicks, loudest, rngFrom } from '../js/audio/dsp.js';
+import { SOUNDS, VOICED } from '../js/audio/sounds.js';
+import { TUNES, renderSong } from '../js/audio/music.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+import { POOP_IDS, BEAST_IDS } from '../js/core/catalog.js';
+const $ = (id) => document.getElementById(id), audio = createAudio(), makeGame = () => ({ area: 'yard', player: { x: 800, y: 450, swim: false } }), game = makeGame(), stage = { toSheet: (x, y) => [x, y] };
+/** the events, one of each kind that sounds different */
+const each = (type, of = BEAST_IDS) => Object.fromEntries(of.map((animal) => [`${type} ${animal}`, { animal }]));
+export const EVENTS = { ...Object.fromEntries(POOP_IDS.map((poop) => ['fire ' + poop, { poop }])), 'splat pellet': { r: 12 }, 'splat plop': { r: 46 }, 'splat pie': { r: 110 }, plunk: {}, hit: { dmg: 1 }, stomp: {}, ...each('daze'), ...each('wake'), ...each('alert'), ...each('wind', ['cow', 'goose']), 'lob cow': {}, 'squirt goose': {}, 'bite goose': {}, 'flee chicken': { animal: 'chicken' },
+  step: {}, jump: {}, land: {}, hurt: { dmg: 1 }, out: {}, home: {}, hungry: {}, burn: {}, full: {}, eat: { food: 'bun', n: 1 }, wear: {}, strip: {}, blown: {}, corn: { n: 1 }, 'corn cob': { n: 5 }, pickup: { kind: 'egg' }, give: { kind: 'milk' }, plant: {}, shake: {}, tip: {}, ripe: {}, tap: { oven: 0 }, 'bake 0': { oven: 0 }, 'bake 3': { oven: 3 }, deliver: {}, buy: {}, sew: {}, nope: {}, 'area kitchen': { id: 'kitchen', from: 'yard' }, 'area pond': { id: 'pond', from: 'yard' }, bus: {}, friend: { id: 'cook' } };
+const event = (k, x = 800) => ({ type: k.split(' ')[0], x, y: 450, ...EVENTS[k] });
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.unlock(); fn(); }; $(host).append(b); };
+for (const t of Object.keys(TUNES)) btn('tunes', t, () => (t === 'title' ? audio.music(t) : audio.music('area', t))); btn('tunes', 'none', () => audio.music('none'));
+for (const k in EVENTS) btn('events', k, () => audio.handle([event(k)], game, stage)); btn('events', 'into the water / out', () => { audio.handle([], game, stage); game.player.swim = !game.player.swim; audio.handle([], game, stage); });
+for (const n in SOUNDS) for (let s = 0; s < (VOICED.includes(n) ? 1 : SOUNDS[n][2]); s++) btn('sounds', SOUNDS[n][2] > 1 && !VOICED.includes(n) ? `${n} ${s}` : n, () => audio.play(n, { step: s }));
+for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); }
+
+// ---- measuring, in an OfflineAudioContext (silent), through the same desk as the speakers: at(i) gives the events of step i (1/60 s)
+export async function render(at, secs = 4) {
+  await loadRecordings(); const lead = .3, sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil((secs + lead) * sr), sr), a = createAudio({ context: ctx }), g = makeGame(); a.setVolume('fx', 1); a.unlock();
+  let was = -1; for (let i = 0; i < secs * 60; i++) { const k = Math.round((lead + i / 60) * sr / 128); if (k === was || k * 128 >= ctx.length) continue; was = k; ctx.suspend(k * 128 / sr).then(() => { a.handle(at(i, g), g, stage); ctx.resume(); }); }
+  const b = await ctx.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1); return { ...clicks([L, R], .15, sr), loud: Math.max(loudest(L, sr), loudest(R, sr)), stats: a.stats };
+}
+/** a fight in a crowd, with corn, taps and a swim: far more than the game will do */
+export function busy(seed = 5) { const r = rngFrom(seed), keys = Object.keys(EVENTS).filter((k) => !/^(out|home|area|bus|friend|full|hungry)/.test(k)); return (i, g) => { const ev = []; g.player.swim = i % 240 > 180; for (let k = 0; k < 3; k++) if (r() < .25) ev.push(event(keys[Math.floor(r() * keys.length)], r() * 1600)); if (i % 6 === 0) ev.push(event('tap')); if (i % 7 === 0) ev.push(event('corn')); if (i === 300) ev.push(event('friend')); return ev; }; }
+const row = (n, m) => n.padEnd(18) + m.peak.toFixed(2).padStart(6) + m.loud.toFixed(3).padStart(8) + String(m.steps).padStart(8) + m.worst.toFixed(3).padStart(8), head = 'event               peak    loud steps>.15 worst\n';
+export async function measureAll() { const out = []; for (const k in EVENTS) { out.push([k, await render((i) => (i === 0 ? [event(k)] : []), 3)]); $('out').textContent = head + out.map(([a, b]) => row(a, b)).join('\n'); } return out; }
+export async function measureTunes() { const out = []; for (const k in TUNES) { out.push((await renderSong(k)).info); $('out').textContent = out.map((i) => JSON.stringify(i)).join('\n'); } return out; }
+$('m1').onclick = measureAll; $('m2').onclick = async () => { const m = await render(busy(), 10); $('out').textContent = head + row('busy', m) + '\n' + JSON.stringify(m.stats); }; $('m3').onclick = measureTunes;
+Object.assign(window, { audio, render, busy, measureAll, measureTunes, EVENTS });
+</script></html>

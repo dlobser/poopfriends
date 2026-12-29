@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>Round the Bend: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #1d2b30; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 }
+  label { margin-right: 22px } pre { background: #12191c; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px }
+</style>
+<h1>Round the Bend: sound test</h1><p>The first button you press switches the sound on. The measurements at the bottom make no sound.</p>
+<div><label>Music <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label><label><input id="two" type="checkbox"> two players</label><label>player <select id="who"><option value="0">1<option value="1">2</select></label></div>
+<h2>Tunes</h2><div id="tunes"></div><h2>A made-up race</h2><div id="race"></div><h2>Events, as the game sends them</h2><div id="events"></div><h2>Every sound</h2><div id="sounds"></div>
+<h2>Measure (makes no sound)</h2><button id="m1">Every event, a crowd, and a race, through the whole desk</button><pre id="out">-</pre>
+<script type="module">
+import { createAudio, SOUNDS, ANIMALS } from '../js/audio/index.js';
+import { clicks, loudest } from '../js/audio/dsp.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+import { TUNE, ZONES } from '../js/core/catalog.js';
+const $ = (id) => document.getElementById(id);
+const fake = (two = false, phase = 'run') => ({ time: phase === 'count' ? -3 : 10, state: { phase, leader: 0 }, poops: ['rabbit', 'cow'].map((friend, i) => ({ friend, cpu: i && !two ? 2 : 0, v: TUNE.speed, steer: i ? 1 : -1, zone: 0, state: phase === 'count' ? 'bowl' : 'swim' })) });
+const EVENTS = { 'count': { n: 3 }, go: {}, plunge: {}, 'hit wall': { what: 'wall', lives: 2 }, 'hit duck': { what: 'duck', lives: 1 }, 'hit hard': { what: 'pipe', lives: 1 }, pop: {}, stuck: {}, up: {}, near: {}, 'pick life': { kind: 'life' }, 'pick shield': { kind: 'shield' }, 'pick boost': { kind: 'boost' }, 'pick small': { kind: 'small' }, 'pick flush': { kind: 'flush' }, 'pick clog': { kind: 'clog' }, clog: { to: 1 }, 'effect slow': { kind: 'slow', on: true }, shove: {}, ...Object.fromEntries(ZONES.map((z, i) => ['zone ' + z.id, { zone: i }])), lead: {}, whoosh: {}, out: { place: 1 }, splash: {}, over: {} };
+const ev = (k, p = 0) => ({ type: k.split(' ')[0], p, ...EVENTS[k] });
+// ---- by hand: made at the first press, so that opening the page makes nothing
+let audio = null, race = null, loop = 0; const queue = [];
+const on = () => { if (!audio) { audio = createAudio(); for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); } } audio.unlock(); };
+const run = (phase) => { on(); race = fake($('two').checked, phase); clearInterval(loop); loop = setInterval(() => { race.time += 1 / 60; if (race.state.phase === 'count' && race.time >= 0) { race.state.phase = 'run'; for (const q of race.poops) q.state = 'swim'; queue.push(ev('go'), ev('plunge')); } if (race.state.phase === 'run' && Math.random() < .05) race.poops[0].steer *= -1; audio.handle(queue.splice(0), race, null); }, 1000 / 60); };
+const stop = () => { clearInterval(loop); race = null; };
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { on(); fn(); }; $(host).append(b); };
+for (const [t, a] of [['title', ['title']], ['won', ['result', 'won']], ['lost', ['result', 'lost']], ['none', ['none']]]) btn('tunes', t, () => { stop(); audio.music(...a); });
+btn('race', 'from the count', () => run('count')); btn('race', 'in the middle', () => run('run')); btn('race', 'pause', () => { clearInterval(loop); audio.pause(true); }); btn('race', 'stop', () => { stop(); audio.music('none'); }); ZONES.forEach((z, i) => btn('race', 'zone: ' + z.id, () => { if (race) { for (const q of race.poops) { q.zone = i; q.v = z.speed * TUNE.speed; } queue.push(ev('zone ' + z.id)); } }));
+for (const k in EVENTS) btn('events', k, () => { if (!race) run('run'); queue.push(ev(k, +$('who').value)); });
+for (const n in SOUNDS) for (let s = 0; s < SOUNDS[n][2]; s++) btn('sounds', SOUNDS[n][2] === ANIMALS.length ? `${n} ${ANIMALS[s]}` : SOUNDS[n][2] > 1 ? `${n} ${s}` : n, () => audio.play(n, { step: s }));
+// ---- through the whole desk, offline. Suspends the clock every 1/50 s to do what a frame does
+async function render(secs, two, plan, before = () => {}) {
+  const c = new OfflineAudioContext(2, secs * 48000, 48000), a = createAudio({ context: c }); a.unlock(); a.volumes.fx = a.volumes.music = 1; a.setVolume('fx', 1); a.setVolume('music', 1); const r = fake(two); before(a, r);
+  for (let t = .02; t < secs - .01; t += .02) c.suspend(t).then(async () => { try { a.handle(plan(t, r, a) || [], r, null); } catch (e) { console.error(e); } await 0; c.resume(); });
+  const b = await c.startRendering(), chs = [b.getChannelData(0), b.getChannelData(1)], m = clicks(chs); return { peak: +m.peak.toFixed(3), loud: +loudest(chs[0]).toFixed(3), steps: m.steps, worst: +m.worst.toFixed(3), nan: chs.some((x) => x.some((v) => !Number.isFinite(v))), most: a.desk.stats.most, dropped: a.desk.stats.dropped };
+}
+window.measure = async (part) => {
+  await loadRecordings(); const out = {}, once = (list, at = .1, p = 0) => { let done = false; return (t) => { if (!done && t >= at) { done = true; return list.map((k) => ev(k, p)); } }; };
+  if (part === 'events') for (const k in EVENTS) out[k] = await render(k === 'go' ? 3 : 2, false, once([k]));
+  if (part === 'crowd') out.crowd = await render(4, true, (t) => (Math.round(t * 50) % 10 === 0 ? ['hit wall', 'pop', 'pick boost', 'pick flush', 'splash', 'stuck'].flatMap((k) => [ev(k, 0), ev(k, 1)]) : []));
+  if (part === 'race') { let k = 0; out.race = await render(12, true, (t, r) => { const z = Math.min(4, Math.floor(t / 2.4)), list = []; if (t < .03) list.push(ev('go')); if (z !== k) { k = z; for (const q of r.poops) q.zone = z; list.push({ type: 'zone', p: 0, zone: z }, { type: 'zone', p: 1, zone: z }); } if (Math.round(t * 50) % 17 === 0) r.poops[0].steer *= -1; if (Math.round(t * 50) % 23 === 0) r.poops[1].steer *= -1; if (Math.round(t * 50) % 130 === 60) list.push(ev('hit wall', 1)); return list; }); }
+  if (part === 'pause') out.pause = await render(4, true, (t, r, a) => { if (t < .03) return [ev('go')]; const n = Math.round(t * 50); if (n === 75) a.pause(true); if (n === 125) a.pause(false); return []; });
+  if (part === 'tunes') for (const [n, a] of [['title', ['title']], ['won', ['result', 'won']], ['lost', ['result', 'lost']]]) { const c = new OfflineAudioContext(2, 48000 * 8, 48000), x = createAudio({ context: c }); x.unlock(); x.music(...a); await new Promise((f) => setTimeout(f, 1500)); const on = x.playing, b = await c.startRendering(), chs = [b.getChannelData(0), b.getChannelData(1)], m = clicks(chs); out[n] = { on, peak: +m.peak.toFixed(3), loud: +loudest(chs[0]).toFixed(3), steps: m.steps, worst: +m.worst.toFixed(3) }; }
+  return out;
+};
+$('m1').onclick = async () => { const all = {}; for (const p of ['events', 'crowd', 'race', 'pause', 'tunes']) { $('out').textContent = p + '...'; Object.assign(all, await window.measure(p)); } $('out').textContent = Object.entries(all).map(([k, v]) => `${v.steps || v.nan ? 'WRONG ' : 'ok    '}${k.padEnd(14)}${JSON.stringify(v)}`).join('\n'); };
+</script>

@@ -7,6 +7,8 @@ export const CATS = [
   { id: 'versus', name: 'Versus', sub: 'Two players, one keyboard', c: '#ffd400', floor: '3F' },
   { id: 'shots', name: 'Trick Shots', sub: 'Aim. Let go. Hope.', c: '#19e3d2', floor: '2F' },
   { id: 'make', name: 'Make Stuff', sub: 'Paint, film and music', c: '#a070ff', floor: '1F' },
+  // the owner, 2026-12-29: "add all games to the poop friends main page but for any that are wip they can be in a wip section, under construction"
+  { id: 'wip', name: 'Under Construction', sub: 'Not finished. Play anyway.', c: '#c9a36a', floor: 'B1' },
 ];
 // no keyboard: in the phone app, or a device whose only pointer is a finger (the same test as Poofighter's title)
 export const NO_KEYS = !!window.IN_APP || matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -23,6 +25,11 @@ export const GAMES = [
   { id: 'studio', cat: 'make', name: 'The Studio', say: 'Type a little film.', href: '/poostudio/', p: '1P', tag: 'NEW' },
   { id: 'toones', cat: 'make', name: 'PooToones', say: 'The band, but gassier.', href: '/pootoones/', p: '1P' },
 ];
+GAMES.push(
+  { id: 'drain', cat: 'wip', name: 'Round the Bend', say: 'Steer down the drain. First one out wins.', href: '/poodrain/', p: '1-2P', tag: 'WIP' },
+  { id: 'quest', cat: 'wip', name: 'Poop Quest', say: 'Bake it. Eat it. Fire it.', href: '/pooquest/', p: '1P', tag: 'WIP' },
+  { id: 'chinko', cat: 'wip', name: 'Poochinko', say: 'A long drop. Nudge it to the throne.', href: '/sketches/pachinko/shaft/', p: '1P', tag: 'WIP' },
+);
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;
 export const groups = () => CATS.map((c) => ({ ...c, games: GAMES.filter((g) => g.cat === c.id) }));

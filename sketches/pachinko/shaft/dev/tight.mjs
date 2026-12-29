@@ -1,0 +1,11 @@
+// Every gap between a pin or bumper and its neighbours, against the biggest poo (72). Anything listed is a place a poo could wedge.
+import { LAYOUT, BIG, XL, XR } from '../js/shaft/layout.js';
+const seg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
+const round = [...LAYOUT.pins.map(([x, y, r]) => ({ x, y, r, n: 'pin' })), ...LAYOUT.spots.filter((s) => s.kind === 'bumper').map((s) => ({ ...s, n: 'bumper' }))]; let bad = 0;
+const say = (p, what, d) => { if (d > 6 && d < BIG + 6) { bad++; console.log(`${p.n} (${p.x},${p.y}) r${p.r} to ${what}: ${d.toFixed(0)}`); } };
+const lying = LAYOUT.props.filter((p) => p.kind === 'plank').map((p) => ({ kind: 'fallen ' + p.id, t: 16, p: [[p.hx, p.hy], [p.hx + Math.cos(p.a1) * p.len, p.hy + Math.sin(p.a1) * p.len]] })), ALL = [...LAYOUT.walls, ...lying], ends = (w) => w.p;
+round.forEach((p, i) => { say(p, 'left side', p.x - p.r - XL - 8); say(p, 'right side', XR - 8 - p.x - p.r); for (const q of round.slice(i + 1)) say(p, `${q.n} (${q.x},${q.y})`, Math.hypot(p.x - q.x, p.y - q.y) - p.r - q.r); for (const w of ALL) if (w.kind !== 'side') { let d = 1e9; for (let k = 1; k < w.p.length; k++) d = Math.min(d, seg(p.x, p.y, w.p[k - 1], w.p[k])); say(p, `${w.kind} from ${w.p[0]}`, d - p.r - (w.t || 20) / 2); } });
+// the ends of walls and fallen planks against every other wall
+const onSide = (u) => u.p.some(([a]) => a <= XL + 4 || a >= XR - 4) || u.kind === 'post' || u.kind === 'floor';
+ALL.forEach((w, i) => { if (w.kind === 'side') return; for (const [x, y] of w.p) { const e = { n: `end of ${w.kind}`, x: Math.round(x), y: Math.round(y), r: w.t / 2 }; if (x > XL + 40 && !onSide(w)) say(e, 'left side', x - w.t / 2 - XL); if (x < XR - 40 && !onSide(w)) say(e, 'right side', XR - x - w.t / 2); ALL.forEach((v, j) => { if (j === i || v.kind === 'side') return; let d = 1e9; const onWall = (u) => u.p.some(([a]) => a <= XL + 4 || a >= XR - 4); if (onWall(w) && onWall(v)) return; for (let k = 1; k < v.p.length; k++) d = Math.min(d, seg(x, y, v.p[k - 1], v.p[k])); say(e, `${v.kind} from ${v.p[0].map(Math.round)}`, d - w.t / 2 - v.t / 2); }); } });
+console.log(bad ? `${bad} tight places` : 'no tight places');

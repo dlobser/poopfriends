@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Round the Bend: the renderer</title>
+<style>body{margin:0;background:#1a121a;color:#fff;font:13px system-ui}#bar{position:fixed;z-index:2;right:6px;top:6px;background:#241a24cc;padding:4px}canvas{display:block}</style><div id="bar"></div><canvas id="c"></canvas>
+<script type="module">
+// The renderer alone, on a drain and a stage I made up (render-drain.js). ?manual ?one ?s=<units down> &gap= &zoom= &many &dim &shield &q=0|1|2 &menu &noart
+// window.view: { set(more), at(s, s2), step(n), bench(n) -> ms, gpu(n) -> ms on the card, map(zoom), R, S, drain }
+import { VIEW } from '../js/core/catalog.js'; import { bakeArt } from '../js/art/index.js'; import { createRenderer } from '../js/render/index.js'; import { madeUpDrain, madeUpStage } from './render-drain.js';
+const Q = new URLSearchParams(location.search), o = Object.fromEntries(Q), c = document.getElementById('c'); for (const k in o) o[k] = o[k] === '' ? true : isFinite(o[k]) ? +o[k] : o[k];
+const size = () => { const up = innerHeight > innerWidth * 1.15; VIEW.w = up ? 900 : 1600; VIEW.h = up ? Math.max(1035, Math.min(2000, Math.round(900 * innerHeight / innerWidth))) : 900; const k = Math.min(innerWidth / VIEW.w, innerHeight / VIEW.h), px = Math.min([0.6, 0.8, 1][o.q ?? 1], k * Math.min(2, devicePixelRatio)); c.width = VIEW.w * px; c.height = VIEW.h * px; c.style.width = VIEW.w * k + 'px'; };
+size(); const art = await bakeArt(), R = createRenderer(c, { art: o.noart ? { frames: {}, stuff: art.stuff } : art, quality: o.q ?? 1, preserve: true }), drain = madeUpDrain(), S = madeUpStage(drain, o); let time = 0;
+const draw = () => R.draw(o.menu ? null : S, time, 1 / 60);
+const view = window.view = { R, S, drain, o, art, set(m) { Object.assign(o, m); size(); S.step(0, time); draw(); }, at(a, b = a + 260) { S.at(0, a); S.at(1, b); S.step(0, time); draw(); return R.stats; },
+  step(n = 1) { for (let i = 0; i < n; i++) { time += 1 / 60; S.step(1 / 60, time); } draw(); return S.s; },
+  /** n frames: ms of JavaScript in draw(), and ms a frame with the card made to finish each */
+  bench(n = 240) { let js = 0, all = 0; for (let i = 0; i < n; i++) { time += 1 / 60; S.step(1 / 60, time); const a = performance.now(); draw(); js += performance.now() - a; R.gl.finish(); all += performance.now() - a; } return { js: +(js / n).toFixed(3), finished: +(all / n).toFixed(3), size: c.width + 'x' + c.height, ...R.stats, missing: [...R.missing] }; },
+  async gpu(n = 60) { R.stats.timing = true; R.stats.gpu = 0; const t = []; for (let i = 0; i < n; i++) { time += 1 / 60; S.step(1 / 60, time); draw(); await new Promise((r) => setTimeout(r, 4)); if (R.stats.gpu) t.push(R.stats.gpu); } R.stats.timing = false; return t.length ? +(t.reduce((a, b) => a + b) / t.length).toFixed(3) : 'no timer here'; },
+  map(zoom = 0.12) { const b = drain.bounds; R.draw({ ...S, views: [{ x: 0, y: 0, w: VIEW.w, h: VIEW.h, ax: VIEW.w / 2, ay: VIEW.h / 2, cam: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, rot: -Math.PI / 2, zoom } }] }, time); } };
+R.setLevel(drain, S); view.step(1);
+const bar = document.getElementById('bar'), b = (t, f) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; bar.append(e); };
+b('one / two', () => view.set({ one: !o.one })); b('menu', () => view.set({ menu: !o.menu })); b('bubble', () => view.set({ shield: !o.shield })); b('dim', () => view.set({ dim: !o.dim })); b('on', () => view.at(S.s[0] + 600));
+if (!('manual' in o)) { let last = 0; requestAnimationFrame(function f(t) { const dt = Math.min(0.05, (t - last) / 1000); last = t; time += dt; S.step(dt, time); draw(); requestAnimationFrame(f); }); }
+</script>

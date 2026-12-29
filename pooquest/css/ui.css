@@ -1,0 +1,133 @@
+/* Poop Quest: screens and the HUD (js/ui). The look is the site's clay menu kit (/menu/clay-ui.css, loaded before this); here is where things lie, and the
+   few pieces that are this game's own. Sizes are calc(var(--u) * N); what a --u is, js/ui/index.js decides. The kit's parts take theirs from the font-size.
+   Nothing that styles buttons or keys may have an id in it: it would beat the kit. */
+#ui{--pf-table:#6d8f4c;--dark:rgba(62,24,54,.78);--lift:0 .06em .05em rgba(40,12,34,.9),0 0 .3em rgba(40,12,34,.75);
+  font:700 calc(var(--u) * 19)/1.22 var(--pf-font);color:var(--pf-paper);-webkit-font-smoothing:antialiased}
+#ui.is-upright,#ui.is-small{font-size:calc(var(--u) * 21)}
+#ui .pf-table.veil{--pf-table:#4c7a3e}
+#ui [hidden]{display:none!important}
+#ui canvas{position:static;inset:auto;display:block}      /* app.css stretches every canvas in the sheet: undo that in here */
+:where(#ui) :is(h1,h2,h3,p){margin:0;padding:0}
+:where(#ui) button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;font:inherit}
+#ui small{font-size:.8em;opacity:.85}#ui em{font-style:normal}
+#ui .pf-scroll{touch-action:none}
+.pq-pic{display:block;flex:none;width:2.2em;height:2.2em}
+#ui .pq-pic>*{width:100%;height:100%;display:block;object-fit:contain}
+.pq-screen,.pq-cards{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center}
+.pq-screen .pf-plate.big,.pq-card .pf-plate.big{font-size:1.7em;justify-self:center}
+.pq-full{position:absolute;right:.7em;top:.7em}
+.pq-chip{display:inline-flex;align-items:center;gap:.4em;padding:.25em .8em .3em .4em;border-radius:1em 1.15em .95em 1.2em;background:var(--dark);color:var(--pf-paper);box-shadow:var(--pf-s1)}
+.pq-chip .pq-pic{width:1.7em;height:1.7em}
+
+/* loading, title */
+.pq-loading{align-content:center;gap:1.2em;z-index:6}
+.pq-loading .pf-title,.pq-title .pf-title{font-size:calc(var(--u) * 104)}
+.pq-loading p{text-shadow:var(--lift)}
+.pq-load{width:min(70%,calc(var(--u) * 440));height:1.5em;padding:.25em;border-radius:99px;overflow:hidden;background:rgba(62,18,50,.42);box-shadow:var(--pf-dent)}
+.pq-load i{display:block;height:100%;border-radius:99px;background:linear-gradient(180deg,#b0713f,#7a4524 55%,#5c3218);transform:translateX(-100%)}
+.pq-title{grid-template:"name pic" 1fr "go pic" auto/1.2fr 1fr;padding:calc(var(--u) * 70) calc(var(--u) * 60) calc(var(--u) * 50);gap:calc(var(--u) * 20)}
+.pq-title .pf-home{position:absolute;left:.7em;top:.7em}
+.pq-title .pf-title{grid-area:name;max-width:6em}
+.pq-title-pic{grid-area:pic}.pq-title-pic .pq-pic{width:calc(var(--u) * 440);height:calc(var(--u) * 440)}
+.pq-title-go{grid-area:go;display:grid;gap:.8em;width:min(100%,calc(var(--u) * 400))}.pq-title-go .pf-row .pf-btn{flex:1;white-space:nowrap;padding-left:.6em;padding-right:.6em}
+.is-upright .pq-title{grid-template:"name" auto "pic" 1fr "go" auto/1fr;padding:calc(var(--u) * 100) calc(var(--u) * 40) calc(var(--u) * 60)}
+.is-upright .pq-title-pic .pq-pic{width:calc(var(--u) * 400);height:calc(var(--u) * 400)}
+
+/* pause, settings, cards */
+.pq-card{display:grid;gap:.7em;justify-items:stretch;width:min(94%,calc(var(--u) * 440));text-align:center;padding:1.2em 1.6em 1.6em}
+.pq-settings .pq-card{width:min(94%,calc(var(--u) * 640))}.pq-settings output{width:1.7em;text-align:right}.pq-settings .pf-seg{flex:1}.pq-settings .pf-label{min-width:4em}
+.pq-settings .pf-seg .pf-btn{padding-left:.4em;padding-right:.4em}
+.pq-settings [data-act]{justify-self:center;min-width:9em}
+.pq-cards{z-index:8}.pq-card.is-bus{width:min(94%,calc(var(--u) * 560))}
+.pq-seats{display:grid;gap:.45em}
+.pq-seat{display:flex;align-items:center;gap:.7em;padding:.4em .8em .5em;text-align:left}.pq-seat b,.pq-seat small{display:block}
+.pq-who{display:grid;place-items:center;border-radius:50%;font:900 1em/1 var(--pf-font);background:rgba(62,18,50,.3);box-shadow:var(--pf-dent)}
+.pq-loud{font-size:1.5em;font-weight:900;color:#c01560}
+
+/* how to play */
+.pq-how{padding:1em;align-content:center;gap:1em}
+.pq-pads{display:grid;grid-template-columns:repeat(2,calc(var(--u) * 510));gap:.8em}
+.pq-pads article{display:flex;gap:.8em;align-items:center;padding:.7em 1em .9em}.pq-pads .pq-pic{width:3.6em;height:3.6em}.pq-pads p{font-size:.9em}.pq-pads .pf-key{font-size:.72em;margin:0 .08em}
+.is-small .pq-pads p{font-size:.82em}
+.is-small:not(.is-upright) .pq-how{padding:.4em;gap:.5em}.is-small:not(.is-upright) .pq-pads{grid-template-columns:repeat(3,calc(var(--u) * 340));gap:.45em}
+.is-small:not(.is-upright) .pq-pads article{gap:.5em;padding:.4em .7em .5em}.is-small:not(.is-upright) .pq-pads .pq-pic{width:2.5em;height:2.5em}
+.is-small:not(.is-upright) .pq-pads p{font-size:.76em}.is-small:not(.is-upright) .pq-how .pf-plate{font-size:1.3em}
+.is-upright .pq-pads{grid-template-columns:calc(var(--u) * 540)}.is-upright .pq-pads article{padding:.5em .9em .7em}
+
+/* ------------------------------------------------------------------ the HUD */
+#ui>.pq-hud{position:absolute;inset:0 var(--dock-r,0) var(--dock-b,0) 0;pointer-events:none}
+.pq-hud button{pointer-events:auto}
+.pq-edge{position:absolute;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 calc(var(--u) * 110) calc(var(--u) * 26) #d0204a}
+.pq-tl{position:absolute;left:.7em;top:.6em;display:grid;gap:.4em}
+.pq-tr{position:absolute;right:.7em;top:.6em;display:flex;gap:.5em;align-items:center}
+.pq-hearts{display:flex;gap:.1em}.pq-hearts .pq-pic{width:1.9em;height:1.9em}
+.pq-belly{display:flex;gap:.5em;align-items:center}
+.pq-gut{position:relative;overflow:hidden;display:flex;background:#43203e;box-shadow:inset 0 .15em .3em rgba(20,4,18,.7),0 .15em .4em rgba(48,14,40,.5)}
+.pq-gut i{display:block;flex:none;background-image:linear-gradient(120deg,rgba(255,240,210,.28),transparent 55%)}
+.pq-gut b{position:absolute;inset:0;display:grid;place-content:center;font-weight:900;color:#fff;text-shadow:var(--lift);white-space:nowrap}
+.pq-gut.is-belly{flex-direction:column-reverse;width:4.4em;height:4.4em;border-radius:47% 53% 50% 50%/44% 46% 54% 56%;border:.22em solid #f3b8c0}.pq-gut.is-belly i{width:100%}
+.pq-gut.is-full{box-shadow:0 0 0 .18em var(--pf-yel)}.pq-gut.is-empty b{color:#ff9db0}
+.pq-gut.is-bar{flex:1;height:1.9em;border-radius:99px}
+.pq-kinds{display:flex;gap:.35em}
+.pq-kinds .pf-btn{--pf-c:#d9c7ae;gap:.2em;min-height:2.6em;padding:.2em .55em .3em .35em}.pq-kinds .pq-pic{width:1.6em;height:1.6em}
+.pq-kinds .is-sel{--pf-c:var(--pf-yel);--pf-ring:0 0 0 .18em var(--pf-ink)}.pq-kinds .is-none{opacity:.85;filter:saturate(.3)}
+.is-upright .pq-ripe{position:absolute;right:0;top:calc(100% + .4em)}
+.pq-shelf.is-full{background:var(--pf-pink)}
+.pq-bottom{position:absolute;left:.7em;right:.7em;bottom:.7em;display:grid;justify-items:center;gap:.6em}
+.pq-hud .pf-toast{animation:none;max-width:min(26em,100% - 8.5em);text-align:center;justify-content:center}
+.pq-bags{position:absolute;left:0;bottom:0;display:flex;flex-direction:column;gap:.5em;align-items:flex-start}.pq-basket span{display:flex;align-items:center;gap:.15em}
+.pq-pack{display:flex;gap:.45em}#ui:not(.is-upright) .pq-hud .pq-pack{flex-direction:column}
+.pq-slot{position:relative;width:3.1em;height:3.1em;border-radius:32% 36% 30% 38%/36% 30% 38% 32%;background:var(--pf-m-slot) center/100% 100% var(--dark);box-shadow:var(--pf-dent);touch-action:manipulation}
+.pq-slot .pq-pic{position:absolute;inset:8%;width:84%;height:84%}.pq-slot b{position:absolute;right:.25em;bottom:.1em;font-size:.75em;text-shadow:var(--lift)}
+.pq-slot.is-free{opacity:.7}.pq-slot.is-worn{background-color:var(--pf-mint);box-shadow:0 0 0 .2em var(--pf-yel)}
+.pq-thumbs{position:absolute;right:.9em;bottom:1.2em;display:grid;gap:.9em;justify-items:end}
+.pq-thumbs .pf-btn{--pf-rad:50%;width:4.6em;height:4.6em;padding:0}.pq-thumbs .pq-poop{width:6.6em;height:6.6em;flex-direction:column;gap:0;font-size:1.1em}.pq-poop.is-none{filter:saturate(.35)}
+.is-touch.is-upright .pq-bottom{right:9em;justify-items:start}
+.is-upright .pq-bags{position:static}.is-upright .pq-hud .pf-toast{max-width:26em}.is-upright .pq-bottom{justify-items:start}
+.pq-devbtn{position:absolute;left:.7em;top:8.6em;z-index:6}
+
+/* ------------------------------------------------------------------ the kitchen */
+.pq-kitchen{position:absolute;right:0;top:0;bottom:0;width:calc(var(--u) * 500);--pf-c:#ead2b4;display:flex;flex-direction:column;gap:.6em;padding:.7em .7em .8em .9em}
+.is-upright .pq-kitchen{top:auto;left:0;width:auto;height:46%;padding:.5em .6em .6em}
+.pq-kitchen h3{font-size:1em;margin:.3em 0 .1em}.pq-count.is-full{padding:.1em .6em;border-radius:99px;background:var(--pf-pink);color:var(--pf-paper)}
+.pq-tabs{display:flex}.pq-tabs .pf-btn{flex:1;min-height:2.2em}.pq-tabs em{display:grid;place-items:center;width:1.3em;height:1.3em;border-radius:50%;background:var(--pf-pink);color:var(--pf-paper);font-size:.8em;text-shadow:none}
+.is-pad:not(.is-upright) .pq-pads{gap:.4em}
+.pq-padline{display:none}.is-pad .pq-padline{display:flex;flex-wrap:wrap;gap:.2em .8em;margin:0;font-size:.85em}
+.is-pad .pq-hud .pq-slot b{right:auto;left:50%;bottom:-.35em;transform:translateX(-50%);padding:0 .45em;border-radius:99px;background:var(--dark);white-space:nowrap;font-size:.66em}
+.pq-kitchen .pf-padmark{outline:.2em dashed #2a1026!important;outline-offset:.05em}          /* (the kit's yellow mark is lost on this panel's sand and yellow) */
+.pq-page{flex:1;min-height:0;display:flex;flex-direction:column;gap:.45em}.pq-page>*{flex:none}
+.pq-ovens{display:grid;gap:.55em}
+.pq-oven{position:relative;display:flex;gap:.45em;height:7.4em}.pq-ovens[data-n="2"] .pq-oven{height:6em}.pq-ovens:is([data-n="3"],[data-n="4"]) .pq-oven{height:4.9em}
+.pq-recipe{flex:none;width:5em;padding:.2em;flex-direction:column;gap:0;min-height:0}.pq-recipe .pq-pic{width:3.1em;height:3.1em}
+.pq-ovens:is([data-n="3"],[data-n="4"]) .pq-recipe .pq-pic{width:2.5em;height:2.5em}
+.pq-tap{flex:1;min-width:0;min-height:0;position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:.4em;padding:.4em 1em .5em;touch-action:none;transition:none}
+.pq-line{display:flex;justify-content:space-between;font-size:1.15em}
+.pq-bar{position:relative;display:block;height:1.7em;border-radius:99px;overflow:hidden;background:rgba(62,18,50,.55);box-shadow:var(--pf-dent)}
+.pq-bar :is(u,i){position:absolute;inset:.2em;border-radius:99px;transform:translateX(-100%)}.pq-bar u{background:#fff3b8}.pq-bar i{background:linear-gradient(180deg,#ffd75e,#f8a51e 55%,#dd7a18)}
+.pq-tap strong{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;font-size:1.5em;font-weight:900;background:var(--pf-pink);color:var(--pf-paper);text-shadow:var(--lift)}
+.is-need .pq-tap strong{background:var(--pf-yel);color:var(--pf-ink);text-shadow:none}
+.pq-choice{flex:1;display:flex;gap:.4em}.pq-choice .pf-btn{flex:1;min-width:0;min-height:0;flex-direction:column;gap:0;padding:.2em;font-size:.78em}
+.pq-fly{position:absolute;z-index:3;pointer-events:none;text-decoration:none;font-weight:900;font-size:1.3em;color:#fff;text-shadow:var(--lift)}
+.pq-foods{display:grid;gap:.35em}.pq-food,.pq-row{display:flex;align-items:center;gap:.4em}.pq-food>span,.pq-row>span{flex:1;min-width:0;line-height:1.1}.pq-food b,.pq-food small,.pq-row b,.pq-row small{display:block}
+.pq-food .pf-btn,.pq-row .pf-btn{padding-left:.75em;padding-right:.75em;white-space:nowrap}
+.pq-gutrow{display:flex;align-items:center;gap:.6em}
+.pq-row{padding:.25em 0}.pq-row .pq-pic{width:2.6em;height:2.6em}.pq-row .pf-btn{min-width:5em;gap:.25em}.pq-row .pf-btn .pq-pic{width:1.5em;height:1.5em}.pq-row em{opacity:.65;font-size:.85em}
+.pq-stock{display:flex;flex-wrap:wrap;gap:.4em}.pq-card .pq-stock{justify-content:center}
+
+/* ------------------------------------------------------------------ the ~ menu */
+.pq-dev{position:absolute;left:0;top:0;bottom:0;width:calc(var(--u) * 700);z-index:7;--pf-c:#cfd6dc;display:flex;flex-direction:column;gap:.3em;padding:.5em .6em .7em;font-size:.86em}
+.is-upright .pq-dev{right:0;width:auto;bottom:auto;height:54%}
+.pq-dev header{display:flex;align-items:center;gap:.8em}.pq-dev header small{flex:1}
+.pq-dev-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:.3em 1.2em;align-content:start}
+.pq-dev-group h3{font-size:.95em;margin:.2em 0;opacity:.75}.pq-dev-group.is-wide{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.35em}.is-wide h3{min-width:4.2em}
+.pq-dev .pf-btn.sm:not(.icon){min-height:2.5em;padding:.3em .8em .4em}
+.pq-dev-row{display:flex;align-items:center;gap:.3em;margin-bottom:.25em}.pq-dev-row span{flex:1;min-width:0;line-height:1.05}.pq-dev-row em{min-width:1.2em;text-align:center}
+.pq-dev .is-switch.on{--pf-c:var(--pf-mint)}
+.pq-ovens:is([data-n="3"],[data-n="4"]) .pq-tap>small{display:none}
+/* upright there is less height: the ovens are lower, and three or four of them stand two by two */
+.is-upright .pq-oven{height:6em}.is-upright .pq-ovens[data-n="2"] .pq-oven{height:4.7em}.is-upright .pq-ovens[data-n="2"] .pq-tap>small{display:none}.is-upright .pq-ovens[data-n="2"] .pq-recipe .pq-pic{width:2.4em;height:2.4em}
+.is-upright .pq-ovens:is([data-n="3"],[data-n="4"]){grid-template-columns:1fr 1fr}.is-upright .pq-ovens .is-choosing{grid-column:1/-1}
+.is-upright .pq-ovens:is([data-n="3"],[data-n="4"]) :is(.pq-recipe){width:4em}.is-upright .pq-ovens:is([data-n="3"],[data-n="4"]) .pq-tap strong{font-size:1.15em}
+/* a phone on its side */
+.is-small:not(.is-upright) .pq-card.is-bus{width:94%}.is-small:not(.is-upright) .pq-seats{grid-template-columns:1fr 1fr}
+.is-small:not(.is-upright) .pq-title .pf-title{font-size:calc(var(--u) * 78)}

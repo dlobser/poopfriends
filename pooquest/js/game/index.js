@@ -1,0 +1,198 @@
+// Poop Quest, the rules (CONTRACT.md section 3): pure, no DOM, the clock comes from the caller. Tests: dev/game-test.mjs.
+import { AREAS, FIRST, HOME, CREW, CREW_IDS, CROPS, THINGS, INGREDIENTS, KITCHEN, POOPS, POOP_IDS, RECIPES, SUITS, UPGRADES, UPGRADE_IDS } from '../core/catalog.js';
+import { advance, newKitchen, newOven, count, shelve } from './kitchen.js';
+import { enter, stepThings, stepFriends, placeFriends, placeRow, find } from './world.js';
+import { newBed, plant, growBeds, stepGarden } from './garden.js';
+import { stepBeasts, daze } from './beasts.js';
+import { stepShots, stepDrops } from './shots.js';
+import { newPlayer, stepYou, tally, swallow, change, takeOff, nextKind } from './you.js';
+export { advance };
+
+const V = 2;      // of the snapshot. An older one keeps what you own, not where you were or what the ground looked like
+
+const copy = (o) => JSON.parse(JSON.stringify(o));
+const known = (o, table) => Object.fromEntries(Object.entries(o || {}).filter(([id, n]) => table[id] && n > 0));      // a save may know things the catalog no longer has
+const random = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+export function createGame({ save = null, now = 0 } = {}) {
+  const game = {
+    area: FIRST, arena: { w: 0, h: 0 }, time: 0, now, player: newPlayer(), kitchen: newKitchen(now),
+    up: Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])), crew: {}, stats: {}, garden: [], heard: {},
+    animals: [], shots: [], zones: [], drops: [], things: [], friends: [], exits: [], water: [], islands: [],
+    mess: { stamps: [], stampN: 0 }, events: [],
+  };
+  const p = game.player, K = game.kitchen;
+  let later = [], stepping = false, clock = 1;      // later: what methods called between steps have to tell
+
+  // what the other files share: the game, its odds and ends that nobody else reads
+  const g = {
+    game, uid: 0, rng: random(now | 0), solids: [], grown: {}, mx: 0, my: 0, kx: 0, ky: 0, hop: 1, walked: 0, want: { poop: false, jump: false }, god: false, calm: false,
+    emit(type, x, y, more) { (stepping ? game.events : later).push({ type, x, y, ...more }); },
+    nope(why) { g.emit('nope', p.x, p.y, { why }); return false; },
+    count(what, n = 1) { game.stats[what] = (game.stats[what] || 0) + n; },
+    gain(kind, n, x, y) {
+      if (kind === 'corn') { p.corn += n; g.emit('corn', x, y, { n }); } else p.basket[kind] = (p.basket[kind] || 0) + n;
+      g.count(`got.${kind}`, n);
+    },
+    suitSwims: () => !!(p.suit && SUITS[p.suit].swim),
+    bonus: (what) => CREW_IDS.reduce((k, id) => k * ((game.crew[id] && CREW[id].bonus && CREW[id].bonus[what]) || 1), 1),
+  };
+
+  /** Everything an upgrade's level decides. */
+  function fit() {
+    const at = (id, list) => UPGRADES[id][list][game.up[id]];
+    p.hpMax = at('heart', 'hp'); p.hp = Math.min(p.hp, p.hpMax);
+    p.gutCap = at('belly', 'cap'); for (const id of POOP_IDS) { tally(p); p.gut[id] -= Math.min(p.gut[id], Math.max(0, p.gutN - p.gutCap)); } tally(p);
+    p.packCap = at('pack', 'cap'); while (p.pack.length < p.packCap) p.pack.push(null);
+    for (const it of p.pack.splice(p.packCap)) if (it) putBack(it);
+    K.cap = at('pantry', 'cap');
+    const n = at('oven', 'n'); while (K.ovens.length < n) K.ovens.push(newOven()); K.ovens.length = n;
+    const beds = at('garden', 'n'), G = game.garden; while (G.length < beds) G.push(newBed()); G.length = beds;
+    placeRow(g);
+  }
+  function putBack(it) { if (it.kind === 'food') shelve(K, it.id, 1); else if (p.suit === it.id) takeOff(g); }
+  const bake = (secs) => {
+    if (!K.on) return { baked: {}, done: [] };
+    const r = advance(K, secs, { speed: UPGRADES.heat.speed[game.up.heat] * g.bonus('bake'), cap: K.cap, batch: 1 });
+    if (r.done.length) g.count('baked', r.done.length);
+    return r;
+  };
+  /** The page was closed, or as good as. */
+  function gone(secs, tell) {
+    const { baked } = bake(Math.min(secs, KITCHEN.awayMax));
+    const ripe = tell ? growBeds(g, true) : 0;      // no card: the next step tells
+    if (tell && (K.on || ripe)) K.away = { secs, baked, full: K.pantryN >= K.cap, ripe };
+  }
+  const forward = (secs) => { const ms = secs * 1000; for (const k in g.grown) g.grown[k] -= ms; for (const b of game.garden) if (b.state === 1) { b.at -= ms; b.readyAt -= ms; } };
+  const atHome = () => game.area === HOME || g.nope('kitchen');
+
+  Object.assign(game, {
+    step(dt, at = game.now + dt * 1000) {
+      stepping = true; game.events.length = 0; game.events.push(...later); later = [];
+      game.mess.stampN = game.mess.stamps.length = 0;
+      game.time += dt; game.now = at;
+      const secs = Math.max(0, Math.min(KITCHEN.awayMax, (at - K.last) / 1000)) * clock; K.last = at;
+      for (const d of bake(secs).done) if (game.area === HOME) { const [x, y] = KITCHEN.ovenSpots[d.oven]; g.emit('bake', x, y, d); }
+      const was = game.area;
+      stepYou(g, dt);
+      if (game.area === was) { stepBeasts(g, dt); stepShots(g, dt); stepDrops(g, dt); }
+      stepGarden(g); stepThings(g); stepFriends(g, dt);
+      stepping = false;
+    },
+    move(x, y) { x = +x || 0; y = +y || 0; const l = Math.max(1, Math.hypot(x, y)); g.mx = x / l; g.my = y / l; },
+    poop() { if (game.area === HOME) { K.ovens.forEach((_, i) => game.tap(i)); return true; } g.want.poop = true; return true; },
+    jump() { g.want.jump = true; return true; },
+    use() { if (p.prompt !== 'bus' || p.out > 0) return false; g.emit('bus', p.x, p.y); return true; },
+    select(id) { if (!POOPS[id]) return false; p.sel = id; return true; },
+    next() { p.sel = nextKind(p); return p.sel; },
+    slot(i) {
+      const it = p.pack[i]; if (!it || p.out > 0) return false;
+      if (it.kind === 'suit') return change(g, it.id);
+      if (!swallow(g, it.id, 1)) return false;
+      p.pack[i] = null; return true;
+    },
+
+    tap(i) {
+      const o = K.ovens[i]; if (!o || !atHome()) return false;
+      if (!o.now) return false;
+      o.t += KITCHEN.tap; g.emit('tap', ...KITCHEN.ovenSpots[i], { oven: i }); return true;      // done or not is for the next step's advance()
+    },
+    recipe(i, id) { if (!atHome() || !K.ovens[i] || !RECIPES[id]) return false; K.ovens[i].recipe = id; return true; },
+    buy(id) {
+      if (!atHome() || !UPGRADES[id]) return false;
+      const cost = UPGRADES[id].cost[game.up[id]]; if (cost === undefined) return false;
+      if (p.corn < cost) return g.nope('corn');
+      p.corn -= cost; game.debug.up(id, game.up[id] + 1); g.count('bought'); g.emit('buy', p.x, p.y, { id, level: game.up[id] }); return true;
+    },
+    eat(id, n = 1) {
+      if (!atHome() || !RECIPES[id]) return false;
+      const have = Math.min(n, K.pantry[id] || 0); if (have < 1) { g.nope('food'); return 0; }
+      const ate = swallow(g, id, have); shelve(K, id, -ate); return ate;
+    },
+    sew(id) {
+      const S = SUITS[id]; if (!atHome() || !S || p.suits.includes(id)) return false;
+      if ((K.stock[S.tuft] || 0) < S.need) return g.nope('tufts');
+      K.stock[S.tuft] -= S.need; p.suits.push(id); g.count('sewn'); g.emit('sew', p.x, p.y, { suit: id }); return true;
+    },
+    stow(kind, id) {
+      if (!atHome()) return false;
+      if (kind === 'suit' ? !p.suits.includes(id) || p.pack.some((it) => it && it.kind === 'suit' && it.id === id) : kind !== 'food' || !(K.pantry[id] > 0)) return false;
+      const i = p.pack.indexOf(null); if (i < 0) return g.nope('room');
+      if (kind === 'food') shelve(K, id, -1);
+      p.pack[i] = { kind, id }; return true;
+    },
+    unstow(i) { if (!atHome() || !p.pack[i]) return false; const it = p.pack[i]; p.pack[i] = null; putBack(it); return true; },
+    seenAway() { K.away = null; },
+
+    snapshot() {
+      const out = p.out > 0;      // closing the page does not save you from a knock-out
+      return copy({ v: V, area: out ? HOME : game.area, x: out ? null : p.x, y: out ? null : p.y, time: game.time, walked: g.walked, grown: g.grown, garden: game.garden, heard: game.heard,
+        you: { hp: out ? p.hpMax : p.hp, gut: p.gut, sel: p.sel, suit: out ? null : p.suit, suits: p.suits, pack: p.pack, basket: out ? {} : p.basket, corn: p.corn, dirX: p.dirX, dirY: p.dirY, face: p.face },
+        kitchen: { on: K.on || out, ovens: K.ovens, pantry: K.pantry, stock: K.stock, last: K.last, away: K.away }, up: game.up, crew: game.crew, stats: game.stats });
+    },
+  });
+
+  game.debug = {
+    give(what, id, n = 1) {
+      if (what === 'food' && RECIPES[id]) shelve(K, id, n);
+      else if (what === 'load' && POOPS[id]) { p.gut[id] += Math.min(n, p.gutCap - p.gutN); tally(p); if (!p.gut[p.sel]) p.sel = id; }
+      else if (what === 'stock' && INGREDIENTS[id]) { K.stock[id] = (K.stock[id] || 0) + n; g.count(`got.${id}`, n); }
+      else if (what === 'corn') p.corn += typeof id === 'number' ? id : n;
+      else if (what === 'suit' && SUITS[id]) { if (!p.suits.includes(id)) p.suits.push(id); }
+      else if (what === 'heart') p.hp = Math.min(p.hpMax, p.hp + n);
+      else return false;
+      return true;
+    },
+    fill() { for (const id of POOP_IDS) p.gut[id] = id === p.sel ? p.gutCap : 0; tally(p); p.hp = p.hpMax; },
+    up(id, level) { const U = UPGRADES[id]; if (!U) return false; const was = p.hpMax; game.up[id] = Math.max(0, Math.min(U.cost.length, level | 0)); fit(); if (p.hpMax > was) p.hp += p.hpMax - was; return true; },
+    goto(id) { if (!AREAS[id]) return false; p.out = 0; p.hp = Math.max(1, p.hp); p.jumpT = -1; p.z = 0; enter(g, id, null, game.area); return true; },
+    rescue(id) {
+      if (!CREW[id] || !CREW[id].area || game.crew[id]) return false;
+      const f = game.friends.find((q) => q.id === id); if (f) find(g, f); else { game.crew[id] = true; g.count('found'); placeFriends(g); }
+      return true;
+    },
+    unrescue(id) { if (!game.crew[id]) return false; delete game.crew[id]; placeFriends(g); return true; },
+    god(on) { g.god = !!on; }, calm(on) { g.calm = !!on; },
+    skip(secs) { K.on = true; forward(secs); gone(secs, false); },
+    away(secs) { K.on = true; forward(secs); gone(secs, true); },
+    ripen() {
+      for (const b of game.garden) if (b.state === 1) { b.at -= b.readyAt - game.now; b.readyAt = game.now; }
+      for (const k in g.grown) if (THINGS[k.split('/')[1]]?.shake) delete g.grown[k];
+    },
+    plant(id) { if (!CROPS[id]) return false; game.garden.forEach((b, i) => { if (!b.crop) plant(g, i, id); }); return true; },
+    speed(x) { clock = Math.max(0, +x || 0); },
+    daze() { for (const a of game.animals) daze(g, a); },
+    state: () => copy({ area: game.area, time: game.time, x: p.x, y: p.y, hp: p.hp, out: p.out, gut: p.gut, corn: p.corn, suit: p.suit, suits: p.suits, pack: p.pack, basket: p.basket,
+      ovens: K.ovens, pantry: K.pantry, stock: K.stock, away: K.away, up: game.up, crew: game.crew, stats: game.stats, garden: game.garden, heard: game.heard, tip: p.tip && p.tip.id, god: g.god, calm: g.calm, speed: clock,
+      animals: game.animals.map((a) => `${a.kind}:${a.state}`), shots: game.shots.length, drops: game.drops.length }),
+  };
+
+  if (save) load(save);
+  fit();
+  const ok = save && save.v === V && AREAS[save.area];
+  enter(g, ok ? save.area : FIRST, ok && save.x != null ? [+save.x || 0, +save.y || 0] : null);
+  if (save) { const secs = Math.max(0, (now - K.last) / 1000) || 0; gone(secs, secs > KITCHEN.awayTell); K.last = now; }
+  later = [];
+  return game;
+
+  function load(s) {
+    s = copy(s); const y = s.you || {}, k = s.kitchen || {};
+    for (const id of UPGRADE_IDS) game.up[id] = Math.max(0, Math.min(UPGRADES[id].cost.length, (s.up || {})[id] | 0));
+    for (const id of CREW_IDS) if ((s.crew || {})[id]) game.crew[id] = true;
+    game.stats = s.stats || {}; game.time = +s.time || 0; g.walked = +s.walked || 0;
+    if (s.v === V) {
+      g.grown = s.grown || {}; game.heard = s.heard || {};
+      game.garden = (s.garden || []).map((b) => (b && CROPS[b.crop] ? { crop: b.crop, state: b.state === 2 ? 2 : 1, at: +b.at || 0, readyAt: +b.readyAt || 0, grow: +b.grow || 0 } : newBed()));
+    }
+    p.hpMax = 99; p.hp = Math.max(1, y.hp || 1); p.gutCap = 99;      // fit() brings these down to size
+    Object.assign(p.gut, known(y.gut, POOPS)); if (POOPS[y.sel]) p.sel = y.sel;
+    p.suits = (y.suits || []).filter((id) => SUITS[id]);
+    p.pack = (y.pack || []).map((it) => (it && (it.kind === 'suit' ? SUITS : RECIPES)[it.id] ? it : null));
+    p.suit = p.pack.some((it) => it && it.kind === 'suit' && it.id === y.suit) ? y.suit : null;
+    p.basket = known(y.basket, INGREDIENTS); p.corn = y.corn || 0;
+    if (y.dirX || y.dirY) { p.dirX = y.dirX; p.dirY = y.dirY; p.face = y.face || 1; }
+    K.on = !!k.on; K.pantry = known(k.pantry, RECIPES); K.pantryN = count(K.pantry); K.stock = known(k.stock, INGREDIENTS);
+    K.last = Number.isFinite(k.last) ? k.last : now; K.away = k.away || null;
+    K.ovens = (k.ovens || []).map((o) => { const n = newOven(RECIPES[o.recipe] ? o.recipe : 'bun'); if (RECIPES[o.now]) { n.now = o.now; n.t = +o.t || 0; n.need = o.need > 0 ? o.need : RECIPES[o.now].secs; } n.n = o.n | 0; return n; });
+  }
+}
