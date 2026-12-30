@@ -47,23 +47,28 @@ const items = {
   bouquet: [-24, -26, 24, 26, 1, (k) => { k.rod([0, -20, 0], [0, 0, 0], 4, 9, [90, 150, 80], EN); for (const [x, y, c] of [[-11, 6, PINK], [11, 6, W], [0, 14, [250, 170, 200]], [-5, 0, W], [7, -2, PINK], [0, 5, GOLD]]) k.ball([x, y, 6], [8, 8, 7], c, { k: 1 }); }],
   bike: [-84, 0, 84, 100, 0.8, (k) => { for (const x of [-46, 46]) { k.ring([x, 33, 0], 28, 4.4, IRON, EN).ball([x, 33, 0], [5, 5, 5], STEEL, EN); for (let i = 0; i < 3; i++) k.rod([x + K(i * 1.05) * 26, 33 + S(i * 1.05) * 26, 0], [x - K(i * 1.05) * 26, 33 - S(i * 1.05) * 26, 0], 1, 1, STEEL, EN); } const c = PINK; k.rod([-46, 33, 4], [-16, 74, 4], 3.8, 3.8, c, EN).rod([-46, 33, 4], [0, 30, 4], 3.8, 3.8, c, EN).rod([0, 30, 4], [-16, 78, 4], 4, 4, c, EN).rod([0, 30, 4], [36, 72, 4], 4, 4, c, EN).rod([-14, 72, 4], [36, 72, 4], 4, 4, c, EN).rod([46, 33, 4], [34, 88, 4], 3.8, 3.8, c, EN).rod([34, 88, 4], [22, 93, 6], 3.4, 3.4, INK, EN).ball([-18, 82, 4], [15, 5, 8], BROWN, EN); }],
 };
-/* the pigeon, flying to the right */
-const LIL = [128, 140, 176], LILD = [92, 100, 142], BAR = [66, 58, 96];
+/* who flies, heading right. The owner, 2026-12-30: "the bird in the pooping on people game needs to be a poop friend of course, not an actual bird". So it is Splat, the friend
+   in the bird suit (poostudio/dev/cast-v2/ref-bird.png, colours from poofighter/js/clay/cast.js): a teal hood with the face in it, a crest and a yolk-yellow knob, a band round the
+   chest, wings that end in three fat feathers, coral feet and a rosy bum. The face looks at us, as a friend's always does. The part names are still the first build's (p for pigeon). */
+const TEALD = [24, 132, 130], TEALS = [16, 106, 108], CREST = [100, 214, 204], BAND = [170, 82, 124], CORAL = [244, 144, 130], YOLK = [253, 199, 78], ROSY = [248, 190, 182];
 const bird = {
-  pbody: [-60, -36, 50, 36, 1.5, (k) => { k.ball([0, 0, 0], [43, 25, 23], LIL, { k: 4 }).ball([-6, -7, 6], [34, 17, 18], [168, 178, 206], { k: 6 }).ball([28, 11, 0], [20, 19, 17], [48, 156, 150], { k: 8 }).ball([31, 1, 9], [14, 9, 10], [176, 86, 158], { k: 6 }).ball([-41, 1, 0], [15, 11, 12], LILD, { k: 6 }); }],
-  phead: [-26, -24, 42, 28, 1.5, (k) => { k.ball([0, 0, 0], [20, 19.5, 18], LIL, { k: 2 }).ball([-3, -13, 0], [16, 9, 14], [48, 156, 150], { k: 6 }).rod([16, -2, 4], [33, -7, 4], 6.4, 2.6, [250, 160, 60], EN).ball([18, 3, 5], [5.6, 4, 6], W, EN).ball([8, 5, 15.5], [7, 8.2, 5], INK, EYE).ball([5.6, 8.4, 20], [2.5, 2.8, 1.4], [255, 255, 255], EN).coil([2, 17, 2], [-4, 26, 2], [-10, 23, 2], 3.4, 2, LILD, { k: 2 }); }],
+  pbody: [-60, -36, 50, 36, 1.5, (k) => { k.ball([0, 0, 0], [40, 27, 24], TEALD, { k: 4 }).ball([19, 0, 0], [6.5, 27.8, 24.8], BAND, en({ k: 3 })).ball([-38, -3, 0], [11, 10, 10], ROSY, { k: 5 }); }],
+  phead: [-32, -28, 34, 54, 1.5, (k) => { k.ball([0, 0, 0], [25, 23.5, 22], TEALD, { k: 2 }).ball([4, -1, 13], [17.5, 15, 10], ROSY, en({ k: 2 }));
+    for (const x of [-3.5, 12.5]) k.ball([x, 2, 22.6], [3.8, 4.8, 3], INK, EYE).ball([x - 1.2, 4, 25.2], [1.3, 1.5, 0.8], [255, 255, 255], EN);
+    arc(k, 4.5, -3.5, 23, 6.5, Math.PI * 1.15, Math.PI * 1.85, 1.9, INK, EYE);
+    k.ball([-10, 31, 0], [6.5, 11, 6], CREST, { k: 1, rot: [0, 0, 28] }).ball([0, 35, 0], [7.5, 13, 6.5], CREST, { k: 1 }).ball([10, 31, 0], [6.5, 11, 6], CREST, { k: 1, rot: [0, 0, -28] }).ball([1, 23, 9], [7.5, 7.5, 6.5], YOLK, EN); }],
   // open, its root at 0, 0, reaching up and back; the stage turns and squashes it
-  pwing: [-54, -16, 34, 108, 1.4, (k) => { k.ball([-2, 24, 0], [24, 36, 8], LIL, { k: 5 }).ball([-10, 62, 0], [19, 34, 6.5], LIL, { k: 8, rot: [0, 0, 12] }); for (let i = 0; i < 6; i++) { const a = 0.1 + i * 0.19, r = 88 - i * 8; k.rod([-8 - i * 2, 40 - i * 7, 1], [-S(a) * r - 4, K(a) * r + 14 - i * 8, 1], 8, 7, i < 3 ? BAR : LILD, { k: 2 }); } k.rod([-28, 22, 8], [10, 38, 8], 4, 4, BAR, { k: 1 }).rod([-32, 40, 6], [4, 56, 6], 4, 4, BAR, { k: 1 }); }],
-  pfold: [-62, -20, 24, 20, 1.5, (k) => { k.ball([-8, 0, 0], [27, 15, 9], LIL, { k: 3, rot: [0, 0, 6] }).rod([-14, -1, 1], [-52, -8, 0], 10, 5, LILD, { k: 5 }).rod([-22, 8, 8], [-15, -12, 9], 3.6, 3.6, BAR, { k: 1 }).rod([-34, 4, 6], [-28, -14, 7], 3.6, 3.6, BAR, { k: 1 }); }],
-  ptail: [-52, -20, 10, 20, 1.5, (k) => { for (let i = -2; i < 3; i++) k.rod([0, i * 2, i], [-40, i * 7, i], 6, 6.5, i & 1 ? LILD : BAR, { k: 1 }); }],
-  pfeet: [-20, -24, 18, 8, 1.5, (k) => { for (const u of [-6, 7]) { k.rod([u, 2, u], [u, -14, u], 3.2, 2.8, PINK, EN); for (const d of [-8, 1, 9]) k.rod([u, -15, u], [u + d, -19, u + 4], 2.8, 2.4, PINK, EN); } }],
+  pwing: [-54, -16, 34, 108, 1.4, (k) => { k.ball([-3, 26, 0], [16, 32, 8], TEALD, { k: 5 }); for (const [x0, tx, ty] of [[-9, -24, 84], [-4, -7, 95], [2, 10, 86]]) k.rod([x0, 50, 0], [tx, ty, 0], 9, 7.5, TEALD, { k: 3 }); }],
+  pfold: [-62, -20, 24, 20, 1.5, (k) => { k.ball([-8, 0, 0], [27, 13, 9], TEALS, { k: 3, rot: [0, 0, 6] }); for (const [y0, tx, ty] of [[2, -53, -9], [0, -54, -1], [-3, -49, 7]]) k.rod([-24, y0, 2], [tx, ty, 1], 8, 6, TEALS, { k: 3 }); }],
+  ptail: [-52, -20, 10, 20, 1.5, (k) => { for (let i = -1; i < 2; i++) k.rod([0, i * 3, i], [-32, i * 10, i], 7, 7.5, i ? CREST : [70, 190, 182], { k: 1 }); }],
+  pfeet: [-22, -26, 22, 8, 1.5, (k) => { for (const u of [-6, 7]) { k.rod([u, 2, u], [u, -13, u], 4.2, 3.8, CORAL, EN); for (const d of [-8, 1, 9]) k.rod([u, -15, u], [u + d, -19, u + 4], 3.6, 3.2, CORAL, EN); } }],
 };
-const WHITE = [250, 246, 232], OLIVE = [128, 138, 84];
+const WHITE = [132, 84, 50], OLIVE = [88, 52, 32];      // a friend's is brown (the names are from when it was a pigeon's: white with an olive middle)
 const bits = {
   splat: [-62, -62, 62, 62, 0.9, (k) => { for (const [x, y, r] of [[0, 0, 25], [-19, 9, 16], [19, -8, 17], [7, 20, 14], [-12, -20, 13]]) k.ball([x, y, -3], [r, r, 7], WHITE, en({ k: 6 })); for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3, l = 37 + 10 * S(i * 2.7); k.ball([K(a) * l, S(a) * l, -3], [6 + 2.4 * S(i * 4), 5.4, 5], WHITE, en({ k: 6 })); } k.ball([2, 1, 3], [11, 9, 5], OLIVE, en({ k: 5 })).ball([-9, 7, 3], [5, 4, 3], OLIVE, en({ k: 4 })).ball([10, -8, 2], [4, 3.4, 3], OLIVE, en({ k: 4 })); }],
   poop: [-18, -18, 18, 30, 1.6, (k) => k.ball([0, 0, 0], [13, 13, 12], WHITE, en({ k: 3 })).rod([0, 5, 0], [1, 24, 0], 9, 1.8, WHITE, en({ k: 6 })).ball([-3, -3, 9], [6, 5, 5], OLIVE, en({ k: 3 }))],
   bit: [-9, -9, 9, 9, 1.4, (k) => k.ball([0, 0, 0], [7, 6.4, 6], WHITE, EN)],
-  feather: [-26, -10, 26, 10, 1.2, (k) => k.ball([2, 0, 0], [19, 6.4, 3], [178, 188, 214], { k: 1, rot: [0, 0, 6] }).coil([-23, -4, 2], [0, 2, 4], [18, 2, 2], 1.4, 1, W, EN)],
+  feather: [-26, -10, 26, 10, 1.2, (k) => k.ball([2, 0, 0], [19, 6.4, 3], CREST, { k: 1, rot: [0, 0, 6] }).coil([-23, -4, 2], [0, 2, 4], [18, 2, 2], 1.4, 1, W, EN)],
   leaf: [-15, -9, 15, 9, 1.2, (k) => k.ball([0, 0, 0], [12, 6, 3], [110, 168, 80], { k: 1 })],
   steam: [-22, -22, 22, 22, 0.8, (k) => k.ball([0, 0, 0], [15, 14, 12], W, { k: 4 }).ball([9, 5, 0], [10, 9, 8], W, { k: 6 })],
   berry: [-9, -9, 9, 9, 1.2, (k) => k.ball([0, 0, 0], [6.6, 6.6, 6], PINK, EYE)],

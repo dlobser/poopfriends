@@ -9,6 +9,11 @@ owner's words, all of them:
 > someone and other points for things like pooping in the cup of coffee or other things. I think the world would be fairly large and you
 > fly around somewhat zoomed in - will want some controls for that when testing."
 
+> (2026-12-30, after seeing it) "the bird in the pooping on people game needs to be a poop friend of course, not an actual bird"
+
+So the flier is Splat, the friend in the bird suit (the redesigned cast: teal hood with the face in it, a crest, a band round the chest, coral
+feet), and what it drops is brown. "Pigeon" in this file and in the code's names means that friend. The people below stay people.
+
 So these are theirs and are not to be argued with: you are a pigeon and you start in a tree; people wander below; you get an assignment
 that describes somebody ("poop on the redhead"); the time is limited; you fly back and forth and SOAR, then DIVE-BOMB; you aim along a
 trajectory; splatter onto other things is extra points; missing the target but hitting somebody is fewer points; there are other points

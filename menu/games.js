@@ -37,8 +37,8 @@ GAMES.push(
   { id: 'tube', cat: 'wip', name: 'Down the Hatch', say: 'Throat to butt. Circle the rim. Dodge.', href: '/pootube/', p: '1-2P', tag: 'WIP' },
   // the second fighter (the owner, 2026-12-29: standing on the ground, combinations and blocks, "the loser is the one covered in more poop")
   { id: 'belt', cat: 'wip', name: 'Brown Belt', say: 'Stand and fight. The more covered one loses.', href: '/poobelt/', p: '1-2P', tag: 'WIP' },
-  // the owner's own (2026-12-30): a pigeon with an assignment, "poop on the redhead"
-  { id: 'pigeon', cat: 'wip', name: 'Look Out Below', say: 'You are a pigeon. Find them. Dive. Drop.', href: '/poopigeon/', p: '1P', tag: 'WIP' },
+  // the owner's own (2026-12-30): a pigeon with an assignment, "poop on the redhead"; the flier is a Poop Friend, Splat ("not an actual bird")
+  { id: 'pigeon', cat: 'wip', name: 'Look Out Below', say: 'Up in the air. Find them. Dive. Drop.', href: '/poopigeon/', p: '1P', tag: 'WIP' },
 );
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;
