@@ -1,4 +1,4 @@
-// The HUD, laid out from stage.layout (sheet units; --s is one of them in CSS px): names, lives as toilet rolls, what is working on each poop
+// The HUD, laid out from stage.layout (sheet units; --s is one of them in CSS px): names, lives as toilet rolls (not for two people: they have none), what is working on each poop
 // and for how long, whose buttons are whose during the count, one line of advice once ever, pause. The gauge and the words are overlay.js.
 // update() runs every frame, compares with what it last wrote and touches the DOM only on a change. Nothing here is animated.
 import { VIEW, TUNE, DIFFS } from '../core/catalog.js';
@@ -8,7 +8,7 @@ import { createOverlay } from './overlay.js';
 
 /** what can be working on a poop: [its field in race.poops, how long it lasts at most (0: until it is used)] */
 const WORKS = [['shield', 0], ['boost', TUNE.boostTime], ['small', TUNE.smallTime], ['flush', TUNE.flushTime]];
-const ADVICE_FOR = 6;       // seconds after GO that "You cannot swim straight" stays
+const ADVICE_FOR = 6;       // seconds after GO that the line of advice stays
 export const KEY_WORDS = [[['A'], ['D']], [[ICON.goL, 'J'], [ICON.goR, 'L']]];
 
 /** what to press: [left, right] as HTML. two: which player's keys; one player: either set */
@@ -24,7 +24,7 @@ export function handOf(p, two) {
 export function createHud(app, act, input) {
   const node = el(`<div class="rb-hud" hidden>${[0, 1].map((p) => `<div class="rb-name is-p${p}"></div><div class="rb-lives is-p${p}">${picTag('icon.life').repeat(TUNE.maxLives)}</div>
       <div class="rb-works is-p${p}">${WORKS.map(([k]) => `<div class="rb-work" hidden>${picTag('icon.' + k)}<u><i></i></u></div>`).join('')}</div>
-      <div class="rb-hands is-p${p}" hidden><div class="rb-hand is-left">${ICON.goL}<span></span></div><div class="rb-hand is-right">${ICON.goR}<span></span></div><p class="rb-advice pf-toast yel" hidden>You cannot swim straight. Waggle.</p></div>`).join('')}
+      <div class="rb-hands is-p${p}" hidden><div class="rb-hand is-left">${ICON.goL}<span></span></div><div class="rb-hand is-right">${ICON.goR}<span></span></div><p class="rb-advice pf-toast yel" hidden>Straight ahead until you steer. Then waggle.</p></div>`).join('')}
     <p class="rb-skip pf-toast" hidden></p><button type="button" tabindex="-1" class="pf-btn icon rb-pausebtn" data-act="pause" aria-label="Pause">${ICON.pause}</button></div>`);
   const all = (s) => [...node.querySelectorAll(s)], names = all('.rb-name'), lives = all('.rb-lives'), rolls = lives.map((n) => [...n.children]), works = all('.rb-works').map((n) => ({ n, l: [...n.children].map((c) => ({ c, bar: c.querySelector('u'), i: c.querySelector('u i'), v: -1 })) })),
     hands = all('.rb-hands'), advice = all('.rb-advice'), skip = node.querySelector('.rb-skip'), pause = node.querySelector('.rb-pausebtn'), over = createOverlay();
@@ -39,7 +39,7 @@ export function createHud(app, act, input) {
     for (let p = 0; p < 2; p++) {
       const own = V.find((v) => v.player === p), v = own || V[0] || { x: 0, y: 0, w: VIEW.w, h: VIEW.h }, right = p === 1 && v.x > 0, dn = { x: right ? v.x + v.w - 24 : v.x + 24, y: v.y + 36, align: right ? 'right' : 'left' };
       const N = (L.names || [])[p] || dn, R = (L.lives || [])[p] || { x: dn.x, y: dn.y + 44, align: dn.align };
-      at(names[p], N.x, N.y); names[p].dataset.align = N.align; at(lives[p], R.x, R.y); lives[p].dataset.align = R.align; at(works[p].n, R.x, R.y + 34); works[p].n.dataset.align = R.align;
+      at(names[p], N.x, N.y); names[p].dataset.align = N.align; at(lives[p], R.x, R.y); lives[p].dataset.align = R.align; at(works[p].n, R.x, race && race.pair ? R.y - 12 : R.y + 34); works[p].n.dataset.align = R.align;
       setHidden(works[p].n, !own); if (own) at(hands[p], v.x, v.y, v.w, v.h);
     }
     const P = L.pause; if (P) at(pause, P.x, P.y); else at(pause, VIEW.w - 50, 50);
@@ -47,7 +47,7 @@ export function createHud(app, act, input) {
   function begin(r) {
     race = r; busyT = 0; handKey = ''; left = [-1, -1]; placedFor = null; input.fresh(); const max = (DIFFS[r.diff] || DIFFS.easy).lives, seen = app.save && (app.save.seen ||= {});
     advise = !!seen && !seen.waggle;
-    for (let p = 0; p < 2; p++) { const q = (r.poops || [])[p] || {}; setText(names[p], friendName(q.friend) + (mine(p) ? '' : ' (computer)')); setHidden(advice[p], !advise || !mine(p)); rolls[p].forEach((n) => { n._max = max; }); }
+    for (let p = 0; p < 2; p++) { const q = (r.poops || [])[p] || {}; setText(names[p], friendName(q.friend) + (mine(p) ? '' : ' (computer)')); setHidden(advice[p], !advise || !mine(p)); setHidden(lives[p], !!r.pair); rolls[p].forEach((n) => { n._max = max; }); }
   }
   /** the buttons, for whatever each player is holding; again if that changes */
   function paintHands() {

@@ -10,6 +10,7 @@ export function createDev(app, ask) {
   const node = el(`<section class="pq-dev pq-solid pf-slab" hidden><header><b>Testing</b><small></small><button type="button" tabindex="-1" class="pf-btn icon sm" data-act="dev" aria-label="Close">${ICON.close}</button></header><div class="pf-scroll pq-dev-body">
     ${group('Me', b('+10 corn', 'give corn - 10', 'yel') + b('+100', 'give corn - 100', 'yel') + b('+1000', 'give corn - 1000', 'yel') + b('+1 heart', 'give heart - 1', 'pink') + b('Fill gut and hearts', 'fill', 'pink') + b('God mode', 'god', 'is-switch'), 'is-wide')}
     ${group('Go to', AREA_IDS.map((id) => b(AREAS[id].name, `goto ${id}`, 'sky')).join(''), 'is-wide')}
+    ${group('Ways about', b('Every outhouse works', 'outhouses true', 'mint') + b('None', 'outhouses false') + b('Break logs and rocks', 'broken true', 'mint') + b('Put them back', 'broken false'), 'is-wide')}
     ${group('Time', b('Skip 1 min', 'skip 60') + b('1 hour', 'skip 3600') + b('8 hours', 'skip 28800') + b('Away 10 min', 'away 600', 'tan') + b('8 hours', 'away 28800', 'tan'), 'is-wide')}
     ${group('Kitchen speed', [1, 10, 100].map((x) => b(x + 'x', `speed ${x}`, 'is-switch')).join('') + `<h3>Animals</h3>` + b('Calm', 'calm', 'is-switch') + b('Daze all', 'daze'), 'is-wide')}
     ${group('Garden', b('Ripen garden', 'ripen', 'mint') + '<h3>Plant</h3>' + CROP_IDS.map((id) => b(CROPS[id].name, `plant ${id}`)).join(''), 'is-wide')}
@@ -32,6 +33,7 @@ export function createDev(app, ask) {
     else if (name === 'god' || name === 'calm') run(on[name] = !on[name]);
     else if (name === 'speed') run(on.speed = +a[0]);
     else if (name === 'up') run(a[0], Math.max(0, Math.min(UPGRADES[a[0]].cost.length, num((app.game.up || {})[a[0]]) + +a[1])));
+    else if (name === 'outhouses' || name === 'broken') run(a[0] === 'true');
     else if (name === 'skip' || name === 'away') run(+a[0]);
     else run(...a);
     paint();

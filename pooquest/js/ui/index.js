@@ -3,20 +3,21 @@
 // Buttons say what they do:  data-act="..."  is a step in this file (act);  data-game="eat bun 1"  is app.act('eat', 'bun', 1) when released;
 // data-do="tap 0"  the same, but the moment it is touched (to mash);  data-dev is dev.js's own.
 import { HOME, CREW, KEYS, POOP_IDS } from '../core/catalog.js';
-import { el, num, safely, coarse, onCoarse, padOn, setPad, setHidden } from './dom.js';
+import { el, num, safely, coarse, onCoarse, padOn, padTwo, setPad, setHidden } from './dom.js';
 import { useApp, stalePics, fillPics } from './pics.js';
 import { createInput } from './input.js';
 import { createPadNav } from './padnav.js';
+import { createPackPad } from './packpad.js';
 import { createHud } from './hud.js';
 import { createKitchen } from './kitchen.js';
-import { createCards } from './cards.js';
+import { createCards, progress } from './cards.js';
 import { createDev } from './dev.js';
 import { createHints } from './hints.js';
 import { createOverlay } from './overlay.js';
 import { createLoading, createTitle, createPause, createHow, createSettings } from './screens.js';
 
 const SIDE = ['how', 'settings'];
-const NOPE = { corn: 'Not enough corn.', room: 'No room.', tufts: 'Not enough hair or feathers.', load: 'Nothing in your gut.', kitchen: 'Only at home.', food: 'None left.' };
+const NOPE = { corn: 'Not enough corn.', room: 'No room.', tufts: 'Not enough hair or feathers.', load: 'Nothing in your gut.', kitchen: 'Only at home.', food: 'None left.', travel: 'Your gut is too empty for that. Eat something.' };
 // --u, the unit of ui.css, in CSS px. Lying down the screen is 1250 x 703 of them (a phone on its side: 1067 x 600), upright about 580 wide.
 const SMALL = 0.625, ROOM = 1.5, WIDE = 1.28;
 
@@ -24,9 +25,10 @@ export function createUI(app) {
   useApp(app);
   const root = document.getElementById('ui') || document.body.appendChild(el('<div id="ui"></div>'));
   let screen = '', from = 'title', busy = false, insetFor = null, insetKey = '', away = null, lastGame = null, look = 0, drawnWith = '';
-  const input = createInput(app, { act: gameKey, pad: padKey, away: () => !dev.node.hidden, home: () => !!app.game && app.game.area === HOME }), hud = createHud(), kitchen = createKitchen(app), cards = createCards(), hints = createHints(app), draw = createOverlay(app, input, covered), nav = createPadNav(kitchen.node, kitchen.first);
+  const input = createInput(app, { act: gameKey, pad: padKey, away: () => !dev.node.hidden, home: () => !!app.game && app.game.area === HOME, roam: () => roam }), hud = createHud(), kitchen = createKitchen(app), cards = createCards(), hints = createHints(app), draw = createOverlay(app, input, covered), nav = createPadNav(kitchen.node, kitchen.first);
+  const bag = createPackPad((i) => send(`slot ${i}`), (t) => hints.say(t, 3)); let roam = false;          // roam: in the kitchen, a controller with one way to steer walks instead of choosing
   const dev = createDev(app, (text, yes, f) => { cards.ask(text, yes, f); live(); });
-  const screens = { loading: createLoading(), title: createTitle(app), pause: createPause(), how: createHow(), settings: createSettings(app) };
+  const screens = { loading: createLoading(), title: createTitle(app), pause: createPause(app), how: createHow(), settings: createSettings(app) };
   root.classList.add('pf-label'); root.textContent = ''; root.append(hud.node, kitchen.node);          // (any class of the kit will do: its shadows are then known everywhere in here)
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
   root.append(dev.node, cards.node);
@@ -71,7 +73,7 @@ export function createUI(app) {
     if (!screens[name] && name !== 'play') { console.warn('ui: no screen', name); name = 'title'; }
     const pics = `${Object.keys((app.art && app.art.icons) || {}).length} ${!!app.figures}`; if (pics !== drawnWith) { drawnWith = pics; ui.refresh(); }          // the art and the figures are ready after the first screen is up
     if (SIDE.includes(name) && !SIDE.includes(screen)) from = screen === 'pause' ? 'pause' : 'title';
-    if (cards.kind === 'bus' || (name === 'title' && cards.kind === 'away')) cards.close(); if (name === 'title') { hints.clear(); kitchen.reset(); }
+    if (cards.kind === 'bus' || cards.kind === 'travel' || (name === 'title' && cards.kind === 'away')) cards.close(); if (name === 'title') { hints.clear(); kitchen.reset(); }
     screen = name; root.dataset.screen = name; for (const k in screens) screens[k].node.hidden = k !== name;
     for (const k of SIDE) { screens[k].node.classList.add('pf-table'); screens[k].node.classList.toggle('veil', from === 'pause'); }
     hud.node.hidden = name !== 'play'; if (name !== 'play') { kitchen.node.hidden = true; nav.off(); } insetKey = ''; live();
@@ -82,6 +84,7 @@ export function createUI(app) {
   const newGame = () => start(app.newGame);
 
   function act(what) {
+    if (what.startsWith('travel ')) { cards.close(); live(); send(what); return; }
     switch (what) {
       case 'carry': start(app.carryOn); break;
       case 'new': if (app.hasSave && app.hasSave()) { cards.ask('Start a new game? The one you have will be gone.', 'New game', newGame); live(); } else newGame(); break;
@@ -98,13 +101,15 @@ export function createUI(app) {
     }
   }
   function gameKey(a, i) { if (a === 'pause') act('pause'); else send(i == null ? a : `${a} ${i}`); }
-  /** A controller's button in play. LT held: the four face buttons are the pack. In the kitchen A presses what the mark is on and the bumpers turn the pages. */
+  /** A controller's button in play. The backpack is packpad.js; besides, LT held, the four face buttons are its slots. In the kitchen A presses what the mark is on and the bumpers turn the pages. */
   function padKey(b, lt) {
-    const g = app.game, home = g && g.area === HOME, i = ['a', 'b', 'x', 'y'].indexOf(b); if (b === 'start') { act('pause'); return; } if (b === 'lt') return;
-    if (lt && i >= 0) { send(`slot ${i}`); return; }
+    const g = app.game, home = g && g.area === HOME, i = ['a', 'b', 'x', 'y'].indexOf(b); if (b === 'start') { act('pause'); return; } if (b === 'lt' || !g) return;
+    if (lt && i >= 0) { bag.shut(); if (g.player.pack[i]) send(`slot ${i}`); else hints.say(`Backpack slot ${i + 1} is empty.`, 1.6); return; }
+    if (home && (b === 'select' || (roam && b === 'a'))) { roam = !roam && !padTwo(); return; } if (home && roam && b === 'b') { send('jump'); return; }
+    if (!home && bag.key(b, g.player)) return;
     if (home && b === 'a') { padPress(nav.hold()); return; } if (home && (b === 'lb' || b === 'rb')) { kitchen.turn(b === 'lb' ? -1 : 1); nav.aim(kitchen.first); return; }
     if (home && b === 'b') { const o = kitchen.shut(); if (o >= 0) { nav.aim(oven(o)); return; } }
-    if (b === 'a' || b === 'rt') send('poop'); else if (b === 'b') send('jump'); else if (b === 'x' || b === 'y') send('use'); else if (b === 'rb') send('next');
+    if (b === 'a' || b === 'rt') send('poop'); else if (b === 'b') send('jump'); else if (home && b === 'y') send('poop'); else if (b === 'x' || b === 'y') send('use'); else if (b === 'rb') send('next');
     else if (b === 'lb' && g) { const n = POOP_IDS.length, at = POOP_IDS.indexOf(g.player.sel); for (let k = 1; k < n; k++) { const id = POOP_IDS[(at - k + n * 2) % n]; if (g.player.gut[id] > 0) { send(`select ${id}`); break; } } }
   }
   const oven = (i) => () => kitchen.node.querySelector(`[data-oven="${i}"] .pq-tap`);
@@ -141,7 +146,8 @@ export function createUI(app) {
       input.tick(); if (!dev.node.hidden) dev.paint(); if (!game || !game.player || !game.kitchen || screen !== 'play') return; dt = Math.max(0, Math.min(0.1, num(dt)));
       if (game !== lastGame) { lastGame = game; away = null; hints.clear(); kitchen.reset(); }
       if ((look -= dt) <= 0) { look = 0.3; kitchen.remember(game); }
-      dock(game, stage); if (game.area === HOME) kitchen.update(game, dt); if (game.area === HOME && padOn() && !cards.kind && dev.node.hidden) nav.frame(input.dir, performance.now()); else nav.off(); hud.update(game, dt, cards.kind ? '' : hints.line(game, dt));
+      if (game.area !== HOME || padTwo() || !padOn()) roam = false; bag.step(game.player, dt);
+      dock(game, stage); if (game.area === HOME) kitchen.update(game, dt, roam); if (game.area === HOME && !roam && padOn() && !cards.kind && dev.node.hidden) nav.frame(input.dir, performance.now()); else nav.off(); hud.update(game, dt, cards.kind ? '' : hints.line(game, dt), bag, input.chord);
       const a = game.kitchen.away; if (a && a !== away && !cards.kind) { cards.away(a, () => { away = a; send('seenAway'); }); live(); }
     },
     overlay(ctx, game, stage, view) { if (game && screen === 'play') draw(ctx, game, stage, view); },
@@ -149,13 +155,15 @@ export function createUI(app) {
     handle(events) {
       for (const e of events || []) switch (e.type) {
         case 'bus': cards.bus(app.game); live(); break;
+        case 'outhouse': cards.travel(app.game, e.fresh); live(); break;
+        case 'smash': hints.say(e.thing === 'logs' ? 'The logs are gone. That way is open now.' : 'The rocks are gone. That way is open now.', 3); break;
         case 'tap': kitchen.knock(e.oven); break;
         case 'bake': kitchen.baked(e.oven, e.recipe); break;
         case 'hurt': hud.hurt(); break;
         case 'nope': hints.say(NOPE[e.why] || 'Not now.', 1.6); break;
         case 'home': hints.say('Knocked out. You woke up at home, without your basket.', 5); break;
         case 'blown': hints.say('They saw through your suit!', 3); break;
-        case 'friend': { const c = CREW[e.id]; if (c) hints.say(`You found ${c.name}! ${c.text}`, 5); break; }
+        case 'friend': { const c = CREW[e.id], f = progress(app.game); if (c) hints.say(`You found ${c.name}! ${c.text} ${f.n} of ${f.of} found.`, 6); break; }
         default: break;
       }
     },

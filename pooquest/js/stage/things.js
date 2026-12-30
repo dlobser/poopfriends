@@ -4,7 +4,7 @@ import { clamp, num, hash, known, Give, Records, PUFF, DANGER } from './parts.js
 
 export const STRETCH = 0.25;      // how much taller a worm is while it talks
 const CHEST = 26, HOP = 0.38, { sin, abs, min, max, PI } = Math;
-const WIDE = { 'shot.blob': 34, 'shot.drop': 20, 'shot.pat': 52 };      // how wide a shot's picture is, to draw it by its r
+const WIDE = { 'shot.blob': 34, 'shot.drop': 20, 'shot.pat': 52, 'shot.cube': 38 };      // how wide a shot's picture is, to draw it by its r
 const SMOKE = { bus: { every: 0.32, x: -0.4, at: 0.45, tint: 0xe6e2dc, al: 0.5, k: 1.3 }, oven: { every: 0.55, x: 0, at: 0.95, tint: 0xffffff, al: 0.45, k: 0.8 } };      // x, at: how far along (from the middle) and up the picture it comes out; the bus faces right, so its back end is on the left
 const SEED = 0.35, ROCK = 0.5, LEAF = 0x6f9a4a;      // SEED: how big a crop is when just planted. ROCK: how long a shaken tree rocks
 
@@ -49,6 +49,10 @@ export class Things {
     for (const z of C.game.zones || []) {
       if (!z) continue; const x = num(z.x), y = num(z.y), r = num(z.r, 60), t = num(z.t), life = num(z.life, 1); if (!C.see(x, y, r * 2)) continue;
       if (z.kind === 'pat') G.add('zone.pat', x, y, r / 110 * min(1, 0.5 + t * 4), hash(z.uid) * 6.28, 0.95 * clamp((life - t) / 1.5, 0, 1), num(z.color));
+      else if (z.kind === 'gas') {      // a cloud: a ring on the ground to where it reaches, and puffs that roll about in it
+        const al = clamp(t * 4, 0, 1) * clamp((life - t) / 1.2, 0, 1), c = num(z.color); G.add('ring', x, y, r / 100, 0, 0.5 * al, c).ky = 0.8;
+        for (let i = 0; i < 9; i++) { const h = hash(num(z.uid) * 13 + i), a = i * 2.4 + C.time * (0.25 + 0.2 * h), d = r * (i ? 0.35 + 0.4 * h : 0) * min(1, 0.4 + t * 2); C.air.add(PUFF[i % 3], x + Math.cos(a) * d, y - 26 - 22 * h + sin(a) * d * 0.7 + 6 * sin(C.time * 1.7 + i), r / 62 * (0.8 + 0.4 * h), a * 0.5, 0.62 * al, c); }
+      }
       else { const u = clamp(t / max(life, 0.01), 0, 1), c = z.mine ? 0xffffff : DANGER, al = z.mine ? 0.45 : 1; G.add('shadow', x, y, r / 80 * (0.3 + 0.7 * u), 0, 0.55 * u * al).ky = 1.8; G.add('zone.mark', x, y, r / 60, 0, 0.9 * al, c); G.add('ring', x, y, r / 100 * (2.1 - 1.1 * u), 0, (0.35 + 0.65 * u) * al, c); }      // the ring closes as it comes down
     }
     let k = 0; const L = this.rings; for (const o of L) { o.t += dt; if (o.t >= o.life) continue; L[k++] = o; const u = o.t / o.life; const g = G.add('ring', o.x, o.y, o.r / 100 * (0.2 + 0.8 * u * (2 - u)), 0, 0.8 * (1 - u)); g.ky = 0.6; } L.length = k;
@@ -60,7 +64,7 @@ export class Things {
     for (const s of C.game.shots || []) {
       if (!s) continue; const x = num(s.x), y = num(s.y), name = known(s.sprite) ? s.sprite : 'shot.drop', lob = name !== 'shot.drop', z = lob ? max(0, num(s.z)) : num(s.z) || CHEST, r = this.flying.of(s); r.kind = s.kind; r.x = x; r.y = y; r.it.on = false;      // (it flies in the layer over the standing one: the record is only there to notice it landing)
       if (!C.see(x, y - z / 2, 80 + z / 2)) continue; const k = clamp(num(s.r, 14) * 2 / WIDE[name], 0.7, 2) * (s.kind === 'cowpie' ? 1.25 : 1);
-      C.flat.add('shadow', x, y, 0.34 * k * max(0.5, 1 - z / 500), 0, 0.5); const o = C.air.add(name, x, y - z, k, lob ? sin(num(s.t) * 9) * 0.7 : num(s.a), 1, num(s.color)); if (lob) { o.kx = 1 + 0.12 * sin(num(s.t) * 17); o.ky = 2 - o.kx; }
+      C.flat.add('shadow', x, y, 0.34 * k * max(0.5, 1 - z / 500), 0, 0.5); const o = C.air.add(name, x, y - z, k, name === 'shot.cube' ? num(s.t) * 5 : name === 'shot.blob' && !s.lob ? num(s.t) * 9 : lob ? sin(num(s.t) * 9) * 0.7 : num(s.a), 1, num(s.color)); if (lob) { o.kx = 1 + 0.12 * sin(num(s.t) * 17); o.ky = 2 - o.kx; }
     }
     this.flying.sweep((r) => { if (r.kind === 'cowpie') { const d = Math.hypot(r.x - C.you.x, r.y - C.you.y); if (d < 500) C.camera.jolt(0.75 * (1 - d / 600)); } });
   }

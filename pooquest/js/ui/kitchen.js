@@ -1,7 +1,7 @@
 // The kitchen panel: the idle half of the game. Everything shown is read from game.kitchen and game.player every frame; nothing is kept here but which tab is
 // open, which oven is choosing, and where each bar was drawn last (a tap's bright chunk is the gap between that and the truth).
 import { RECIPES, RECIPE_IDS, INGREDIENTS, INGREDIENT_IDS, POOPS, UPGRADES, UPGRADE_IDS, SUITS, SUIT_IDS, KITCHEN } from '../core/catalog.js';
-import { el, cap, num, clamp01, many, setText, setHTML, setOn, setOff, setHidden } from './dom.js';
+import { el, cap, padName, padTwo, num, clamp01, many, setText, setHTML, setOn, setOff, setHidden } from './dom.js';
 import { pic, setPic, fillPics } from './pics.js';
 import { gutHTML, paintGut, packPic, packName } from './hud.js';
 
@@ -14,14 +14,14 @@ export function createKitchen(app) {
   let tab = 'bake', choosing = -1; let ovens = [];
   const node = el(`<section class="pq-kitchen pq-solid pf-slab" hidden>
     <div class="pf-seg pq-tabs">${TABS.map(([id, name]) => `<button type="button" tabindex="-1" class="pf-btn" data-tab="${id}">${name}<em hidden>!</em></button>`).join('')}</div>
-    <p class="pq-padline"><span>${cap('D-pad')} choose</span><span>${cap('A')} press</span><span>${cap('LB')}${cap('RB')} pages</span><span>${cap('RT')} hurry all</span></p>
+    <p class="pq-padline"></p>
     <div class="pq-page pf-scroll" data-page="bake"><div class="pq-ovens"></div>
       <h3 class="pq-gutrow"><span>Pantry <b class="pq-count"></b></span><span>Gut</span>${gutHTML('is-bar')}</h3><div class="pq-foods">${RECIPE_IDS.map((id) => `<div class="pq-food" data-food="${id}">${pic('f.' + id)}<span><b></b><small>${many(RECIPES[id].loads, POOPS[RECIPES[id].poop].name.toLowerCase().replace(/s$/, ''))} each</small></span>
         <button type="button" tabindex="-1" class="pf-btn sm mint" data-game="eat ${id} 1">Eat</button><button type="button" tabindex="-1" class="pf-btn sm mint" data-game="eat ${id} 999">Fill up</button><button type="button" tabindex="-1" class="pf-btn sm" data-game="stow food ${id}">Pack</button></div>`).join('')}</div></div>
     <div class="pq-page pf-scroll" data-page="suits" hidden><h3>Suits</h3>${SUIT_IDS.map((id) => `<div class="pq-row" data-suit="${id}">${pic('face.' + SUITS[id].figure)}<span><b>${SUITS[id].name}</b><small></small></span><button type="button" tabindex="-1" class="pf-btn sm"></button></div>`).join('')}
       <h3>Backpack <small>tap to take out</small></h3><div class="pq-pack"></div><h3>In the house</h3><div class="pq-stock">${INGREDIENT_IDS.map((id) => `<span class="pq-chip" data-stock="${id}">${pic(id)}<b></b><small>${INGREDIENTS[id].name}</small></span>`).join('')}</div></div>
     <div class="pq-page pf-scroll" data-page="buy" hidden>${UPGRADE_IDS.map((id) => `<div class="pq-row" data-up="${id}">${pic('u.' + id)}<span><b>${UPGRADES[id].name} <em></em></b><small>${UPGRADES[id].text}</small></span><button type="button" tabindex="-1" class="pf-btn sm yel" data-game="buy ${id}">${pic('corn')}<b></b></button></div>`).join('')}</div></section>`);
-  const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], host = q('.pq-ovens'), count = q('.pq-count'), bar = q('.pq-gut'), pack = q('.pq-pack');
+  const q = (s) => node.querySelector(s), all = (s) => [...node.querySelectorAll(s)], host = q('.pq-ovens'), padline = q('.pq-padline'), count = q('.pq-count'), bar = q('.pq-gut'), pack = q('.pq-pack');
   const tabs = all('[data-tab]'), pages = all('[data-page]'), foods = all('[data-food]'), suits = all('[data-suit]'), stock = all('[data-stock]'), ups = all('[data-up]');
   fillPics(node);
 
@@ -69,7 +69,9 @@ export function createKitchen(app) {
     shut() { const was = choosing; choosing = -1; return was; },
     first: () => { const p = pages.find((n) => n.dataset.page === tab); return [...p.querySelectorAll('.pq-tap,.pf-btn')].find((b) => (b.matches('.pq-tap') || tab !== 'bake') && b.getClientRects().length) || tabs.find((b) => b.dataset.tab === tab); },
     reset() { tab = 'bake'; choosing = -1; },
-    update(game, dt) {
+    /** walks: with a controller that has one stick or d-pad and no more, it is walking now and not steering this */
+    update(game, dt, walks) {
+      const says = (k, t) => `<span>${k.map((b) => cap(padName(b))).join('')} ${t}</span>`; setHTML(padline, walks ? says(['select'], 'back to this panel') + '<span>Walk onto the mat to go out</span>' : says(['D-pad'], 'choose') + says(['a'], 'press') + (padTwo() ? '' : says(['select'], 'walk about')) + says(['lb', 'rb'], 'pages') + says(['y'], 'hurry all')); setOn(node, 'is-walking', !!walks);
       const k = game.kitchen, p = game.player, free = (p.pack || []).some((s) => !s), room = num(p.gutCap) - num(p.gutN);
       for (const b of tabs) setOn(b, 'on', b.dataset.tab === tab); for (const n of pages) setHidden(n, n.dataset.page !== tab);
       const canSew = (id) => !(p.suits || []).includes(id) && num(k.stock[SUITS[id].tuft]) >= SUITS[id].need, cost = (id) => UPGRADES[id].cost[num((game.up || {})[id])];
@@ -85,8 +87,8 @@ export function createKitchen(app) {
         for (const n of stock) setText(n.children[1], num(k.stock[n.dataset.stock]));
         for (const n of suits) {
           const id = n.dataset.suit, S = SUITS[id], own = (p.suits || []).includes(id), at = (p.pack || []).findIndex((s) => s && s.kind === 'suit' && s.id === id), b = n.lastElementChild, c = num(k.stock[S.tuft]);
-          setText(n.children[1].lastElementChild, own ? S.text : `${Math.min(c, S.need)} of ${S.need}: ${INGREDIENTS[S.tuft].name.toLowerCase()}. ${S.text}`); setText(b, !own ? 'Sew' : at >= 0 ? (p.suit === id ? 'Wearing' : 'Packed') : 'Pack');
-          const g = !own ? `sew ${id}` : at >= 0 ? '' : `stow suit ${id}`; if (b.dataset.game !== g) b.dataset.game = g; setOff(b, own ? at >= 0 || !free : !canSew(id)); setOn(b, 'pink', !own && canSew(id));
+          setText(n.children[1].lastElementChild, own ? S.text : `${Math.min(c, S.need)} of ${S.need}: ${INGREDIENTS[S.tuft].name.toLowerCase()}. ${S.text}`); setText(b, !own ? 'Sew' : at >= 0 ? (p.suit === id ? 'Take off' : 'Put on') : 'Pack');
+          const g = !own ? `sew ${id}` : at >= 0 ? `slot ${at}` : `stow suit ${id}`; if (b.dataset.game !== g) b.dataset.game = g; setOff(b, own ? at < 0 && !free : !canSew(id)); setOn(b, 'pink', !own && canSew(id));
         }
         if (setHTML(pack, (p.pack || []).map((s, i) => `<button type="button" tabindex="-1" class="pq-slot${s ? '' : ' is-free'}" data-game="unstow ${i}" aria-label="${packName(s)}">${s ? pic(packPic(s)) : ''}</button>`).join(''))) fillPics(pack);
       } else for (const n of ups) {

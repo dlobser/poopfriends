@@ -5,14 +5,14 @@ import { el, btn, num, clamp, cap, coarse, setText, setOn, setHidden, ICON } fro
 import { setPic, friendName } from './art.js';
 import { findKey } from './input.js';
 
-const SAY = { easy: 'Three lives. Scrapes cost half.', hard: 'One touch and you are stuck.' }, SHARP = [['Dozy', 'scrapes along'], ['Awake', 'knows pipes'], ['Sharp', 'was born in one']];
+const SHARP = [['Dozy', 'scrapes along'], ['Awake', 'knows pipes'], ['Sharp', 'was born in one']];
 const seg = (name, list) => `<div class="rb-seg pf-seg" role="group" aria-label="${name}">${list.join('')}</div>`;
 const who = (p) => `<div class="rb-who pf-slab is-p${p}" data-who="${p}"><header class="pf-plate"></header><div class="rb-turn"><button type="button" class="pf-btn icon" data-turn="${p} -1" aria-label="The one before">${ICON.left}</button><i class="rb-pic"></i><button type="button" class="pf-btn icon" data-turn="${p} 1" aria-label="The next one">${ICON.right}</button></div><h2></h2><small></small></div>`;
 const MAX = 99999, fresh = () => 1 + Math.floor(Math.random() * (MAX - 1));
 
 export function createSetup(app) {
   const node = el(`<section class="rb-screen rb-setup"><h1 class="pf-plate big"></h1>
-    <div class="rb-diffs">${DIFF_IDS.map((d) => `<button type="button" class="pf-item" data-diff="${d}"><b>${DIFFS[d].name}</b><span>${SAY[d] || DIFFS[d].say}</span></button>`).join('')}</div>
+    <div class="rb-diffs">${DIFF_IDS.map((d) => `<button type="button" class="pf-item" data-diff="${d}"><b>${DIFFS[d].name}</b><span></span></button>`).join('')}</div>
     <div class="rb-whos">${who(0)}${who(1)}</div>
     <div class="rb-opts pf-slab"><div class="rb-opt rb-sharp"><h3>The computer is...</h3>${seg('The computer', SHARP.map(([a, b], i) => `<button type="button" class="pf-btn" data-cpu="${i + 1}">${a}<small>${b}</small></button>`))}</div>
       <div class="rb-opt"><h3>The drain</h3>${seg('Length of the drain', SIZE_IDS.map((z) => `<button type="button" class="pf-btn" data-size="${z}">${SIZES[z].name}<small>about ${SIZES[z].about} s</small></button>`))}</div>
@@ -24,7 +24,7 @@ export function createSetup(app) {
 
   function paint() {
     setText(q('h1'), two ? 'Two players' : 'One player'); setOn(node, 'is-two', two);
-    for (const b of all('[data-diff]')) { const on = b.dataset.diff === diff; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    for (const b of all('[data-diff]')) { const on = b.dataset.diff === diff; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); setText(b.querySelector('span'), two ? DIFFS[b.dataset.diff].pair : DIFFS[b.dataset.diff].say); }
     for (const b of all('[data-cpu]')) { const on = +b.dataset.cpu === cpu; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     for (const b of all('[data-size]')) { const on = b.dataset.size === size; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     setHidden(q('.rb-sharp'), two); setHidden(cards[1], !two); const pads = window.pfPad ? window.pfPad.connected : 0;

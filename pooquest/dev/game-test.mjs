@@ -1,7 +1,7 @@
 // node dev/game-test.mjs : the rules, checked (CONTRACT.md 3.8)
 import { createGame, advance } from '../js/game/index.js';
 import { newKitchen, newOven } from '../js/game/kitchen.js';
-import { AREAS, AREA_IDS, BEASTS, BLOWN, CROPS, CROP_IDS, FRUIT, GARDEN, GUT, KITCHEN, PLAYER, POOPS, RECIPES, TALK, THINGS, TIPS, UPGRADES } from '../js/core/catalog.js';
+import { AREAS, AREA_IDS, BEASTS, CREW, BLOWN, CROPS, CROP_IDS, FRUIT, GARDEN, GUT, KITCHEN, PLAYER, POOPS, RECIPES, TALK, THINGS, TIPS, UPGRADES } from '../js/core/catalog.js';
 
 let good = 0, bad = 0;
 const ok = (what, yes, more = '') => { if (yes) good++; else { bad++; console.log('FAIL', what, more); } };
@@ -71,7 +71,7 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
 {
   const seen = new Set();
   for (const id of AREA_IDS) for (const e of AREAS[id].exits) {
-    const g = make(id); g.debug.god(true); g.debug.calm(true); g.animals.length = 0;
+    const g = make(id); g.debug.god(true); g.debug.calm(true); g.debug.broken(); g.animals.length = 0;
     const ex = e.x + e.w / 2, ey = e.y + e.h / 2, p = g.player; put(g, ex + Math.sign(g.arena.w / 2 - ex) * (e.h > e.w ? 150 : 0), ey + (id === 'yard' && e.to === 'kitchen' ? 130 : e.w > e.h ? Math.sign(g.arena.h / 2 - ey) * 130 : 0));
     const ev = run(g, 300, () => { g.move(ex - p.x, ey - p.y); return g.area === id; });
     ok(`${id} to ${e.to}`, g.area === e.to && has(ev, 'area')); seen.add(g.area);
@@ -159,11 +159,11 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
 /* ---- a save from before the garden */
 {
   const g = make('pasture'); run(g, 1); g.debug.give('corn', null, 44); g.debug.up('belly', 2); g.debug.up('oven', 1); g.debug.rescue('cook'); g.debug.give('suit', 'cow'); g.player.pack[0] = { kind: 'suit', id: 'cow' }; g.kitchen.on = true; g.debug.give('food', 'pie', 3); g.debug.give('stock', 'milk', 2);
-  const s = g.snapshot(); s.v = 1; delete s.garden; delete s.heard; delete s.up.garden; s.grown = { 'yard/sprout/1100/1300': g.now + 1e6, 'yard/tree/120/400': g.now + 1e5, 'yard/nest/1700/600': g.now + 5e4 };
+  const s = g.snapshot(); s.v = 1; delete s.broken; delete s.outhouses; delete s.garden; delete s.heard; delete s.up.garden; s.grown = { 'yard/sprout/1100/1300': g.now + 1e6, 'yard/tree/120/400': g.now + 1e5, 'yard/nest/1700/600': g.now + 5e4 };
   const h = createGame({ save: s, now: g.now }); run(h, 1); const p = h.player;
   eq('what you own is kept', [p.corn, h.up.belly, h.kitchen.ovens.length, h.crew, p.suits, p.pack[0], h.kitchen.pantry.pie, h.kitchen.stock.milk, h.stats.found], [44, 2, 2, { cook: true }, ['cow'], { kind: 'suit', id: 'cow' }, 3, 2, 1]);
   eq('at the start, all ready, the garden empty', [h.area, p.x, p.y, h.things.filter((t) => THINGS[t.kind].regrow || THINGS[t.kind].shake).every((t) => t.state === 2), h.garden.map((b) => b.crop), h.heard, sane(h)], ['yard', ...AREAS.yard.start, true, [null, null, null, null], {}, []]);
-  ok('and it is a new one from now on', h.snapshot().v === s.v + 1);
+  ok('and it is a new one from now on', h.snapshot().v === 3);
 }
 
 /* ---- suits and the pack */
@@ -206,6 +206,40 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
   }
   g = make('pasture'); a = only(g, 'cow', 1500, 1000); g.debug.calm(true); g.debug.give('load', 'pie', 2); g.select('pie'); put(g, 1500, 1200, 0, 1); g.poop(); run(g, 60); eq('a cow pie: two hits and a patch', [a.hits, a.slowed, g.zones.length], [2, true, 1]);
   g.debug.give('load', 'pellet', 2); g.select('pellet'); put(g, 1500, 1250, 0, 1); a.hits = 4; g.poop(); run(g, 40); ok('pellets', a.hits < 3, a.hits);
+}
+
+/* ---- round three: the woods and the hill */
+{
+  const goTo = (g, list, secs = 60) => { const ev = []; for (const [x, y] of list) ev.push(...run(g, secs * 60, () => { const p = g.player, dx = x - p.x, dy = y - p.y; if (Math.hypot(dx, dy) < 15) { g.move(0, 0); return false; } g.move(dx, dy); })); g.move(0, 0); return ev; };
+  const at = (g, x, y) => Math.hypot(g.player.x - x, g.player.y - y) < 16, quiet = (id) => { const g = make(id); g.animals.length = 0; g.debug.god(true); return g; };
+  // the save from round two carries on where it was
+  { const g = make('pond'); g.debug.rescue('cook'); g.debug.plant('corn'); g.debug.give('corn', null, 9); run(g, 5); const s = g.snapshot(); s.v = 2; delete s.broken; delete s.outhouses; delete s.up.boots; delete s.up.sauce; delete s.you.gut.gas; delete s.you.gut.brick;
+    const h = createGame({ save: s, now: g.now }); run(h, 5); eq('a save from round two', [h.area, h.player.corn, h.crew, h.garden[0].crop, h.up.boots, h.player.gut.gas, h.broken, h.outhouses, sane(h)], ['pond', 9, { cook: true }, 'corn', 0, 0, {}, {}, []]); }
+  // blockages: a brick, a wombat; and the long way round
+  let g = quiet('pasture'); put(g, 1900, 300); g.move(0, -1); run(g, 120); ok('the rockfall is in the way', g.area === 'pasture' && g.player.y > 200); for (const x of [1500, 1540, 2250]) { put(g, x, 200); goTo(g, [[1900, 10]], 4); ok(`no way round it from ${x}`, g.area === 'pasture'); }
+  g.move(0, 0); put(g, 1900, 400, 0, 1); g.debug.give('load', 'plop', 1); g.select('plop'); g.poop(); run(g, 60); ok('a plop does nothing to it', g.things.some((t) => t.kind === 'rockfall'));
+  g.debug.give('load', 'brick', 1); g.select('brick'); g.poop(); let ev = run(g, 80); ok('a brick breaks it', has(ev, 'smash') && !g.things.some((t) => t.kind === 'rockfall') && g.drops.length === 2); goTo(g, [[1900, 10]], 5); eq('and up you go', g.area, 'hill'); g.debug.goto('pasture'); ok('it stays broken', !g.things.some((t) => t.kind === 'rockfall'));
+  { const h = createGame({ save: g.snapshot(), now: g.now }); ok('in the save too', !h.things.some((t) => t.kind === 'rockfall')); h.debug.broken(false); ok('debug: back again', h.things.some((t) => t.kind === 'rockfall')); }
+  g = quiet('woods'); goTo(g, [[1800, 500], [2300, 500]], 8); ok('the logs are in the way', g.player.x < 2000, g.player.x); ev = goTo(g, [[1850, 700], [1850, 1250], [2480, 1300], [2470, 700], [2560, 440]]); ok('the long way to the Mechanic', g.crew.mechanic && has(ev, 'friend'), `${g.player.x} ${g.player.y}`);
+  g = make('woods'); let a = only(g, 'wombat', 1750, 500); a.herd = { x: 1750, y: 500 }; g.debug.god(true); put(g, 1930, 500); ev = run(g, 60 * 5, () => { if (a.state === 'chase' && a.stateT < 0.02) put(g, 1890, 760); }); ok('a wombat run into the logs breaks them and is dazed', has(ev, 'smash') && a.state === 'dazed', a.state);
+  g = quiet('hill'); ev = goTo(g, [[1700, 1840], [2490, 1780], [2490, 1500], [1800, 1290], [100, 1100], [100, 850], [500, 720], [1300, 370]]); ok('the long way to the Doctor', g.crew.doctor, `${g.player.x} ${g.player.y}`);
+  // the animals
+  g = make('woods'); a = only(g, 'wombat', 1100, 1080); put(g, 1100, 1330); g.debug.fill(); ev = run(g, 60 * 3); eq('charge: looks, scrapes, hits who stands still', [has(ev, 'alert'), has(ev, 'wind'), ev.some((e) => e.type === 'bite'), g.player.hp], [true, true, true, 2]);
+  g = make('woods'); a = only(g, 'wombat', 900, 600); a.herd = { x: 900, y: 600 }; g.debug.fill(); put(g, 1150, 600); let shots = 0; ev = run(g, 60 * 3, () => { if (a.state === 'wind' && a.stateT > 0.7) put(g, 1150, 720); shots = Math.max(shots, g.shots.length); }); ok('one that steps aside is missed, and shot at from behind', !has(ev, 'bite') && has(ev, 'squirt') && shots === 3, shots);
+  g = make('woods'); a = g.animals.find((q) => q.kind === 'squirrel' && q.x === 830); g.animals.length = 0; g.animals.push(a); g.debug.fill(); put(g, 830, 1100); ev = run(g, 60 * 3); ok('a squirrel throws from its oak', a.up > 0 && has(ev, 'lob') && a.x === 830 && a.y === 830); g.debug.god(true); ev = goTo(g, [[830, 880]], 3); eq('bump the trunk: down it comes', [a.state, a.up, g.drops.length > 0], ['dazed', 0, true]); put(g, 100, 100); g.move(0, 0); run(g, 60 * BEASTS.squirrel.daze); eq('and climbs back', [a.up > 0, a.y], [true, 830]);
+  g.debug.give('load', 'pellet', 1); g.debug.calm(true); g.debug.fill(); g.debug.give('load', 'pellet', 1); g.player.gut.pellet = 2; g.select('pellet'); put(g, 830, 1150, 0, 1); g.poop(); ev = run(g, 60); eq('pellets fetch it down too', a.state, 'dazed');
+  g = make('hill'); a = only(g, 'goat', 1300, 1300); g.debug.fill(); put(g, 1300, 1900); shots = 0; ev = run(g, 60 * 4, () => { shots = Math.max(shots, g.shots.length); }); ok('a goat rolls three, over the ledge, and they arrive', has(ev, 'squirt') && shots === 3 && has(ev, 'hurt')); g = make('hill'); a = only(g, 'goat', 1300, 1300); g.debug.fill(); put(g, 1300, 1900); ev = run(g, 60 * 4, () => { if (g.shots.some((s) => Math.hypot(s.x - g.player.x, s.y - g.player.y) < 75)) g.jump(); }); ok('a jump goes over them', has(ev, 'squirt') && !has(ev, 'hurt'));
+  g = make('hill'); a = only(g, 'goat', 1300, 1300); g.debug.fill(); put(g, 1300, 1420); const y0 = g.player.y; ev = run(g, 60 * 2); ok('and it butts who comes close, hard', has(ev, 'bite') && g.player.y > y0 + 60, g.player.y - y0);
+  g = make('hill'); const R = g.animals.filter((q) => q.kind === 'rabbit' && q.herd.n === 7); g.animals.length = 0; g.animals.push(...R); g.debug.fill(); put(g, 1600, 1760); shots = 0; ev = run(g, 60 * 5, () => { shots = Math.max(shots, g.shots.length); }); ok('the flock runs through you and lets go together', shots >= 4 && g.zones.length + ev.filter((e) => e.type === 'squirt').length >= 7 && ev.filter((e) => e.type === 'squirt').length >= 6, `${shots}`);
+  // gas
+  for (const [id, kind, x, y] of [['pasture', 'cow', 1500, 1000], ['pond', 'goose', 700, 420], ['woods', 'wombat', 1100, 1080], ['hill', 'goat', 1300, 1300]]) { g = make(id); a = only(g, kind, x, y); g.debug.god(true); g.debug.give('load', 'gas', 1); g.select('gas'); put(g, x, y + 220, 0, 1); g.poop(); ev = run(g, 150); const z = g.zones.find((q) => q.kind === 'gas'); ok(`gas: a ${kind} backs out of it, unhurt`, z && has(ev, 'gas') && has(ev, 'flee') && Math.hypot(a.x - z.x, a.y - z.y) > z.r && a.hits === BEASTS[kind].hits, z && Math.hypot(a.x - z.x, a.y - z.y)); }
+  // outhouses, the doctor, the mechanic, the rest
+  g = quiet('yard'); const O = (q) => q.things.find((t) => t.kind === 'outhouse'); put(g, O(g).x, O(g).y + 40); run(g, 1); eq('an outhouse', [g.player.prompt, g.travel('pond')], ['outhouse', false]); g.use(); ev = run(g, 1); eq('used once', [ev.find((e) => e.type === 'outhouse').fresh, g.outhouses], [true, { yard: true }]); g.debug.outhouses(); eq('nothing in your gut: no', [g.travel('hill'), run(g, 1).some((e) => e.why === 'travel')], [false, true]);
+  for (const id of ['pasture', 'pond', 'woods', 'hill', 'yard']) { g.debug.give('load', 'plop', 2); const was = g.player.gutN; ok(`to ${id}`, g.travel(id)); ev = run(g, 2); eq(`there, ${GUT.travel} loads lighter, beside its outhouse`, [g.area, was - g.player.gutN, g.player.prompt, has(ev, 'area') && has(ev, 'travel')], [id, GUT.travel, 'outhouse', true]); g.animals.length = 0; }
+  g = quiet('hill'); g.debug.god(false); g.debug.up('heart', 1); g.player.hp = 1; const sp = g.things.find((t) => t.kind === 'spring'); put(g, sp.x, sp.y); ev = run(g, 2); eq('a drink is a heart', [g.player.hp, has(ev, 'heal'), sp.state], [2, true, 0]); g.debug.rescue('doctor'); put(g, 1300, 1900); run(g, 60 * CREW.doctor.heal + 5); eq('the Doctor: one more on the road', g.player.hp, 3); g.debug.goto('kitchen'); eq('all of them at home', [g.player.hp, g.friends.map((f) => f.id)], [4, ['doctor']]);
+  g = quiet('hill'); g.player.hp = g.player.hpMax; const s2 = g.things.find((t) => t.kind === 'spring'); put(g, s2.x, s2.y); run(g, 2); eq('nobody thirsty: it stays', s2.state, 2);
+  g = make('kitchen'); g.debug.rescue('mechanic'); run(g, 1); const t = g.kitchen.ovens[0].t; g.tap(0); eq('the Mechanic: a tap is three seconds', Math.round(g.kitchen.ovens[0].t - t), 3);
+  g.debug.give('corn', null, 1000); ok('boots and sauce', g.buy('boots') && g.buy('sauce')); g.debug.goto('pasture'); a = only(g, 'cow', 1500, 1000); g.debug.calm(true); g.debug.fill(); put(g, 1500, 1200, 0, 1); g.poop(); run(g, 50); eq('sauce', a.hits, BEASTS.cow.hits - UPGRADES.sauce.dmg[1]); g.move(1, 0); run(g, 60); ok('boots', Math.abs(g.player.vx - PLAYER.speed * UPGRADES.boots.speed[1]) < 1, g.player.vx);
 }
 
 /* ---- knocked out */

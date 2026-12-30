@@ -1,7 +1,7 @@
 // What flies and what it leaves: your poop, theirs, sticky patches, drops, the mess (CONTRACT.md 3.2, 3.5).
-import { POOPS, AIM, PLAYER, FRUIT, GARDEN } from '../core/catalog.js';
+import { POOPS, AIM, PLAYER, FRUIT, GARDEN, THINGS, UPGRADES } from '../core/catalog.js';
 import { T } from './tune.js';
-import { wet, blocked, clampTo, pushOut, shakeNear } from './world.js';
+import { wet, blocked, clampTo, pushOut, shakeNear, smash, solidOf } from './world.js';
 import { bedAt, sow } from './garden.js';
 import { strike } from './beasts.js';
 import { hurt, room, swallow } from './you.js';
@@ -25,6 +25,7 @@ export function firePoop(g, id) {
     if (off <= AIM.cone && score < bs) { bs = score; best = { a, d: Math.hypot(x - p.x, y - p.y) }; }
   };
   for (const a of g.game.animals) if (a.state !== 'dazed') consider(a, a.vx, a.vy);
+  if (P.breaks && (!best || bs > 0.5)) for (const t of g.game.things) if (THINGS[t.kind].breaks) { const s = solidOf(t); consider({ x: Math.max(s.x0, Math.min(s.x1, p.x)), y: (s.y0 + s.y1) / 2 }, 0, 0); }
   if (!best) for (const t of g.game.things) if (t.kind === 'bed' && t.state === 0) consider(t, 0, 0, true);
   const a = best ? best.a : back, d = best ? Math.min(P.range, best.d) : P.range;
   const s = { kind: id, sprite: P.sprite, mine: true, x: p.x + Math.cos(back) * 14, y: p.y + Math.sin(back) * 8, r: P.r, color: P.color };
@@ -34,20 +35,29 @@ export function firePoop(g, id) {
 }
 export function throwPie(g, a, L) {
   const p = g.game.player;
-  shoot(g, { kind: 'cowpie', sprite: L.sprite, mine: false, lob: true, x: a.x + Math.cos(a.aim) * a.r * 0.8, y: a.y + Math.sin(a.aim) * a.r * 0.5, tx: p.x, ty: p.y, r: 26, life: L.flight, color: L.color, from: a, by: L });
+  shoot(g, { kind: 'cowpie', sprite: L.sprite, mine: false, lob: true, x: a.x + Math.cos(a.aim) * a.r * 0.8, y: a.y + Math.sin(a.aim) * a.r * 0.5, tx: p.x, ty: p.y, z: (a.up || 0) + T.shotZ, from0: a.up || 0, r: L.sprite === 'shot.pat' ? 26 : 13, life: L.flight, color: L.color, from: a, by: L });
   zone(g, { kind: 'mark', mine: false, x: p.x, y: p.y, r: L.blast, life: L.flight, color: L.color });
 }
 export function squirt(g, a, Q) {
-  shoot(g, { kind: 'squirt', sprite: Q.sprite, mine: false, x: a.x + Math.cos(a.aim) * a.r, y: a.y + Math.sin(a.aim) * a.r, a: a.aim, vx: Math.cos(a.aim) * Q.speed, vy: Math.sin(a.aim) * Q.speed, r: Q.r, life: Q.range / Q.speed, color: Q.color, by: Q });
+  const n = Q.n || 1;
+  for (let i = 0; i < n; i++) {
+    const q = a.aim + (n > 1 ? i / (n - 1) - 0.5 : 0) * (Q.spread || 0);
+    shoot(g, { kind: 'squirt', sprite: Q.sprite, mine: false, x: a.x + Math.cos(q) * a.r, y: a.y + Math.sin(q) * a.r, a: q, vx: Math.cos(q) * Q.speed, vy: Math.sin(q) * Q.speed, r: Q.r, life: Q.range / Q.speed, color: Q.color, by: Q });
+  }
 }
+/** something sticky dropped where an animal runs */
+export function trail(g, a, L) { zone(g, { kind: 'pat', mine: false, x: a.x, y: a.y, r: L.r, life: L.secs, color: L.color, slow: L.slow }); }
+const harder = (g) => UPGRADES.sauce.dmg[g.game.up.sauce];
 
 function land(g, s) {
   const { game } = g, P = s.mine ? POOPS[s.kind] : s.by, p = game.player;
   if (s.lob) {
-    for (const a of game.animals) if (a !== s.from && Math.hypot(a.x - s.x, a.y - s.y) < P.blast + a.r) strike(g, a, P.dmg, s.kind, s.mine);
+    for (const a of game.animals) if (a !== s.from && Math.hypot(a.x - s.x, a.y - s.y) < P.blast + a.r && P.dmg) strike(g, a, P.dmg * (s.mine ? harder(g) : 1), s.kind, s.mine);
     if (!s.mine && Math.hypot(p.x - s.x, p.y - s.y) < P.blast) hurt(g, P.dmg, s.x, s.y);
   }
+  if (P.breaks && s.mine) smash(g, s.x, s.y, P.blast, 'brick');
   if (s.mine) { shakeNear(g, s.x, s.y); if (sow(g, s.kind, s.x, s.y)) return; }      // what is planted is gone: no mess, no patch
+  if (P.cloud) { zone(g, { kind: 'gas', mine: true, x: s.x, y: s.y, r: P.cloud.r, life: P.cloud.secs, color: s.color }); g.emit('gas', s.x, s.y, { r: P.cloud.r }); return; }
   if (wet(g, s.x, s.y)) { g.emit('plunk', s.x, s.y); return; }
   const m = game.mess;
   if (bedAt(g, s.x, s.y) < 0) m.stamps[m.stampN++] = { kind: P.splat < 18 ? 'drip' : 'splat', x: s.x, y: s.y, r: P.splat, a: g.rng() * 6.283, len: 0, amount: 0.9, color: s.color, p: s.mine ? 0 : -1 };
@@ -61,13 +71,13 @@ export function stepShots(g, dt) {
     const s = game.shots[i]; s.t += dt;
     let done = s.t >= s.life;
     if (s.lob) {
-      if (done) { s.x = s.tx; s.y = s.ty; s.z = 0; } else { const u = s.t / s.life; s.x += s.vx * dt; s.y += s.vy * dt; s.z = T.shotZ * (1 - u) + 4 * T.lobHigh * u * (1 - u); }
+      if (done) { s.x = s.tx; s.y = s.ty; s.z = 0; } else { const u = s.t / s.life; s.x += s.vx * dt; s.y += s.vy * dt; s.z = (T.shotZ + (s.from0 || 0)) * (1 - u) + 4 * T.lobHigh * u * (1 - u); }
     } else {
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.x < 0 || s.y < 0 || s.x > w || s.y > h) { clampTo(g, s, 1); done = true; }
-      if (s.mine) { for (const a of game.animals) if (a.state !== 'dazed' && Math.hypot(a.x - s.x, a.y - s.y) < a.r + s.r) { strike(g, a, POOPS[s.kind].dmg, s.kind, true); done = true; break; } }
+      if (s.mine) { for (const a of game.animals) if (a.state !== 'dazed' && Math.hypot(a.x - s.x, a.y - s.y) < a.r + s.r) { strike(g, a, POOPS[s.kind].dmg * harder(g), s.kind, true); done = true; break; } }
       else if (p.out <= 0 && p.z < T.duck && Math.hypot(p.x - s.x, p.y - s.y) < p.r + s.r) { hurt(g, s.by.dmg, s.x - s.vx, s.y - s.vy); done = true; }
-      if (!done && (blocked(g, s.x, s.y, 0) || (s.mine && bedAt(g, s.x, s.y, true) >= 0))) done = true;
+      if (!done && ((!(s.by && s.by.over) && blocked(g, s.x, s.y, 0)) || (s.mine && bedAt(g, s.x, s.y, true) >= 0))) done = true;
     }
     if (done) { land(g, s); game.shots.splice(i, 1); }
   }

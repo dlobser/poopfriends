@@ -1,6 +1,6 @@
 // The whole screens: loading, title, pause, how to play, settings.
 import { HERO, KEYS, CREW_IDS } from '../core/catalog.js';
-import { el, num, clamp01, btn, cap, keyName, coarse, padOn, onCoarse, ICON } from './dom.js';
+import { el, num, clamp01, btn, cap, keyName, coarse, padOn, padTwo, padName, onCoarse, ICON } from './dom.js';
 import { pic, fillPics, setPic } from './pics.js';
 
 const NAME = 'Poop Quest', FULL = btn('full', ICON.full, 'icon sky pq-full', 'aria-label="Full screen" hidden');
@@ -21,22 +21,24 @@ export function createTitle(app) {
   };
 }
 
-export function createPause() {
-  return { node: el(`<section class="pq-screen pq-pause pf-table veil"><div class="pq-card pf-slab"><h1 class="pf-plate big">Hold it!</h1>${btn('resume', 'Resume', 'pink lg')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}<p>The ovens go on baking, even with the game closed.</p></div>${FULL}</section>`), primary: 'resume', back: 'resume' };
+import { progress } from './cards.js';
+export function createPause(app) {
+  const node = el(`<section class="pq-screen pq-pause pf-table veil"><div class="pq-card pf-slab"><h1 class="pf-plate big">Hold it!</h1><p class="pq-next"></p>${btn('resume', 'Resume', 'pink lg')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}<p>The ovens go on baking, even with the game closed.</p></div>${FULL}</section>`), next = node.querySelector('.pq-next');
+  return { node, primary: 'resume', back: 'resume', enter() { const f = progress(app.game); next.innerHTML = `<b>${f.n} of ${f.of} friends found.</b> ${f.hint}`; } };
 }
 
 const by = (finger, pad, keys) => (coarse() ? finger : padOn() ? pad : keys);
-const k = (a) => cap(keyName(KEYS[a][0])), walk = () => ['up', 'left', 'down', 'right'].map(k).join('');
+const b = (n) => cap(padName(n)), k = (a) => cap(keyName(KEYS[a][0])), walk = () => ['up', 'left', 'down', 'right'].map(k).join('');
 /** [picture, heading, words] */
 const HOW = () => [
-  ['oven', 'Bake', `The ovens at home never stop, even with the game closed. ${padOn() ? `In the kitchen, d-pad and ${cap('A')}.` : 'Tap one to hurry it.'}`],
-  ['belly', 'Eat', 'Food fills your gut. Your gut is what you walk on, and what you shoot with.'],
-  ['p.plop', 'Poop', `${by('Drag anywhere to walk.', 'The left stick walks.', `${walk()} to walk.`)} It comes out of the back, so turn round first. ${by('Then the big button.', `${cap('A')} or ${cap('RT')} lets go, ${cap('LB')} ${cap('RB')} change kind.`, `${k('poop')} lets go, ${k('next')} picks another kind.`)}`],
+  ['oven', 'Bake', `The ovens at home never stop, even with the game closed. ${padOn() ? `In the kitchen, the d-pad chooses and ${b('a')} presses.${padTwo() ? '' : ` ${b('select')} lets you walk.`}` : 'Tap one to hurry it.'}`],
+  ['belly', 'Eat', 'Food fills your gut. You walk on it and you shoot with it. Beans make gas: animals keep out. Cheese makes bricks: they break rocks.'],
+  ['p.plop', 'Poop', `${by('Drag anywhere to walk.', padTwo() ? 'The stick walks.' : 'The stick or the d-pad walks.', `${walk()} to walk.`)} It comes out of the back, so turn round first. ${by('Then the big button.', `${b('a')} lets go, ${b('lb')} ${b('rb')} change kind.`, `${k('poop')} lets go, ${k('next')} picks another kind.`)}`],
   ['u.garden', 'Grow', 'Poop on the soil by the farmhouse and food grows. Different poop, different plant.'],
   ['apple', 'Shake a tree', 'Run into a tree and apples fall out. Walk over them to eat them.'],
   ['f.eggroll', 'Bring things home', 'Eggs and milk make better food. Corn buys better ovens. Get knocked out and your basket is lost.'],
-  ['tuft.cow', 'Dress up', `Hair and feathers make a suit. Dressed as a cow, cows leave you alone. ${by('Tap it in your pack', `Hold ${cap('LT')} and press its button`, `${cap(1)} to ${cap(KEYS.pack.length)}`)} to put it on.`],
-  ['bus', 'Find your friends', `Your road trip crashed into a farm. The bus needs all ${CREW_IDS.length} of your friends back. They are out there, dressed as animals.${by('', ` ${cap('B')} jumps, ${cap('Start')} pauses.`, ` ${k('jump')} to jump.`)}`],
+  ['tuft.cow', 'Dress up', `Hair and feathers make a suit. Dressed as a cow, cows leave you alone. ${by('Tap it in your pack', padTwo() ? `On the d-pad, left and right choose in your backpack and ${cap('\u25B2')}` : `${b('select')} opens your backpack, and again goes to the next thing. ${b('a')}`, `${cap(1)} to ${cap(KEYS.pack.length)}`)} ${padOn() && !coarse() ? 'uses it: a suit goes on, a snack is eaten.' : 'to put it on. Snacks work the same way.'}`],
+  ['bus', 'Find your friends', `Your road trip crashed into a farm. The bus needs all ${CREW_IDS.length} of your friends back. They are out there, dressed as animals.${by('', ` ${b('b')} jumps, ${b('x')} uses the bus and outhouses, ${b('start')} pauses.`, ` ${k('jump')} to jump.`)}`],
 ];
 export function createHow() {
   const node = el(`<section class="pq-screen pq-how"><h1 class="pf-plate big">How to play</h1><div class="pq-pads"></div>${btn('back', 'Got it', 'pink')}</section>`), pads = node.querySelector('.pq-pads');

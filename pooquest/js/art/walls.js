@@ -65,6 +65,15 @@ const R = {
     floor: { units: 1024, px: 1.5, kind: 5, colors: [[204, 216, 156], [190, 206, 144], [164, 188, 118], [252, 248, 236], [172, 200, 134]] }, surround: [38, 70, 44], far: 'hills',
     things: () => [...hedge(74, () => false), [470, 0, 2, { build: elm, s: 0.8 }], [1240, 0, 2, { build: elm, s: 0.94 }]],
   },
+  // round three: the pasture's and the yard's kinds of ground in other colours, so that no new program has to be compiled
+  woods: {
+    floor: { units: 1024, px: 1.5, kind: 5, colors: [[172, 184, 126], [158, 174, 116], [134, 158, 98], [226, 200, 150], [146, 168, 108]] }, surround: [28, 52, 38], far: 'hills',
+    things: () => [...hedge(110, () => false), ...[[90, 1], [330, 0.86], [560, 1.02], [800, 0.9], [1030, 1], [1300, 0.94]].map(([x, s]) => [x, 0, 4, { build: elm, s }])],
+  },
+  hill: {
+    floor: { units: 1024, px: 1.5, kind: 5, colors: [[214, 206, 160], [202, 196, 146], [182, 186, 122], [250, 240, 220], [190, 194, 138]] }, surround: [66, 66, 50], far: 'hills',
+    things: () => [...hedge(34, () => false)],
+  },
   pond: {
     floor: { units: 1024, px: 1.5, kind: 6, colors: [[192, 206, 156], [180, 196, 146], [150, 176, 114], [240, 236, 220], [190, 170, 136]] }, surround: [34, 62, 52], far: 'water',
     things: () => [...hedge(40, () => false), [170, 0, 8, { build: willow, s: 1 }], [600, 0, 4, { build: willow, s: 0.86 }], [980, 0, 8, { build: willow, s: 1.02 }], [1350, 0, 4, { build: willow, s: 0.9 }]],

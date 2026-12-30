@@ -354,3 +354,41 @@ URL: `?manual` (no loop: `app.step(n)` advances n sixtieths), `?start` (straight
 - **Still rough (seen by the builders or main, not yet fixed):** the trail reads as dark twigs; the waggle line and the key
   buttons cover part of the bowl during the count; brown poops on dark pipes rely on their ring; the menu still from `draw(null)`
   is hidden behind the title's own background; `ghost` switches in one step.
+
+## 9. Round: walls that drag, a straight start, slower turns, nobody knocked out (2026-12-30)
+
+The owner, after playing:
+
+> "the down the drain one where you have to steer left and right is kind of funny because if i hit a wall i can basically stop doing anything and i'll just slide
+> along the wall to the end with no problem and i'm just as fast if not even a little faster than someone who is trying to ride the middle. So - i think it's fine to
+> slide along the wall, but it should be slower than being in the middle. The poops should start off going straight becase right now it's just too easy to immediately
+> start by bashing into the side. I also think that the turns could be a little slower - the player's turns that is, not the track. When doing a two player race, no
+> player should ever get fully knocked out, they just get slowed down by their bad moves."
+
+Where this disagrees with the sections above (1.1, 1.3, 1.4, "Kinder bumps"), this wins. Numbers in `TUNE`, rules in `js/game/race.js`.
+
+- **Why sliding was free.** The first touch made a poop `safe`, and `safe` was renewed for as long as it touched the wall: no second bump, full speed, straight through
+  everything solid, on a line with no waggle in it. A bot that leaned one way for ever was the faster one on about half of all drains (17 of 40 short, 24 normal, 27 long).
+- **Walls drag.** `poops[p].rub` (0..1) fills while a poop touches a wall (`rubIn` 0.5 s), to 0.6 for lying along it and up to 1 the harder it presses, and takes `rubOut`
+  1.6 s off the wall to empty. Speed is times `1 - drag * rub`: `rubDrag` 0.48, two people on hard 0.62. A scrape starts it off, more for a harder one. Sliding is still
+  never a new bump, but solid things on the way are hit again. Muck comes off the poop while it drags.
+- **A straight start.** `steer` is 0 (dead ahead) from GO to a player's first press; then the old rule. The computer's poop the same. Presses in the count are no longer kept
+  for GO. The first pipe is straight for `TUNE.first` 520 units (it was 170), `quiet` is 1050 (700): each drain is 350 units, 1.6 s, longer. Nobody steering, the first
+  wall comes after 3.6 s at the soonest (300 seeds of each size).
+- **Slower turns.** `turn` 1.8 (2.2), 18% less: the tightest circle is 119 units (98), the tightest bend still 150. All 900 drains are still swum by the planner, down both
+  arms, with the 6 units to spare it had. Pace is the clock of the whole game, so this holds for Gentle, Normal and Brisk alike.
+- **Two people have no lives** (`race.pair`), easy or hard. No toilet rolls beside the views, and one in the pipe is a bubble instead. A bump holds a poop for 0.7 s on easy
+  and 1.6 s on hard ("Plunged free!"), a scrape leaves it 0.6 or 0.35 of its speed (`TUNE.pair`). `stuck`, `out` and `further` cannot happen between two people; the 3 s
+  `rescue` is gone. Against the computer the lives are as they were.
+- **Bots** (`node dev/slide-test.mjs [drains]`, 100 of each size, two people; how much longer the wall-slider takes than a bot in the middle, both leans together):
+
+  | | middle | slider, easy | least | slider, hard | least |
+  |---|---|---|---|---|---|
+  | short | 46 s | 76 s, +66% | +47% | 91 s, +98% | +75% |
+  | normal | 72 s | 118 s, +65% | +48% | 142 s, +97% | +74% |
+  | long | 108 s | 178 s, +66% | +50% | 212 s, +97% | +75% |
+
+  It always gets out and is never the faster. With nothing in the pipes it is still +58% (least +43%); never pressing at all is +67% on easy.
+- **The computer** gained from the slower turns: Dozy bumps 1.6 times a normal drain (it was 2.2).
+- **Tests.** `node dev/game-test.mjs` (with the slide bots in it), `node dev/stage-test.mjs`, `node dev/page-test.mjs [picture folder]` (a headless Edge: the real page, real keys,
+  the words). Not checked: how any of it feels in the hand. Best times saved before this round were made under the old rules and are kept.

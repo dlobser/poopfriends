@@ -47,7 +47,7 @@ export class Well {
       if (P.ida !== pr.ida || !P.on) { P.ida = pr.ida; P.on = true; P.x = col + 0.5; P.y = row + 1.3; P.a = (pr.rot & 3) * TAU / 4; }
       const a = this.piece(pr.ida || -900), b = this.piece(pr.idb || -901); a.v = pr.a; b.v = pr.b; a.seen = b.seen = n; a.held = b.held = true; a.fresh = b.fresh = false;
     } else P.on = false;
-    for (const q of this.list) if (q.seen !== n && !q.gone && !q.leave) { if (q.pop >= 0) this.pop(q); else if (this.sweeping) { q.leave = true; q.vy = this.st.R.range(-2, 3); } else { if (!isFood(q.v)) this.crumble(q); q.gone = true; } }
+    for (const q of this.list) if (q.seen !== n && !q.gone && !q.leave) { if (q.pop >= 0) this.pop(q); else if (this.sweeping) { q.leave = true; q.held = false /* a pair still in the winner's hand is let go: held, it would never fall and never leave */; q.vy = this.st.R.range(-2, 3); } else { if (!isFood(q.v)) this.crumble(q); q.gone = true; } }
     let k = 0; for (const q of this.list) if (q.gone && q.seen !== n) { this.byId.delete(q.id); this.spare.push(q); } else this.list[k++] = q; this.list.length = k;
   }
   /** The bite bursts. */

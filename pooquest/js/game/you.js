@@ -2,6 +2,7 @@
 import { PLAYER, GUT, POOPS, POOP_IDS, RECIPES, FRUIT, SUITS, UPGRADES, HOME, THINGS } from '../core/catalog.js';
 import { T } from './tune.js';
 import { wet, keepDry, pushOut, clampTo, enter, solidOf, gap } from './world.js';
+import { CREW } from '../core/catalog.js';
 import { firePoop } from './shots.js';
 import { strike } from './beasts.js';
 
@@ -20,6 +21,8 @@ export function spend(g, id) {
   if (p.hungry) g.emit('hungry', p.x, p.y);
 }
 const plainest = (p) => POOP_IDS.find((id) => p.gut[id] > 0);
+/** n loads gone, the plainest first. */
+export const burn = (g, n) => { for (let i = 0; i < n; i++) spend(g, plainest(g.game.player)); };
 /** How many of a food (or fruit) fit. */
 export const room = (p, F) => Math.floor((p.gutCap - p.gutN) / F.loads);
 /** Eat up to n of a food or fruit; -> how many fitted. */
@@ -34,10 +37,10 @@ export function swallow(g, food, n) {
 }
 
 /* ---- being hit */
-export function hurt(g, dmg, fromX, fromY) {
+export function hurt(g, dmg, fromX, fromY, knock = PLAYER.knock) {
   const p = g.game.player; if (g.god || p.safe > 0 || p.out > 0) return false;
   const dx = p.x - fromX, dy = p.y - fromY, l = Math.hypot(dx, dy);
-  g.kx = (l ? dx / l : 0) * PLAYER.knock; g.ky = (l ? dy / l : 1) * PLAYER.knock;
+  g.kx = (l ? dx / l : 0) * knock; g.ky = (l ? dy / l : 1) * knock;
   p.hp = Math.max(0, p.hp - dmg); p.safe = PLAYER.safe; p.hurtT = 0;
   g.emit('hurt', p.x, p.y, { dmg });
   if (p.hp <= 0) { p.out = PLAYER.outSecs; p.jumpT = -1; p.z = 0; g.count('out'); g.emit('out', p.x, p.y); }
@@ -59,7 +62,7 @@ export function change(g, id) {
   const p = g.game.player, stuck = g.game.water.length && p.hungry && g.game.islands.some((E) => Math.hypot((p.x - E[0]) / E[2], (p.y - E[1]) / E[3]) < 1.1);      // an empty gut must not strand you on an island
   if (g.game.area !== HOME && !stuck) {
     if (p.gutN < GUT.suit) return g.nope('load');
-    for (let i = 0; i < GUT.suit; i++) spend(g, plainest(p));
+    burn(g, GUT.suit);
   }
   if (p.suit === id) { takeOff(g); return true; }
   p.suit = id; p.blown = 0; g.emit('wear', p.x, p.y, { suit: id });
@@ -81,7 +84,7 @@ export function stepYou(g, dt) {
   let slow = 1;
   if (!air) for (const z of game.zones) if (z.kind === 'pat' && !z.mine && Math.hypot(z.x - p.x, z.y - p.y) < z.r) slow = Math.min(slow, z.slow);
   p.slowed = slow < 1;
-  const speed = PLAYER.speed * (p.hungry ? PLAYER.hungry : 1) * (p.swim ? PLAYER.swim : 1) * slow, x0 = p.x, y0 = p.y;
+  const speed = PLAYER.speed * (p.hungry ? PLAYER.hungry : 1) * (p.swim ? PLAYER.swim : 1) * UPGRADES.boots.speed[game.up.boots] * ((p.suit && SUITS[p.suit].speed) || 1) * slow, x0 = p.x, y0 = p.y;
   p.x += (g.mx * speed + g.kx) * dt; p.y += (g.my * speed + g.ky) * dt;
   if (!air) for (const a of game.animals) {      // soft: you squeeze past, they give a little
     const dx = p.x - a.x, dy = p.y - a.y, R = p.r + a.r, d = Math.hypot(dx, dy) || 1; if (d >= R) continue;
@@ -96,6 +99,9 @@ export function stepYou(g, dt) {
     const far = GUT.walk * g.bonus('walk');
     if (g.walked >= far) { g.walked -= far; const id = plainest(p); g.emit('burn', p.x, p.y, { poop: id }); spend(g, id); }
   }
+
+  const heal = game.crew.doctor && CREW.doctor.heal;      // the Doctor's plasters
+  if (heal && p.hp < p.hpMax) { g.healT += dt; if (g.healT >= heal) { g.healT = 0; p.hp++; g.emit('heal', p.x, p.y); } } else g.healT = 0;
 
   if (want.poop && p.cool <= 0) {
     if (p.gut[p.sel] > 0) { const id = p.sel; p.cool = POOPS[id].cd; firePoop(g, id); g.count('pooped'); spend(g, id); } else g.nope('load');

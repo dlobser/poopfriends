@@ -3,7 +3,7 @@
 // through /menu/pad.js (index.js), fingers and the mouse are listened for here.
 //   touch: the left half of a player's own view is left, the right half right; with one player the whole sheet is theirs. A finger that slides
 //   across the middle counts as a press on the other side, so one thumb can rock from side to side.
-//   A press during the count is kept and given to the race at GO: nobody's first press is lost.
+//   A press during the count does nothing: every poop starts off straight, and leans from its player's first press after GO (the owner, 2026-12-30).
 import { VIEW, KEYS } from '../core/catalog.js';
 import { num, safely } from './dom.js';
 
@@ -15,15 +15,14 @@ const CODES = new Map(); KEYS.forEach((k, p) => { for (const c of k.left) CODES.
 export const findKey = (code) => CODES.get(code);
 
 export function createInput(app) {
-  let on = false, two = false, busySince = 0; const wish = [0, 0], fingers = new Map();
+  let on = false, two = false, busySince = 0; const fingers = new Map();
   /** presses each player has made in this race */
   const did = [0, 0];
   const busy = () => !!(app.stage && app.stage.state && app.stage.state.busy) && !!(app.race && app.race.state && app.race.state.phase === 'over');
-  const counting = () => !!(app.race && app.race.state && app.race.state.phase === 'count');
   function skip() { if (busySince && performance.now() - busySince > SKIP_WAIT && app.skip) safely(() => app.skip()); }
   function steer(p, dir) {
     if (!on) return; if (busy()) { skip(); return; }
-    p = two ? p : 0; did[p]++; if (counting()) wish[p] = dir; if (app.steer) app.steer(p, dir);
+    p = two ? p : 0; did[p]++; if (app.steer) app.steer(p, dir);
   }
 
   /** a keydown while the race is on screen; true = used */
@@ -61,9 +60,7 @@ export function createInput(app) {
     setOn(v, isTwo = two) { on = !!v; two = !!isTwo; if (!on) fingers.clear(); },
     get two() { return two; },
     /** a new race */
-    fresh() { did[0] = did[1] = 0; wish[0] = wish[1] = 0; busySince = 0; },
-    /** GO: what was pressed during the count counts now */
-    go() { for (let p = 0; p < 2; p++) { const d = wish[p]; wish[p] = 0; if (d && app.steer) app.steer(p, d); } },
+    fresh() { did[0] = did[1] = 0; busySince = 0; },
     /** every frame: the end scene has begun or ended */
     tick() { if (!busy()) busySince = 0; else if (!busySince) busySince = performance.now(); },
   };

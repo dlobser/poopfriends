@@ -1,14 +1,14 @@
 // Poop Quest, the rules (CONTRACT.md section 3): pure, no DOM, the clock comes from the caller. Tests: dev/game-test.mjs.
-import { AREAS, FIRST, HOME, CREW, CREW_IDS, CROPS, THINGS, INGREDIENTS, KITCHEN, POOPS, POOP_IDS, RECIPES, SUITS, UPGRADES, UPGRADE_IDS } from '../core/catalog.js';
+import { AREAS, AREA_IDS, GUT, FIRST, HOME, CREW, CREW_IDS, CROPS, THINGS, INGREDIENTS, KITCHEN, POOPS, POOP_IDS, RECIPES, SUITS, UPGRADES, UPGRADE_IDS } from '../core/catalog.js';
 import { advance, newKitchen, newOven, count, shelve } from './kitchen.js';
-import { enter, stepThings, stepFriends, placeFriends, placeRow, find } from './world.js';
+import { enter, stepThings, stepFriends, placeFriends, placeRow, find, outhouseOf } from './world.js';
 import { newBed, plant, growBeds, stepGarden } from './garden.js';
 import { stepBeasts, daze } from './beasts.js';
 import { stepShots, stepDrops } from './shots.js';
-import { newPlayer, stepYou, tally, swallow, change, takeOff, nextKind } from './you.js';
+import { newPlayer, stepYou, tally, swallow, change, takeOff, nextKind, burn } from './you.js';
 export { advance };
 
-const V = 2;      // of the snapshot. An older one keeps what you own, not where you were or what the ground looked like
+const V = 3;      // of the snapshot. Version 2 (before the woods) carries on where it was; version 1 keeps what you own, not where you were or what the ground looked like
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const known = (o, table) => Object.fromEntries(Object.entries(o || {}).filter(([id, n]) => table[id] && n > 0));      // a save may know things the catalog no longer has
@@ -17,7 +17,7 @@ const random = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s
 export function createGame({ save = null, now = 0 } = {}) {
   const game = {
     area: FIRST, arena: { w: 0, h: 0 }, time: 0, now, player: newPlayer(), kitchen: newKitchen(now),
-    up: Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])), crew: {}, stats: {}, garden: [], heard: {},
+    up: Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])), crew: {}, stats: {}, garden: [], heard: {}, broken: {}, outhouses: {},      // broken: log piles and rockfalls that are gone. outhouses: the areas whose outhouse has been used
     animals: [], shots: [], zones: [], drops: [], things: [], friends: [], exits: [], water: [], islands: [],
     mess: { stamps: [], stampN: 0 }, events: [],
   };
@@ -26,12 +26,12 @@ export function createGame({ save = null, now = 0 } = {}) {
 
   // what the other files share: the game, its odds and ends that nobody else reads
   const g = {
-    game, uid: 0, rng: random(now | 0), solids: [], grown: {}, mx: 0, my: 0, kx: 0, ky: 0, hop: 1, walked: 0, want: { poop: false, jump: false }, god: false, calm: false,
+    game, uid: 0, rng: random(now | 0), solids: [], grown: {}, mx: 0, my: 0, kx: 0, ky: 0, hop: 1, walked: 0, want: { poop: false, jump: false }, god: false, calm: false, healT: 0,
     emit(type, x, y, more) { (stepping ? game.events : later).push({ type, x, y, ...more }); },
     nope(why) { g.emit('nope', p.x, p.y, { why }); return false; },
     count(what, n = 1) { game.stats[what] = (game.stats[what] || 0) + n; },
     gain(kind, n, x, y) {
-      if (kind === 'corn') { p.corn += n; g.emit('corn', x, y, { n }); } else p.basket[kind] = (p.basket[kind] || 0) + n;
+      if (kind === 'corn') { p.corn += n; g.emit('corn', x, y, { n }); } else if (kind === 'heart') { p.hp = Math.min(p.hpMax, p.hp + n); g.emit('heal', x, y); } else p.basket[kind] = (p.basket[kind] || 0) + n;
       g.count(`got.${kind}`, n);
     },
     suitSwims: () => !!(p.suit && SUITS[p.suit].swim),
@@ -82,7 +82,16 @@ export function createGame({ save = null, now = 0 } = {}) {
     move(x, y) { x = +x || 0; y = +y || 0; const l = Math.max(1, Math.hypot(x, y)); g.mx = x / l; g.my = y / l; },
     poop() { if (game.area === HOME) { K.ovens.forEach((_, i) => game.tap(i)); return true; } g.want.poop = true; return true; },
     jump() { g.want.jump = true; return true; },
-    use() { if (p.prompt !== 'bus' || p.out > 0) return false; g.emit('bus', p.x, p.y); return true; },
+    use() {
+      if (!p.prompt || p.out > 0) return false; if (p.prompt !== 'outhouse') { g.emit(p.prompt, p.x, p.y); return true; }
+      const fresh = !game.outhouses[game.area]; game.outhouses[game.area] = true; if (fresh) g.count('outhouses'); g.emit('outhouse', p.x, p.y, { id: game.area, fresh }); return true;
+    },
+    /** From the outhouse you stand at to another you have used. */
+    travel(id) {
+      const at = outhouseOf(id); if (p.prompt !== 'outhouse' || p.out > 0 || !at || id === game.area || !game.outhouses[id]) return false;
+      if (p.gutN < GUT.travel) return g.nope('travel');
+      burn(g, GUT.travel); p.jumpT = -1; p.z = 0; g.count('travelled'); enter(g, id, at, game.area); g.emit('travel', p.x, p.y, { id }); return true;
+    },
     select(id) { if (!POOPS[id]) return false; p.sel = id; return true; },
     next() { p.sel = nextKind(p); return p.sel; },
     slot(i) {
@@ -95,7 +104,7 @@ export function createGame({ save = null, now = 0 } = {}) {
     tap(i) {
       const o = K.ovens[i]; if (!o || !atHome()) return false;
       if (!o.now) return false;
-      o.t += KITCHEN.tap; g.emit('tap', ...KITCHEN.ovenSpots[i], { oven: i }); return true;      // done or not is for the next step's advance()
+      o.t += KITCHEN.tap * g.bonus('tap'); g.emit('tap', ...KITCHEN.ovenSpots[i], { oven: i }); return true;      // done or not is for the next step's advance()
     },
     recipe(i, id) { if (!atHome() || !K.ovens[i] || !RECIPES[id]) return false; K.ovens[i].recipe = id; return true; },
     buy(id) {
@@ -126,7 +135,7 @@ export function createGame({ save = null, now = 0 } = {}) {
 
     snapshot() {
       const out = p.out > 0;      // closing the page does not save you from a knock-out
-      return copy({ v: V, area: out ? HOME : game.area, x: out ? null : p.x, y: out ? null : p.y, time: game.time, walked: g.walked, grown: g.grown, garden: game.garden, heard: game.heard,
+      return copy({ v: V, area: out ? HOME : game.area, x: out ? null : p.x, y: out ? null : p.y, time: game.time, walked: g.walked, grown: g.grown, garden: game.garden, heard: game.heard, broken: game.broken, outhouses: game.outhouses,
         you: { hp: out ? p.hpMax : p.hp, gut: p.gut, sel: p.sel, suit: out ? null : p.suit, suits: p.suits, pack: p.pack, basket: out ? {} : p.basket, corn: p.corn, dirX: p.dirX, dirY: p.dirY, face: p.face },
         kitchen: { on: K.on || out, ovens: K.ovens, pantry: K.pantry, stock: K.stock, last: K.last, away: K.away }, up: game.up, crew: game.crew, stats: game.stats });
     },
@@ -151,6 +160,10 @@ export function createGame({ save = null, now = 0 } = {}) {
       const f = game.friends.find((q) => q.id === id); if (f) find(g, f); else { game.crew[id] = true; g.count('found'); placeFriends(g); }
       return true;
     },
+    /** every outhouse can be gone to (or none) */
+    outhouses(on = true) { game.outhouses = on ? Object.fromEntries(AREA_IDS.filter(outhouseOf).map((id) => [id, true])) : {}; },
+    /** every log pile and rockfall is gone (or back) */
+    broken(on = true) { game.broken = on ? Object.fromEntries(AREA_IDS.flatMap((id) => AREAS[id].things.filter(([k]) => THINGS[k].breaks).map(([k, x, y]) => [`${id}/${k}/${x}/${y}`, true]))) : {}; enter(g, game.area, [p.x, p.y]); },
     unrescue(id) { if (!game.crew[id]) return false; delete game.crew[id]; placeFriends(g); return true; },
     god(on) { g.god = !!on; }, calm(on) { g.calm = !!on; },
     skip(secs) { K.on = true; forward(secs); gone(secs, false); },
@@ -163,13 +176,13 @@ export function createGame({ save = null, now = 0 } = {}) {
     speed(x) { clock = Math.max(0, +x || 0); },
     daze() { for (const a of game.animals) daze(g, a); },
     state: () => copy({ area: game.area, time: game.time, x: p.x, y: p.y, hp: p.hp, out: p.out, gut: p.gut, corn: p.corn, suit: p.suit, suits: p.suits, pack: p.pack, basket: p.basket,
-      ovens: K.ovens, pantry: K.pantry, stock: K.stock, away: K.away, up: game.up, crew: game.crew, stats: game.stats, garden: game.garden, heard: game.heard, tip: p.tip && p.tip.id, god: g.god, calm: g.calm, speed: clock,
+      ovens: K.ovens, pantry: K.pantry, stock: K.stock, away: K.away, up: game.up, crew: game.crew, stats: game.stats, garden: game.garden, heard: game.heard, broken: game.broken, outhouses: game.outhouses, tip: p.tip && p.tip.id, god: g.god, calm: g.calm, speed: clock,
       animals: game.animals.map((a) => `${a.kind}:${a.state}`), shots: game.shots.length, drops: game.drops.length }),
   };
 
   if (save) load(save);
   fit();
-  const ok = save && save.v === V && AREAS[save.area];
+  const ok = save && save.v >= 2 && AREAS[save.area];
   enter(g, ok ? save.area : FIRST, ok && save.x != null ? [+save.x || 0, +save.y || 0] : null);
   if (save) { const secs = Math.max(0, (now - K.last) / 1000) || 0; gone(secs, secs > KITCHEN.awayTell); K.last = now; }
   later = [];
@@ -180,7 +193,8 @@ export function createGame({ save = null, now = 0 } = {}) {
     for (const id of UPGRADE_IDS) game.up[id] = Math.max(0, Math.min(UPGRADES[id].cost.length, (s.up || {})[id] | 0));
     for (const id of CREW_IDS) if ((s.crew || {})[id]) game.crew[id] = true;
     game.stats = s.stats || {}; game.time = +s.time || 0; g.walked = +s.walked || 0;
-    if (s.v === V) {
+    game.broken = s.broken || {}; game.outhouses = Object.fromEntries(Object.keys(s.outhouses || {}).filter(outhouseOf).map((id) => [id, true]));
+    if (s.v >= 2) {
       g.grown = s.grown || {}; game.heard = s.heard || {};
       game.garden = (s.garden || []).map((b) => (b && CROPS[b.crop] ? { crop: b.crop, state: b.state === 2 ? 2 : 1, at: +b.at || 0, readyAt: +b.readyAt || 0, grow: +b.grow || 0 } : newBed()));
     }

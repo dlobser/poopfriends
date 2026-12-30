@@ -16,21 +16,21 @@ const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to 
 export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
   const D = drain, segs = D.segs, hard = diff === 'hard', rng = createRng(mix(seed, 991)), last = segs.find((g) => !g.next.length) || segs[segs.length - 1];
   const things = D.things.map((t) => ({ ...t })), events = [], N = Math.max(1, Math.min(2, players.length || 2));
+  const pair = N === 2 && !players.slice(0, 2).some((c) => c && c.cpu > 0), cost = pair ? TUNE.pair[hard ? 'hard' : 'easy'] : { stall: TUNE.stall, slow: TUNE.grazeSlow, rub: TUNE.pair.easy.rub, drag: TUNE.rubDrag };      // two people: no lives, a bump only costs time (TUNE.pair)
   for (const th of things) {
-    if (hard && th.kind === 'roll') { const id = th.id, n = makeThing(id, 'bubble', segs[th.seg], th.i, th.side); Object.assign(th, n); }      // one life is one life: a bubble instead
+    if ((hard || pair) && th.kind === 'roll') { const id = th.id, n = makeThing(id, 'bubble', segs[th.seg], th.i, th.side); Object.assign(th, n); }      // one life is one life, and two people have none to add to: a bubble instead
     if (N < 2 && th.kind === 'clog') th.state = 'gone';
   }
   const by = listThings(D, things), movers = things.filter((t) => t.move);
   const lives = (DIFFS[diff] || DIFFS.easy).lives, poops = [], own = [];
-  const friendly = !hard && N === 2 && !players.slice(0, 2).some((c) => c && c.cpu > 0);      // two people on easy: nobody is stuck for good (TUNE.rescue)
   for (let p = 0; p < N; p++) {
     const c = players[p] || {}, side = p ? START : -START;
-    poops.push({ friend: c.friend || 'rabbit', name: c.name || '', cpu: c.cpu | 0, x: 0, y: 0, a: 0, v: TUNE.speed, turn: 0, steer: p ? -1 : 1, r: TUNE.r, seg: 0, i: 0, s: 0, depth: 0, side, zone: 0,
-      lives, shield: false, safe: 0, boost: 0, small: 0, flush: 0, slow: false, state: 'bowl', stateT: 0, hits: 0, picks: 0, time: 0, place: 0, wall: 0,
+    poops.push({ friend: c.friend || 'rabbit', name: c.name || '', cpu: c.cpu | 0, x: 0, y: 0, a: 0, v: TUNE.speed, turn: 0, steer: 0, r: TUNE.r, seg: 0, i: 0, s: 0, depth: 0, side, zone: 0,
+      lives, shield: false, safe: 0, boost: 0, small: 0, flush: 0, slow: false, state: 'bowl', stateT: 0, hits: 0, picks: 0, time: 0, place: 0, wall: 0, rub: 0,
       k: 0, k2: 0, alt: -1, w: segs[0].w[0], room: segs[0].w[0] });
-    own.push({ px: 0, py: 0, near: 0, slowT: 0, jet: null, fx: 0, fy: 0, fa: 0, tx: 0, ty: 0, ta: 0, back: 0, backSeg: 0, brain: c.cpu > 0 ? createCpu(D, clamp(c.cpu | 0, 1, 3), mix(seed, 17, p)) : null, forked: -1, hold: TUNE.stall, refill: false });
+    own.push({ px: 0, py: 0, near: 0, slowT: 0, jet: null, fx: 0, fy: 0, fa: 0, tx: 0, ty: 0, ta: 0, back: 0, backSeg: 0, brain: c.cpu > 0 ? createCpu(D, clamp(c.cpu | 0, 1, 3), mix(seed, 17, p)) : null, forked: -1, slide: 0 });
   }
-  const race = { drain: D, diff, time: -TUNE.countIn, poops, things, events, state: { phase: 'count', count: Math.ceil(TUNE.countIn), leader: -1, gap: 0, winner: null, why: null } };
+  const race = { drain: D, diff, pair, time: -TUNE.countIn, poops, things, events, state: { phase: 'count', count: Math.ceil(TUNE.countIn), leader: -1, gap: 0, winner: null, why: null } };
   const state = race.state; let ticks = Math.round(-TUNE.countIn * HZ), acc = 0, countSaid = 0, frozen = 0;
   const say = (type, p, o) => { const e = o || {}; e.type = type; if (p >= 0) e.p = p; events.push(e); return e; };
 
@@ -54,7 +54,7 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
   /* ------------------------------------------------------------------ what can happen to a poop */
   const on = (p, kind, yes) => say('effect', p, { kind, on: yes });
   function endFx(p) { const q = poops[p]; if (q.boost > 0) { q.boost = 0; on(p, 'boost', false); } if (q.flush > 0) { q.flush = 0; on(p, 'flush', false); } if (q.slow || own[p].slowT > 0) { q.slow = false; own[p].slowT = 0; on(p, 'slow', false); } }
-  function stop(p) { const q = poops[p]; q.v = 0; q.turn = 0; }
+  function stop(p) { const q = poops[p]; q.v = 0; q.turn = 0; q.rub = 0; own[p].slide = 0; }
   function hit(p, th, forced) {
     const q = poops[p], g = segs[q.seg]; if (q.state !== 'swim' || (q.safe > 0 && !forced)) return;
     const sgn = q.side >= 0 ? 1 : -1, a = Math.atan2(g.ty[q.k], g.tx[q.k]), what = th ? th.kind : 'wall';
@@ -62,21 +62,19 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     if (q.shield) { q.shield = false; q.safe = TUNE.safe; say('pop', p, { what, x, y }); return; }
     // how hard: the part of its speed that goes INTO what it touched (see TUNE.graze). A bar across the pipe and a forced hit are always hard
     let into = 1; if (!forced) { if (!th) into = Math.max(0, -sgn * Math.sin(q.a - a)); else if (!th.bar) { const d = Math.hypot(th.x - q.x, th.y - q.y) || 1; into = Math.max(0, ((th.x - q.x) * Math.cos(q.a) + (th.y - q.y) * Math.sin(q.a)) / d); } }
-    const soft = !hard && !forced && into < TUNE.graze, cost = hard ? q.lives : soft ? TUNE.grazeCost : 1;
-    q.lives = Math.max(0, q.lives - cost); q.hits++; endFx(p);
+    const soft = (!hard || pair) && !forced && into < TUNE.graze;
+    if (!pair) q.lives = Math.max(0, q.lives - (hard ? q.lives : soft ? TUNE.grazeCost : 1)); q.hits++; endFx(p);
     say('hit', p, { what, id: th ? th.id : -1, x, y, a, lives: q.lives, soft: soft && q.lives > 0, into });
     if (th && th.by >= 0) th.state = 'gone';      // a thrown hairball only gets you once
-    const m = own[p]; m.hold = TUNE.stall;
-    if (q.lives <= 0) {
-      if (!friendly) { stop(p); q.state = 'out'; q.stateT = 0; say('stuck', p, { x: q.x, y: q.y }); stuck(p); return; }
-      m.hold = TUNE.rescue; m.refill = true; say('stuck', p, { x: q.x, y: q.y, free: TUNE.rescue });      // stuck, but only for a while: then as after any hard hit, with its lives back
-    } else if (soft) { q.v *= TUNE.grazeSlow; q.safe = TUNE.grazeSafe; return; }      // a scrape: it keeps swimming. While it is safe, swim() slides it along whatever it still touches
+    const m = own[p];
+    if (q.lives <= 0) { stop(p); q.state = 'out'; q.stateT = 0; say('stuck', p, { x: q.x, y: q.y }); stuck(p); return; }
+    if (soft) { q.v *= cost.slow; q.rub = Math.max(q.rub, cost.rub + (1 - cost.rub) * into); q.safe = TUNE.grazeSafe; return; }      // a scrape: it keeps swimming, slowed the more the harder it was. swim() slides it along the wall if it stays there
     stop(p); q.state = 'stall'; q.stateT = 0; m.fx = q.x; m.fy = q.y; m.fa = q.a;
     let bg = g, i = q.i - TUNE.back / g.ds; if (i < 0) { if (g.prev.length === 1) { bg = segs[g.prev[0]]; i = Math.max(0, bg.n - 1 + i); } else i = 0; }
     m.back = i; m.backSeg = bg.id; placeAt(bg, i, 0, P); m.tx = P.x; m.ty = P.y; m.ta = turnTo(q.a, P.a);
   }
   function up(p) {      // moving again after a stall
-    const q = poops[p], m = own[p]; q.x = m.tx; q.y = m.ty; q.a = m.ta; q.seg = m.backSeg; q.k = m.back | 0; q.alt = -1; where(q, D); stop(p); q.state = 'swim'; q.stateT = 0; q.safe = TUNE.safe; if (m.brain) m.brain.fresh(); const rescued = m.refill; if (rescued) { m.refill = false; q.lives = lives; } say('up', p, { rescued, lives: q.lives });
+    const q = poops[p], m = own[p]; q.x = m.tx; q.y = m.ty; q.a = m.ta; q.seg = m.backSeg; q.k = m.back | 0; q.alt = -1; where(q, D); stop(p); q.state = 'swim'; q.stateT = 0; q.safe = TUNE.safe; if (m.brain) m.brain.fresh(); say('up', p, { lives: q.lives });
   }
   function out(p) {
     const q = poops[p]; q.state = 'done'; q.stateT = 0; q.time = Math.max(0.01, ticks / HZ); q.place = poops.some((o) => o.place === 1) ? 2 : 1; q.s = D.length; q.depth = 1;
@@ -95,7 +93,7 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
   /* ------------------------------------------------------------------ pickups */
   function give(p, kind) {
     const q = poops[p];
-    if (kind === 'life' || kind === 'roll') { if (!hard) q.lives = Math.min(TUNE.maxLives, q.lives + 1); } else if (kind === 'shield' || kind === 'bubble') q.shield = true;
+    if (kind === 'life' || kind === 'roll') { if (!hard && !pair) q.lives = Math.min(TUNE.maxLives, q.lives + 1); } else if (kind === 'shield' || kind === 'bubble') q.shield = true;
     else if (kind === 'boost' || kind === 'chili') { if (q.boost <= 0) on(p, 'boost', true); q.boost = TUNE.boostTime; }
     else if (kind === 'small' || kind === 'prune') { if (q.small <= 0) on(p, 'small', true); q.small = TUNE.smallTime; }
     else if (kind === 'flush') { if (q.flush <= 0) on(p, 'flush', true); q.flush = TUNE.flushTime; q.turn = 0; }
@@ -143,23 +141,30 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     if (q.boost > 0 && (q.boost -= H) <= 0) { q.boost = 0; on(p, 'boost', false); }
     if (q.flush > 0) { ridden(p); if (q.seg !== was) change(p, was); return; }
     if (m.brain) { const d = m.brain.step(q, by, t, H); if (d) lean(p, d); }
-    const mul = q.boost > 0 ? TUNE.boost : 1, e = advance(q, D, by, t, q.r, mul), th = HIT.th;
+    const mul = (q.boost > 0 ? TUNE.boost : 1) * (1 - cost.drag * q.rub), e = advance(q, D, by, t, q.r, mul), th = HIT.th;
     if (q.slow) { if (m.slowT <= 0) on(p, 'slow', true); m.slowT = 0.12; } else if (m.slowT > 0 && (m.slowT -= H) <= 0) { m.slowT = 0; on(p, 'slow', false); }
     if (HIT.jet) { if (m.jet !== HIT.jet) { m.jet = HIT.jet; say('shove', p, { id: HIT.jet.id }); } } else if (m.jet && Math.abs(m.jet.s - q.s) > 130) m.jet = null;
     if (q.seg !== was) change(p, was);
     const g = segs[q.seg]; if (g.twin >= 0 && q.alt < 0 && q.i > g.part && q.i < g.meet && m.forked !== q.seg) { m.forked = q.seg; say('fork', p, { seg: q.seg }); }
     pickUp(p, q.seg, q.i); if (q.alt >= 0) pickUp(p, q.alt, q.k2);
-    if (q.safe > 0) {      // nothing hurts it, but a wall is still a wall: it slides along
-      const h = q.k, room = q.room - q.r;
-      if (room < 0) { const sg = q.side > 0 ? 1 : -1, tx = g.tx[h], ty = g.ty[h]; q.x += ty * sg * room; q.y -= tx * sg * room; const al = Math.atan2(ty, tx), off = Math.atan2(Math.sin(q.a - al), Math.cos(q.a - al)); if (off * -sg > 0 || Math.abs(off) > 1.4) q.a -= off * Math.min(1, H * 14); where(q, D); }
-      q.safe -= H; if (q.safe <= 0) q.safe = (th && e < 1) || room < 2 ? 0.02 : 0;      // never let go of it while it is still touching something
-    } else if (e < 0) { hit(p, th); if (q.state !== 'swim') return; }
+    // A wall it is safe from, or was already sliding along, is no new bump: it slides, and the wall drags on it. (Until 2026-12-30 sliding kept it `safe` for as long as it
+    // lasted, at full speed and through everything solid on the way: nothing was faster.) A solid thing is still a hit once `safe` has run out.
+    const room = q.room - q.r, thing = e < 0 && th; let press = -1;
+    if (m.slide > 0) m.slide -= H;
+    if (room < 0.5 && (q.safe > 0 || (m.slide > 0 && !thing))) {
+      m.slide = 0.2; press = 0;
+      if (room < 0) { const h = q.k, sg = q.side > 0 ? 1 : -1, tx = g.tx[h], ty = g.ty[h]; q.x += ty * sg * room; q.y -= tx * sg * room; const al = Math.atan2(ty, tx), off = Math.atan2(Math.sin(q.a - al), Math.cos(q.a - al)); press = clamp(-sg * Math.sin(off) / TUNE.rubPress, 0, 1); if (off * -sg > 0 || Math.abs(off) > 1.4) q.a -= off * Math.min(1, H * 14); where(q, D); }
+    }
+    if (press < 0) q.rub = Math.max(0, q.rub - H / TUNE.rubOut);
+    else { const to = TUNE.rubLight + (1 - TUNE.rubLight) * press; q.rub = q.rub < to ? Math.min(to, q.rub + H / TUNE.rubIn) : Math.max(to, q.rub - H / TUNE.rubOut); }
+    if (q.safe > 0) { q.safe -= H; if (q.safe <= 0) q.safe = th && e < 1 ? 0.02 : 0; }      // never let go of it while it is still inside something solid
+    else if (e < 0 && (thing || press < 0)) { hit(p, th); if (q.state !== 'swim') return; }
     else if (e < 4.5 && t - m.near > 1) { m.near = t; say('near', p); }
     if (!g.next.length && q.k === g.n - 1 && (q.x - g.x[q.k]) * g.tx[q.k] + (q.y - g.y[q.k]) * g.ty[q.k] >= 0) out(p);
   }
   function ridden(p) {      // the water has it: down the middle, safe
     const q = poops[p], want = speedOf(segs[q.seg].zone) * TUNE.flushSpeed, dv = TUNE.accel * 2.5 * H; q.v = q.v < want ? Math.min(want, q.v + dv) : Math.max(want, q.v - dv);
-    let g = segs[q.seg], i = q.i + q.v * H / g.ds, side = q.side * (1 - Math.min(1, H * 6)), off = false;
+    q.rub = 0; let g = segs[q.seg], i = q.i + q.v * H / g.ds, side = q.side * (1 - Math.min(1, H * 6)), off = false;
     while (i >= g.n - 1) { if (!g.next.length) { i = g.n - 1; off = true; break; } i = (i - (g.n - 1)) * g.ds; g = segs[g.next[g.next.length > 1 && q.side > 0 ? 1 : 0]]; i /= g.ds; }      // at a fork: the arm nearer its side
     placeAt(g, i, side, P); q.x = P.x; q.y = P.y; q.a = turnTo(q.a, P.a); q.turn = 0; q.seg = g.id; q.k = Math.min(g.n - 1, i | 0); q.i = i; q.side = side; q.alt = -1; q.w = g.w[q.k]; q.room = q.w - Math.abs(side); q.s = g.s0 + (g.s1 - g.s0) * i / (g.n - 1);
     if (g.twin >= 0 && i > g.part && i < g.meet && own[p].forked !== g.id) { own[p].forked = g.id; say('fork', p, { seg: g.id }); }
@@ -178,8 +183,8 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     for (let p = 0; p < N; p++) {
       const q = poops[p], m = own[p]; q.stateT += H;
       if (q.state === 'stall') {
-        const f = smooth((q.stateT - 0.2) / (TUNE.stall - 0.3)); q.x = m.fx + (m.tx - m.fx) * f; q.y = m.fy + (m.ty - m.fy) * f; q.a = m.fa + (m.ta - m.fa) * f;
-        if (q.stateT >= m.hold && state.phase === 'run') up(p);
+        const f = smooth((q.stateT - cost.stall + TUNE.stall - 0.2) / (TUNE.stall - 0.3)); q.x = m.fx + (m.tx - m.fx) * f; q.y = m.fy + (m.ty - m.fy) * f; q.a = m.fa + (m.ta - m.fa) * f;
+        if (q.stateT >= cost.stall && state.phase === 'run') up(p);
       } else if (q.state === 'done') { q.v = Math.max(0, q.v - 260 * H); q.x += Math.cos(q.a) * q.v * H; q.y += Math.sin(q.a) * q.v * H; q.a = turnTo(q.a, q.a + (D.end.a - q.a) * H * 3); }
       else if (q.state === 'swim') {
         if (state.phase === 'over') { if (q.v > 0) { q.v = Math.max(0, q.v - 420 * H); const g = segs[q.seg], i = Math.min(g.n - 1, q.i + q.v * H / g.ds); placeAt(g, i, q.side, P); q.x = P.x; q.y = P.y; q.a += Math.atan2(Math.sin(P.a - q.a), Math.cos(P.a - q.a)) * H * 6; q.i = i; q.k = i | 0; q.turn = 0; } }      // the race is won: the other drifts to a stop

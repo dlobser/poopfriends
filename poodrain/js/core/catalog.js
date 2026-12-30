@@ -8,15 +8,17 @@ export const VIEW = { w: 1600, h: 900 };      // LIVE: main sets it to the windo
 
 /* ------------------------------------------------------------------ the two ways to play (the owner's rule) */
 // "There can be hard mode where you only get one hit on the wall, and easy mode where you get three lives."
+// Against the computer, that is. Two people have no lives at all (TUNE.pair): `pair` is what the setup screen says then.
 export const DIFFS = {
-  easy: { name: 'Easy', lives: 3, say: 'Three lives. A scrape costs half of one.' },
-  hard: { name: 'Hard', lives: 1, say: 'Touch a wall once and you are stuck.' },
+  easy: { name: 'Easy', lives: 3, say: 'Three lives. Scrapes cost half.', pair: 'Bumps and walls slow you down.' },
+  hard: { name: 'Hard', lives: 1, say: 'One touch and you are stuck.', pair: 'Bumps and walls slow you down a lot.' },
 };
 export const DIFF_IDS = Object.keys(DIFFS);
 
 /* ------------------------------------------------------------------ the poop and how it steers */
 // "you're always veering to the left or right - ie, you can't just stop controlling it, you always have to be steering."
-// A poop always has steer = -1 (left) or +1 (right). There is no straight ahead: to go straight you waggle.
+// A poop has steer = -1 (left) or +1 (right). There is no straight ahead: to go straight you waggle. The one exception is the start (the owner, 2026-12-30: "The poops
+// should start off going straight"): steer is 0, dead ahead, from GO until its player's first press. It never comes back to 0.
 // (2026-12-29: the camera now stands still unless Settings says Turning; see stage/camera.js. The sign below is unchanged.)
 // THE SIGN, once and for all: the camera keeps the pipe running DOWN the screen, and LEFT must move the poop towards the LEFT of the
 // screen. Travelling down the screen (heading +pi/2), screen-left is heading pi: so steer -1 makes the heading GROW:
@@ -27,7 +29,8 @@ export const TUNE = Object.freeze({
   hz: 120,              // the rules advance in fixed steps of 1 / hz, whatever the frame rate
   r: 15,                // a poop's radius
   speed: 215,           // units a second in the first zone (a zone multiplies it). It was 250: the rules builder's bots hit something 2.8 times a drain at that pace
-  turn: 2.2,            // radians a second at that speed: the tightest circle a poop can swim has a radius of speed / turn = about 98 units
+  turn: 1.8,            // radians a second at that speed: the tightest circle a poop can swim has a radius of speed / turn = about 119 units. It was 2.2 (98 units) until
+                        // 2026-12-30, the owner: "the turns could be a little slower - the player's turns that is, not the track"
   turnEase: 0.09,       // seconds for the turn rate to swing from one side to the other (so the path is a soft S, not a zigzag)
   accel: 320,           // units a second squared back up to speed after a stall
   countIn: 3,           // seconds in the bowl before GO (the poops circle the bowl on rails and drop into the drain at 0)
@@ -36,11 +39,16 @@ export const TUNE = Object.freeze({
   stall: 0.7, back: 40, safe: 1.6,
   // The owner after playing, 2026-12-29: "a bit hard ... maybe shallow bumps off the wall count for less damage than hard bumps". How hard a bump is: the part of the
   // poop's speed that goes INTO what it touched, 0 (sliding along it) .. 1 (head on). Below `graze` it is a scrape: `grazeCost` of a life, no stop and no step back,
-  // only slowed to `grazeSlow` of its speed and safe for `grazeSafe`. Hard mode keeps the owner's first rule: one touch of any kind.
+  // only slowed to `grazeSlow` of its speed and safe for `grazeSafe`. Hard mode against the computer keeps the owner's first rule: one touch of any kind.
   graze: 0.6, grazeCost: 0.5, grazeSlow: 0.6, grazeSafe: 0.9,      // 0.6 is about 37 degrees: 43 in 100 of the weakest computer poop's bumps are scrapes at that
-  // "in two player maybe hitting the wall just slows you down but you can keep playing for longer": two PEOPLE on easy are never stuck for good. Out of lives, a poop
-  // is stuck for `rescue` seconds, then plunged free with its lives back. Against the computer, and on hard, stuck is stuck.
-  rescue: 3,
+  // Two PEOPLE have no lives, easy or hard (2026-12-30: "When doing a two player race, no player should ever get fully knocked out, they just get slowed down by their
+  // bad moves"). A bump only costs time: `stall` seconds held where it hit, a scrape down to `slow` of its speed and at least `rub` of the wall's drag to shake off.
+  // Hard costs more of it, and its walls drag more (`drag`, for rubDrag below). Against the computer nothing changed: lives as above, and stuck is stuck.
+  pair: { easy: { stall: 0.7, slow: 0.6, rub: 0.35, drag: 0.48 }, hard: { stall: 1.6, slow: 0.35, rub: 0.8, drag: 0.62 } },
+  // Sliding along a wall (2026-12-30: "it's fine to slide along the wall, but it should be slower than being in the middle"). A poop touching a wall fills up with drag
+  // (`rub`, 0..1): towards `rubLight` when it only lies along it and towards 1 the harder it leans or the bend presses it in (`rubPress`: the sine of its angle to the
+  // wall that counts as pressing with all its might), in about `rubIn` seconds, and it takes `rubOut` seconds off the wall to lose all of it. It swims at 1 - rubDrag * rub.
+  rubLight: 0.6, rubPress: 0.25, rubIn: 0.5, rubOut: 1.6, rubDrag: 0.48,
   // the pickups (THINGS below)
   boost: 1.45, boostTime: 2.6,        // chili: this many times the speed (the turn rate rises with it, so the circle stays the same size)
   smallR: 9, smallTime: 7,            // prune: a smaller poop
@@ -52,7 +60,8 @@ export const TUNE = Object.freeze({
   // how a drain is laid out
   ds: 10,               // units between the points of a pipe's middle line
   bend: 150,            // the tightest bend a pipe's middle line may make (radius). Always wider than a poop's own circle
-  quiet: 700,           // units of plain pipe after the bowl before the first thing
+  first: 520,           // units of dead straight pipe after the bowl: 2.4 s before the first bend begins, for a poop nobody has steered yet
+  quiet: 1050,          // units of plain pipe after the bowl before the first thing
   maxGap: 2600,         // units: the one behind is never shown further back than this on the gauge (the race itself is not held up)
 });
 

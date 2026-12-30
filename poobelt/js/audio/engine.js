@@ -1,6 +1,7 @@
 // The AudioContext, the mixing desk and the one-shot voices.
 //
 //   voices/loops -> category bus -> sum -> highpass/lowpass -> glue -> limiter -> ceiling -> sfx volume -\
+//   battle cries -> cry bus -> highpass -> their own limiter -> ceiling -> sfx volume (so nothing pumps them)
 //   music module -> musicBus --------------------------------------------------------------------------> master
 //   master -> safety limiter -> soft clip -> volume/mute -> analyser -> speakers
 //
@@ -14,6 +15,7 @@ export const MAX_VOICES = 24;
 const MAX_CHATTER = 9;
 /** what each category gets in the mix */
 const BUS = { fart: 0.95, voice: 0.72, wet: 0.8, dry: 0.6, room: 0.85, ui: 0.55, move: 0.4 };
+const CRY = 0.9, CRY_CEILING = 0.36;
 const CEILING = 0.4;
 
 /** straight up to `bend` of the ceiling, then bends over and never crosses it */
@@ -56,6 +58,11 @@ export function createEngine(store) {
     top.curve = ceilingCurve(CEILING, 0.6);
     sfx = ctx.createGain(); sfx.gain.value = sfxTarget();
     sum.connect(hp); hp.connect(lp); lp.connect(glue); glue.connect(limit); limit.connect(trim); trim.connect(top); top.connect(sfx);
+
+    // the cries: two at once stay two. The compressor's own make-up gain (about 4 dB) is taken back by the trim
+    const chp = ctx.createBiquadFilter(), clim = compressor(-15, 8, 5, 0.004, 0.14), ctrim = ctx.createGain(), ctop = ctx.createWaveShaper();
+    chp.type = 'highpass'; chp.frequency.value = 130; chp.Q.value = -3; ctrim.gain.value = 0.62; ctop.curve = ceilingCurve(CRY_CEILING, 0.6);
+    bus.cry = ctx.createGain(); bus.cry.gain.value = CRY; bus.cry.connect(chp); chp.connect(clim); clim.connect(ctrim); ctrim.connect(ctop); ctop.connect(sfx);
 
     const master = ctx.createGain(), safe = compressor(-4, 2, 20, 0.003, 0.12), untrim = ctx.createGain(), clip = ctx.createWaveShaper();
     musicBus = ctx.createGain();
@@ -115,7 +122,7 @@ export function createEngine(store) {
 
   /** Is it worth making a sound now? A context that will not run must not collect voices. */
   function ready() {
-    if (!ctx || hidden()) return false;
+    if (!ctx || hidden() || store.state.audio.muted || sfxTarget() < 0.001) return false;      // (with Effects turned off nothing is made at all)
     if (ctx.state === 'running') { stalledSince = 0; return true; }
     const now = Date.now();
     if (!stalledSince) stalledSince = now;
@@ -178,8 +185,13 @@ export function createEngine(store) {
     return v;
   }
 
+  /** everything short that is sounding, out in a blink: the game is paused */
+  function hush() { if (!ctx) return; const t = ctx.currentTime; for (const v of voices) try { v.gain.gain.cancelScheduledValues(t); v.gain.gain.setTargetAtTime(0, t, 0.01); v.src.stop(t + 0.08); } catch { /* it was over */ } }
+  /** the farts and splats step back for s seconds while somebody shouts */
+  function under(s) { if (!ctx) return; const t = ctx.currentTime; for (const k of ['fart', 'wet', 'voice']) { const g = bus[k].gain; g.cancelScheduledValues(t); g.setTargetAtTime(BUS[k] * 0.6, t, 0.02); g.setTargetAtTime(BUS[k], t + s, 0.1); } }
+
   return {
-    unlock, play, ready, panner, bus, onStart,
+    unlock, play, ready, panner, bus, onStart, hush, under,
     get ctx() { return ctx; },
     get voices() { return voices.length; },
     get muted() { return store.state.audio.muted; },

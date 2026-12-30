@@ -31,8 +31,8 @@ for (const [name, [make, takes, steps]] of Object.entries({ ...RAW, ...SOUNDS })
   console.log(name.padEnd(16), String(s).padStart(2), String(takes).padStart(4), m.peak.toFixed(2).padStart(7), m.loud.toFixed(3).padStart(9), m.len.toFixed(2).padStart(9), String(Math.round(m.hz)).padStart(9), String(m.steps).padStart(9), m.worst.toFixed(3).padStart(9), m.lone.toFixed(0).padStart(6), m.ends.toFixed(4).padStart(8));
 }
 // every event of the contract (3.6, and the stage's step) has a line, and handle() swallows anything
-const EVENTS = 'fire splat plunk hit daze wake stomp alert wind lob squirt bite flee jump land hurt out home hungry burn pickup corn give plant shake tip ripe area deliver eat full bake tap buy nope sew wear strip friend bus blown step'.split(' ');
+const EVENTS = 'fire splat plunk hit daze wake stomp alert wind lob squirt bite flee jump land hurt out home hungry burn pickup corn give plant shake tip ripe area deliver eat full bake tap buy nope sew wear strip friend bus blown step gas smash outhouse travel heal'.split(' ');
 const audio = createAudio({ context: {} }), miss = EVENTS.filter((e) => !audio.events.includes(e)), more = audio.events.filter((e) => !EVENTS.includes(e)); if (miss.length || more.length) { bad++; console.log('events without a sound:', miss, 'sounds for no event:', more); }
-for (const id of Object.keys(AREAS)) if (!TUNES[id]) { bad++; console.log('no tune for', id); } for (const n in TUNES) if (!readdirSync(new URL('../songs/', import.meta.url)).includes(n + '.scraggle')) { bad++; console.log('no song file for', n); }
+for (const id of Object.keys(AREAS)) if (!TUNES[AREAS[id].tune || id]) { bad++; console.log('no tune for', id); } for (const n in TUNES) if (!readdirSync(new URL('../songs/', import.meta.url)).includes(n + '.scraggle')) { bad++; console.log('no song file for', n); }
 audio.handle([{ type: 'fire' }, null, 3], null, null); audio.handle(null); audio.music('area', 'moon'); audio.play('nonsense'); audio.setVolume('fx', NaN);
 console.log(`${total} takes, ${secs.toFixed(0)} s of sound in ${ms.toFixed(0)} ms; ${bad} problems`); process.exitCode = bad ? 1 : 0;

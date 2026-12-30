@@ -13,13 +13,13 @@ export const TUNE = Object.freeze({
   push: 0.58,                 // shoving somebody who only sits there: part of the full speed
   apart: 6,                   // two who land on one place slide apart this fast, radians a second
   hearts: 3, flips: 1, maxFlips: 3,
-  flip: 0.35, safe: 1.5, back: 3, gum: 0.8,      // seconds
+  flip: 0.35, safe: 1.5, back: 3, gum: 0.8, coat: 5,      // seconds; coat: how long milk keeps the acid off
   countIn: 3, out: 3.4, lost: 1.7,      // the count; the scene at the far end; the end of somebody alone
   near: 0.15, blame: 0.9,     // how close is a near miss (radians); a hit this soon after a shove is the shover's
   react: 0.26,                // what the course allows a person to notice where to go next, on top of going there
   eye: 1.15, far: 15,         // the picture: how far the eye is behind the rim, how far down it sees (rim radii)
 });
-export const POINTS = { sec: 17, sweet: 20, near: 25, clean: 300, full: 100, shove: 100, gone: -250 };
+export const POINTS = { sec: 17, sweet: 20, near: 25, clean: 300, full: 100, shove: 100, gone: -250, wade: 40 };      // wade: a second, in the acid with a coat of milk
 
 /** speed of the tube; seconds between rows; how long before it lands a place on the rim is marked; how long the whole journey; half a squeeze's gap */
 export const PACES = {
@@ -35,8 +35,11 @@ export const PACE_IDS = Object.keys(PACES);
 export const ZONES = [
   { id: 'throat',  name: 'The Throat', secs: 25, speed: 2.7, tight: 1.12, wide: 0.95, slide: 0, bend: 0.16, a: [226, 104, 92], b: [204, 80, 78], dark: [70, 16, 34], lobes: 3, amp: 0.05, frill: 14, fine: 0.012,
     mix: { scatter: 4, squeeze: 3, half: 1, noodle: 2 } },
-  { id: 'stomach', name: 'The Stomach', secs: 33, speed: 2.9, tight: 1.06, wide: 1.05, slide: 0.35, bend: 0.12, a: [176, 158, 54], b: [150, 134, 44], dark: [46, 40, 10], lobes: 5, amp: 0.085, frill: 22, fine: 0.008,
-    mix: { scatter: 5, noodle: 3, half: 1, cross: 2, crawl: 2, gum: 1 } },
+  // The stomach is a script (js/game/stomach.js): its mix only names what can turn up. tints: its colours on the way through [how far, a, b]; wet: how much
+  // its walls shine; churn: how deep the squeeze that runs down them is
+  { id: 'stomach', name: 'The Stomach', secs: 30, speed: 2.9, tight: 1, wide: 1.05, slide: 0.35, bend: 0.12, a: [232, 128, 74], b: [208, 100, 66], dark: [92, 18, 44], lobes: 7, amp: 0.06, frill: 26, fine: 0.022, wet: 0.45, churn: 0.10,
+    tints: [[0, [234, 134, 100], [212, 104, 84]], [0.3, [238, 152, 72], [214, 122, 58]], [0.5, [214, 84, 66], [186, 62, 58]], [0.72, [226, 122, 66], [200, 94, 60]], [1, [188, 70, 92], [160, 52, 78]]],
+    mix: { flotsam: 1, scatter: 1, cross: 1, crawl: 1, drop: 1, bubbles: 1, bubble: 1, peas: 1, drip: 1, string: 1, jet: 1, tablet: 1, wave: 1, folds: 1, churn: 1, valve: 1 } },
   { id: 'small',   name: 'The Small Intestine', secs: 34, speed: 3.6, tight: 0.94, wide: 0.88, slide: 0, bend: 0.4, a: [58, 148, 150], b: [42, 124, 130], dark: [6, 38, 50], lobes: 0, amp: 0, frill: 34, fine: 0.03,
     mix: { spiral: 5, beads: 3, crawl: 2, turnback: 1, scatter: 2 } },
   { id: 'appendix', name: 'The Appendix', secs: 24, speed: 3.3, tight: 0.94, wide: 0.92, slide: 0, bend: 0.3, a: [138, 84, 150], b: [116, 66, 130], dark: [36, 12, 46], lobes: 7, amp: 0.035, frill: 0, fine: 0,
@@ -47,13 +50,17 @@ export const ZONES = [
     mix: { squeeze: 4, spiral: 2, big: 2, zigzag: 2 } },
 ];
 
-/* What rides the rings. w: half of the rim it lands on. fam: food, worm, odd (hurt), gum, pick. An arc's w is given by the course. */
+/* What rides the rings. w: half of the rim it lands on. fam: food, worm, odd, wall, acid (hurt), gum, pick. An arc's w is given by the course. */
 export const THINGS = {
   pea: { fam: 'food', w: 0.13 }, corn: { fam: 'food', w: 0.15 }, sprout: { fam: 'food', w: 0.24 }, lettuce: { fam: 'food', w: 0.36 }, meat: { fam: 'food', w: 0.32 },
   noodle: { fam: 'food', arc: true }, bone: { fam: 'food', arc: true }, squeeze: { fam: 'wall', arc: true },
   worm: { fam: 'worm', w: 0.21 },
   coin: { fam: 'odd', w: 0.18 }, marble: { fam: 'odd', w: 0.14 }, button: { fam: 'odd', w: 0.16 }, key: { fam: 'odd', w: 0.23 }, brick: { fam: 'odd', w: 0.26 },
   gum: { fam: 'gum', w: 0.24 },
+  // the stomach's own. acid: a coat of milk keeps it off. last: it goes on hurting for so long after it lands. rim: it does not ride a ring but is made on the rim (its mark is the first that is seen of it; a lot of them is marked all at once)
+  molar: { fam: 'odd', w: 0.17 }, fold: { fam: 'wall', arc: true }, string: { fam: 'gum', arc: true },
+  bubble: { fam: 'acid', w: 0.34, rim: 1 }, spray: { fam: 'acid', w: 0.13, rim: 1 }, jet: { fam: 'acid', w: 0.2, last: 0.8, rim: 1 }, tablet: { fam: 'acid', w: 0.42, last: 1.1 }, wave: { fam: 'acid', w: 0.3, last: 0.15 },
+  milk: { fam: 'pick', w: 0.17 },
   flip: { fam: 'pick', w: 0.17 }, heart: { fam: 'pick', w: 0.17 }, sweet: { fam: 'pick', w: 0.13 },
 };
 export const hurts = (th) => th.fam !== 'pick' && th.fam !== 'gum';

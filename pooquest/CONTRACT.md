@@ -533,3 +533,47 @@ are kept; you are put at `AREAS[FIRST].start`; what had regrown is forgotten (ev
 - STAGE: labels are `{ kind: 'ask' | 'say', text, x, y, a: 0, al: 1 }`, the point 10 units over the worm's head.
 - FRONT: on phones the bubble's letters are 43 sheet units; the ripe chip also shows in the kitchen.
 - Sound: `bus` (the goose's honk, lower), `plant`, `shake`, `tip`; the ship's hum is gone.
+
+## 13. Round three (2026-12-30): the woods, the hill, two tools, outhouses; and a controller that can always reach the pack
+
+Everything below is in the tables of `js/core/catalog.js`; every picture is a plain placeholder, to be redone.
+
+### 13.1 Controllers
+- `js/ui/padread.js` turns any pad into one record (signs by place, a direction, a walk), whatever its `mapping`: triggers as buttons or
+  as axes, a d-pad as buttons, as a hat axis or as axes, Select and Start at 8/9 or 6/7. Nothing may hang on a trigger alone.
+- `js/ui/packpad.js`, the backpack: d-pad left and right choose, up uses, also while walking. Select opens it (again: the next thing),
+  A uses, B shuts, and it shuts by itself after 4 s. Trigger with A B X Y still works. A line beside the pack says what this pad has.
+- A pad without two sticks: the d-pad walks, Select opens the pack, and in the kitchen Select changes between the panel and walking.
+- Known: `/menu/pad.js` (not ours) does not read a d-pad that comes as a hat or as extra axes, so in cards and menus such a pad uses its stick.
+
+### 13.2 The areas
+| area | from | animals | friend | to find |
+|---|---|---|---|---|
+| `woods` 3000 x 2200 | pasture (right), pond (right) | 8 wombats, 5 squirrels | the Mechanic, behind the thicket | beans, cheese on stumps, a stash |
+| `hill` 2600 x 2400 | pasture (top, behind a rockfall), woods (top) | 5 goats, 13 rabbits | the Doctor, at the top | cheese, beans, the spring, a stash |
+
+A log pile stops the gap in the thicket and rockfalls the short ways up the hill. A brick breaks either for good (`game.broken`, saved); a
+charging wombat breaks logs; and there is always a long way round. Both use floor kind 5 (`js/art/walls.js`) in other colours: no new program.
+
+- `charge` (wombat): winds up, runs straight, dazed by a tree or rock; past you it turns its rear and shoots three cubes.
+- `perch` (squirrel): up in an oak at `up`, throws. Bump the trunk and it falls down dazed.
+- `roll` (goat): turns round and lets three balls roll a long way over rocks and ledges; jump them. Butts who is close.
+- `flock` (rabbit): all run through where you are leaving sticky bits, turn, and let go at once.
+
+### 13.3 Two poops that are tools
+`gas` (`cloud: { r, secs }`): a zone of kind `gas`; animals back out and do nothing else. From bean chili; planted: beans.
+`brick` (`breaks`): 4 damage, breaks things with `breaks`. From a cheese toastie.
+
+### 13.4 Outhouses
+One in every area but the kitchen. `use()` at one: `game.outhouses[area] = true`, event `outhouse { id, fresh }`, the card opens. The UI sends
+`travel <area>`: `GUT.travel` loads, only to one that is switched on; event `travel { id }`, or `nope { why: 'travel' }`.
+
+### 13.5 The rest
+- `CREW[].hint` is shown on the bus card, the pause card; the chip with the bus counts friends. The Driver cannot be found yet.
+- Mechanic: a tap takes 3 s off. Doctor: hearts full on coming home, one back every 45 s on the road. Before, only being knocked out gave
+  hearts back.
+- Upgrades `boots` and `sauce` are the new things to spend corn on.
+- `js/figure/gpu.js`: six live figures at once instead of four, or the fifth person in the kitchen is not drawn.
+- Snapshot `v` is 3; a `v` 2 one loads whole, with nothing broken and no outhouse used.
+- ~ menu: "Ways about" (outhouses, logs and rocks); the rest comes from the tables.
+- `node dev/pad-test.mjs`: four made-up pads on the real page. `node dev/look.mjs [name ...]`: the pictures in `dev/shots/`.

@@ -1,19 +1,20 @@
 // How the game is played: keys (catalog.KEYS), fingers and gamepads become app.move(x, y) and app.act(name, ...).
 //   Fingers: one anywhere on the picture is the stick, from where it lands. Buttons with data-do act the moment they are touched.
-//   Gamepads: the left stick (or the cross) walks; every button goes to on.pad, index.js says what it does. In the kitchen the cross and the right stick
-//   steer the panel (`dir`) and only the left stick walks. Every menu, card and the ~ menu is steered by /menu/pad.js (set up in index.js); meanwhile
+//   Gamepads (read by padread.js, whatever kind they are): the stick walks and every button goes to on.pad, index.js says what it does. With a stick and a
+//   d-pad the d-pad works the backpack ('dup', 'dleft' ...); with only one of them it walks. In the kitchen the d-pad and the right stick steer the panel
+//   (`dir`) and the stick walks; a pad with only one of them steers the panel with it, and on.roam() (Select) says when it walks instead. Every menu, card and the ~ menu is steered by /menu/pad.js (set up in index.js); meanwhile
 //   nothing here acts, and a button still down when it closes counts for nothing until it has been let go.
 // Whatever is let go of, by a lift, a lost window, a hidden page or another screen, stops you: nobody walks on alone.
 import { KEYS } from '../core/catalog.js';
-import { num, safely, setPad } from './dom.js';
+import { safely, setPad, setPadKind } from './dom.js';
+import { createPadReader } from './padread.js';
 
 export const DEAD = 8, FULL = 60;          // CSS px: a finger this close to where it landed stands still; from here on it is full speed
-const DRAG = 78, PAD_DEAD = 0.22;          // further out than DRAG the middle of the stick comes along, so turning round stays quick
+const DRAG = 78;          // further out than DRAG the middle of the stick comes along, so turning round stays quick
 const ACT = new Map(); for (const a in KEYS) KEYS[a].forEach((code, i) => ACT.set(code, [a, i]));
-const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', '', 'start'];
 const NOT_STICK = 'button,a,input,.pq-solid';          // a finger here is not the stick
 
-export function createInput(app, on) {          // on.act(what); on.pad(button, lt: is LT held); on.away(): something is over the game; on.home(): in the kitchen
+export function createInput(app, on) {          // on.act(what); on.pad(button, lt: is LT held); on.away(): something is over the game; on.home(): in the kitchen; on.roam(): there, one stick walks
   let live = false, stick = null, sent = [0, 0], sentTo = null, timer = 0, settle = true, dir = '';
   const held = new Set(), pad = [0, 0], was = new Map();
 
@@ -45,15 +46,18 @@ export function createInput(app, on) {          // on.act(what); on.pad(button, 
   addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
   for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => { if (!e.touches.length && stick) setTimeout(() => { stick = null; tell(); }, 0); }, { capture: true, passive: true });          // a finger whose pointerup never came
 
+  const read = createPadReader(); let lt = false;
+  const way = ([x, y]) => (y < -0.55 ? 'up' : y > 0.55 ? 'down' : x < -0.55 ? 'left' : x > 0.55 ? 'right' : '');
   function pads() {
     let list = []; try { list = document.hidden || !navigator.getGamepads ? [] : [...navigator.getGamepads()].filter((g) => g && g.connected); } catch { /* not allowed here */ }
-    const play = live && !on.away(), home = play && on.home(); let v = [0, 0], d2 = '';
+    const play = live && !on.away(), home = play && on.home(), roam = home && on.roam(); let v = [0, 0], d2 = ''; lt = false;
     for (const g of list) {
-      const b = (i) => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), rx = num(g.axes[2]), ry = num(g.axes[3]), ax = num(g.axes[0]), ay = num(g.axes[1]), d = Math.hypot(ax, ay), x = b(15) - b(14), y = b(13) - b(12);
-      if (home) d2 = d2 || (y < 0 || ry < -0.55 ? 'up' : y > 0 || ry > 0.55 ? 'down' : x < 0 || rx < -0.55 ? 'left' : x > 0 || rx > 0.55 ? 'right' : '');
-      if ((x || y) && !home) v = [x / Math.hypot(x, y), y / Math.hypot(x, y)]; else if (d > PAD_DEAD) { const k = Math.min(1, (d - PAD_DEAD) / (0.92 - PAD_DEAD)) / d; v = [ax * k, ay * k]; }
-      const now = {}, old = was.get(g.index) || now; BUTTONS.forEach((n, i) => { if (n) now[n] = b(i); }); was.set(g.index, now); if (x || y || d > PAD_DEAD || d2) setPad(true);
-      for (const w in now) if (now[w] && !old[w]) { setPad(true); if (play && !settle && live && !on.away()) on.pad(w, now.lt); }
+      const p = read(g), d = p.dir[0] || p.dir[1], l = Math.hypot(...p.dir) || 1, stick = p.walk[0] || p.walk[1], one = stick ? p.walk : [p.dir[0] / l, p.dir[1] / l];
+      if (home && !roam) d2 = d2 || way(p.right) || way(p.two ? p.dir : one);
+      if (p.two ? stick : (d || stick) && (!home || roam)) v = p.two ? p.walk : one;
+      const now = { ...p.b }, old = was.get(g.index) || now; if (p.two && !home) { const w = way(p.dir); if (w) now['d' + w] = true; } was.set(g.index, now);
+      const used = d || stick || way(p.right) || Object.values(p.b).some(Boolean); if (used) { setPad(true); setPadKind(p.names, p.two); } lt = lt || p.b.lt;
+      for (const w in now) if (now[w] && !old[w] && play && !settle && live && !on.away()) on.pad(w, now.lt);
     }
     if (list.length) settle = !play; dir = d2; if (!play) v = [0, 0];
     if (v[0] !== pad[0] || v[1] !== pad[1]) { pad[0] = v[0]; pad[1] = v[1]; tell(); }
@@ -65,6 +69,8 @@ export function createInput(app, on) {          // on.act(what); on.pad(button, 
 
   return {
     key, release, get stick() { return stick; }, get live() { return live; }, get dir() { return dir; },
+    /** a trigger that is reported is held down now */
+    get chord() { return lt; },
     /** The game is on screen with nothing over it (or not). Leaving stops you; coming back, a key still held walks on. */
     setOn(v) { if (live === !!v) return; live = !!v; settle = true; stick = null; tell(true); },
     tick() { pads(); tell(); },

@@ -44,8 +44,8 @@ export function createStage({ race, drain, mode = 'one', steady = true } = {}) {
       case 'hit': if (e.soft) { P.squash = Math.max(P.squash, 0.45); mark(e, p); S.events.push({ type: 'scrape', p }); fx.burst(DROP, num(e.x, q.x), num(e.y, q.y), 6, 170, 0.4, 0.8, 0.3, 0.8, P.tint, 3, P.up); S.say(v, 'hit', 'Scrape!', 0.5, 0.17, 40, 0.6, p); break; }
         P.hit(); mark(e, p); fx.burst(DROP, num(e.x, q.x), num(e.y, q.y), 14, 260, 0.5, 1.2, 0.4, 0.95, P.tint, 3, P.up); if (e.lives > 0) S.say(v, 'hit', OUCH[fx.R.int(4)], 0.5, 0.17, 56, 0.9, p); break;
       case 'pop': fx.burst(BUB, q.x, q.y, 18, 280, 0.5, 1, 0.3, 0.9, 0, 3, P.up); S.say(v, 'hit', 'Pop!', 0.5, 0.17, 56, 0.9, p); break;
-      case 'stuck': S.say(v, 'stuck', 'Stuck!', 0.5, 0.5, 76, e.free ? Math.min(2.2, e.free) : 2.2, p); break;
-      case 'up': if (e.rescued) S.say(v, 'pick', 'Plunged free!', 0.5, 0.17, 46, 1.2, p); break;
+      case 'stuck': S.say(v, 'stuck', 'Stuck!', 0.5, 0.5, 76, 2.2, p); break;
+      case 'up': if (race.pair && race.diff === 'hard') S.say(v, 'pick', 'Plunged free!', 0.5, 0.17, 46, 1.2, p); break;
       case 'pick': { let t = null; for (let i = 0; i < race.things.length; i++) if (race.things[i].id === e.id) t = race.things[i]; things.pop(t); S.say(v, 'pick', PICKED[e.kind] || THINGS[e.kind].name, 0.5, 0.17, 46, 1.1, p); break; }
       case 'effect': if (e.on && (e.kind === 'boost' || e.kind === 'flush')) S.events.push({ type: 'whoosh', p }); break;
       case 'clog': S.say(viewOf(e.to), 'pick', 'Hairball ahead!', 0.5, 0.17, 46, 1.4, e.to); fx.burst(DROP, num(e.x), num(e.y), 10, 200, 0.5, 1, 0.4, 0.8, 0xe6f7fa, 3, false); break;

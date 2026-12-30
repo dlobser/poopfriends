@@ -30,7 +30,7 @@ export const PLAYER = Object.freeze({
 
 // The gut is ONE bar for walking energy and ammo: a number of LOADS, each of a poop type. Eating adds loads; pooping spends one;
 // walking burns one every `walk` units (anywhere but the kitchen), the plainest first (POOP_IDS order).
-export const GUT = Object.freeze({ walk: 1200, suit: 1 });      // suit: loads it costs to put a suit on or take it off
+export const GUT = Object.freeze({ walk: 1200, suit: 1, travel: 2 });      // suit: loads it costs to put a suit on or take it off. travel: loads to go from one outhouse to another
 
 /* ------------------------------------------------------------------ poop: a weapon and a tool */
 // It leaves the BACK: it flies opposite to the way you face. Aim help: if an animal is within `aim.cone` radians of that line and in
@@ -46,6 +46,11 @@ export const POOPS = {
   pie:    { name: 'Cow pie', kind: 'lob', sprite: 'shot.pat',  range: 260, flight: 0.7,  blast: 120, dmg: 2,   r: 26, splat: 110, color: 0x62421e, cd: 0.8,
             pat: { r: 110, secs: 12, slow: 0.4 },      // leaves a sticky patch: animals in it move at `slow` times their speed
             text: 'A big wet one. Leaves a sticky patch that slows animals down. In the garden: pumpkins.' },
+  // round three (CONTRACT.md 13): two that are tools. cloud: hangs there for `secs`; every animal within r backs out of it and does nothing else. breaks: what lands near a THINGS[].breaks breaks it
+  gas:    { name: 'Gas',     kind: 'lob', sprite: 'shot.blob', range: 210, flight: 0.45, blast: 0,   dmg: 0,   r: 13, splat: 0,  color: 0x8ea63c, cd: 0.8, cloud: { r: 150, secs: 7 },
+            text: 'A cloud that hangs about. No animal will stand in it. In the garden: beans.' },
+  brick:  { name: 'Bricks',  kind: 'lob', sprite: 'shot.cube', range: 230, flight: 0.85, blast: 60,  dmg: 4,   r: 20, splat: 30, color: 0x4a3426, cd: 1.3, breaks: true,
+            text: 'Slow, heavy, hard. Breaks log piles and rockfalls, and most animals.' },
 };
 export const POOP_IDS = Object.keys(POOPS);
 
@@ -59,9 +64,11 @@ export const RECIPES = {
   pie:     { name: 'Milk pie', secs: 40, needs: { milk: 1 }, poop: 'pie',    loads: 2, text: 'Needs milk. Makes cow pies.' },
   tart:    { name: 'Berry tart',   secs: 60,  needs: { berry: 1 },            poop: 'plop', loads: 3, text: 'Needs a berry from the garden. Three plops in one bite: a good snack for the road.' },
   stew:    { name: 'Pumpkin stew', secs: 300, needs: { pumpkin: 1, milk: 1 }, poop: 'pie',  loads: 5, text: 'Needs a pumpkin and milk. Five cow pies.' },
+  chili:   { name: 'Bean chili',   secs: 90,  needs: { bean: 2 },             poop: 'gas',   loads: 3, text: 'Needs two beans, from the woods or the garden. Makes gas.' },
+  toastie: { name: 'Cheese toastie', secs: 150, needs: { cheese: 1 },         poop: 'brick', loads: 2, text: 'Needs cheese. Somebody leaves it lying on tree stumps. Makes bricks.' },
 };
 export const RECIPE_IDS = Object.keys(RECIPES);
-export const INGREDIENTS = { egg: { name: 'Egg' }, milk: { name: 'Milk' }, berry: { name: 'Berry' }, pumpkin: { name: 'Pumpkin' }, 'tuft.cow': { name: 'Cow hair' }, 'tuft.goose': { name: 'Goose feather' } };      // everything the basket and the stock can hold
+export const INGREDIENTS = { egg: { name: 'Egg' }, milk: { name: 'Milk' }, berry: { name: 'Berry' }, pumpkin: { name: 'Pumpkin' }, bean: { name: 'Bean' }, cheese: { name: 'Cheese' }, 'tuft.cow': { name: 'Cow hair' }, 'tuft.goose': { name: 'Goose feather' }, 'tuft.wombat': { name: 'Wombat hair' }, 'tuft.rabbit': { name: 'Rabbit fluff' } };      // everything the basket and the stock can hold
 export const INGREDIENT_IDS = Object.keys(INGREDIENTS);
 export const KITCHEN = Object.freeze({
   tap: 1,               // a tap knocks this many seconds off a bake
@@ -69,7 +76,7 @@ export const KITCHEN = Object.freeze({
   awayMax: 24 * 3600,   // the most real time one catch-up counts
   awayTell: 60,         // an absence longer than this gets a "while you were away" card
   ovenSpots: [[340, 150], [520, 150], [700, 150], [880, 150]],      // where ovens stand in the kitchen (the first UPGRADES.oven level of them exist)
-  cookAt: [250, 400], navAt: [1040, 430],        // where found friends stand in the kitchen
+  cookAt: [250, 400], navAt: [1040, 430], mechAt: [250, 720], docAt: [900, 780],        // where found friends stand in the kitchen
 });
 
 /* ------------------------------------------------------------------ the garden: poop grows food (CONTRACT.md 12.2) */
@@ -84,6 +91,7 @@ export const CROPS = {
   corn:    { name: 'Corn',     from: 'plop',   secs: 240,  gives: 'corn',    n: 8, s: 'crop.corn',    s2: 'crop.corn.ripe',    size: [90, 170] },
   berry:   { name: 'Berries',  from: 'pellet', secs: 1200, gives: 'berry',   n: 4, s: 'crop.berry',   s2: 'crop.berry.ripe',   size: [120, 100] },
   pumpkin: { name: 'Pumpkins', from: 'pie',    secs: 7200, gives: 'pumpkin', n: 3, s: 'crop.pumpkin', s2: 'crop.pumpkin.ripe', size: [130, 100] },
+  bean:    { name: 'Beans',    from: 'gas',    secs: 900,  gives: 'bean',    n: 4, s: 'crop.bean',    s2: 'crop.bean.ripe',    size: [90, 150] },
 };
 export const CROP_IDS = Object.keys(CROPS);
 // Fruit: knocked out of a tree (THINGS.tree.shake). It lies there for `lie` seconds; walk near and you eat it on the spot, if there is room.
@@ -102,6 +110,15 @@ export const TIPS = {
   cow:    'Cows throw pies. Knock one down for hair. Three hairs sew a cow suit at home.',
   jump:   'You can jump on their heads, too.',
   goose:  'Geese bite. Only geese swim: dress as one to reach the island.',
+  outhouse: 'Use an outhouse once and you can come back to it from any other.',
+  shortcut: 'The short way up the hill. A brick would open it. The long way is through the woods.',
+  wombat: 'Wombats run in a straight line. Stand in front of something hard, then step aside.',
+  squirrel: 'Squirrels sit in the oaks and throw. Bump the trunk and down they come.',
+  beans:  'Beans make gas. Nobody stands in gas.',
+  logs:   'Cheese makes bricks. Bricks break logs. So does a wombat. Or walk round, to the south.',
+  goat:   'Goats roll it down the hill at you. Jump over it. Do not stand close.',
+  rabbit: 'Rabbits do everything together. Dressed as one you run faster.',
+  rocks:  'Bricks break rocks. Without one, walk along to where the ledge ends.',
 };
 
 // Bought with corn, in the kitchen. cost[i]: corn to go from level i to i + 1 (level starts at 0; there are cost.length levels to buy).
@@ -114,6 +131,8 @@ export const UPGRADES = {
   pack:   { name: 'Bigger backpack',  cost: [25, 120],              cap: [2, 3, 4],                  text: 'One more slot for a suit or a snack.' },
   heart:  { name: 'Thicker skin',     cost: [40, 150, 500],         hp: [3, 4, 5, 6],                text: 'One more heart.' },
   garden: { name: 'More garden',      cost: [30, 120],              n: [4, 6, 8],                    text: 'Two more beds to poop on.' },
+  boots:  { name: 'Good boots',       cost: [80, 250, 600],         speed: [1, 1.08, 1.16, 1.25],    text: 'Walk faster.' },
+  sauce:  { name: 'Hot sauce',        cost: [100, 300, 800],        dmg: [1, 1.25, 1.5, 2],          text: 'Everything you poop hits harder.' },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
 
@@ -124,19 +143,22 @@ export const HERO = Object.freeze({ figure: 'kengo', name: 'Kengo' });      // w
 export const SUITS = {
   cow:   { name: 'Cow suit',   figure: 'cow',   tuft: 'tuft.cow',   need: 3, calm: ['cow'],   text: 'Cows leave you alone.' },
   goose: { name: 'Goose suit', figure: 'goose', tuft: 'tuft.goose', need: 3, calm: ['goose'], swim: true, text: 'Geese leave you alone. You can swim.' },
+  wombat: { name: 'Wombat suit', figure: 'wombat', tuft: 'tuft.wombat', need: 3, calm: ['wombat'], text: 'Wombats leave you alone.' },
+  rabbit: { name: 'Rabbit suit', figure: 'rabbit', tuft: 'tuft.rabbit', need: 3, calm: ['rabbit'], speed: 1.2, text: 'Rabbits leave you alone. You run faster.' },
 };
 export const SUIT_IDS = Object.keys(SUITS);
 export const BLOWN = Object.freeze({ secs: 10, r: 320 });      // hit an animal while dressed as one: it and its kind within r are angry for this long
 
-/* ------------------------------------------------------------------ the crew: five lost friends (two in this first pass) */
+/* ------------------------------------------------------------------ the crew: five lost friends (four can be found so far) */
 // They are aliens on a road trip, in a little bus that has crashed into the farm. The bus goes nowhere until all five are back.
 // Each hides in a suit among the animals of an area. Touch them to find them. Found, they live at the house and help.
 export const CREW = {
-  cook:      { name: 'The Cook',      area: 'pasture', at: [2560, 1160], figure: 'cow',   bonus: { bake: 1.5 },  text: 'Ovens bake half as fast again.' },
-  navigator: { name: 'The Navigator', area: 'pond',    at: [1400, 1230], figure: 'goose', bonus: { walk: 1.4 },  text: 'Knows the short cuts: your gut lasts 40% longer on the road.' },
-  mechanic:  { name: 'The Mechanic',  area: null, text: 'Somewhere past the woods.' },      // not in the game yet: shown as missing
-  doctor:    { name: 'The Doctor',    area: null, text: 'Somewhere up the hill.' },
-  driver:    { name: 'The Driver',    area: null, text: 'Not on this planet.' },
+  cook:      { name: 'The Cook',      area: 'pasture', at: [2560, 1160], figure: 'cow',   bonus: { bake: 1.5 },  text: 'Ovens bake half as fast again.', hint: 'Among the cows, at the far end of the pasture.' },
+  navigator: { name: 'The Navigator', area: 'pond',    at: [1400, 1230], figure: 'goose', bonus: { walk: 1.4 },  text: 'Knows the short cuts: your gut lasts 40% longer on the road.', hint: 'On the island in the pond. Only geese swim there.' },
+  mechanic:  { name: 'The Mechanic',  area: 'woods',   at: [2560, 420],  figure: 'wombat', bonus: { tap: 3 },     text: 'Oiled the ovens: a tap knocks off three seconds.', hint: 'In the woods, past the pasture. Behind the thicket.' },
+  // heal: seconds for a heart to come back on the road; and coming home fills them all
+  doctor:    { name: 'The Doctor',    area: 'hill',    at: [1300, 330],  figure: 'rabbit', heal: 45,              text: 'Patches you up at home, and a heart comes back every 45 seconds on the road.', hint: 'At the top of the hill, among the rabbits.' },
+  driver:    { name: 'The Driver',    area: null, text: 'Not on this planet.', hint: 'Nobody has seen the Driver. Yet.' },      // not in the game yet: shown as missing
 };
 export const CREW_IDS = Object.keys(CREW);
 
@@ -146,12 +168,24 @@ export const CREW_IDS = Object.keys(CREW);
 // daze: seconds it sits out; then it gets up calm. drops: corn (by value) and the chance of a tuft each time it is dazed.
 // ai (CONTRACT.md 3.4): 'shy' runs from you, harmless. 'lob' turns its back and lobs a pie at where you stand.
 // 'chase' runs you down, bites, and squirts.
+// Round three: 'charge' runs at you in a straight line and cannot turn: into a tree or a rock and it is dazed (a log pile breaks); past you, its rear faces you and it shoots.
+// 'perch' sits up in its tree (`up`: how high) and throws; a bump on the trunk brings it down. 'roll' turns its back and lets go things that roll a long way (jump over them), and butts
+// who comes close, hard. 'flock' does everything together: runs through where you are, dropping sticky bits, turns round, and all let go at once.
+// squirt.n, spread: that many at once in a fan. squirt.over: it rolls over rocks and ledges.
 export const BEASTS = {
   chicken: { name: 'Chicken', ai: 'shy',   r: 24, size: [84, 80],   hits: 1, speed: 150, see: 150, leash: 420, daze: 12, corn: 2, tuft: null, tuftChance: 0, swims: false },
   cow:     { name: 'Cow',     ai: 'lob',   r: 78, size: [300, 210], hits: 4, speed: 55,  see: 460, leash: 800, daze: 20, corn: 6, tuft: 'tuft.cow', tuftChance: 0.7, swims: false,
              lob: { sprite: 'shot.pat', every: 3.6, wind: 0.9, flight: 1.0, blast: 95, dmg: 1, color: 0x62421e, splat: 90, pat: { r: 95, secs: 6, slow: 0.5 } } },      // its pie also leaves a patch that slows YOU
   goose:   { name: 'Goose',   ai: 'chase', r: 34, size: [120, 130], hits: 2, speed: 200, see: 400, leash: 750, daze: 16, corn: 4, tuft: 'tuft.goose', tuftChance: 0.7, swims: true,
              bite: { dmg: 1, every: 1.2 }, squirt: { sprite: 'shot.drop', every: 3.2, wind: 0.5, speed: 430, range: 520, r: 12, dmg: 1, color: 0x688434, splat: 22 } },
+  wombat:  { name: 'Wombat',  ai: 'charge', r: 42, size: [170, 120], hits: 3, speed: 70, see: 430, leash: 700, daze: 14, corn: 7, tuft: 'tuft.wombat', tuftChance: 0.7, swims: false,
+             charge: { wind: 0.8, speed: 500, secs: 1.35, dmg: 1, knock: 620, every: 1.6 }, squirt: { sprite: 'shot.cube', n: 3, spread: 0.6, every: 0, wind: 0, speed: 380, range: 460, r: 13, dmg: 1, color: 0x4a3426, splat: 16 } },
+  squirrel: { name: 'Squirrel', ai: 'perch', r: 30, size: [80, 84],  hits: 0.5, speed: 90, see: 480, leash: 200, daze: 12, corn: 3, tuft: null, tuftChance: 0, swims: false, up: 175,
+             lob: { sprite: 'shot.drop', every: 2.4, wind: 0.45, flight: 0.75, blast: 55, dmg: 1, color: 0x5c381e, splat: 20 } },
+  goat:    { name: 'Goat',    ai: 'roll',  r: 40, size: [150, 150], hits: 3, speed: 90,  see: 620, leash: 500, daze: 16, corn: 7, tuft: null, tuftChance: 0, swims: false,
+             bite: { dmg: 1, every: 1.4, knock: 1100 }, squirt: { sprite: 'shot.blob', n: 3, spread: 0.55, every: 3, wind: 0.75, speed: 300, range: 950, r: 17, dmg: 1, color: 0x3c2a1c, splat: 26, over: true } },
+  rabbit:  { name: 'Rabbit',  ai: 'flock', r: 20, size: [78, 86],   hits: 1, speed: 290, see: 380, leash: 650, daze: 10, corn: 2, tuft: 'tuft.rabbit', tuftChance: 0.35, swims: false,
+             trail: { r: 34, secs: 4, slow: 0.55, color: 0x4a3018 }, squirt: { sprite: 'shot.drop', every: 2.6, wind: 0.5, speed: 340, range: 420, r: 10, dmg: 1, color: 0x4a3018, splat: 14 } },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
 
@@ -177,6 +211,18 @@ export const THINGS = {
   cob:      { s: 'prop.cobs',     s2: 'prop.cobs.ripe', size: [70, 50],  gives: 'corn', n: 3, regrow: 240 },      // a few cobs lying in the grass
   bed:      { s: 'prop.bed',      size: [160, 100], flat: true },           // a garden bed lying flat (placed from GARDEN.spots, not from an area's things); its crop stands on it
   worm:     { s: 'prop.worm',     size: [60, 76] },                         // a teacher: you walk through it; carries `tip`
+  // round three: plain placeholders. breaks: gone for good once a brick (`by: 'charge'`: or a charging wombat) hits it
+  outhouse: { s: 'prop.outhouse', size: [130, 210], box: [110, 70], prompt: 'outhouse' },
+  pine:     { s: 'prop.pine',     size: [180, 330], r: 34 },
+  oak:      { s: 'prop.oak',      size: [260, 330], r: 36 },                // a squirrel sits in it (a herd of one, at the same place)
+  logs:     { s: 'prop.logs',     size: [240, 120], box: [220, 90], breaks: true, by: 'charge' },
+  rockfall: { s: 'prop.rockfall', size: [420, 150], box: [400, 80], breaks: true },
+  crag:     { s: 'prop.crag',     size: [210, 200], r: 90 },
+  ledge:    { s: 'prop.ledge',    size: [400, 100], box: [400, 60] },       // a piece of a step in the hill
+  beans:    { s: 'prop.beans',    s2: 'prop.beans.ripe', size: [80, 130], gives: 'bean', n: 2, regrow: 150 },
+  stump:    { s: 'prop.stump',    s2: 'prop.stump.cheese', size: [90, 70], gives: 'cheese', regrow: 180 },
+  stash:    { s: 'prop.stash',    s2: 'prop.stash.full', size: [90, 80],  gives: 'corn', n: 30, regrow: 6 * 3600 },      // somebody's secret corn
+  spring:   { s: 'prop.spring',   s2: 'prop.spring.full', size: [130, 70], gives: 'heart', regrow: 60 },                 // a drink gives a heart back (only if you miss one)
   // in the kitchen (the ovens are placed from KITCHEN.ovenSpots; their picture is prop.oven, or prop.oven.hot while baking)
   oven:     { s: 'prop.oven',     s2: 'prop.oven.hot', size: [160, 180], box: [150, 70] },
   fridge:   { s: 'prop.fridge',   size: [130, 240], box: [120, 70] },
@@ -194,6 +240,8 @@ export const THING_IDS = Object.keys(THINGS);
 // things: [kind, x, y, extra]. herds: animals placed around (x, y) within r. water / islands: ellipses [x, y, rx, ry]; water can only be
 // entered in a suit that swims (islands are dry land inside water).
 const row = (kind, x0, y, n, step, extra) => Array.from({ length: n }, (_, i) => [kind, x0 + i * step, y, extra]);
+/** bushes in a line downward, close enough that nobody gets through: runs of [y of the first, how many] */
+const THICKET = (runs) => runs.flatMap(([y, n]) => Array.from({ length: n }, (_, i) => ['bush', 2050 + (i % 2) * 12, y + i * 84]));
 export const AREAS = {
   // 1260 wide: exactly what the camera shows beside the kitchen panel lying down (zoom 0.76), so the room never scrolls sideways
   kitchen: { name: 'The Kitchen', indoors: true, w: 1260, h: 1000, floor: 'kitchen', start: [630, 820], wants: null,
@@ -206,7 +254,7 @@ export const AREAS = {
     exits: [{ x: 480, y: 522, w: 160, h: 60, to: 'kitchen', at: [630, 860], name: 'The Kitchen' },
             { x: 2150, y: 850, w: 50, h: 300, to: 'pasture', at: [130, 1000], name: 'The Pasture' },
             { x: 900, y: 1450, w: 400, h: 50, to: 'pond', at: [1400, 130], name: 'The Pond' }],
-    things: [['house', 560, 520], ['bus', 420, 1190], ['henhouse', 1880, 430],
+    things: [['house', 560, 520], ['outhouse', 140, 660], ['worm', 270, 700, { tip: 'outhouse' }], ['bus', 420, 1190], ['henhouse', 1880, 430],
       ['nest', 1700, 600], ['nest', 1880, 690], ['nest', 2050, 600], ['nest', 1990, 830],
       ['tree', 1350, 960], ['tree', 1570, 1070], ['tree', 1330, 1200], ['tree', 120, 400], ['tree', 2090, 1390],
       ['hay', 1760, 1290], ['hay', 1890, 1360], ['bush', 260, 820], ['bush', 1560, 1400], ['rock', 880, 1400], ['cob', 200, 1040], ['cob', 1900, 1130],
@@ -219,20 +267,55 @@ export const AREAS = {
       ['patch.grass', 1440, 1090, 330, 230], ['patch.grass', 1880, 700, 330, 220], ['patch.grass', 240, 900, 220, 300], ['patch.grass', 1950, 1330, 240, 150], ['patch.dirt', 1280, 500, 420, 170]],
     herds: [{ kind: 'chicken', n: 6, x: 1860, y: 790, r: 300 }], water: [], islands: [] },
   pasture: { name: 'The Pasture', w: 3200, h: 2000, floor: 'pasture', start: [130, 1000], wants: 'A cow suit, or a full belly',
-    exits: [{ x: 0, y: 850, w: 50, h: 300, to: 'yard', at: [2070, 1000], name: 'The Farmyard' }],
-    things: [['shed', 2700, 430], ['pail', 2440, 640], ['pail', 2900, 720], ['pail', 2300, 1560], ['pail', 1250, 520],
+    exits: [{ x: 0, y: 850, w: 50, h: 300, to: 'yard', at: [2070, 1000], name: 'The Farmyard' },
+            { x: 3150, y: 850, w: 50, h: 300, to: 'woods', at: [130, 500], name: 'The Woods' },
+            { x: 1750, y: 0, w: 300, h: 50, to: 'hill', at: [500, 2230], name: 'The Hill' }],      // behind a rockfall; from above you can climb down over it
+    things: [['crag', 1650, 60], ['crag', 2150, 60], ['rockfall', 1900, 190], ['worm', 1720, 330, { tip: 'shortcut' }], ['sign', 2090, 290, { text: 'The Hill' }], ['outhouse', 2330, 330], ['stump', 2940, 520], ['sign', 3050, 820, { text: 'The Woods' }],
+      ['shed', 2700, 430], ['pail', 2440, 640], ['pail', 2900, 720], ['pail', 2300, 1560], ['pail', 1250, 520],
       ['tree', 600, 380], ['tree', 1500, 300], ['tree', 900, 1700], ['tree', 3000, 1750], ['hay', 1900, 520], ['hay', 2040, 600], ['bush', 400, 1500], ['bush', 1700, 1800], ['rock', 1100, 1250],
       ['worm', 330, 1010, { tip: 'cow' }], ['worm', 620, 760, { tip: 'jump' }], ['cob', 1000, 700], ['cob', 1800, 1500], ['cob', 2900, 1300], ['cob', 2100, 300],
       ['sign', 150, 820, { text: 'The Farmyard' }]],
     herds: [{ kind: 'cow', n: 2, x: 1350, y: 900, r: 300 }, { kind: 'cow', n: 5, x: 2450, y: 1150, r: 520 }], water: [], islands: [] },
   pond: { name: 'The Pond', w: 2800, h: 2200, floor: 'pond', start: [1400, 130], wants: 'A goose suit to swim',
-    exits: [{ x: 1200, y: 0, w: 400, h: 50, to: 'yard', at: [1100, 1370], name: 'The Farmyard' }],
-    things: [['tree', 300, 420], ['tree', 2500, 500], ['tree', 250, 1900], ['tree', 2550, 1950], ['rock', 520, 1500], ['rock', 2300, 900], ['bush', 800, 380], ['bush', 2100, 2050],
+    exits: [{ x: 1200, y: 0, w: 400, h: 50, to: 'yard', at: [1100, 1370], name: 'The Farmyard' },
+            { x: 2750, y: 950, w: 50, h: 300, to: 'woods', at: [130, 1800], name: 'The Woods' }],
+    things: [['outhouse', 1720, 190], ['sign', 2650, 920, { text: 'The Woods' }], ['tree', 300, 420], ['tree', 2500, 500], ['tree', 250, 1900], ['tree', 2550, 1950], ['rock', 520, 1500], ['rock', 2300, 900], ['bush', 800, 380], ['bush', 2100, 2050],
       ['reeds', 520, 1000], ['reeds', 640, 1640], ['reeds', 2260, 1560], ['reeds', 2330, 1100], ['reeds', 1000, 700], ['reeds', 1800, 1840],
       ['cob', 400, 800], ['cob', 2450, 1500], ['cob', 1400, 2050], ['worm', 1560, 300, { tip: 'goose' }], ['nest', 1330, 1300], ['nest', 1480, 1180],
       ['sign', 1150, 150, { text: 'The Farmyard' }]],
     herds: [{ kind: 'goose', n: 3, x: 700, y: 620, r: 320 }, { kind: 'goose', n: 3, x: 2100, y: 1900, r: 300 }, { kind: 'goose', n: 2, x: 1400, y: 1900, r: 200 }],
     water: [[1400, 1250, 950, 600]], islands: [[1400, 1250, 270, 170]] },
+  // Round three. The way in from the pasture is at the top left, from the pond at the bottom left; up the middle to the hill. A thicket from the top down to the middle hides the Mechanic: a log pile
+  // stops the gap in it, and the long way round is to the south.
+  woods: { name: 'The Woods', w: 3000, h: 2200, floor: 'woods', tune: 'pond', start: [130, 500], wants: 'A wombat suit, or quick feet',
+    exits: [{ x: 0, y: 350, w: 50, h: 300, to: 'pasture', at: [3070, 1000], name: 'The Pasture' },
+            { x: 0, y: 1650, w: 50, h: 300, to: 'pond', at: [2670, 1100], name: 'The Pond' },
+            { x: 1350, y: 0, w: 300, h: 50, to: 'hill', at: [2100, 2230], name: 'The Hill' }],
+    things: [['outhouse', 420, 330], ['sign', 150, 310, { text: 'The Pasture' }], ['sign', 150, 1620, { text: 'The Pond' }], ['sign', 1290, 130, { text: 'The Hill' }],
+      ['worm', 330, 560, { tip: 'wombat' }], ['worm', 690, 700, { tip: 'squirrel' }], ['worm', 1870, 610, { tip: 'logs' }], ['worm', 480, 1640, { tip: 'beans' }],
+      ...THICKET([[40, 5], [590, 7]]), ['logs', 2050, 545],
+      ['oak', 830, 830], ['oak', 1650, 880], ['oak', 2330, 1500], ['oak', 1230, 1720], ['oak', 2760, 1130],
+      ...[[240, 900], [420, 1050], [230, 1250], [600, 1180], [640, 250], [860, 330], [1090, 240], [1150, 760], [1380, 1330], [1780, 1280], [1830, 220], [1720, 330], [950, 1480], [760, 1950], [1060, 2060], [1520, 2030], [1820, 1850], [2080, 2060], [2420, 1950], [2720, 1820], [2880, 1500], [2890, 880], [2240, 200], [2880, 260], [2280, 760]].map(([x, y]) => ['pine', x, y]),
+      ['beans', 560, 1760], ['beans', 1000, 1130], ['beans', 1960, 1560], ['beans', 2580, 1700], ['stump', 1330, 560], ['stump', 700, 1420], ['stump', 2700, 640], ['stash', 2170, 80], ['cob', 960, 560], ['cob', 1560, 1500], ['cob', 2200, 1250], ['cob', 2860, 2060],
+      ['rock', 1480, 1000], ['rock', 2080, 1700], ['rock', 340, 2050], ['bush', 1000, 900], ['bush', 1930, 1420], ['bush', 2550, 1180], ['nest', 1690, 1660], ['pail', 2380, 330]],
+    patches: [['patch.dirt', 420, 500, 440, 95], ['patch.dirt', 1120, 480, 420, 95], ['patch.dirt', 1500, 260, 120, 270], ['patch.dirt', 1760, 520, 260, 80], ['patch.dirt', 380, 1800, 400, 95], ['patch.dirt', 1050, 1600, 420, 110], ['patch.dirt', 1750, 1420, 420, 100], ['patch.dirt', 2480, 1330, 420, 110],
+      ['patch.dirt', 2480, 900, 120, 380], ['patch.grass', 1050, 1050, 330, 220], ['patch.grass', 2520, 470, 330, 240], ['patch.grass', 560, 1450, 280, 180], ['patch.grass', 2250, 1800, 330, 180]],
+    herds: [{ kind: 'wombat', n: 3, x: 1150, y: 1080, r: 300 }, { kind: 'wombat', n: 3, x: 2560, y: 620, r: 260 }, { kind: 'wombat', n: 2, x: 2150, y: 1720, r: 220 },
+      ...[[830, 830], [1650, 880], [2330, 1500], [1230, 1720], [2760, 1130]].map(([x, y]) => ({ kind: 'squirrel', n: 1, x, y, r: 0 }))], water: [], islands: [] },
+  // Up in steps: from the bottom along to the right end of the first ledge, back along to the left end of the second. A rockfall in each is the short way.
+  hill: { name: 'The Hill', w: 2600, h: 2400, floor: 'hill', tune: 'pasture', start: [500, 2230], wants: 'Bricks, and a spare heart',
+    exits: [{ x: 350, y: 2350, w: 300, h: 50, to: 'pasture', at: [1900, 300], name: 'The Pasture' },
+            { x: 1950, y: 2350, w: 300, h: 50, to: 'woods', at: [1500, 130], name: 'The Woods' }],
+    things: [['outhouse', 860, 2180], ['sign', 700, 2280, { text: 'The Pasture' }], ['sign', 1890, 2280, { text: 'The Woods' }],
+      ['worm', 640, 2080, { tip: 'goat' }], ['worm', 1190, 1760, { tip: 'rocks' }], ['worm', 1980, 1960, { tip: 'rabbit' }],
+      ['ledge', 200, 1650], ['ledge', 600, 1650], ['rockfall', 1000, 1650], ['ledge', 1400, 1650], ['ledge', 1800, 1650], ['ledge', 2200, 1650],
+      ['ledge', 400, 950], ['ledge', 800, 950], ['ledge', 1200, 950], ['rockfall', 1600, 950], ['ledge', 2000, 950], ['ledge', 2400, 950],
+      ['spring', 2330, 1290], ['stump', 220, 1240], ['stump', 1560, 2160], ['stash', 2480, 160], ['beans', 140, 1900], ['beans', 1750, 1180], ['pail', 760, 1240], ['pail', 2250, 420],
+      ['crag', 1000, 1330], ['crag', 1950, 1400], ['crag', 500, 480], ['crag', 1750, 240], ['rock', 300, 1980], ['rock', 1300, 2040], ['rock', 2350, 1900], ['rock', 1480, 1250], ['rock', 700, 720], ['rock', 2100, 700], ['rock', 1000, 260],
+      ['pine', 120, 2150], ['pine', 1240, 2270], ['pine', 2480, 2130], ['pine', 560, 1130], ['pine', 1680, 1480], ['pine', 180, 250], ['pine', 2330, 780], ['bush', 1700, 1900], ['bush', 330, 760], ['bush', 1500, 720], ['cob', 1050, 1900], ['cob', 2450, 1750], ['cob', 100, 1450], ['cob', 1250, 1180], ['cob', 80, 700], ['cob', 1950, 480]],
+    patches: [['patch.dirt', 700, 2170, 420, 90], ['patch.dirt', 1500, 1840, 520, 90], ['patch.dirt', 2300, 1740, 280, 110], ['patch.dirt', 2490, 1500, 90, 220], ['patch.dirt', 1700, 1330, 700, 80], ['patch.dirt', 600, 1130, 560, 80], ['patch.dirt', 100, 850, 90, 260], ['patch.dirt', 700, 620, 520, 90],
+      ['patch.dirt', 1300, 380, 330, 120], ['patch.grass', 1650, 2080, 340, 180], ['patch.grass', 2050, 560, 330, 200], ['patch.grass', 330, 1350, 260, 160]],
+    herds: [{ kind: 'goat', n: 2, x: 1250, y: 1350, r: 380 }, { kind: 'goat', n: 1, x: 2200, y: 1200, r: 160 }, { kind: 'goat', n: 2, x: 800, y: 560, r: 300 }, { kind: 'rabbit', n: 7, x: 1600, y: 2000, r: 200 }, { kind: 'rabbit', n: 6, x: 1500, y: 480, r: 220 }], water: [], islands: [] },
 };
 export const AREA_IDS = Object.keys(AREAS);
 // What a patch of ground looks like: the renderer shows the area's own ground there in another colour (tint: times its brightness, linear
@@ -283,10 +366,11 @@ export const SPRITES = [
   'ring',                                          // a thin white ring, 200 across
   'shot.blob',                                     // a flying lump, 34 across, white (tinted)
   'shot.drop',                                     // a flying droplet, 24 long, pointing right, white (tinted)
+  'shot.cube',                                     // a brick in flight, 40 across, pale so it tints
   'shot.pat',                                      // a pie in flight, 56 x 30, pale so it tints
   'drop.corn1', 'drop.corn5',                      // a kernel 20 across; a cob 34 long
   'drop.egg', 'drop.milk',                         // an egg 30 tall; a little bottle of milk 40 tall
-  'drop.tuft.cow', 'drop.tuft.goose',              // a tuft of black and white hair, 36 across; a white feather, 44 long
+  'drop.tuft.cow', 'drop.tuft.goose', 'drop.tuft.wombat', 'drop.tuft.rabbit',              // a tuft of black and white hair, 36 across; a white feather, 44 long
   'mark.arrow',                                    // a fat little arrow, 40 long, white: points the way out of an area
   'shadow',                                        // a soft dark oval for under everything, 160 x 60
   'splat.0', 'splat.1', 'splat.2', 'splat.3',      // smears, white (flying bits; the ground itself is painted by the renderer)

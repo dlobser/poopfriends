@@ -39,7 +39,8 @@
 .pq-settings .pf-seg .pf-btn{padding-left:.4em;padding-right:.4em}
 .pq-settings [data-act]{justify-self:center;min-width:9em}
 .pq-cards{z-index:8}.pq-card.is-bus{width:min(94%,calc(var(--u) * 560))}
-.pq-seats{display:grid;gap:.45em}
+.pq-seats{display:grid;gap:.45em}.pq-next{max-width:32em;margin-inline:auto}
+.pq-card.is-travel{width:min(94%,calc(var(--u) * 560))}.pq-stops{display:grid;grid-template-columns:1fr 1fr;gap:.6em}.pq-stops .pf-btn{flex-direction:column}.pq-stops small{display:block}
 .pq-seat{display:flex;align-items:center;gap:.7em;padding:.4em .8em .5em;text-align:left}.pq-seat b,.pq-seat small{display:block}
 .pq-who{display:grid;place-items:center;border-radius:50%;font:900 1em/1 var(--pf-font);background:rgba(62,18,50,.3);box-shadow:var(--pf-dent)}
 .pq-loud{font-size:1.5em;font-weight:900;color:#c01560}
@@ -76,9 +77,11 @@
 .pq-bottom{position:absolute;left:.7em;right:.7em;bottom:.7em;display:grid;justify-items:center;gap:.6em}
 .pq-hud .pf-toast{animation:none;max-width:min(26em,100% - 8.5em);text-align:center;justify-content:center}
 .pq-bags{position:absolute;left:0;bottom:0;display:flex;flex-direction:column;gap:.5em;align-items:flex-start}.pq-basket span{display:flex;align-items:center;gap:.15em}
-.pq-pack{display:flex;gap:.45em}#ui:not(.is-upright) .pq-hud .pq-pack{flex-direction:column}
+.pq-pack{display:flex;gap:.45em}#ui:not(.is-upright):not(.is-pad) .pq-hud .pq-pack{flex-direction:column}
 .pq-slot{position:relative;width:3.1em;height:3.1em;border-radius:32% 36% 30% 38%/36% 30% 38% 32%;background:var(--pf-m-slot) center/100% 100% var(--dark);box-shadow:var(--pf-dent);touch-action:manipulation}
 .pq-slot .pq-pic{position:absolute;inset:8%;width:84%;height:84%}.pq-slot b{position:absolute;right:.25em;bottom:.1em;font-size:.75em;text-shadow:var(--lift)}
+.pq-slot.is-marked{outline:.17em dashed var(--pf-yel);outline-offset:.1em}.pq-slot.is-open{transform:scale(1.18)}
+.pq-bagline{padding:.25em .7em .35em;border-radius:1em;background:var(--dark);font-size:.86em;white-space:nowrap}.pq-bagline .pf-key{font-size:.8em}
 .pq-slot.is-free{opacity:.7}.pq-slot.is-worn{background-color:var(--pf-mint);box-shadow:0 0 0 .2em var(--pf-yel)}
 .pq-thumbs{position:absolute;right:.9em;bottom:1.2em;display:grid;gap:.9em;justify-items:end}
 .pq-thumbs .pf-btn{--pf-rad:50%;width:4.6em;height:4.6em;padding:0}.pq-thumbs .pq-poop{width:6.6em;height:6.6em;flex-direction:column;gap:0;font-size:1.1em}.pq-poop.is-none{filter:saturate(.35)}
@@ -92,7 +95,8 @@
 .pq-kitchen h3{font-size:1em;margin:.3em 0 .1em}.pq-count.is-full{padding:.1em .6em;border-radius:99px;background:var(--pf-pink);color:var(--pf-paper)}
 .pq-tabs{display:flex}.pq-tabs .pf-btn{flex:1;min-height:2.2em}.pq-tabs em{display:grid;place-items:center;width:1.3em;height:1.3em;border-radius:50%;background:var(--pf-pink);color:var(--pf-paper);font-size:.8em;text-shadow:none}
 .is-pad:not(.is-upright) .pq-pads{gap:.4em}
-.pq-padline{display:none}.is-pad .pq-padline{display:flex;flex-wrap:wrap;gap:.2em .8em;margin:0;font-size:.85em}
+.pq-padline{display:none}.pq-kitchen.is-walking>:not(.pq-padline){opacity:.55}
+.is-pad .pq-padline{display:flex;flex-wrap:wrap;gap:.2em .8em;margin:0;font-size:.85em}
 .is-pad .pq-hud .pq-slot b{right:auto;left:50%;bottom:-.35em;transform:translateX(-50%);padding:0 .45em;border-radius:99px;background:var(--dark);white-space:nowrap;font-size:.66em}
 .pq-kitchen .pf-padmark{outline:.2em dashed #2a1026!important;outline-offset:.05em}          /* (the kit's yellow mark is lost on this panel's sand and yellow) */
 .pq-page{flex:1;min-height:0;display:flex;flex-direction:column;gap:.45em}.pq-page>*{flex:none}
@@ -129,5 +133,5 @@
 .is-upright .pq-ovens:is([data-n="3"],[data-n="4"]){grid-template-columns:1fr 1fr}.is-upright .pq-ovens .is-choosing{grid-column:1/-1}
 .is-upright .pq-ovens:is([data-n="3"],[data-n="4"]) :is(.pq-recipe){width:4em}.is-upright .pq-ovens:is([data-n="3"],[data-n="4"]) .pq-tap strong{font-size:1.15em}
 /* a phone on its side */
-.is-small:not(.is-upright) .pq-card.is-bus{width:94%}.is-small:not(.is-upright) .pq-seats{grid-template-columns:1fr 1fr}
+:root:not(.is-upright) .pq-card.is-bus{width:min(94%,calc(var(--u) * 900))}:root:not(.is-upright) .pq-seats{grid-template-columns:1fr 1fr}
 .is-small:not(.is-upright) .pq-title .pf-title{font-size:calc(var(--u) * 78)}

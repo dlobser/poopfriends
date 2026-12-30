@@ -23,7 +23,9 @@ const KIND = {
 };
 const VOICE = ['voice', .5, 2], LOUDEST = 4.5;       // from this many little sounds a second on, each of them gets quieter, so that together they stay as loud
 /** what each animal says (BEASTS); one that is not here says nothing */
-const CRY = { chicken: 'cluck', cow: 'moo', goose: 'honk' };
+const CRY = { chicken: 'cluck', cow: 'moo', goose: 'honk', wombat: 'moo', squirrel: 'cluck', goat: 'moo', rabbit: 'cluck' };
+/** those that borrow a voice say it higher */
+const PITCH = { wombat: .8, squirrel: 1.35, goat: 1.4, rabbit: 1.15 };
 
 export function createAudio({ context = null, music: withMusic = !context } = {}) {
   const volumes = { music: .7, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context }), band = withMusic && typeof AudioBuffer !== 'undefined' ? createMusic() : null;
@@ -42,7 +44,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
   }
   /** a noise out of a friend's own throat: yours, whatever you are dressed as, or another's */
   const voice = (name, at, o = {}, who = HERO.figure) => { const i = known(who); return i < 0 ? null : make(name, at, { step: i, ...o }); };
-  const cry = (e, at, o) => { if (Object.hasOwn(CRY, e.animal || '')) make(CRY[e.animal], at, o); };
+  const cry = (e, at, o) => { if (Object.hasOwn(CRY, e.animal || '')) make(CRY[e.animal], at, PITCH[e.animal] ? { ...o, rate: num(o && o.rate, 1) * PITCH[e.animal] } : o); };
   /** in the key of the tune that plays */
   const tuned = (o = {}) => ({ spread: .003, rate: Math.pow(2, (band ? band.key : 0) / 12), ...o });
   /** where it happened: left or right on the screen, and (for the little ones) how far off it. An event with no place happened where you are. */
@@ -56,12 +58,13 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
 
   const ON = {
     // ---- poop
-    fire: (e, at) => { make('fire', at, { step: Math.max(0, POOP_IDS.indexOf(e.poop)), lane: e.poop }); if (e.poop === 'pie') make('fart', at, { step: 1, gain: .5 }); },
+    fire: (e, at) => { make('fire', at, { step: Math.max(0, POOP_IDS.indexOf(e.poop)), lane: e.poop }); if (e.poop === 'pie' || e.poop === 'gas') make('fart', at, { step: 1, gain: .5 }); },
     splat: (e, at) => { const r = num(e.r, 40); if (r >= 70) make('pat', at); else make('splat', at, { step: r < 30 ? 0 : 1, lane: r < 30, spread: .12 }); },
     plunk: (e, at) => make('splash', at), hit: (e, at) => { if (e.kind !== 'stomp') make('hit', at, { gain: clamp(.6 + num(e.dmg, 1) / 4, .6, 1), spread: .12 }); },
+    gas: (e, at) => make('fart', at, { step: 1, rate: .8 }), smash: (e, at) => { make('down', at, { rate: 1.2 }); make('hit', at, { step: 1, lane: 'smash' }); makeRoom(.7, .6, .6); },
     // ---- animals
     stomp: (e, at) => make('hit', at, { step: 1, lane: 'stomp' }), daze: (e, at) => { make('hit', at, { step: 1, lane: 'daze' }); cry(e, at, { rate: .78, lane: 'daze', delay: .08 }); }, wake: (e, at) => cry(e, at, { gain: .5 }),
-    alert: (e, at) => cry(e, at), flee: (e, at) => cry(e, at, { rate: 1.12 }), wind: (e, at) => { const s = e.animal === 'cow' ? 0 : 1; make('wind', at, { step: s, lane: s }); },
+    alert: (e, at) => cry(e, at), flee: (e, at) => cry(e, at, { rate: 1.12 }), wind: (e, at) => { const s = e.animal === 'cow' || e.animal === 'goat' ? 0 : 1; make('wind', at, { step: s, lane: s }); },
     lob: (e, at) => make('lob', at), squirt: (e, at) => make('squirt', at), bite: (e, at) => make('hit', at, { step: 1, lane: 'bite', gain: .7 }),
     // ---- you
     step: (e, at) => { if (!swam) make('step', at); }, jump: (e, at) => make('whoosh', at, { gain: .6 }), land: (e, at) => make('step', at, { rate: .7, lane: 'land' }),
@@ -76,6 +79,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     },
     pickup: (e, at) => { if (!/^corn/.test(e.kind || '')) make('cob', at, tuned()); }, give: (e, at) => ON.pickup(e, at),      // (corn has an event of its own)
     plant: (e, at) => make('swirl', at, { rate: 1.2, gain: .7 }), shake: (e, at) => make('whoosh', at, { rate: 1.3 }), tip: (e, at) => make('click', at, { rate: 1.5 }), ripe: (e, at) => make('cob', at, tuned({ step: 1, lane: 'ripe', gain: .7, gap: .5 })),
+    outhouse: () => make('door', {}), travel: () => make('swirl', {}), heal: (e, at) => make('cob', at, tuned({ step: 1, lane: 'heal' })),
     // ---- the kitchen
     tap: (e, at) => { const s = (tapped + 1 + Math.floor(R(0, TAPS.length - 1.01))) % TAPS.length; if (make('tap', at, tuned({ step: s, gain: R(.75, 1) }))) tapped = s; },       // never the same pitch twice running
     bake: (e, at) => make('ding', at, tuned({ step: num(e.oven) % SOUNDS.ding[2], lane: e.oven })), deliver: (e, at) => make('buy', at), buy: (e, at) => make('buy', at, { step: 1 }), sew: (e, at) => make('snip', at), nope: () => make('back', {}, { rate: .8, gap: .2 }),
@@ -103,7 +107,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     /** 'title' | 'area' (extra: its id; one without a tune of its own gets the yard's); anything else: silence */
     music(scene, extra) {
       try {
-        if (!band) return; const name = scene === 'title' ? 'title' : scene === 'area' ? (Object.hasOwn(TUNES, extra || '') ? extra : 'yard') : null; band.play(name);
+        if (!band) return; const name = scene === 'title' ? 'title' : scene === 'area' ? (Object.hasOwn(TUNES, extra || '') ? extra : (AREAS[extra] || {}).tune || 'yard') : null; band.play(name);
         for (const n of name === 'title' ? ['yard', 'kitchen'] : name === 'kitchen' ? ['yard'] : name ? ['kitchen'] : []) band.load(n);       // the one that is likely to come next
       } catch (err) { oopsie('music', err); }
     },

@@ -3,7 +3,7 @@ import { PLAYER, HERO, SUITS, CREW } from '../core/catalog.js';
 import { clamp, num, hash, Give, PUFF } from './parts.js';
 
 const SCALE = PLAYER.tall / 150, STRIDE = 380, SINK = 50 * SCALE;      // both from figure/poses.js: the ground a second of `waddle` covers at scale 1 (STRIDE.waddle); how deep a swimmer sits in the water (SWIM.deep)
-const HOME = { cook: 'eat', navigator: 'sit' };                // what a found friend does in the kitchen
+const HOME = { cook: 'eat', navigator: 'sit', mechanic: 'squat', doctor: 'idle' };                // what a found friend does in the kitchen
 const entry = (id, x, y, player) => ({ id, x, y, face: 1, turn: 0.6, pose: 'idle', poseT: 0, scale: SCALE, mood: 'happy', strain: 0, fat: 0, al: 1, player, squash: 0, lean: 0, look: undefined, clip: 0 });
 /** turn: -1 back to us .. 1 facing us, from the way somebody faces */
 const turnOf = (dx, dy) => clamp(Math.atan2(dy, Math.abs(dx)) / (Math.PI / 2), -1, 1);

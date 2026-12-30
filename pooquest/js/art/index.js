@@ -12,18 +12,18 @@ import { beastOf, YAW } from './beasts.js';
 import { thingOf, iconOf } from './things.js';
 import { placeOf } from './walls.js';
 
-const WIDE = 3200, GAP = 8, FLOORS = [...new Set(AREA_IDS.map((a) => AREAS[a].floor))];
+const WIDE = 4096, GAP = 8, FLOORS = [...new Set(AREA_IDS.map((a) => AREAS[a].floor))];
 /** how far above us the camera stands, degrees; js/figure/figure.js has the same for the friends */
 const PITCH = 22;
 // three sheets, by how sharp they need to be (the camera comes as near as 1.3 px a unit, more on a big screen). px: atlas px to a unit; ss: samples to a px each way
 const SHEETS = [{ px: 1.05, ss: 2 }, { px: 1.6, ss: 2 }, { px: 2.6, ss: 2 }];
-const sheetOf = (n) => (/^(zone\.mark|ring$|shadow$|patch\.)/.test(n) ? 0 : /^(prop\.|crop\.|a\.cow|zone\.pat|mat$)/.test(n) ? 1 : 2);
+const sheetOf = (n) => (/^(zone\.mark|ring$|shadow$|patch\.)/.test(n) ? 0 : /^(prop\.|crop\.|a\.(cow|wombat|squirrel|goat|rabbit)|zone\.pat|mat$)/.test(n) ? 1 : 2);
 /** made by arithmetic, not from clay: their edges fade away */
 const PAINTED = new Set(['shadow', 'water', 'island', 'patch.dirt', 'patch.grass']);
 
 /** how far a sprite reaches from its anchor: [left, up, right, down], units. By the longest name that fits; what stands, from its size in the catalog */
 const REACH = {
-  'shot.drop': [15, 10, 15, 10], 'shot.pat': [31, 21, 31, 19], 'shot.blob': [19, 21, 19, 19], 'zone.mark': [63, 63, 63, 63], 'zone.pat': [116, 114, 116, 116], ring: [103, 103, 103, 103], mat: [102, 36, 102, 36],
+  'shot.drop': [15, 10, 15, 10], 'shot.pat': [31, 21, 31, 19], 'shot.blob': [19, 21, 19, 19], 'shot.cube': [25, 25, 25, 25], 'zone.mark': [63, 63, 63, 63], 'zone.pat': [116, 114, 116, 116], ring: [103, 103, 103, 103], mat: [102, 36, 102, 36],
   'prop.bed': [84, 54, 84, 54], patch: [202, 122, 202, 122], 'drop.apple': [19, 23, 19, 19],
   water: [202, 122, 202, 122], island: [202, 122, 202, 122], 'drop.corn1': [13, 14, 13, 14], 'drop.corn5': [20, 20, 20, 20], 'drop.egg': [15, 18, 15, 18], 'drop.milk': [14, 24, 14, 24], 'drop.tuft': [25, 23, 25, 23], feather: [25, 13, 25, 13],
   'mark.arrow': [24, 20, 24, 20], shadow: [80, 30, 80, 30], splat: [54, 54, 54, 54], drop: [10, 14, 10, 12], puff: [36, 32, 36, 32], 'spark.0': [22, 22, 22, 22], 'spark.1': [32, 32, 32, 32], star: [24, 24, 24, 24],

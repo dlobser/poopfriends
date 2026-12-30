@@ -1,15 +1,15 @@
 // Down the Hatch: the renderer. One pass, no post-processing (HEAT, CONTRACT.md section 2). The tube is flat clay rings that are cut to fit each other: each is a
 // band from its own hole to the hole of the ring in front of it, opaque, all in one draw, so every spot of the tube is painted once.
-//   stage.rings (Float32Array, RING floats each), stage.ringN    in: middle x, y, radius, seed | the same of the ring in front | its shape: lobes, amp, frill, fine | that of the ring in front | r g b, glow
+//   stage.rings (Float32Array, RING floats each), stage.ringN    in: middle x, y, radius, seed | the same of the ring in front | its shape: lobes, amp, frill, fine | that of the ring in front | r g b, how wet its walls shine (0..0.5) or 1: only a glow
 //   stage.items[i], stage.itemN, in drawing order:
-//     { kind: 0, s (a sprite of art.frames | '.blob' '.ring' '.fill' | '#word'), x, y, a b c d (its half axes), r g bl al, soft }
+//     { kind: 0, s (a sprite of art.frames | '.blob' '.ring' '.jet' '.fill' | '#word'), x, y, a b c d (its half axes), r g bl al, soft }
 //     { kind: 1, x, y, r0, r1 (radii), a, w (its middle and half its width, radians), look (0 mark, 1 roll, 2 bone, 3 squeeze, 4 groove, 5 glow), seed, r g bl al }
 //     { kind: 2, from, n: a strip of stage.pool (POOL floats a corner), al }
 import { helpers } from './gl.js';
 import { VIEW } from '../core/catalog.js';
 import { createWords } from './words.js';
 
-export const RING = 20, POOL = 6, MAX_RINGS = 40, MAX_POOL = 160; const MAX = 260, SEG = 132, ASEG = 44;
+export const RING = 20, POOL = 7, MAX_RINGS = 40, MAX_POOL = 160; const MAX = 260, SEG = 132, ASEG = 44;
 const TO = `uniform vec2 uView; vec4 to(vec2 p){ return vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`, COUNT = `uniform float uCount;`, L = `const vec3 LI=vec3(-.40,-.56,.73);`;
 const RING_VS = `layout(location=0) in vec4 aIn; layout(location=1) in vec4 aOut; layout(location=2) in vec4 aShIn; layout(location=3) in vec4 aShOut; layout(location=4) in vec4 aCol; ${TO}
 out float vT,vQ; out vec2 vE; flat out vec4 vC; flat out float vS; out vec2 vP;
@@ -19,7 +19,9 @@ void main(){ int i=gl_VertexID>>1; float o=float(gl_VertexID&1), a=float(i)/${SE
 const RING_FS = `in float vT,vQ; in vec2 vE; flat in vec4 vC; flat in float vS; in vec2 vP; uniform sampler2D uTile; ${COUNT} ${L} out vec4 o;
 void main(){ if(uCount>.5){ o=vec4(1./32.); return; } if(vC.a>.5){ o=vec4(vC.rgb,1.); return; } vec3 t=texture(uTile,vP*.62+vec2(vS*.37,vS*.71)).rgb; vec2 e=normalize(vE), s=(t.rg-.5)*1.5;
   float lip=1.-smoothstep(0.,.10,vQ); vec3 n=normalize(vec3(-s-e*(lip*1.25)+e*.22*smoothstep(.15,.9,vQ),1.)); float l=clamp(dot(n,LI),0.,1.);
-  float left=vQ/max(vT,.001)-vQ, sh=mix(.42,1.,smoothstep(0.,.30,left)); vec3 c=vC.rgb*(.30+1.02*l)*sh*(.86+.22*t.b)+vec3(.10)*lip*pow(l,6.); o=vec4(c,1.); }`;
+  float left=vQ/max(vT,.001)-vQ, sh=mix(.42,1.,smoothstep(0.,.30,left)); vec3 c=vC.rgb*(.30+1.02*l)*sh*(.86+.22*t.b)+vec3(.10)*lip*pow(l,6.);
+  if(vC.a>.01){ float w=vC.a, fold=sin(atan(vE.x,vE.y)*13.+sin(vS*3.)*1.5+vQ*2.+t.b*.7); c*=.94+.13*fold; c=mix(c,c*vec3(1.12,.80,.86),smoothstep(.1,-.9,fold)); c+=vC.rgb*vec3(.16,.06,.07)*(1.-smoothstep(0.,.35,vQ)); vec3 g=normalize(vec3(-s*1.5-e*lip,1.)); c+=vec3(1.,.86,.74)*w*sh*(pow(clamp(dot(g,normalize(vec3(-.25,-.38,.89))),0.,1.),26.)*.55+lip*.20); } // wet: soft folds along it and a shine
+  o=vec4(c,1.); }`;
 const ARC_VS = `layout(location=0) in vec4 aAt; layout(location=1) in vec4 aW; layout(location=2) in vec4 aCol; ${TO} out vec2 v; out float vA; flat out vec4 vC; flat out vec3 vK;
 void main(){ float u=float(gl_VertexID>>1)/${ASEG}.*2.-1., o=float(gl_VertexID&1); float a=aW.x+u*aW.y, th=max(.5,(aAt.w-aAt.z)*.5), rm=(aAt.w+aAt.z)*.5, r=mix(aAt.w,aAt.z,o), wv=aW.z>.5&&aW.z<1.5?sin(a*9.+aW.w)*th*.07:0.; vec2 e=vec2(-sin(a),cos(a));
   float n=aW.y*rm/th; v=vec2(u*n,o*2.-1.); vA=a; vC=aCol; vK=vec3(aW.z,aW.w,n); gl_Position=to(aAt.xy+e*(r+wv)); }`;
@@ -35,15 +37,21 @@ void main(){ if(uCount>.5){ o=vec4(1./32.); return; } float k=vK.x, over=max(abs
   if(k>1.5) y/=mix(.60,1.,smoothstep(vK.z-3.0,vK.z-1.5,abs(v.x))+.0);
   float d2=over*over+y*y, d=sqrt(d2), w=fwidth(d); al=1.-smoothstep(1.-w*1.5,1.,d); float z=sqrt(max(0.,1.-d2)); vec3 n=normalize(vec3(tg*over-e*y+(tg*g.x-e*g.y)*.8,z+.12)); float l=clamp(dot(n,LI),0.,1.);
   c*=(.34+.95*l)*(.9+.16*t.b); o=vec4(c+vec3(.30)*pow(l,18.),1.)*(al*vC.a); }`;
-const POOL_VS = `layout(location=0) in vec2 aP; layout(location=1) in vec4 aV; ${TO} out vec3 v; void main(){ v=aV.xyz; vec4 p=to(aP); gl_Position=vec4(p.xyz*aV.w,aV.w); }`;
-const POOL_FS = `in vec3 v; uniform sampler2D uTile; uniform float uAl, uTime; ${COUNT} out vec4 o; void main(){ if(uCount>.5){ o=vec4(1./32.); return; } vec3 t=texture(uTile,vec2(v.x*.5+uTime*.05,v.y*.42)).rgb; float a=t.r-.5+t.g-.5; vec3 c=mix(vec3(.50,.66,.06),vec3(.80,.94,.20),clamp(t.b*.7+a*1.6+.1,0.,1.)); c+=vec3(.35,.35,.2)*smoothstep(.16,.36,a); c+=.25*smoothstep(.86,1.,abs(v.x)); o=vec4(c*v.z,1.)*uAl; }`;
+/* The acid: v.x across it (-1..1), v.y how far down the tube, v.z how lit; vH half its width, in rim radii. A liquid: ripples that run against each other, glints, bubbles that swell and go, froth along the wall */
+const POOL_VS = `layout(location=0) in vec2 aP; layout(location=1) in vec4 aV; layout(location=2) in float aH; ${TO} out vec3 v; out float vH; void main(){ v=aV.xyz; vH=aH; vec4 p=to(aP); gl_Position=vec4(p.xyz*aV.w,aV.w); }`;
+const POOL_FS = `in vec3 v; in float vH; uniform sampler2D uTile; uniform float uAl, uTime; ${COUNT} out vec4 o; float h1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5); }
+void main(){ if(uCount>.5){ o=vec4(1./32.); return; } vec2 p=vec2(v.x*vH,v.y); vec3 t=texture(uTile,p*vec2(.42,.30)+vec2(uTime*.045,uTime*.03)).rgb, u=texture(uTile,p*vec2(.31,.47)+vec2(-uTime*.05,uTime*.021)+.4).rgb; vec2 g=(t.rg-.5)+(u.rg-.5); g.y+=.10*sin(p.y*5.+uTime*2.6+2.*p.x);
+  float up=.5+g.x*.9-g.y*1.3, d=(1.-abs(v.x))*vH; vec3 c=mix(vec3(.60,.70,.03),vec3(.97,.95,.22),clamp(up,0.,1.)); c=mix(c,vec3(1.,.74,.42),.30*smoothstep(.62,1.05,up)); c+=vec3(1.,1.,.75)*smoothstep(.98,1.16,up)*.75;
+  vec2 q=p*3.4, id=floor(q), f=fract(q)-.5; float r=h1(id), life=fract(uTime*(.35+.3*r)+r*7.), R=(.10+.26*life)*step(.56,r); f-=(vec2(h1(id+3.),h1(id+8.))-.5)*.3; float k=length(f); if(R>.0){ float in_=1.-smoothstep(R-.05,R,k); c=mix(c,vec3(.98,.97,.50),in_*(.30+.6*smoothstep(R*.55,R,k))*(1.-life*life*life)); c+=in_*.6*smoothstep(R*.36,R*.2,length(f+R*vec2(.36,.36)))*(1.-life); }
+  float froth=smoothstep(.085,.035,d+.022*sin(p.y*8.+uTime*1.5)+.03*(t.b-.5)+.015*sin(p.y*19.-uTime)); c=mix(c,vec3(1.,.97,.70)*(.80+.3*u.b),froth*.9*smoothstep(.04,.22,vH)); o=vec4(c*v.z,1.)*uAl; }`;
 const BATCH_VS = `layout(location=0) in vec4 aAt; layout(location=1) in vec4 aAx; layout(location=2) in vec4 aUv; layout(location=3) in vec2 aK; layout(location=4) in vec4 aTint; ${TO} out vec2 v,q; flat out vec4 t; flat out vec2 k;
 void main(){ q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)); v=aUv.xy+q*aUv.zw; q=q*2.-1.; t=aTint; k=aK; gl_Position=to(aAt.xy+aAx.xy*q.x+aAx.zw*q.y); }`;
-/* k.x: 0 a clay sprite (its brightest spots stay white whatever the tint), 1 a word, 2 a soft blob, 3 a ring (k.y how thick), 5 a plain field (k.y how much darker at its foot) */
+/* k.x: 0 a clay sprite (its brightest spots stay white whatever the tint), 1 a word, 2 a soft blob, 3 a ring (k.y how thick), 6 a jet (k.y the time), 5 a plain field (k.y how much darker at its foot) */
 const BATCH_FS = `in vec2 v,q; flat in vec4 t; flat in vec2 k; uniform sampler2D uArt,uWord; ${COUNT} out vec4 o;
 void main(){ if(uCount>.5){ o=vec4(1./32.); return; } vec4 a=texture(uArt,v),w=texture(uWord,v); float al;
   if(k.x<.5){ a.rgb/=max(a.a,.004); vec3 c=a.rgb*t.rgb; float g=dot(a.rgb,vec3(.333)); c+=(1.-c)*.55*smoothstep(.9,1.,g)*step(t.r+t.g+t.b,2.98)*k.y; o=vec4(c,1.)*(a.a*t.a); return; }
-  if(k.x<1.5){ o=vec4(w.rgb*t.rgb,w.a)*t.a; return; } if(k.x>4.5){ o=vec4(t.rgb*(1.-k.y*(q.y*.5+.5)),1.)*t.a; return; }
+  if(k.x<1.5){ o=vec4(w.rgb*t.rgb,w.a)*t.a; return; } if(k.x>5.5){ float e=abs(q.x)+.07*sin(q.y*13.-k.y*31.+q.x*2.)+.05*sin(q.y*37.-k.y*47.), z=1.-e*e; al=1.-smoothstep(.72,.90,e); vec3 c=mix(t.rgb*.62,t.rgb,clamp(z,0.,1.)); c+=vec3(.42,.42,.34)*smoothstep(.35,1.,sin(q.x*9.+sin(q.y*6.-k.y*20.)*1.4))*smoothstep(.75,.2,e)*(.6+.4*sin(q.y*29.-k.y*60.)); o=vec4(min(c,1.),1.)*(al*t.a); return; }
+  if(k.x>4.5){ o=vec4(t.rgb*(1.-k.y*(q.y*.5+.5)),1.)*t.a; return; }
   float d=length(q); if(k.x<2.5) al=smoothstep(1.,k.y,d); else al=smoothstep(k.y,k.y*.4,abs(d-1.+k.y)); o=vec4(t.rgb,1.)*(al*t.a); }`;
 
 export function createRenderer(canvas, { art, quality = 1 }) {
@@ -59,7 +67,7 @@ export function createRenderer(canvas, { art, quality = 1 }) {
     gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power' }); if (!gl) throw new Error('no WebGL2'); H = helpers(gl); H.tidy();
     P = { ring: H.program('ring', RING_FS, RING_VS), arc: H.program('arc', ARC_FS, ARC_VS), pool: H.program('pool', POOL_FS, POOL_VS), batch: H.program('batch', BATCH_FS, BATCH_VS) };
     tArt = picTex(pre(art.sprites)); tTile = picTex(art.tile, true); words = createWords(); tWord = picTex(words.canvas); const S = art.sprites; for (const n in art.frames) { const f = art.frames[n]; F[n] = { u: f.x / S.width, v: f.y / S.height, w: f.w / S.width, h: f.h / S.height }; }
-    lots('ring', RING, MAX_RINGS, [4, 4, 4, 4, 4], true); lots('batch', 18, MAX, SPR, true); lots('arc', 12, MAX, ARC, true); lots('pool', POOL, MAX_POOL, [2, 4], false);
+    lots('ring', RING, MAX_RINGS, [4, 4, 4, 4, 4], true); lots('batch', 18, MAX, SPR, true); lots('arc', 12, MAX, ARC, true); lots('pool', POOL, MAX_POOL, [2, 4, 1], false);
   }
   init(); const api = { gl, stats, missing, words, frames: art.frames, onReady: null, get lost() { return lost; } };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
@@ -74,7 +82,7 @@ export function createRenderer(canvas, { art, quality = 1 }) {
       const it = I[i]; it.slot = -1;
       if (it.kind === 1) { if (na >= MAX) continue; it.slot = na; const o = na++ * 12; A[o] = it.x; A[o + 1] = it.y; A[o + 2] = it.r0; A[o + 3] = it.r1; A[o + 4] = it.a; A[o + 5] = it.w; A[o + 6] = it.look; A[o + 7] = it.seed; A[o + 8] = it.r; A[o + 9] = it.g; A[o + 10] = it.bl; A[o + 11] = it.al; }
       else if (it.kind === 0) {
-        if (nb >= MAX) continue; const s = it.s, c = s.charCodeAt(0); let u = 0, v = 0, w = 0, h = 0, k = 0; if (c === 46) k = s === '.blob' ? 2 : s === '.ring' ? 3 : 5; else { const f = c === 35 ? words.at[s] : F[s]; if (!f) { missing.add(s); continue; } u = f.u; v = f.v; w = f.w; h = f.h; if (c === 35) k = 1; }
+        if (nb >= MAX) continue; const s = it.s, c = s.charCodeAt(0); let u = 0, v = 0, w = 0, h = 0, k = 0; if (c === 46) k = s === '.blob' ? 2 : s === '.ring' ? 3 : s === '.jet' ? 6 : 5; else { const f = c === 35 ? words.at[s] : F[s]; if (!f) { missing.add(s); continue; } u = f.u; v = f.v; w = f.w; h = f.h; if (c === 35) k = 1; }
         it.slot = nb; const o = nb++ * 18; B[o] = it.x; B[o + 1] = it.y; B[o + 2] = 0; B[o + 3] = 0; B[o + 4] = it.a; B[o + 5] = it.b; B[o + 6] = it.c; B[o + 7] = it.d; B[o + 8] = u; B[o + 9] = v; B[o + 10] = w; B[o + 11] = h; B[o + 12] = k; B[o + 13] = it.soft; B[o + 14] = it.r; B[o + 15] = it.g; B[o + 16] = it.bl; B[o + 17] = it.al;
       } else it.slot = 0;
     }

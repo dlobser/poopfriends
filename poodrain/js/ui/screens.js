@@ -80,12 +80,12 @@ const POO = (x, y, k = 0.42, id = 'rabbit', mood = '') => pooSVG(id, mood).repla
 const LINE = (d, c = '#ffd566', w = 7, more = '') => `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${more}/>`, DOTS = 'stroke-dasharray="1 13"';
 /** as in the race: the pipe runs down the picture */
 const CARDS = [
-  ['You always lean', 'Left or right. There is no straight on, and letting go does nothing.', PIC(`${TUBE('M100-200V400', 178)}${LINE('M96 74Q92 126 50 146m20-18-20 18 25 9')}${LINE('M104 74Q108 126 150 146m-20-18 20 18-25 9', '#ff8fbe')}${POO(100, 60, 0.6)}`)],
+  ['You always lean', 'You start off straight. From your first press you lean left or right, and letting go does nothing.', PIC(`${TUBE('M100-200V400', 178)}${LINE('M96 74Q92 126 50 146m20-18-20 18 25 9')}${LINE('M104 74Q108 126 150 146m-20-18 20 18-25 9', '#ff8fbe')}${POO(100, 60, 0.6)}`)],
   ['Waggle to go straight', 'Left, right, left, right. Little taps.', PIC(`${TUBE('M100-200V400', 118)}${LINE('M100-8q-38 20 0 40t0 40 0 40', '#ffd566', 7, DOTS)}${POO(98, 146, 0.56)}`)],
   ['Round a bend', 'Hold its side. Tap the other way before you hit the inside.', PIC(`${TUBE('M52-200V56Q52 138 134 138H400', 84)}${LINE('M54-6V50Q56 122 112 134', '#ffd566', 7, DOTS)}${POO(142, 136, 0.54)}`)],
-  ['Walls hurt', '<b>Easy:</b> three lives. A scrape along the wall costs half of one and only slows you; a head-on bump costs a whole one. Two players are never stuck for good: you are plunged free after a moment. <b>Hard:</b> one touch and you are stuck. Ducks count too.', PIC(`${TUBE('M122-200V400', 134)}${LINE('M94 72l12-22M112 98l26-4M98 124l18 18', '#ff6a52', 9)}${LINE('M150-6Q148 60 92 88', '#ffd566', 7, DOTS)}${POO(76, 98, 0.62, 'rabbit', 'out')}`)],
+  ['Walls hurt', 'Slide along one and it drags you slow. <b>Two players:</b> a bump only costs time, more on Hard. Nobody is ever out. <b>One player:</b> three lives; a scrape costs half of one. On Hard, one touch and you are stuck. Ducks count too.', PIC(`${TUBE('M122-200V400', 134)}${LINE('M94 72l12-22M112 98l26-4M98 124l18 18', '#ff6a52', 9)}${LINE('M150-6Q148 60 92 88', '#ffd566', 7, DOTS)}${POO(76, 98, 0.62, 'rabbit', 'out')}`)],
 ];
-const PICKS = [['life', 'one more life'], ['shield', 'pops instead of you'], ['boost', 'faster'], ['small', 'smaller'], ['flush', 'a free ride'], ['clog', 'lands in their way']];
+const PICKS = [['life', 'a life (one player)'], ['shield', 'pops instead of you'], ['boost', 'faster'], ['small', 'smaller'], ['flush', 'a free ride'], ['clog', 'lands in their way']];
 export function createHow(app) {
   const node = el(`<section class="rb-screen rb-how"><h1 class="pf-plate big">How to play</h1><div class="rb-cards">${CARDS.map(([t, s, p]) => `<article class="pf-slab"><div class="rb-card-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <div class="rb-picks pf-slab">${PICKS.map(([k, s]) => `<span>${picTag('icon.' + k)}${s}</span>`).join('')}</div><p class="rb-line"></p><div class="pf-row rb-foot">${btn('back', 'Got it', 'pink')}</div></section>`);

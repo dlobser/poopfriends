@@ -5,6 +5,7 @@
 import { TUNE, ZONES, SIZES } from './tune.js';
 import { DS, RAD, straight, bend, walk, forkArm, reach, smooth } from './pieces.js';
 
+const EXTRA = TUNE.first - 170;      // what the straight start adds to every drain (it was 170 units until 2026-12-30): the rest is laid out as before, further down
 const DOWN = Math.PI / 2, CELL = 170, WALL = 28;      // WALL: ground left between two pipes that do not meet
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // How many of each big feature a drain has, by size: [loops, forks, squeezes, chambers, valve rooms]
@@ -38,7 +39,7 @@ function createGround() {
 export function layPipes(rng, size) {
   const total = SIZES[size].length * (size === 'long' ? 0.9 : size === 'short' ? 0.8 : 0.85), ground = createGround(), deck = DECK[size], N = ZONES.length;
   // the zones' ends along the course, and what big features each one gets (dealt out so that no zone is overfull)
-  const ends = []; { let s = 0; for (const z of ZONES) ends.push(s += z.share * total); }
+  const ends = []; { let s = EXTRA; for (const z of ZONES) ends.push(s += z.share * total); }
   const plan = ZONES.map(() => []), room = ZONES.map((z, i) => z.share * total - (i ? 350 : 2100));
   const deal = (kind, n, zones) => { let list = []; for (let c = 0; c < n; c++) { if (!list.length) list = rng.shuffle(zones.slice()); list.sort((a, b) => plan[a].filter((k) => k === kind).length - plan[b].filter((k) => k === kind).length || room[b] - room[a]); const z = list.shift(); plan[z].push(kind); room[z] -= COST[kind]; } };
   deal('chamber', deck[3], [4, 3]); deal('valve', deck[4], [2, 3]); deal('loop', deck[0] + (size === 'long' ? 0 : rng.int(2)), [1, 3, 4, 2]); deal('fork', deck[1], [2, 1, 3, 4]); deal('squeeze', deck[2], [1, 2, 3]);
@@ -143,7 +144,7 @@ export function layPipes(rng, size) {
   const FILL = [['sweep', 'ubend', 'sbend'], ['elbow', 'elbow', 'sbend', 'ubend'], ['ubend', 'elbow', 'ubend', 'coil'], ['sbend', 'sweep', 'coil', 'ubend'], ['sweep', 'sbend', 'ubend', 'elbow', 'coil']];
 
   /* ---- the course ---- */
-  { const ks = [], s = st.flip; straight(ks, 170); bend(ks, s * rng.range(55, 72) * RAD, 330, 120); straight(ks, 90); bend(ks, -s * rng.range(130, 146) * RAD, 250, 110); straight(ks, 120); if (!lay(ks)) return null; marks.length = 0; }      // the lesson: a gentle turn and the trap under the bowl
+  { const ks = [], s = st.flip; straight(ks, TUNE.first); bend(ks, s * rng.range(55, 72) * RAD, 330, 120); straight(ks, 90); bend(ks, -s * rng.range(130, 146) * RAD, 250, 110); straight(ks, 120); if (!lay(ks)) return null; marks.length = 0; }      // the lesson: a gentle turn and the trap under the bowl
   for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) ground.add(-300 + a * 120, -640 + b * 120, 60, -1e6);      // nothing is dug through the bowl
   let guard = 0, stuck = 0;
   for (let z = 0; z < N; z++) {

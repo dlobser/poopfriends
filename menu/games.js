@@ -41,6 +41,8 @@ GAMES.push(
   { id: 'pigeon', cat: 'wip', name: 'Look Out Below', say: 'Up in the air. Find them. Dive. Drop.', href: '/poopigeon/', p: '1P', tag: 'WIP' },
   // the owner's own (2026-12-30): "a game like snake where you leave a trail of poo and have to avoid it - with some complications"
   { id: 'snake', cat: 'wip', name: "Don't Step In It", say: 'You cannot stop going. Mind where you walk.', href: '/poosnake/', p: '1-2P', tag: 'WIP' },
+  // the owner's own (2026-12-30): "3 toilets with objects flying in from the top of the screen that shouldn't go into a toilet ... you (and your friend if multiplayer) are situated to the sides and must shoot poop out of your butt to knock the things off course"
+  { id: 'patrol', cat: 'wip', name: 'Bowl Patrol', say: 'Three toilets. Things falling. Shoot them off course.', href: '/poopatrol/', p: '1-2P', tag: 'WIP' },
 );
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;

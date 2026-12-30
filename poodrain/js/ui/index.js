@@ -96,7 +96,7 @@ export function createUI(app) {
     update(race, stage, dt) { input.tick(); if (race && screen === 'play') hud.update(race, stage, dt); },
     overlay(ctx, race, stage, view) { if (race) hud.overlay(ctx, race, stage, view, screen === 'play'); },
     progress(f, label) { screens.loading.progress(f, label); },
-    handle(events) { for (const e of events) if (e.type === 'go') input.go(); },
+    handle() {},      // nothing the race says is needed here since presses in the count stopped being kept for GO
     /** main asks here first, for every keydown and keyup; true = used. */
     key(e) {
       if (e.type === 'keyup') return false; const c = e.code;

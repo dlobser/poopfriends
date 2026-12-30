@@ -112,6 +112,12 @@ export const SOUNDS = {
   empty: [(r) => { const o = buf(.2); drop(o, 0, 210, 150, .05, .04, .8, .004); drop(o, .08, 170, 120, .05, .04, .7, .004); return finish(o, .045, .32, .05); }, 1, 1],
   // ---- further down: a new stretch, and the stomach's warning
   zone: [(r) => finish(both(1.1, (o, d) => { mix(o, squelch(r, .7, 170, 420, 130, 2.6, 12), 1, d); [[.05, 196], [.2, 261.6], [.35, 329.6]].forEach(([t, f]) => { mallet(o, t + d, f, .5); bubble(o, t + d, f * .5, .4, 1.2, 2.4); }); }), .1, .54, .2), 2, 1],
+  // ---- the stomach's own: a bubble that goes off, a jet of acid, the burp, something that falls in, acid that cannot get through the milk
+  pop: [(r) => { const o = buf(.3), k = rand(r, .85, 1.15); bubble(o, 0, 300 * k, 1, 2.2, 1.8); mix(o, splat(r, 0), .8, .02); return finish(o, .1, .5, .06); }, 4, 1],
+  jet: [(r) => { const o = buf(1); mix(o, whoosh(r, .9, 900, 2100, 1100, .9, .15), .9); mix(o, squelch(r, .7, 900, 500, 700, 3, 40), .7, .03); return finish(o, .08, .45, .15); }, 2, 1],
+  burp: [(r) => { const o = buf(1.1), f = rand(r, 74, 88); mix(o, parp(r, .85, (k) => f * (1 + .35 * Math.sin(k * 3.1)) * lerp(1.1, .8, k), { lo: 480, hi: 980, rough: .16, breath: .16 }), .9); mix(o, whoosh(r, .8, 260, 620, 240, 1.1, .3), .5); bubble(o, .82, 170, .6, 1.4, 2.4); return finish(o, .15, .64, .15); }, 2, 1],
+  plunge: [(r) => { const o = buf(.7); drop(o, 0, 420, 100, .08, .07, .9, .003); bubble(o, .05, 210, .9, 1.7, 2.6); mix(o, splat(r, 1), .7, .005); flecks(o, r, 10, .08, .4, 480, 1500, .3); return finish(o, .12, .56, .12); }, 3, 1],
+  fizz: [(r) => { const o = buf(.6); flecks(o, r, 26, 0, .5, 1200, 3200, .4); return finish(o, .05, .34, .1); }, 2, 1],
   // ---- out of three hearts, and back in
   gone: [(r) => { const o = buf(1.1); mix(o, splat(r, 2), .9); mix(o, parp(r, .5, (k) => 210 * lerp(1.1, .55, k), { rough: .08 }), .5, .12); return finish(o, .14, .64, .15); }, 2, 1],
   lost: [(r) => { const o = buf(1.5); mix(o, splat(r, 2), .7); mix(o, gulp(r, true), .9, .28); mix(o, squelch(r, .6, 420, 180, 110, 3, 14), 1, .7); return finish(o, .14, .62, .25); }, 1, 1],

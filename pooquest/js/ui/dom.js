@@ -19,7 +19,12 @@ export const coarse = () => finger && !pad;
 /** A controller was used last (until a key, a finger or a mouse button is). */
 export const padOn = () => pad;
 export const setPad = (v) => { if (pad !== v) { pad = v; tell(); } };
-/** Told whenever coarse() or padOn() changes. */
+/** The controller in hand: what its buttons are called, whether its d-pad is free while a stick walks (js/ui/padread.js). */
+let kind = { names: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', select: 'Select', start: 'Start' }, two: false };
+export const padTwo = () => kind.two;
+export const padName = (b) => kind.names[b] || b;
+export const setPadKind = (names, two) => { if (kind.two === two && kind.names === names) return; kind = { names, two }; tell(); };
+/** Told whenever coarse(), padOn() or the kind of controller changes. */
 export const onCoarse = (g) => { told.push(g); };
 
 /** These touch the DOM only when something changed: the HUD runs every frame. */

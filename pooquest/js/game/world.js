@@ -4,7 +4,7 @@ import { T } from './tune.js';
 import { placeHerds } from './beasts.js';
 import { spill } from './shots.js';
 
-export const HOME_AT = { cook: KITCHEN.cookAt, navigator: KITCHEN.navAt };
+export const HOME_AT = { cook: KITCHEN.cookAt, navigator: KITCHEN.navAt, mechanic: KITCHEN.mechAt, doctor: KITCHEN.docAt };
 
 /* ---- water: ellipses [x, y, rx, ry], with islands in them */
 const inside = (E, x, y, m) => { const dx = (x - E[0]) / (E[2] + m), dy = (y - E[1]) / (E[3] + m); return dx * dx + dy * dy < 1; };
@@ -80,6 +80,7 @@ export function stepThings(g) {
     if (was !== 2) g.emit('ripe', t.x, t.y, { thing: t.kind, uid: t.uid });
     if (p.out > 0 || Math.hypot(p.x - t.x, p.y - t.y) > (K.shake ? K.r + 1 : K.size[0] / 2) + p.r) continue;
     if (K.shake) { shake(g, t); continue; }
+    if (K.gives === 'heart' && p.hp >= p.hpMax) continue;      // a drink for who needs one
     g.grown[t.key] = game.now + K.regrow * 1000;
     look(g, t);
     g.emit('give', t.x, t.y, { thing: t.kind, kind: K.gives, uid: t.uid });
@@ -99,6 +100,18 @@ function shake(g, t) {
   const p = g.game.player, dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy) || 1, k = THINGS[t.kind].r + 40;      // it falls on YOUR side of the tree, not behind it
   spill(g, Array(S.n).fill(S.fruit), t.x + dx / d * k, t.y + dy / d * k, 0);
 }
+/** Logs and rocks, gone for good: whatever breaks within r of (x, y). by: 'brick' or 'charge'. -> did anything? */
+export function smash(g, x, y, r, by) {
+  const L = g.game.things; let hit = false;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const t = L[i], K = THINGS[t.kind]; if (!K.breaks || (by === 'charge' && K.by !== by) || gap(solidOf(t), x, y) > r) continue;
+    L.splice(i, 1); g.game.broken[t.key] = true; hit = true; g.count('smashed'); g.emit('smash', t.x, t.y - K.box[1] / 2, { thing: t.kind, uid: t.uid, w: K.box[0] }); spill(g, ['corn5', 'corn5'], t.x, t.y, 20);
+  }
+  if (hit) placeRow(g);
+  return hit;
+}
+/** where you stand when you come out of an area's outhouse */
+export const outhouseOf = (id) => { const t = AREAS[id] && AREAS[id].things.find(([kind]) => kind === 'outhouse'); return t ? [t[1], t[2] + 45] : null; };
 /** A poop of yours landed here: trees feel it. */
 export function shakeNear(g, x, y) {
   for (const t of g.game.things) { const K = THINGS[t.kind]; if (K.shake && t.state === 2 && Math.hypot(t.x - x, t.y - y) <= K.r + T.shake) shake(g, t); }
@@ -132,7 +145,7 @@ export function enter(g, id, at, from) {
   game.area = id; game.arena = { w: A.w, h: A.h }; game.exits = A.exits; game.water = A.water; game.islands = A.islands;
   for (const list of [game.things, game.shots, game.zones, game.drops, game.animals]) list.length = 0;
   game.mess.stampN = game.mess.stamps.length = 0;
-  for (const [kind, x, y, extra] of A.things) addThing(g, kind, x, y, extra);
+  for (const [kind, x, y, extra] of A.things) if (!(THINGS[kind].breaks && game.broken[keyOf(id, { kind, x, y })])) addThing(g, kind, x, y, extra);
   placeRow(g);
   [p.x, p.y] = at || A.start; p.vx = p.vy = 0; g.kx = g.ky = 0; p.prompt = p.tip = null; p.slowed = false;
   if (!g.suitSwims()) keepDry(g, p);
@@ -142,6 +155,7 @@ export function enter(g, id, at, from) {
     game.kitchen.on = true;
     const what = p.basket, K = game.kitchen; p.basket = {};
     if (Object.keys(what).length) { for (const k in what) K.stock[k] = (K.stock[k] || 0) + what[k]; g.emit('deliver', p.x, p.y, { what }); }
+    if (game.crew.doctor && p.hp < p.hpMax && p.out <= 0) { p.hp = p.hpMax; g.emit('heal', p.x, p.y); }
   }
   if (from !== undefined) g.emit('area', p.x, p.y, { id, from });
 }

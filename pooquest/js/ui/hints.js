@@ -1,13 +1,13 @@
 // A few words at the moment they matter, each once ever (app.save.seen), one at a time; and short news (say).
 import { SUITS, SUIT_IDS, FIRST, HOME, INGREDIENTS } from '../core/catalog.js';
-import { num, coarse, padOn } from './dom.js';
+import { num, coarse, padOn, padName } from './dom.js';
 
 const tufts = (bag) => SUIT_IDS.filter((id) => num((bag || {})[SUITS[id].tuft]) > 0);
 /** [name, when(game, seen), words(game)], the most pressing first */
 const HINTS = [
   ['starve', (g) => g.area === FIRST && g.player.gutN === 0 && !num((g.stats || {}).eaten), () => 'Starving. The farmhouse kitchen is up the path.'],
-  ['kitchen', (g) => g.area === HOME, () => (padOn() ? 'Eat. The d-pad chooses in the kitchen, A presses. A on an oven hurries it.' : 'Eat. Tap an oven to hurry it.')],
-  ['full', (g) => g.area !== HOME && g.player.gutN >= g.player.gutCap * 0.75, () => (coarse() ? 'Turn your back on them. Then the big button.' : padOn() ? 'Turn your back on them. A.' : 'Turn your back on them. Space.')],
+  ['kitchen', (g) => g.area === HOME, () => (padOn() ? `Eat. The d-pad chooses in the kitchen, ${padName('a')} presses. On an oven it hurries it.` : 'Eat. Tap an oven to hurry it.')],
+  ['full', (g) => g.area !== HOME && g.player.gutN >= g.player.gutCap * 0.75, () => (coarse() ? 'Turn your back on them. Then the big button.' : padOn() ? `Turn your back on them. ${padName('a')}.` : 'Turn your back on them. Space.')],
   ['tuft', (g) => tufts(g.player.basket).length > 0, (g) => { const s = SUITS[tufts(g.player.basket)[0]]; return `${INGREDIENTS[s.tuft].name}! ${s.need} of those make a ${s.name.toLowerCase()}. Take it home.`; }],
   ['sew', (g) => g.area === HOME && SUIT_IDS.some((id) => !(g.player.suits || []).includes(id) && num(g.kitchen.stock[SUITS[id].tuft]) >= SUITS[id].need), () => 'You have enough to sew a suit. Look under Suits.'],
   ['empty', (g, seen) => seen.kitchen && g.area !== HOME && g.player.gutN === 0 && num((g.stats || {}).eaten) > 0, () => 'Empty, so you are slow. Go home and eat.'],

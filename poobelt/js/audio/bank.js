@@ -6,6 +6,9 @@ import { SHOTS } from './shots.js';
 import { BEDS } from './beds.js';
 import { VOICE_SHOTS } from './voice.js';
 import { CAST } from '../core/catalog.js';
+import { CRIES } from '../core/cries.js';
+import { KIT_NAMES } from './kit.js';
+import { make } from './made.js';
 
 /** name -> [takes per step, steps, keep renewing]. The steps are degrees of wetness, except for voices,
  *  where each step is one fighter. */
@@ -26,6 +29,7 @@ const seed = () => (Math.random() * 4294967296) >>> 0;
 export function createBank() {
   const takes = new Map();  // 'splat/2' -> [{chs}|{buffer}]
   const beds = new Map();   // name -> {chs}|{buffer}
+  const made = new Map();   // 'kit/kick', 'cry/blast/1/3/0/0' -> {chs}|{buffer} (made.js)
   const pending = new Set();
   const turn = new Map();
   let worker = null, queue = [], idle = 0;
@@ -35,6 +39,7 @@ export function createBank() {
   function store(key, chs) {
     pending.delete(key);
     const [kind, name, step, slot] = key.split('/');
+    if (kind === 'kit' || kind === 'cry') { made.set(key, { chs }); return; }
     if (kind === 'bed') { if (!beds.has(name)) beds.set(name, { chs }); return; }
     const k = `${name}/${step}`;
     let list = takes.get(k);
@@ -43,11 +48,12 @@ export function createBank() {
   }
   function job(key) {
     const [kind, name, step] = key.split('/');
+    if (kind === 'kit' || kind === 'cry') return { key, made: key, seed: seed() };
     return kind === 'bed' ? { key, name, bed: true, seed: seed() } : { key, name, wet: wetOf(name, +step), who: +step, seed: seed() };
   }
   function renderHere(j) {
     const r = rngFrom(j.seed);
-    store(j.key, j.bed ? [BEDS[j.name](r)] : SHOTS[j.name](r, j.wet, j.who));
+    store(j.key, j.made ? make(j.made, r) : j.bed ? [BEDS[j.name](r)] : SHOTS[j.name](r, j.wet, j.who));
   }
   /** no worker: one take per breather, so the page never hitches for long */
   function trickle() {
@@ -90,6 +96,7 @@ export function createBank() {
   return {
     /** ask for everything, the stars first */
     stock() {
+      for (const n of KIT_NAMES) want(`kit/${n}`);
       for (const n of ['reedDry', 'reedWet', 'bubbles', 'gate', 'drift', 'noise', 'patter', 'creak', 'groan']) want(`bed/${n}/0/0`);
       for (const n of Object.keys(PLAN)) {
         if (VOICE_SHOTS.includes(n)) continue; // see cast()
@@ -104,6 +111,18 @@ export function createBank() {
         const have = takes.get(`${n}/${who}`);
         for (let i = have ? have.length : 0; i < VOICE_TAKES; i++) want(`shot/${n}/${who}/${i}`);
       }
+    },
+    /** one note of the band, or null while it is not made yet: a tune can miss a note, a picture must not wait for one */
+    kit(ctx, name) { const m = made.get(`kit/${name}`); return m ? toBuffer(ctx, m) : null; },
+    /** the battle cries of these animals in these keys. What nobody in this fight will shout is let go */
+    cries(who, keys) {
+      for (const k of [...made.keys()]) if (k.startsWith('cry/') && !who.includes(+k.split('/')[3])) made.delete(k);
+      for (const up of keys) for (const id in CRIES) CRIES[id].on.forEach((_, part) => { for (const w of who) for (const t of id === 'brown' ? [0] : [0, 1]) { const k = `cry/${id}/${part}/${w}/${up}/${t}`; if (!made.has(k)) want(k); } });
+    },
+    /** -> [buffer, rate] or null. In another key than was made ahead: the nearest, played faster or slower. The one that is used is made again, so nobody says a word twice the same way */
+    cry(ctx, id, part, who, up, tired) {
+      const name = (u) => `cry/${id}/${part}/${who}/${u}/${tired}`; for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { const m = made.get(name(up + d)); if (m) { const b = toBuffer(ctx, m); if (!d) want(name(up)); return [b, 2 ** (-d / 12)]; } }
+      want(name(up)); return null;
     },
     /** one take of a one-shot, never the same one twice running */
     shot(ctx, name, wet, who = 0) {

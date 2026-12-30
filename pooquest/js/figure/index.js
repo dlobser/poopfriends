@@ -1,4 +1,4 @@
-// Poop Quest: the cast, alive. Up to four at once (gpu.js MOST), Kengo and his friends in animal suits, modelled in clay and ray-marched on the renderer's own context. From Skid Marks.
+// Poop Quest: the cast, alive. Up to six at once (gpu.js MOST), Kengo and his friends in animal suits, modelled in clay and ray-marched on the renderer's own context. From Skid Marks.
 //   const figures = createFigures(gl)
 //   figures.update(stage.figures, time, dt, pxPerUnit, view?)  ->  figures.tex, figures.quads
 // tex: RGBA8, premultiplied, already lit (sRGB, as it should appear), linear. Draw quads[i] with blendFunc(ONE, ONE_MINUS_SRC_ALPHA):

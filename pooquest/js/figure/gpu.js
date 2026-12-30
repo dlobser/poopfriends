@@ -4,11 +4,11 @@ import { HEAD, TILE_VS, FEEL_FS, MARCH_FS, LIGHT_FS } from './shaders.js';
 import { STRIDE, MAXL } from './lumps.js';
 
 const TILE = 16 /* or 8, for a small one */, LIST = 48, ROWS = 4096;          // texels; most lumps a tile can list; tiles in one frame
-const AW = 1024, AH = 1024, PAD = 16, COLS = 2, SH = 512;     // the sheet: four cells of 512 (MOST), two by two. Everything in whole tiles. SH: as much of its height as a still may fill (ROWS)
-export const MOST = 4;
+const AW = 1024, AH = 1536, PAD = 16, COLS = 2, SH = 512;     // the sheet: six cells of 512 (MOST), two by three: Kengo and five friends at home. Everything in whole tiles. SH: as much of its height as a still may fill (ROWS)
+export const MOST = 6;
 export const FULL = 320 / 150;                    // texels per world unit at the finest
 const STEPS = [1, 0.82, 0.66, 0.52];              // sampling levels: it steps along these when it runs late
-const BUDGET = [2.0, 3.2, 4.2, 5.0];              // ms of GPU time for one figure, for two, three, four
+const BUDGET = [2.0, 3.2, 4.2, 5.0, 5.6, 6.0];    // ms of GPU time for one figure, for two, three ... six
 const tiles = (v) => Math.ceil(v / TILE) * TILE;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const FAR = [-1000, 0, 0, 0], NONE = [0, 0, 0, 0];

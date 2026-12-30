@@ -7,6 +7,7 @@ import { createBout, noHands } from './game/bout.js';
 import { createInput } from './core/input.js';
 import { createRenderer } from './render/index.js';
 import { createUI } from './ui/index.js';
+import { createCrier } from './core/cries.js';
 
 const Q = new URLSearchParams(location.search), MANUAL = Q.has('manual'), NOSAVE = Q.has('fresh'), FRAME = 1000 / 60, STEP = 1 / 60, $ = (id) => document.getElementById(id), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const fatal = (msg) => { const d = document.createElement('div'); d.className = 'bb-fatal pf-table'; const b = document.createElement('div'); b.className = 'pf-slab'; b.textContent = msg; d.append(b); document.body.append(d); };
@@ -44,7 +45,7 @@ async function boot() {
       pose(p, mid - 175, 1, 'idle', 0, 12); pose(q, mid + 130, -1, 'idle', 0, 34); const h = still.hands[0] = noHands(); h.blast = true; still.step(STEP); h.blast = false; for (let i = 0; i < 90 && q.state !== 'hit'; i++) { still.step(STEP); R.draw(still, STEP); R.hear(still.events, still); R.bitsStep(STEP, still); } for (let i = 0; i < 15; i++) { still.step(STEP); R.hear(still.events, still); R.draw(still, STEP); if (still.freeze <= 0) R.bitsStep(STEP, still); } }
     repaint();
   };
-  function repaint() { if (!R) return; if (app.bout) { R.draw(app.bout, 0.0001, app.screen === 'result' ? { frame: ends() } : {}); return; } if (!still) return; const tall = document.documentElement.classList.contains('is-tall'), frame = kind === 'setup' ? { w: tall ? 400 : 640, x: ROOM.w / 2 } : { w: tall ? 640 : 820, x: ROOM.w / 2 + (tall ? 26 : 0) }; if (kind === 'setup') for (let i = 0; i < 24; i++) R.pose(still, STEP); R.draw(still, STEP, { frame }); }
+  function repaint() { if (!R) return; if (app.bout) { R.draw(app.bout, 0.0001, app.screen === 'result' ? { frame: ends() } : {}); return; } if (!still) return; const tall = document.documentElement.classList.contains('is-tall'), frame = kind === 'setup' ? { w: tall ? 400 : 640, x: ROOM.w / 2, low: tall ? 0 : 0.42 } : { w: tall ? 640 : 820, x: ROOM.w / 2 + (tall ? 26 : 0) }; if (kind === 'setup') for (let i = 0; i < 24; i++) R.pose(still, STEP); R.draw(still, STEP, { frame }); }
 
   /* the result: both of them in the gap between the two cards */
   const ends = () => { const [p, q] = app.bout.fighters, tall = document.documentElement.classList.contains('is-tall'); return { w: tall ? Math.max(480, Math.abs(p.x - q.x) + 300) : Math.min(1240, Math.max(760, (Math.abs(p.x - q.x) + 230) * 2)), x: (p.x + q.x) / 2 }; };
@@ -52,19 +53,19 @@ async function boot() {
   /* ---- a fight */
   app.start = (o = {}) => {
     const L = save.last, mode = o.mode === 'two' ? 'two' : o.mode === 'one' ? 'one' : L.mode, a = CAST_BY_ID[o.fighters?.[0]] ? o.fighters[0] : L.f[0]; let b = CAST_BY_ID[o.fighters?.[1]] ? o.fighters[1] : L.f[1]; if (a === b) b = a === 'cow' ? 'rabbit' : 'cow'; const cpu = clamp(o.cpu | 0 || L.cpu, 1, 3), seed = (o.seed | 0) || 1 + ((Math.random() * 1e9) | 0);
-    app.game = { mode, fighters: [a, b], cpu, seed }; Object.assign(L, { mode, f: [a, b], cpu }); save.played++; keep(); still = null; app.bout = createBout({ fighters: [a, b], cpu: app.auto ? [app.auto, app.auto] : [0, mode === 'one' ? cpu : 0], seed }); app.result = null; app.paused = false; app.screen = 'play'; app.input.setOn(true, mode === 'two'); R.fresh(); ui.show('play'); store.state.picks = [a, b]; app.audio?.music(true);
+    app.game = { mode, fighters: [a, b], cpu, seed }; Object.assign(L, { mode, f: [a, b], cpu }); save.played++; keep(); still = null; app.bout = createBout({ fighters: [a, b], cpu: app.auto ? [app.auto, app.auto] : [0, mode === 'one' ? cpu : 0], seed }); app.result = null; app.paused = false; app.screen = 'play'; app.input.setOn(true, mode === 'two'); R.fresh(); ui.show('play'); store.state.picks = [a, b]; crier = createCrier(); app.audio?.music('fight', app.bout);
     ui.hud.hear([{ type: 'round', n: 1 }], app.bout); app.audio?.hear([{ type: 'round', n: 1 }], app.bout); for (let i = 0; i < 12; i++) R.pose(app.bout, STEP); picture(STEP); run(); return app.bout;
   };
   app.again = () => app.start(app.game || {});
-  app.menu = (name = 'title', d) => { app.bout = null; app.paused = false; app.screen = name; app.input.setOn(false, false); app.audio?.music(false); ui.show(name, d); };
-  app.pause = (on = !app.paused) => { if (!app.bout || (app.screen !== 'play' && app.screen !== 'pause') || on === app.paused) return; app.paused = on; app.screen = on ? 'pause' : 'play'; app.input.setOn(!on, app.game.mode === 'two'); app.audio?.music(!on); ui.show(on ? 'pause' : 'play'); if (on) picture(0.0001); else run(); };
-  function over() { const b = app.bout, F = b.fighters, fav = (f) => Object.entries(f.used).filter(([k]) => k !== 'grab').sort((x, y) => y[1] - x[1])[0]?.[0] || ''; app.result = { ...app.game, winner: b.winner, rounds: F.map((f) => f.wins), cover: F.map((f) => f.cover), best: F.map((f) => f.best), favourite: F.map(fav), history: b.history }; app.screen = 'result'; app.input.setOn(false, false); app.audio?.music(false); ui.show('result'); { const d = ROOM.w / 2 - (F[0].x + F[1].x) / 2; for (const f of F) f.x += d; } R.cut(); for (let i = 0; i < 6; i++) R.draw(b, STEP, { frame: ends() }); }
+  app.menu = (name = 'title', d) => { app.bout = null; app.paused = false; app.screen = name; app.input.setOn(false, false); app.audio?.music('menu'); ui.show(name, d); };
+  app.pause = (on = !app.paused) => { if (!app.bout || (app.screen !== 'play' && app.screen !== 'pause') || on === app.paused) return; app.paused = on; app.screen = on ? 'pause' : 'play'; app.input.setOn(!on, app.game.mode === 'two'); app.audio?.music(on ? '' : 'fight', app.bout); ui.show(on ? 'pause' : 'play'); if (on) picture(0.0001); else run(); };
+  function over() { const b = app.bout, F = b.fighters, fav = (f) => Object.entries(f.used).filter(([k]) => k !== 'grab' && k !== 'jump' && k !== 'dry').sort((x, y) => y[1] - x[1])[0]?.[0] || ''; app.result = { ...app.game, winner: b.winner, rounds: F.map((f) => f.wins), cover: F.map((f) => f.cover), best: F.map((f) => f.best), favourite: F.map(fav), history: b.history }; app.screen = 'result'; app.input.setOn(false, false); app.audio?.music(b.winner < 0 ? 'even' : 'win'); ui.show('result'); { const d = ROOM.w / 2 - (F[0].x + F[1].x) / 2; for (const f of F) f.x += d; } R.cut(); for (let i = 0; i < 6; i++) R.draw(b, STEP, { frame: ends() }); }
 
-  let acc = 0; const live = () => !!app.bout && !app.paused && app.screen === 'play';
+  let acc = 0, crier = createCrier(); const live = () => !!app.bout && !app.paused && app.screen === 'play';
   /** dt seconds of the wall's time */
   function tick(dt) {
     const b = app.bout; acc += (Math.abs(dt - STEP) < 0.004 ? STEP : dt) * (b.state === 'over' && b.t < 0.32 ? 0.35 : 1); let n = 0;
-    while (acc > STEP * 0.98 && n++ < 5) { acc -= STEP; const h = app.input.read(); for (let i = 0; i < 2; i++) if (!b.cpu[i]) b.hands[i] = h[i]; const held = b.freeze > 0; b.step(STEP); if (b.events.length) { R.hear(b.events, b); ui.hud.hear(b.events, b); app.audio?.hear(b.events, b); } if (!held) R.bitsStep(STEP, b); } if (n > 5) acc = 0;
+    while (acc > STEP * 0.98 && n++ < 5) { acc -= STEP; const h = app.input.read(); for (let i = 0; i < 2; i++) if (!b.cpu[i]) b.hands[i] = h[i]; const held = b.freeze > 0; b.step(STEP); if (b.events.length) { R.hear(b.events, b); ui.hud.hear(b.events, b); app.audio?.hear(b.events, b); } const cues = crier.step(b); if (cues.length) { app.audio?.cry(cues, b); ui.hud.cry(cues, b); } if (!held) R.bitsStep(STEP, b); } if (n > 5) acc = 0;
     if (b.state === 'done' && b.t > 0.3) over();
   }
   function picture(dt) { if (!app.bout) return; const t0 = performance.now(); R.draw(app.bout, dt); app.frames++; app.slow += (performance.now() - t0 - app.slow) * 0.1; if (app.screen === 'play') ui.hud.paint(app.bout, dt); }

@@ -8,24 +8,26 @@ const BODY = 0.86, TRAIL = 30, BLINK = 0.11;      // BODY: 64 x 44 at 0.86 is a 
 export class Poop {
   constructor(st, p) {
     this.st = st; this.p = p; const c = pooOf(((st.race.poops || [])[p] || {}).friend); this.tint = rgb(c); this.dark = shade(c, -0.3); this.mark = shade(c, -0.12); this.ring = playerTint(p);
-    this.x = this.y = this.a = 0; this.ox = new Spring(); this.oy = new Spring(); this.oa = new Spring(); this.lean = new Spring(1); this.size = new Spring(1); this.squash = 0; this.flip = 0; this.first = true; this.lx = this.ly = this.la = 0; this.gone = 0; this.acc = 0; this.puff = 0; this.up = false; this.free = null; this.happy = 0;
+    this.x = this.y = this.a = 0; this.ox = new Spring(); this.oy = new Spring(); this.oa = new Spring(); this.lean = new Spring(1); this.size = new Spring(1); this.squash = 0; this.flip = 0; this.first = true; this.lx = this.ly = this.la = 0; this.gone = 0; this.acc = 0; this.puff = 0; this.rub = 0; this.up = false; this.free = null; this.happy = 0;
   }
   hit() { this.squash = 1; }
   turned() { this.flip = 1; }
   step(dt, q) {
     const st = this.st, fx = st.fx, R = fx.R, T = st.time; const x = num(q.x, this.lx), y = num(q.y, this.ly), a = num(q.a, this.la);
-    if (this.first) { this.lx = x; this.ly = y; this.la = a; this.size.set(num(q.r, TUNE.r) / TUNE.r); this.lean.set(q.steer < 0 ? -1 : 1); this.first = false; }
+    if (this.first) { this.lx = x; this.ly = y; this.la = a; this.size.set(num(q.r, TUNE.r) / TUNE.r); this.lean.set(Math.sign(num(q.steer))); this.first = false; }
     const dx = x - this.lx, dy = y - this.ly, d = Math.hypot(dx, dy);
     if (d > 400) { this.ox.set(0); this.oy.set(0); this.oa.set(0); } else if (q.state !== 'bowl' && d > num(q.v) * dt * 2 + 14) { this.ox.x -= dx; this.oy.x -= dy; this.oa.x -= short(a - this.la); }
     this.lx = x; this.ly = y; this.la = a; this.ox.step(0, 14, dt); this.oy.step(0, 14, dt); this.oa.step(0, 12, dt);
     this.x = x + this.ox.x; this.y = y + this.oy.x; this.a = a + this.oa.x; this.up = q.state !== 'bowl' && st.path.up(q.seg | 0, num(q.i));
-    this.lean.step(q.steer < 0 ? -1 : 1, 22, dt); this.size.step(num(q.r, TUNE.r) / TUNE.r, 10, dt); this.squash *= Math.exp(-dt * (q.state === 'stall' ? 2.2 : 7)); this.flip *= Math.exp(-dt * 9);
+    this.lean.step(Math.sign(num(q.steer)), 22, dt); this.size.step(num(q.r, TUNE.r) / TUNE.r, 10, dt); this.squash *= Math.exp(-dt * (q.state === 'stall' ? 2.2 : 7)); this.flip *= Math.exp(-dt * 9);
     if (q.state === 'out') this.gone = Math.min(1, this.gone + dt / 0.5);
     if (this.free) return;
     // what it leaves behind
     if (dt > 0 && (q.state === 'swim' || q.state === 'flush') && st.seen(this.x, this.y, 80)) {
       this.acc += num(q.v) * dt; const c = Math.cos(this.a), s = Math.sin(this.a), k = this.size.x;
       if (this.acc > TRAIL) { this.acc %= TRAIL; const o = fx.part(SKID[R.int(2)], this.x - c * 20 * k, this.y - s * 20 * k, 0, 0, 1.5, 0.42 * k, 0.5 * k, 0.42, this.dark, 0, this.up); o.a = this.a; }
+      const rub = num(q.rub); this.rub = rub > 0.4 && num(q.w) - Math.abs(num(q.side)) < num(q.r, TUNE.r) + 3 ? this.rub + dt * 22 * rub : 0;      // dragging along a wall: muck comes off on it, which says why it is slow
+      while (this.rub > 1) { this.rub -= 1; const w = (q.side < 0 ? -1 : 1), o = fx.part(DROP[R.int(2)], this.x - s * w * -14 * k - c * 8, this.y + c * w * -14 * k - s * 8, -c * R.range(60, 150) + s * w * -50, -s * R.range(60, 150) - c * w * -50, 0.4, 0.9, 0.35, 0.85, this.tint, 3, this.up); o.drag = 2; }
       const hot = q.boost > 0, wave = q.flush > 0 || q.state === 'flush'; this.puff += dt * (hot ? 26 : wave ? 34 : 5);
       while (this.puff > 1) {
         this.puff -= 1; const side = R.range(-14, 14) * k;
@@ -43,10 +45,10 @@ export class Poop {
     if (!F || F.ring) { const r = D.add('ring', x, y, 0, (0.98 + 0.16 * this.flip) * Math.max(0.75, sk), 2, up, v); r.tint = this.ring; r.al = (out ? 0.35 : 0.9) * fade; }
     const body = D.add(out && !this.happy ? 'poop.out' : sq > 0.35 ? 'poop.hit' : 'poop', x, y, a, BODY * sk * (out ? 1 - 0.08 * this.gone : 1), 2, up, v); body.tint = this.tint; body.kx = kx; body.ky = ky;
     const blink = q.safe > 0 && swim && (T % (BLINK * 2)) < BLINK; body.al = (blink ? 0.6 : 1) * fade;
-    const face = D.add(this.happy ? 'face.win' : out ? 'face.out' : sq > 0.2 || q.state === 'stall' ? 'face.ouch' : q.boost > 0 || q.flush > 0 ? 'face.zoom' : q.state === 'bowl' ? 'face.swim' : L < 0 ? 'face.left' : 'face.right', x, y, a, body.k, 2, up, v);
+    const face = D.add(this.happy ? 'face.win' : out ? 'face.out' : sq > 0.2 || q.state === 'stall' ? 'face.ouch' : q.boost > 0 || q.flush > 0 ? 'face.zoom' : q.state === 'bowl' || !q.steer ? 'face.swim' : L < 0 ? 'face.left' : 'face.right', x, y, a, body.k, 2, up, v);
     face.kx = kx; face.ky = ky; face.al = body.al;
     if (q.shield && !F) { const b = D.add('shield', x, y, Math.sin(T * 1.6) * 0.4, 0.95 + 0.04 * Math.sin(T * 5), 3, up, v); b.al = 0.85; }
-    // The lean: an arrow in the player's colour on the side it is veering to. It flips the moment the button goes down
-    if (big && (swim || q.state === 'stall') && !(q.flush > 0)) { const dir = this.a - (q.steer < 0 ? -1 : 1) * (0.95 - 0.35 * this.flip), r = (own ? 48 : 44) + 5 * this.flip, o = D.add('arrow', x + Math.cos(dir) * r, y + Math.sin(dir) * r, dir - (q.steer < 0 ? -1 : 1) * 0.35, big * (0.95 + 0.5 * this.flip), 3, up, v); o.tint = this.ring; o.al = fade; o.glow = 0.4 * this.flip; }
+    // The lean: an arrow in the player's colour on the side it is veering to. It flips the moment the button goes down. Nobody has steered yet: it points dead ahead
+    if (big && (swim || q.state === 'stall') && !(q.flush > 0)) { const to = Math.sign(num(q.steer)), dir = this.a - to * (0.95 - 0.35 * this.flip), r = (own ? 48 : 44) + 5 * this.flip, o = D.add('arrow', x + Math.cos(dir) * r, y + Math.sin(dir) * r, dir - to * 0.35, big * (0.95 + 0.5 * this.flip), 3, up, v); o.tint = this.ring; o.al = fade; o.glow = 0.4 * this.flip; }
   }
 }

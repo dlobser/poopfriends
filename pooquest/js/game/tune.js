@@ -18,4 +18,8 @@ export const T = Object.freeze({
   roam: 150,              // how far from its own spot an animal grazes
   dropRest: 0.5,          // a drop hops this long before it can fly to you
   dropSpeed: 640,
+  crash: 0.35,            // a charging animal that gets this much less far than it wanted has run into something
+  gasEdge: 30,            // animals keep this much outside a cloud
+  flockCall: 520,         // a rabbit that has seen you tells its flock this far
+  flockPast: 260,         // and they run to this far beyond you
 });

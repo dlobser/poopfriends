@@ -188,3 +188,70 @@ URL: `?manual` (no loop), `?start` (`&mode= &pace= &seed= &f=rabbit,cow`), `?aut
 - **Drawing**: instance buffers (a few kilobytes: rings, things, pool) are written each picture; no texture and nothing large is.
 - **Sound**: the tools, the voices, the flush, the recordings and the title, won and lost tunes are copies from Cake Hockey and Round the
   Bend; the other effects and the run's own tune are new. Everything was only measured (`dev/audio-test.mjs`), never listened to.
+
+## 5. Round 2: the stomach (2026-12-30)
+
+The owner, after playing: "the game where you're flying down the colon is pretty good, but there's a long section - the second section i think - that's a
+bit green, and there's acid on bottom - the stomach i think - and nothing is going on at all in there except the acid pool so it's quite dull compared to
+the other parts of it."
+
+**Why it was empty: a fault, not a design.** The course maker asked for a way out for somebody standing at the very bottom of the rim, and its search never
+gave that place an answer once the pool was up. So no row was ever fair, it gave up, and the rest of the stretch stayed empty: about thirty seconds.
+
+`node pootube/dev/measure.mjs` counts, for each ten seconds, on 100 courses a pace (what the columns mean is at the top of that file). Before and after:
+
+| stretch | pace | seconds | lots landing | things to dodge | times you must move | gaps to find | longest wait |
+|---|---|---|---|---|---|---|---|
+| The Throat | gentle | 27.5 -> 27.5 | 5.7 -> 5.7 | 7.3 -> 7.2 | 2.5 -> 2.5 | 1.8 -> 1.7 | 2.6 -> 2.6 |
+| The Throat | regular | 25.0 -> 25.0 | 7.9 -> 7.9 | 10.2 -> 10.1 | 3.5 -> 3.5 | 2.4 -> 2.5 | 2.6 -> 2.6 |
+| The Throat | spicy | 22.0 -> 22.0 | 10.1 -> 10.1 | 16.3 -> 16.3 | 4.9 -> 4.9 | 3.1 -> 3.1 | 2.6 -> 2.6 |
+| The Stomach | gentle | 36.3 -> **33.0** | 0.7 -> **9.8** | 1.3 -> **13.9** | 0.2 -> **3.1** | 0.0 -> **1.4** | 32.6 -> **2.1** |
+| The Stomach | regular | 33.0 -> **30.0** | 0.7 -> **12.9** | 1.4 -> **18.6** | 0.2 -> **4.1** | 0.0 -> **1.9** | 29.7 -> **1.8** |
+| The Stomach | spicy | 29.0 -> **26.4** | 1.2 -> **15.7** | 2.6 -> **24.3** | 0.4 -> **5.4** | 0.0 -> **2.7** | 25.3 -> **1.7** |
+| The Small Intestine | gentle | 37.4 -> 37.4 | 19.3 -> 19.5 | 25.3 -> 24.8 | 6.9 -> 7.0 | 8.3 -> 8.5 | 2.2 -> 2.2 |
+| The Small Intestine | regular | 34.0 -> 34.0 | 22.7 -> 22.5 | 30.3 -> 29.5 | 8.9 -> 9.0 | 9.9 -> 10.2 | 2.2 -> 2.2 |
+| The Small Intestine | spicy | 29.9 -> 29.9 | 24.6 -> 24.7 | 32.6 -> 32.8 | 9.9 -> 9.8 | 11.1 -> 11.0 | 2.2 -> 2.2 |
+| The Appendix | gentle | 26.4 -> 26.4 | 6.8 -> 6.8 | 15.2 -> 15.3 | 1.4 -> 1.4 | 0.0 -> 0.0 | 2.2 -> 2.2 |
+| The Appendix | regular | 24.0 -> 24.0 | 9.5 -> 9.6 | 21.5 -> 21.6 | 1.9 -> 1.9 | 0.0 -> 0.0 | 2.2 -> 2.2 |
+| The Appendix | spicy | 21.1 -> 21.1 | 13.3 -> 13.2 | 33.8 -> 33.5 | 3.1 -> 3.0 | 0.0 -> 0.0 | 2.2 -> 2.2 |
+| The Colon | gentle | 44.0 -> 44.0 | 8.9 -> 9.0 | 14.4 -> 14.2 | 3.1 -> 3.1 | 0.0 -> 0.1 | 2.2 -> 2.2 |
+| The Colon | regular | 40.0 -> 40.0 | 11.9 -> 11.9 | 19.1 -> 19.1 | 4.2 -> 4.2 | 0.1 -> 0.1 | 2.2 -> 2.2 |
+| The Colon | spicy | 35.2 -> 35.2 | 15.2 -> 15.2 | 26.2 -> 26.0 | 5.4 -> 5.4 | 0.1 -> 0.1 | 2.2 -> 2.2 |
+| The Way Out | gentle | 24.2 -> 24.2 | 11.9 -> 11.7 | 12.4 -> 12.1 | 7.1 -> 6.9 | 8.2 -> 7.6 | 3.3 -> 3.3 |
+| The Way Out | regular | 22.0 -> 22.0 | 13.6 -> 13.6 | 14.2 -> 14.2 | 8.5 -> 8.5 | 9.0 -> 9.1 | 3.2 -> 3.1 |
+| The Way Out | spicy | 19.4 -> 19.4 | 14.0 -> 14.2 | 14.8 -> 15.0 | 8.8 -> 8.9 | 9.0 -> 9.1 | 3.0 -> 3.0 |
+
+The other stretches hold no such hole and were left alone. The small intestine and The Way Out still have more landings than the stomach (spirals: the same
+thing many times over); the stomach has the most different things.
+
+**Its shape** (`js/game/stomach.js`; 33 / 30 / 26 s, was 36 / 33 / 29). A calm way in with swallowed things and food. The acid rises for the first time and
+sloshes; food falls in, bubbles, gum, a worm. In the middle one set piece, by the seed: **the flood** (the acid covers nearly half the rim and tilts from side
+to side; the dry half is what everybody wants) or **the big squeeze** (five folds from alternate sides on a beat, then a whole ring with one hole). Then the busy
+part, with a burp before it and one in it, always at least one jet, one wave and one tablet. Last, the acid drains and the valve opens at the bottom.
+
+**What is new, and how it is marked.** Amber to red on the rim still means "will hurt here"; pink holds; mint is good.
+- *The acid moves*: what is wet now is bright on the rim, everywhere it will have been before the warning is up is dim. It costs a heart and washes you out.
+- *Falling food*: a wide mark, then it tumbles in from above; four tenths later spray lands beside it, marked from the start as thin marks.
+- *Bubbles* swell on the wall inside their marks and go off one after another; all of a lot are marked at once.
+- *Jets*: spouts swell at both ends, dribble, then acid goes right across for 0.8 s. Pick a side; a flip passes over it.
+- *A tablet* lands and fizzes for 1.1 s across its whole mark. *The wave* runs round in eight pieces: run ahead of it, or let it pass.
+- *Folds* close in from one side. *A string of gum* covers part of the rim and holds. *A tooth* is one more swallowed thing.
+- *A burp*: mint arrows on the rim run the way it will blow, gas comes up the tube, and everybody goes about a radian round. Pressing against it holds you.
+  Whoever is in gum stays put. Nothing lands while it blows.
+- *Milk*: once a stretch, one carton. Five seconds in which nothing made of acid hurts, 40 points a second for wading, and sweets that lie in the acid.
+
+**Fair**: `js/game/plan.js` works out, a twentieth of a second at a time, where somebody can stand and still come through everything that lands, lasts, moves
+or shoves. The maker only takes a lot if whoever is alive has a way at 0.8 of running speed after 0.26 s to notice. The bot uses the same sums, on what can be seen.
+
+**The look**: coral, ochre, deep red and rose walls instead of olive, wet, with folds along them and a squeeze running down them (never at the rim); the acid
+has ripples, glints, bubbles, froth along the wall and a little steam. New clay: tooth, tablet, bubble, spout, arrow, milk. New sounds: pop, jet, burp, plunge, fizz.
+
+**Cost of a picture in the stomach**, how often the average spot is painted: 1.33 before and about 1.6 / 1.5 now (flood / big squeeze) at 1280 x 720, 1.37 before
+and about 1.6 / 1.5 now at 412 x 915; most in one picture 2.0. The small intestine and the colon reach 1.8 and 1.9. Draw calls about 5 before, 9 now, 15 at most.
+The pictures a second are unchanged (60 at most).
+
+**Tests**: `dev/game-test.mjs` has the stomach's own part. `dev/stomach-shots.mjs` leaves a picture of each new thing in `dev/shots/` and measures the cost.
+
+**Rough**: nobody has played it or heard the new sounds. The careful bot is clean on seeds 1 to 300 at every pace; on 301 to 600 it was hit once (Spicy 592, held by
+a string of gum). A course takes 17 to 41 ms to make, depending on what else the machine does. Milk is only
+explained by its word and one line in How to play.

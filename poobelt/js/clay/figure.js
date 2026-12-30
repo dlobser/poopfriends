@@ -23,7 +23,7 @@ function recall(p, r, T) {
   else if (dt > 0) {
     if (m.F !== F) { mirror(m.v); m.ux = -m.ux; m.wx = -m.wx; m.ex = -m.ex; m.zx = -m.zx; m.F = F; }      // they have changed sides: he turns round past us
     const q = 1 - Math.exp(-dt * r.snap), hx = m.v[IX.hx], hy = m.v[IX.hy] + m.v[IX.oy]; for (let i = 0; i < N; i++) m.v[i] += (v[i] - m.v[i]) * q;
-    const vx = clamp(num(p.vx) * F, -900, 900), gx = clamp(vx * 0.5 + (m.v[IX.hx] - hx) * W / dt, -1500, 1500), gy = clamp((m.v[IX.hy] + m.v[IX.oy] - hy) * H / dt, -1500, 1500);
+    const vx = clamp(num(p.vx) * F, -900, 900), gx = clamp(vx * 0.5 + (m.v[IX.hx] - hx) * W / dt, -1500, 1500), gy = clamp((m.v[IX.hy] + m.v[IX.oy] - hy) * H / dt + num(p.vy) * 0.6, -1500, 1500);
     for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) { const h = Math.min(left, 1 / 120); m.wx += ((vx - m.ux) * 520 - m.wx * 17) * h; m.ux += m.wx * h; m.zx += ((gx - m.ex) * 430 - m.zx * 13) * h; m.ex += m.zx * h; m.zy += ((gy - m.ey) * 430 - m.zy * 13) * h; m.ey += m.zy * h; m.gx = gx; m.gy = gy; }
     m.T = T; m.due += dt;
   }

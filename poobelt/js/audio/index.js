@@ -9,7 +9,12 @@
 //   bank.js     keeps the takes, hands out AudioBuffers
 //   engine.js   AudioContext, mixing desk, limiters, voices, the music's way in
 //   loops.js    held sounds: layers and knobs
-//   director.js the bout's events -> sounds, and the drums
+//   sing.js     a mouth that can say a word                   (no Web Audio)
+//   cries.js    how each battle cry is sung, and by whom      (no Web Audio)
+//   kit.js      the band's instruments, note by note          (no Web Audio)
+//   score.js    the tune                                      (no Web Audio)
+//   band.js     plays the tune and listens to the fight
+//   director.js the bout's events -> sounds, and the cries
 import { CAST, CAST_BY_ID } from '../core/catalog.js';
 import { clamp } from './dsp.js';
 import { SHOTS } from './shots.js';
@@ -18,6 +23,7 @@ import { createBank } from './bank.js';
 import { createEngine } from './engine.js';
 import { createLoops } from './loops.js';
 import { createDirector } from './director.js';
+import { createBand } from './band.js';
 
 /** name -> [bus, gain, priority (high = stolen last), min seconds between two, random detune] */
 const DESK = {
@@ -86,12 +92,11 @@ export function init(app) {
   }
 
   const loops = createLoops(engine, bank, panOf, shot);
-  const director = createDirector(engine, shot, loops.loop);
+  const band = createBand(engine, bank), director = createDirector(engine, shot, loops.loop, { bank, band, panOf, whoOf });
 
   // render ahead once the page has had a chance to draw
   setTimeout(() => {
     bank.stock();
-    for (const id of app.store.state.picks || []) bank.cast(whoOf(id));
   }, 300);
 
   const NONE = {};
@@ -100,7 +105,9 @@ export function init(app) {
     /** o: {x, gain, pitch, wet, who (fighter id or CAST index, for voices), delay (s)} */
     oneShot(name, o) { shot(name, o || NONE); },
     loop: loops.loop,
-    hear: director.hear, music: director.music,
+    hear: director.hear, music: director.music, cry: director.cry, band, engine,
+    /** have these animals' cries made in these keys (dev/cries.html; a fight asks for its own) */
+    prepare: bank.cries,
     /** null before unlock() */
     get ctx() { return engine.ctx; },
     /** GainNode; what goes in here gets the master volume and mute, but not the effects' limiter. null before unlock() */

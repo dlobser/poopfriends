@@ -65,7 +65,7 @@ rounds; cover starts at 0 each round, the floor and walls keep their mess for th
 
 ### 1.3 Hands
 
-Each fighter has left and right, down (crouch) and four buttons. No jump: up does nothing in the first pass.
+Each fighter has left and right, down (crouch) and four buttons. Up jumps since Round 2 (section 5).
 
 | | player 1 | player 2 | controller | touch (one player) |
 |---|---|---|---|---|
@@ -225,3 +225,93 @@ and hit-stop; cover that sticks and shows; splatter that grows with cover; round
 **Checks.** `dev/game-test.mjs` rules and the computer; `dev/arms-test.mjs` arms through bodies; `dev/page-test.mjs <out>` a whole bout at both sizes; `dev/hands-test.mjs <out>` two players, made-up controllers, touch, speed; `dev/strips.mjs` the strips in `dev/moves/`; `dev/pictures.mjs` help pictures and `dev/tile.jpg`.
 
 **Known.** Low flings of the round animals put an arm through the belly; the rabbit and the bird win too little (37% and 27%), the elephant and the wombat too much; pushed right together, two heads overlap; the hands line covers the feet on the wide two-player setup screen.
+
+## 5. Round 2 (2026-12-30): jumping, answers to mashing, a loaded long shot
+
+The owner's words, which outrank everything above where they differ:
+
+> "it's good but needs a lot of tuning: Add jumping and moves while jumping, not huge jumps, just high enough that the feet are at the
+> height of the other character's head more or less (or reference street fighter for that) and while in the air you can poop in cool in
+> unique ways using combos. The other thing right now also is that if one player just keeps mashing the same button again and again the
+> other player doesn't have many opportunities to break out of that so moves with cool down or follow through that can be reacted to are
+> good (for instance, if i take a hit, i'll be knocked for a second or two giving the other person a chance to wind up again and hit me
+> again, but if i block them, then in the pause before they try to hit me again, i can hit them, unless they've backed off - that kind of
+> thing). Long distance pooping should be powerful but have more of a cooldown and a clear signal that my poop power has powered up
+> again. That kind of stuff."
+
+All numbers are in `js/core/catalog.js` (seconds; the rules run at 60 steps a second).
+
+**Jump.** Up on the stick, d-pad, touch stick, W or the up arrow; straight, forward or back. 0.083 crouch first (5 steps), 0.60 in the air, 113 high (the cow is 153 tall, so the feet reach the face), then 0.15 stuck on landing. No block in the air; whoever is hit there falls. It clears low moves, Skids, grabs and a Butt Blast.
+
+**In the air.** Two parts: the button, then a second press in the same jump, whether or not the first one hit.
+
+| Move | Press | For | Cover | Landing: missed / hit |
+|---|---|---|---|---|
+| Air Mail | Fling | overhead slap, starts a combination on the ground | 7 | .20 / .05 (blocked +.44) |
+| Sprinkler | Fling, Fling | all round, knocks down | 10 | .34 / .18 |
+| Crop Duster | Blast | six lumps dropped while passing over | up to 13 | .28 / .14 |
+| Second Wind | Blast, Blast | a jet straight down that lifts him again (420 up) | 13 | .36 / .20 |
+| Cannonbum | down + Blast | stops for .20, then drops on his bum; knocks down | 14 | .56 / .26 |
+| Party Hat | Grab, close above | sits on the head; goes through a block | 15 | .48 |
+
+**Against a jumper.** Block standing (the air moves are high; a Sprinkler is blocked either way), or Geyser: away + Fling, .17 wind-up, .07 after that half covered, straight up, 12 cover. In the tests it beat all six when pressed .16 s into the jump.
+
+**Turns.** A clean hit leaves the attacker free first by: Fling .25, Pants Smear .53, Butt Blast .73, Skid 1.07, Lob 1.27. A blocked move leaves the blocker free first by: Fling .37, Shin Fling .40, Smear .52, Blast .77, Skid .48, Code Brown .42, Air Mail .63, Crop Duster .43, Cannonbum .65, Sprinkler .83. A blocked move cannot be chained. A press during a block waits and comes out at the first free step. Both are pushed apart, so an attacker at full reach is harder to answer. The fifth hit of a combination knocks down. After getting up nobody can be grabbed for .4.
+
+**Stale.** The same move again and again: from the third on it is slower to start, shorter and covers less (Fling six times: wind-up .15 .15 .19 .19 .23 .28, worth 1, 1, .8, .8, .6, .4). It is back after a rest or by doing other things. Shown by fewer lumps, a wobbling mouth, sweat, a puff, a wheeze and the word "stale" with the move's name.
+
+**The load.** Butt Blast (20) and Lob (15) need a full load. It takes 5 s to fill from empty; Blast empties it, Lob leaves .3. Pressed too soon: Dry Puff. Shown by a bar that turns from "loading" to a glowing "Blast ready" and jumps, a flash and then a steady glow behind his rear, a rumbling belly just before, a gurgle and a ding, and on a phone a dull Blast button. Crop Duster and Second Wind do not use the load: they do not reach across the room.
+
+**The computer** jumps (about 2.4 times a round for the two together), uses all six air moves, answers a jumper with a Geyser or a standing block, hits back after a block, blocks more after repeated hits, avoids stale moves and waits for its load. Drip does all of it seldom.
+
+**Mashers** (`dev/mashers.mjs`, 40 matches each, standing near or walking in): Fling, Blast or Grab alone lost 0 to 40 against the Plumber and against a bot that only blocks and hits back, as did holding Block against the Plumber. Before this round Fling alone beat the Plumber 40 to 0. Against Drip a Fling masher still wins: 35 to 5 standing near, 23 to 17 walking in; Grab standing near wins 36 to 4 (walking in it loses 5 to 35).
+
+**New files and tests.** `dev/mashers.mjs`; strips `dev/moves/` jump, mail, spin, dust, jet, bomb, bombmiss, hat, geyser, punish, punishblast, dry, loaded; help pictures 5 and 6. New events: `squat`, `jump`, `touch`, `loaded`, `crumb`.
+
+**Rough.** No sound has been heard. No real controller and no two people have played it. Fighters pushed right together still overlap. Arms still go through round bodies in 6.8% of moments (6.9% before), worst lying down, in a grab and under a Party Hat.
+
+
+## 6. Round 3: sound (2026-12-30)
+
+The owner's words, which outrank the rest:
+
+> "brown belt music could be a little more exciting and the animals could exclaim in musical ways when doing big moves like 'haadooken' but 'haapoopen' if possible"
+
+Everything else here is our choice. Nobody has heard any of it: it was made and checked by measuring.
+
+**The tune** (`js/audio/score.js` the notes, `kit.js` the instruments, `band.js` plays it). It was a drum pattern with eight notes, 112 beats a minute, two bars long. Now: "Loose Stools", ours, D minor (dorian), 144 beats a minute, bass, drums, a plucked wire, horns, chopped wah guitar, hand drums and a tuned fart that doubles the hook. Nine four-bar sections (60 s) before it repeats. Every instrument note is a short recording made in the worker; a playing note is one buffer and one gain.
+
+| In the fight | In the tune |
+|---|---|
+| a round begins | fourteen steps of drums and a gong, then the downbeat with "Let it go!" |
+| round 2, round 3 | a half tone higher each, and another section first |
+| somebody at 30 cover, at 60 | guitar and hand drums join; then horns, open hats, a fill every second bar |
+| the last ten seconds | two half tones up, a beat on every beat, the hook over and over |
+| dead even at the bell | a heartbeat, a wooden clock, one low horn |
+| Code Brown | horns trill and the snare rolls in the wind-up; everything on the beat while it runs |
+| a knock-down | two horn notes on the next sixteenth (at most one every 2.6 s) |
+| Blast ready | two bell notes in key on the next sixteenth, player 2's higher than player 1's |
+| round over, match over | a figure each for covered, time and even; a five second flourish, then the calm tune |
+
+Menus have the same tune slowly (100). A pause is silent at once. With both sliders at nothing, or muted, no sound nodes are made.
+
+**The cries** (`js/core/cries.js` which word, when; `js/audio/cries.js` the notes and the throats; `js/audio/sing.js` the mouth). Six moves only; small ones have none.
+
+| Move | Word | When |
+|---|---|---|
+| Butt Blast | haa-POO-pen! (the owner's) | haa over the wind-up, POO as it fires, pen .36 later |
+| Code Brown | brow-NAAA-mi! | brow over the wind-up, NAAA while the hose runs, mi as it stops |
+| Cannonbum | kaa-BUM-ba! | kaa from the tuck through the fall, BUM as he lands (on somebody or on the floor) |
+| Geyser | pee-YOOO! | pee over the wind-up, YOOO as it goes up |
+| Sprinkler | hoo-LOO-la! | hoo at once, LOO .07 after it starts (the wind-up is too short for a syllable), la .22 later |
+| Party Hat | hap-pee-POO! | one syllable for each time he sits down on the head; no word when he misses |
+
+The word is in parts, and each part starts on the rules' own event, so it fits a quick wind-up, a stale one and a hit-stop. Hit in the wind-up, he is cut off. It is sung on the five-note scale of the key the tune is in, from the chord note nearest the animal's own voice. A stale move is sung wheezy, flat and about 5 dB quieter, in small faded letters. Cries have their own limiter; tune and effects step back about 4 dB under one; two who shout stand left and right. The syllables are written over the fighter's head as they are sung, also when muted.
+
+**No new events** and no change to `js/game`, `js/art`, `js/clay`. New for others: `R.place(x, y)` (room to screen), `ui.hud.cry(cues, b)`, `audio.cry(cues, b)`, `audio.music('menu' | 'fight' | 'win' | 'even' | '', bout)`.
+
+**Hear it.** `/poobelt/dev/cries.html`: a button for every cry and animal, two at once, worn out, and the tune with everything it reacts to. Files in `dev/sound/`.
+
+**Checks.** `dev/game-test.mjs` (with `dev/sound-checks.mjs`): each cry once and on time, in key, nothing while muted, how many notes. `dev/sound-test.mjs`: writes `dev/sound/` and measures levels, pitch, resonances, cost. `dev/voice-test.mjs <out>`: the real page with its sound running in a silent browser, pictures of the lettering.
+
+**Rough.** A synthesised mouth: "haa", "poo", "pen" measure as different sounds in the right order, but whether a stranger hears the word is for ears. The small animals are hardest: a high voice blurs its vowels. "pee-YOOO" is the least clear word. How loud the tune is against the effects is a guess by numbers.

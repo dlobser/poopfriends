@@ -43,6 +43,10 @@ export function createStage({ game, point = null } = {}) {
       case 'fire': you.fire(); break;
       case 'splat': if (C.see(x, y, 80)) { const o = { tint: color, g: 700, floor: y + 14 }; fx.burst(PUFF, x, y - 6, 3, 70, 0.35, 0.4, 0.9, 0, { drag: 2, al: 0.4 }); fx.burst(DROP, x, y - 8, num(e.r) > 40 ? 6 : 2, 150, 0.4, 0.8, 0.4, 140, o); if (num(e.r) > 40) fx.burst(SPLAT, x, y - 8, 3, 140, 0.35, 0.2, 0.3, 120, o); } break;
       case 'plunk': things.ring(x, y, 80, 0.6); fx.burst(DROP, x, y - 4, 5, 90, 0.45, 0.7, 0.4, 170, { tint: 0xbfe3ea, g: 700, floor: y + 8 }); break;
+      case 'gas': fx.burst(PUFF, x, y - 20, 8, 170, 0.8, 0.5, 1.5, 20, { drag: 2, al: 0.6, tint: color }); break;
+      case 'smash': camera.jolt(0.6); fx.burst(PUFF, x, y - 30, 14, 230, 0.8, 0.7, 1.7, 50, { drag: 2, al: 0.8, tint: 0xcdbba6 }); fx.burst(SPLAT, x, y - 30, 12, 330, 0.8, 0.4, 0.3, 260, { tint: e.thing === 'logs' ? 0x96643f : 0xa89896, g: 900, floor: y + 30 }); break;
+      case 'heal': fx.burst(['heart'], x || you.x, (y || you.y) - 60, 3, 70, 0.9, 0.4, 0.3, 50, { g: -50, drag: 1.5, still: true, layer: 3 }); break;
+      case 'travel': you.puff(12); break;
       case 'land': you.give.kick(-5); break;
       case 'wear': case 'strip': you.puff(); break;
       case 'eat': you.eatT = 0; break;
