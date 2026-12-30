@@ -3,10 +3,11 @@ import { el, btn, any, num, fmt, clamp01, coarse, onCoarse, words, ICON, setText
 import { fillPics, setPic, pooSVG, TOILET, foodSVG } from './art.js';
 import { ANIMAL_IDS } from '../core/catalog.js';
 import { createLogo } from './logo.js';
+import { LEVELS } from '../shaft/levels.js';
 
 const SILLY = ['Holding it in', 'Rolling out the clay', 'Teaching poo to frown', 'Polishing the seats', 'Feeding everyone beans', 'Warming up the slingshot', 'Counting the sheets. Two-ply', 'Putting the lid down. Putting it up again',
   'Asking the hippo to face the other way', 'Unblocking something. Do not ask', 'Lighting a match', 'Checking behind the door', 'Washing hands. Briefly', 'Spraying the lavender'];
-const TAGS = ['It is a long way down.', 'Gravity does the work. You do the plumbing.', 'What goes down must go round.', 'Mind the snake.', 'Six poos. One throne.', 'It all goes round before it goes down.'];
+const TAGS = ['It is a long way down.', 'Gravity does the work. You do the plumbing.', 'What goes down stays down.', 'Mind the gap.', 'Six poos. One throne.', 'There is more under the house.'];
 
 /** The table behind the menus: pricked clay, light at the top and dark at the bottom, like the shaft. */
 export const createBackdrop = () => el('<div class="ap-back pf-table" hidden><i></i></div>');
@@ -41,15 +42,15 @@ export function createTitle(app, act) {
     <div class="ap-logo-slot"></div>
     <p class="ap-tag"></p>
     <div class="ap-scene"><div class="ap-arc"><i class="ap-arc-x"><b class="ap-arc-y"><u></u></b></i></div><i class="ap-pic ap-title-who"></i><i class="ap-title-bowl">${TOILET}</i></div>
-    <div class="ap-main"><button type="button" class="pf-btn lg pink" data-act="play">Play<small class="ps-best"></small></button></div>
+    <div class="ap-main ps-levels">${LEVELS.map((L, i) => `<button type="button" class="pf-btn lg ${i ? 'yel' : 'pink'}" data-act="play${L.no}"><span>${L.no}. ${L.name}</span><small></small></button>`).join('')}</div>
     <nav class="ap-links">${btn('how', 'How to play')}${btn('settings', 'Settings')}</nav>
     <div class="ap-foot">${btn('sound', '<span class="ap-ico pf-ico"></span><span data-sound></span>', 'sm sky')}${FULL}</div></section>`);
   if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the same on every game, and only here
   node.querySelector('.ap-logo-slot').append(createLogo());
   const who = node.querySelector('.ap-title-who'), poo = node.querySelector('.ap-arc u'), tag = node.querySelector('.ap-tag');
   return {
-    node, primary: 'play',
-    enter() { node.querySelector('.ps-best').textContent = app.save.best ? `Best ${fmt(app.save.best)}` : 'Six poos, one long drop'; const a = any(ANIMAL_IDS); setPic(who, 'face.' + a); poo._pic = null; poo.innerHTML = pooSVG(a); tag.textContent = any(TAGS); },
+    node, primary: 'play1',
+    enter() { LEVELS.forEach((L) => { const b = app.save.bests[L.no]; node.querySelector(`[data-act="play${L.no}"] small`).textContent = b ? `Best ${fmt(b)}` : L.under; }); const a = any(ANIMAL_IDS); setPic(who, 'face.' + a); poo._pic = null; poo.innerHTML = pooSVG(a); tag.textContent = any(TAGS); },
   };
 }
 
@@ -81,25 +82,27 @@ const HAND = (x, y) => `<g transform="translate(${x} ${y}) rotate(-20) scale(.62
 const DOTS = (d) => `<path d="${d}" stroke="#fffaf0" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 14" fill="none"/>`;
 const KNOB = (x, y, g = '') => `<g transform="translate(${x} ${y})"><circle r="21" fill="#5c2666"/><circle r="17" fill="#f0227a"/>${g}</g>`, AR = (a) => `<path d="M-8 0H8M2-6 8 0 2 6" transform="rotate(${a})" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 const WALL = (d, w = 11) => `<path d="${d}" stroke="#efe3cc" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`, HOT = (d, w = 12) => `<path d="${d}" stroke="#f0227a" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const HOLE = (x, y, n, c = '#fabc34', r = 22) => `<g transform="translate(${x} ${y})"><circle r="${r + 6}" fill="${c}"/><circle r="${r}" fill="#2a1826"/><circle cx="${r + 20}" cy="4" r="14" fill="${c}"/><text x="${r + 20}" y="11" text-anchor="middle" font-size="20" font-weight="900" fill="#3a1430" font-family="sans-serif">${n}</text></g>`;
+const PLATE = (x, y, n, c = '#f3ead6') => `<g transform="translate(${x} ${y})"><circle r="16" fill="${c}" stroke="#2a1826" stroke-width="4"/><text y="7" text-anchor="middle" font-size="20" font-weight="900" fill="#3a1430" font-family="sans-serif">${n}</text></g>`;
 const PADS = [
-  ['Aim for the rim', 'Drag back and let go. Up or down picks the rim and the way round, harder means more turns. Same throw, same way out.',
-    S(`<ellipse cx="190" cy="74" rx="112" ry="52" fill="#f3e9da"/><ellipse cx="190" cy="74" rx="94" ry="40" fill="#bfe4e6"/><ellipse cx="190" cy="92" rx="15" ry="8" fill="#2a1826"/>${DOTS('M52 70Q80 10 118 48Q190 14 258 58Q290 92 214 108')}${put(pooSVG('cow'), 16, 62, 44)}${HAND(44, 116)}`)],
-  ['Everything pink is yours', 'Tap it as the poo goes by. A ring marks the next one; it turns gold when it is time. Too soon, and it has to rest all over again.',
-    S(`<path d="M20 40V130" stroke="#f0227a" stroke-width="22" stroke-linecap="round"/>${KNOB(60, 140, AR(0))}<circle cx="60" cy="140" r="28" fill="none" stroke="#fabc34" stroke-width="5"/>${DOTS('M50 78Q150 20 262 110')}${put(pooSVG('rabbit'), 40, 56, 44)}${HAND(96, 150)}`)],
-  ['Flippers: hold or flick', 'Hold one up to carry a poo back along it. Flick it when the ring turns gold: near the hinge throws far, near the tip throws high. Hammering only tires it.',
-    S(`${HOT('M60 66 148 112', 20)}${HOT('M262 66 206 28', 20)}<circle cx="60" cy="66" r="8" fill="#fffaf0"/><circle cx="262" cy="66" r="8" fill="#fffaf0"/>${DOTS('M130 92Q150 30 166 0')}${put(pooSVG('penguin'), 104, 58, 42)}`)],
-  ['Slots and gates', 'A gold-rimmed slot is a quick ride: it lights up when a press would get it there. Each gold gate in one drop pays 200 more than the last.',
-    S(`<path d="M250 58Q300 90 236 108T232 160" stroke="#a9b4b8" stroke-width="40" stroke-linecap="round" fill="none"/><path d="M250 58Q300 90 236 108T232 160" stroke="#55656e" stroke-width="30" stroke-linecap="round" fill="none"/><circle cx="246" cy="52" r="29" fill="#fabc34"/><circle cx="246" cy="52" r="23" fill="#2a1826"/><path d="M246 36V70" stroke="#2fb5b2" stroke-width="15" stroke-linecap="round"/><path d="M20 50V130" stroke="#f0227a" stroke-width="22" stroke-linecap="round"/>${DOTS('M80 92Q140 20 212 44')}${put(pooSVG('goose'), 40, 78, 44)}`)],
-  ['Tap anywhere: a nudge', 'A tap beside the poo shoves it the other way; from below it hops. Then it needs a second. Knock things over and fall in every hole: it all pays.',
-    S(`<circle cx="176" cy="74" r="39" fill="none" stroke="#5a4456" stroke-width="7"/><path d="M176 35A39 39 0 1 1 138 84" fill="none" stroke="#9fe6f2" stroke-width="7" stroke-linecap="round"/>${put(pooSVG('goose'), 152, 48, 48)}${HAND(84, 74)}<circle cx="80" cy="66" r="25" fill="none" stroke="#fffaf0" stroke-width="4"/>${DOTS('M226 72H292')}`)],
-  ['The throne', 'At the bottom, blow and kick it to the middle and spread the arms as it drops. 5,000 on the throne, nothing in the gutter. Mess stays: it even builds up.',
-    S(`${put(TOILET, 118, 74, 88)}${HOT('M112 112 72 62')}${HOT('M212 112 252 62')}${put(pooSVG('wombat'), 142, 6, 44)}${put(TOILET, 6, 108, 54)}${put(TOILET, 262, 108, 54)}`)],
+  ['Pick a side', 'Drag back and let go. Soft lands on the left of the bowl, hard on the right, and it comes out of the neck on that side. A flat throw comes out faster than a lob.',
+    S(`<ellipse cx="190" cy="74" rx="112" ry="52" fill="#f3e9da"/><ellipse cx="190" cy="74" rx="94" ry="40" fill="#bfe4e6"/><ellipse cx="190" cy="92" rx="15" ry="8" fill="#2a1826"/>${DOTS('M52 70Q88 2 132 72')}${DOTS('M52 70Q140 -34 250 78')}<path d="M182 124 166 158M198 124 214 158" stroke="#f3ead6" stroke-width="7" stroke-linecap="round"/>${put(pooSVG('cow'), 16, 62, 44)}${HAND(44, 116)}`)],
+  ['Two hands', 'The left half of the screen lifts the left flippers, the right half the right ones. Only pink things move for you, and they stay up while you hold.',
+    S(`<path d="M160 10V160" stroke="#fffaf0" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round"/>${HOT('M52 76 132 112', 20)}${HOT('M268 76 192 44', 20)}<circle cx="52" cy="76" r="8" fill="#fffaf0"/><circle cx="268" cy="76" r="8" fill="#fffaf0"/>${HAND(74, 120)}${HAND(262, 120)}`)],
+  ['Catch, let go, flip', 'Hold one up and the poo comes to rest on it. Let go and it rolls down; the dots show where a flip would send it. Near the hinge goes back, the middle goes up, the tip goes across.',
+    S(`${HOT('M60 92 190 146', 22)}<circle cx="60" cy="92" r="9" fill="#fffaf0"/>${DOTS('M112 84Q92 40 60 14')}${DOTS('M140 84Q150 40 156 10')}${DOTS('M168 98Q226 36 286 26')}${put(pooSVG('penguin'), 116, 76, 42)}`)],
+  ['Golden holes', 'Every table has chutes higher up. Only a shot from below opens one. They pay well, and more for each one in a row. The rim lights up when a flip would do it.',
+    S(`${HOLE(226, 48, 5)}<path d="M212 62 240 40" stroke="#2fb5b2" stroke-width="9" stroke-linecap="round"/>${HOT('M44 118 122 150', 20)}<circle cx="44" cy="118" r="8" fill="#fffaf0"/>${DOTS('M112 112Q150 40 196 62')}${put(pooSVG('goose'), 84, 96, 42)}`)],
+  ['Every way out has a number', 'White ones, at the bottom, drop it into the pins above the next table: from there it is luck. The pipe of a golden one runs past the pins and comes out at its own number. A chute is the only way to choose where you start.',
+    S(`<path d="M0 52H60M112 52H320" stroke="#efe3cc" stroke-width="12" stroke-linecap="round"/><path d="M86 52V84" stroke="#cfc4aa" stroke-width="26"/><path d="M86 52V82" stroke="#4a3a40" stroke-width="16"/><path d="M286 0V134" stroke="#fabc34" stroke-width="15"/>${[[40, 108], [84, 108], [128, 108], [172, 108], [216, 108], [62, 134], [106, 134], [150, 134], [194, 134], [40, 160], [84, 160], [128, 160], [172, 160], [216, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#fffaf0"/>`).join('')}${PLATE(120, 74, 1)}${PLATE(286, 146, 5, '#fabc34')}${put(pooSVG('rabbit'), 64, 0, 44)}`)],
+  ['The middle one', 'Five tables down there are five places to land. The middle one is worth 5,000, and the golden holes of the last table lead right over it. Mess stays: it even builds up.',
+    S(`${put(TOILET, 118, 74, 88)}${put(pooSVG('wombat'), 142, 6, 44)}${put(TOILET, 6, 108, 54)}${put(TOILET, 262, 108, 54)}`)],
 ];
 export function createHow() {
   const node = el(`<section class="ap-screen ap-how"><h1 class="pf-plate big yel">How to play</h1><div class="ap-pads pf-scroll">${PADS.map(([t, s, p], i) => `<article class="pf-slab"><div class="ap-pad-pic">${p}</div><h3><b class="pf-key yel">${i + 1}</b>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <p class="ap-keys"></p>${btn('back', 'Got it', 'pink ap-done')}</section>`);
   const texts = [...node.querySelectorAll('article p')];
-  const paint = () => { PADS.forEach(([, s], i) => setText(texts[i], words(s))); setText(node.querySelector('.ap-keys'), coarse() ? 'Too fast, too slow? Pause: the speed slider is right there. The strip at the side is the whole shaft: slide along it to look.' : 'Space presses the part with the ring. Left and right press what is on that side. A, D, W nudge. Wheel or drag to look. P pause, and there you can set the speed.'); };
+  const paint = () => { PADS.forEach(([, s], i) => setText(texts[i], words(s))); setText(node.querySelector('.ap-keys'), coarse() ? 'Too fast, too slow? Pause: the speed slider is right there. Before a throw, tap one of the small tables to look at it.' : 'Left and right arrows, or A and D: the two hands. Space: both. Before a throw, up and down or the wheel look at the tables. P: pause, with the speed. Controller: LB and RB or LT and RT, stick and A to throw, Start to pause.'); };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { fillPics(node); paint(); } };
 }
@@ -110,14 +113,14 @@ export function createSettings(app) {
   const node = el(`<section class="ap-screen ap-settings"><div class="ap-box pf-slab"><h1 class="pf-plate big yel">Settings</h1><div class="pf-scroll ap-rows">
     ${row('music', 'Music')}${row('fx', 'Effects')}
     ${SPEED}
-    <div class="ap-set is-pick"><b class="pf-label">Tap to nudge</b><div class="pf-seg">${[['On', 'tap anywhere to shove it'], ['Off', 'only the pink parts']].map(([a, b], i) => `<button type="button" class="pf-btn" data-nudge="${1 - i}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="ap-set is-pick"><b class="pf-label">Aiming dots</b><div class="pf-seg">${[['On', 'show where a flip goes'], ['Off', 'by eye']].map(([a, b], i) => `<button type="button" class="pf-btn" data-dots="${1 - i}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <div class="ap-set is-pick"><b class="pf-label">Picture</b><div class="pf-seg">${[['Quick', 'old laptops'], ['Nice', 'most of us'], ['Glorious', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <p class="ap-line">If it judders, go for Quick. The poo does not mind.</p></div>
     ${btn('back', 'Done', 'pink')}</div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7);
   const speed = bindSpeed(app, node), paint = () => {
     for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.ap-set').querySelector('output').textContent = v || 'off'; }
-    speed(); for (const b of node.querySelectorAll('[data-nudge]')) b.setAttribute('aria-pressed', !!+b.dataset.nudge === app.save.nudge);
+    speed(); for (const b of node.querySelectorAll('[data-dots]')) b.setAttribute('aria-pressed', !!+b.dataset.dots === app.save.dots);
     const quality = num(app.save && app.save.quality, 1);
     for (const b of node.querySelectorAll('[data-q]')) b.setAttribute('aria-pressed', +b.dataset.q === quality);
   };
@@ -127,7 +130,7 @@ export function createSettings(app) {
   node.addEventListener('click', (e) => {
     const v = e.target.closest('[data-vol]'), b = e.target.closest('[data-q]');
     if (v) { const [k, d] = v.dataset.vol.split(' '); set(k, Math.round(vol(k) * 10 + +d) / 10); }
-    const f = e.target.closest('[data-nudge]'); if (f) { app.setNudge(!!+f.dataset.nudge); paint(); }
+    const f = e.target.closest('[data-dots]'); if (f) { app.setDots(!!+f.dataset.dots); paint(); }
     if (b && app.setQuality) { app.setQuality(+b.dataset.q); paint(); }
   });
   return { node, primary: 'back', back: 'back', enter() { paint(); } };

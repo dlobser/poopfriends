@@ -1,0 +1,9 @@
+// Pictures of the tables: node dev/shots.mjs [phone|wide|both] [what ...] [level=2]      what: 1..5 a table, 1x..5x with ?exits, aim, title, how, settings, pause, result. They go to dev/shots/r7-*.jpg (level 2: r7-l2-*)
+import { mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { open } from './browser.mjs'; import { NO, ARGS } from './level.mjs'; const LV = `&level=${NO}`, PRE = NO > 1 ? `r7-l${NO}-` : 'r7-';
+const out = fileURLToPath(new URL('./shots/', import.meta.url)); mkdirSync(out, { recursive: true }); const [which = 'both', ...what] = ARGS, list = what.length ? what : ['aim', '1', '2', '3', '4', '5', '1x', '2x', '3x', '4x', '5x', 'title', 'how', 'settings', 'pause'];
+const b = await open(); try {
+  for (const [name, w, h, phone] of [['phone', 412, 915, true], ['wide', 1280, 720, false], ['short', 375, 667, true]]) if (which === 'both' && name !== 'short' || which === name) { await b.size(w, h, phone);
+    for (const s of list) { const n = parseInt(s), ok = await b.go(n ? `&manual&start&seed=4&table=${n}${LV}${s.includes('x') ? '&exits' : ''}` : /aim|pause/.test(s) ? '&manual&start&seed=4' + LV : '&manual'); if (!ok) console.log('never ready', b.errors);
+      if (n) await b.run(s.endsWith('p') ? 'app.step(70)' : 'let n = 0; while (app.world.slide && n++ < 900) app.step(1); app.step(6)');      // 1p .. 5p: on the way, in the pins
+       else if (s === 'aim') await b.run('app.step(20)'); else if (s === 'pause') await b.run('app.step(20); app.pause(true)'); else if (s !== 'title') await b.tap(`[data-act="${s}"]`); await new Promise((r) => setTimeout(r, 1000)); await b.shot(`${out}${PRE}${name}-${s}.jpg`); console.log(name, s, b.errors.length ? b.errors.slice(0, 4) : 'ok', await b.run('return app.renderer.stats.draws')); } }
+} finally { await b.close(); }

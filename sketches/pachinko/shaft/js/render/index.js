@@ -166,7 +166,7 @@ export function createRenderer(canvas, opts = {}) {
   const MK = 0.5;                                            // its pixels to a unit
   /** Paint the new marks into the kept picture: only those, so the hundredth splat costs no more than the first. */
   function stampMarks(w) {
-    const m = w.fx && w.fx.marks; if (!m) return; const hh = w.H * MK | 0, ww = w.W * MK | 0; if (!smear) { smear = H.target(ww, hh, [gl.RGBA8]); smearN = 0; smearE = m.epoch; }
+    const m = w.fx && w.fx.marks; if (!m) return; const hh = Math.min(w.H * MK, gl.getParameter(gl.MAX_TEXTURE_SIZE)) | 0, ww = w.W * MK | 0; if (!smear) { smear = H.target(ww, hh, [gl.RGBA8]); smearN = 0; smearE = m.epoch; }
     if (smearE !== m.epoch) { smearE = m.epoch; smearN = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, smear.fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     if (smearN >= m.list.length) return; gl.bindFramebuffer(gl.FRAMEBUFFER, smear.fbo); gl.viewport(0, 0, ww, hh); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const p = P.mark.use().f2('uS', w.W, w.H);
     for (; smearN < m.list.length; smearN++) { const [k, x, y, hx, hy, a, c, seed] = m.list[smearN]; p.f4('uB', x, y, hx, hy).f4('uK', a, k, seed, 0).f3('uC', ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); stats.draws++; }
@@ -218,6 +218,7 @@ export function createRenderer(canvas, opts = {}) {
 
   /* ---------------------------------------------------------------- levels */
   function setLevel(w, backdrop) {
+    if (w && w.L) rooms.setLevel(w.L);
     if (gl.isContextLost()) { world = w; back = backdrop; return; }
     H.tidy(); world = w; back = backdrop; theme = CAT.THEMES[w && w.theme] || CAT.THEMES.bathroom;
     const sky = (backdrop && backdrop.sky) || theme.sky, d = theme.dirt, c = theme.crust, k = theme.key, s0 = theme.sky[0], s1 = theme.sky[1];

@@ -1,7 +1,7 @@
 // Poochinko: the long drop. Boot, the app object, the frame loop, input. Grown from Angry Poop 2's main.js.
 //   ?manual   no animation loop: call app.step(n) yourself (tests; a hidden tab throttles rAF)      ?start   straight into a game
 //   ?speed=0.6..1.4   how fast the game runs (1 = the usual; without it, what the settings say)
-//   ?nudge=0|1   a tap beside the parts shoves the poo (without it, what the settings say)
+//   ?level=1|2   with ?start: which level      ?table=1..5   every poo starts above that table, in its pins      ?exits   every way out drawn: its number, its pipe, where it comes out      ?fresh   nothing saved is read
 //   ?mute     no sound          ?seed=<n>          ?q=0|1|2   picture quality          ?debug   a stats line in the corner
 import * as catalog from './core/catalog.js';
 
@@ -20,8 +20,9 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 
 /* ------------------------------------------------------------------ saved progress */
 function readSave() {
-  const s = { best: 0, games: 0, found: {}, vol: { music: 0.6, fx: 0.8 }, quality: 1, rate: 1, nudge: true, pv: 5, seen: {} };
-  try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (v && typeof v === 'object') { if (isFinite(v.best)) s.best = +v.best; if (isFinite(v.games)) s.games = +v.games; if (v.found && typeof v.found === 'object') s.found = v.found; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.rate)) s.rate = v.pv === 5 || +v.rate === 1 ? clamp(+v.rate, 0.6, 1.4) : clamp(Math.round(v.rate * 0.75 * 20) / 20, 0.6, 1.4);      /* 100% is a third faster than it was: a speed somebody chose stays the speed they chose */ if (typeof v.nudge === 'boolean') s.nudge = v.nudge; if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); } } catch { /* private mode */ }
+  const s = { bests: {}, level: 1, games: 0, found: {}, vol: { music: 0.6, fx: 0.8 }, quality: 1, rate: 1, dots: true, pv: 5, seen: {} };
+  if (params.has('fresh')) return s;
+  try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (v && typeof v === 'object') { if (v.bests && typeof v.bests === 'object') s.bests = v.bests; else if (+v.best > 0) s.bests = { 1: +v.best };      /* there was one level once */ if (isFinite(v.level)) s.level = +v.level; if (isFinite(v.games)) s.games = +v.games; if (v.found && typeof v.found === 'object') s.found = v.found; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.rate)) s.rate = v.pv === 5 || +v.rate === 1 ? clamp(+v.rate, 0.6, 1.4) : clamp(Math.round(v.rate * 0.75 * 20) / 20, 0.6, 1.4);      /* 100% is a third faster than it was: a speed somebody chose stays the speed they chose */ if (typeof v.dots === 'boolean') s.dots = v.dots; if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); } } catch { /* private mode */ }
   return s;
 }
 
@@ -30,7 +31,7 @@ async function boot() {
   const stage = $('stage'), sheet = $('sheet'), glCanvas = $('gl'), overlay = $('overlay'), veil = $('veil');
   const octx = overlay.getContext('2d');
   const save = readSave();
-  if (Number(params.get('speed')) > 0) save.rate = clamp(Number(params.get('speed')), 0.6, 1.4); if (params.has('nudge')) save.nudge = params.get('nudge') !== '0';
+  if (Number(params.get('speed')) > 0) save.rate = clamp(Number(params.get('speed')), 0.6, 1.4);
   if (params.has('q')) save.quality = clamp(Number(params.get('q')) | 0, 0, 2);
 
   const app = {
@@ -57,7 +58,7 @@ async function boot() {
     const ow = Math.max(1, Math.round(w * v.dpr)), oh = Math.max(1, Math.round(h * v.dpr)); if (overlay.width !== ow || overlay.height !== oh) { overlay.width = ow; overlay.height = oh; }
     if (changed) { setGLSize(); if (app.renderer && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); if (app.world && app.world.resize) safe(() => app.world.resize(), 'world.resize'); }
     if (app.ui && app.ui.resize) app.ui.resize();
-    if (MANUAL && app.world) draw(0);
+    if (app.world && (MANUAL || app.screen !== 'play')) draw(0);      // while nothing runs, a picture that lost its canvas is drawn once more
   }
   window.addEventListener('resize', layout); layout();
 
@@ -98,7 +99,7 @@ async function boot() {
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
   app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); setGLSize(); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); if (MANUAL) draw(0); };
   app.setSpeed = (k) => { save.rate = clamp(Math.round(k * 20) / 20, 0.6, 1.4); app.saveNow(); };
-  app.setNudge = (on) => { save.nudge = !!on; app.saveNow(); };
+  app.setDots = (on) => { save.dots = !!on; app.saveNow(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);       // a finger only counts as a gesture (and may start sound) when it lifts
 
@@ -108,27 +109,27 @@ async function boot() {
 
   app.start = async (opts = {}) => {
     const my = ++gen, seed = opts.seed != null ? opts.seed : (Number(params.get('seed')) || ((Math.random() * 1e9) | 0) || 1);
-    let world; try { world = gameM.createWorld({ seed, found: save.found }); } catch (err) { console.error('[poochinko] the game did not start', err); fatal('The game would not start. Reload to try again.'); return null; }
+    let world; save.level = opts.level || Number(params.get('level')) || save.level || 1; try { world = gameM.createWorld({ seed, level: save.level, found: save.found, table: clamp(Number(params.get('table')) | 0, 0, 5) }); } catch (err) { console.error('[poochinko] the game did not start', err); fatal('The game would not start. Reload to try again.'); return null; }
     const backdrop = null;      // the rooms are the renderer's (js/render/rooms.js)
     if (my !== gen) return null;
     app.world = world; app.play = { seed, theme: world.theme }; app.paused = false; ended = 0; endT = 0;
     app.backdrop = backdrop; safe(() => app.renderer.setLevel(world, backdrop), 'renderer.setLevel');
     app.screen = 'play'; ui('show', 'play', app.play); music('level', world.theme); veil.classList.add('gone');
-    if (MANUAL) draw(0);
+    if (MANUAL) draw(0); else play();
     return world;
   };
-  app.retry = () => app.start({});
+  app.retry = () => app.start();
   app.menu = (screen = 'title') => { gen++; app.world = null; app.play = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (MANUAL) draw(0); };
-  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.play); };
+  app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.play); if (on) letGo(); else if (!MANUAL) play(); };
   function finish() {
-    const w = app.world, score = w.state.score[0], isBest = score > save.best, was = save.best; save.best = Math.max(save.best, score); save.games++; Object.assign(save.found, w.found); app.saveNow();
-    app.result = { score, best: save.best, was, isBest, drops: w.state.drops, fresh: w.fresh, found: save.found, broken: w.sim.toppled || 0, cups: w.cups }; app.screen = 'result'; ui('show', 'result', app.result); music(isBest ? 'won' : 'lost', w.theme);
+    const w = app.world, score = w.state.score[0], no = w.L.no, was = save.bests[no] || 0, isBest = score > was; save.bests[no] = Math.max(was, score); save.games++; Object.assign(save.found, w.found); app.saveNow();
+    app.result = { score, level: no, best: save.bests[no], was, isBest, drops: w.state.drops, fresh: w.fresh, found: save.found, broken: w.sim.toppled || 0, cups: w.cups, chutes: w.chutes }; app.screen = 'result'; ui('show', 'result', app.result); music(isBest ? 'won' : 'lost', w.theme);
   }
 
   /* ---- one tick of the game, and one picture ---- */
   function logic() {
     const w = app.world; if (!w || app.paused) return;
-    w.pace = save.rate * gameM.NORMAL; w.nudge = save.nudge; safe(() => w.step(STEP), 'world.step');
+    w.pace = save.rate * gameM.NORMAL; w.dots = save.dots; safe(() => w.step(STEP), 'world.step');
     const ev = w.events || NONE; safe(() => app.audio.handle(ev, w), 'audio.handle');      // every step, even with nothing new: footsteps and hums run on it
     if (ev.length) ui('handle', ev, w);
     const ph = w.state && w.state.phase;
@@ -141,18 +142,20 @@ async function boot() {
     octx.setTransform(v.scale * v.dpr, 0, 0, v.scale * v.dpr, 0, 0);            // from here on the 2D canvas is in sheet units, 1600 x 900
     if (w) {
       safe(() => app.renderer.draw(w, app.time, dt), 'renderer.draw');
-      if (app.screen === 'play' || app.screen === 'pause' || app.screen === 'result') { ui('update', w, dt); octx.save(); ui('overlay', octx, w, v); octx.restore(); }
+      if (app.screen === 'play') { ui('update', w, dt); octx.save(); ui('overlay', octx, w, v); octx.restore(); }
     }
     drawMs += (now() - t0 - drawMs) * 0.1;
   }
 
   let acc = 0, last = 0, fpsT = 0, fpsN = 0, stat = null;
   if (DEBUG) { stat = document.createElement('div'); stat.id = 'apstat'; document.body.appendChild(stat); }
+  /* The loop runs only in play: on the title, on pause and under the result nothing moves, so nothing is drawn. A step is a sixtieth of a second, and a picture belongs to a step: never more than 60 a second */
+  let going = 0; const play = () => { if (!going) { last = now(); going = requestAnimationFrame(frame); } };
   function frame(t) {
-    requestAnimationFrame(frame);
+    going = 0; if (!app.world || app.screen !== 'play' || app.paused) return; going = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; app.time += dt; acc += dt;
-    let n = 0; while (acc >= STEP && n < 4) { logic(); acc -= STEP; n++; } if (acc > STEP) acc = 0;
-    draw(dt);
+    let n = 0; while (acc >= STEP - 0.003 && n < 4) { logic(); acc -= STEP; n++; } if (acc > STEP) acc = 0;
+    if (!n || app.screen !== 'play') return; draw(STEP * n);
     if (stat) { fpsN++; fpsT += dt; if (fpsT > 0.5) { const w = app.world; stat.textContent = `${Math.round(fpsN / fpsT)} fps  draw ${drawMs.toFixed(1)} ms  ${w ? `${w.state.phase} items ${w.itemN} parts ${w.fx ? w.fx.partN : 0}` : app.screen}`; fpsN = fpsT = 0; } }
   }
   app.step = (n = 1) => { for (let i = 0; i < n; i++) { app.time += STEP; logic(); } draw(STEP * n); return app.world ? app.world.state.phase : app.screen; };
@@ -170,7 +173,7 @@ async function boot() {
   glCanvas.addEventListener('pointermove', (e) => { if (!live() || !fingers.has(e.pointerId)) return; const [x, y] = toW(e); safe(() => app.world.pointer('move', x, y, info(e)), 'world.pointer'); });
   const up = (kind) => (e) => { if (!fingers.delete(e.pointerId) || !app.world) return; const [x, y] = toW(e); safe(() => app.world.pointer(app.paused ? 'cancel' : kind, x, y, info(e)), 'world.pointer'); };
   glCanvas.addEventListener('pointerup', up('up')); glCanvas.addEventListener('pointercancel', up('cancel'));
-  const letGo = () => { for (const id of fingers) if (app.world) safe(() => app.world.pointer('cancel', 0, 0, { id }), 'world.pointer'); fingers.clear(); };
+  const letGo = () => { if (app.world) app.world.freeAll(); for (const id of fingers) if (app.world) safe(() => app.world.pointer('cancel', 0, 0, { id }), 'world.pointer'); fingers.clear(); };
   glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the page itself holds still: no menu on a long press, no page zoom (Safari has its own events for that), no pull-to-refresh. A slider still slides, and the part of a menu that scrolls (.pf-scroll) still scrolls
   let finger = false; window.addEventListener('pointerdown', (e) => { finger = e.pointerType !== 'mouse'; }, true);
@@ -186,7 +189,7 @@ async function boot() {
       if (e.code === 'Escape' || e.code === 'KeyP') { app.pause(); e.preventDefault(); return; }
       if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) { app.retry(); e.preventDefault(); return; }
     }
-    if (live()) { if (/^(Space|Arrow|Digit[1-3]$|Equal|Minus|KeyV$)/.test(e.code)) e.preventDefault(); if (!e.repeat) safe(() => app.world.key(e.code, true), 'world.key'); }
+    if (live()) { if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (!e.repeat) safe(() => app.world.key(e.code, true), 'world.key'); }
   });
   window.addEventListener('keyup', (e) => { if (app.world) safe(() => app.world.key(e.code, false), 'world.key'); });
   /** The phone app's Back button: play -> pause -> title; any other screen goes back the way Escape does. false: not used, leave the page. */
@@ -196,12 +199,22 @@ async function boot() {
     if (at === 'pause') { app.menu('title'); return true; }
     return !!(app.ui && app.ui.key({ type: 'keydown', code: 'Escape', key: 'Escape' }));
   };
+  window.addEventListener('blur', () => { if (app.world) app.world.freeAll(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return; letGo(); if (app.screen === 'play' && !MANUAL) app.pause(true); });
 
   /* ---- go ---- */
   progress(1, 'Ready');
   if (params.has('start')) await app.start(); else { app.screen = 'title'; ui('show', 'title'); music('title'); veil.classList.add('gone'); }
-  if (!MANUAL) requestAnimationFrame(frame);
+
+  /* Controllers (/menu/pad.js): its mark walks the menus. Before a throw the stick pulls the poo back and A lets it go; on a table the bumpers and the triggers are the two hands (or d-pad left and A) */
+  if (window.pfPad) {
+    const hand = (h, who) => (down) => { const w = app.world; if (!w || !live()) return; if (down) { wake(); w.grab(who, h); } else w.free(who); }, aiming = () => live() && /aim|pull/.test(app.world.state.phase);
+    window.pfPad.setup({
+      playing: () => app.screen !== 'loading', menu: () => (app.ui && app.ui.screen !== 'play' ? app.ui.node : null), home: () => app.ui.home,
+      keys: [{ lb: hand('L', 'padLB'), lt: hand('L', 'padLT'), dleft: hand('L', 'padDL'), rb: hand('R', 'padRB'), rt: hand('R', 'padRT'), a: (d) => { if (d && live() && app.world.state.phase === 'land') app.world.pointer('down', 0, 0); else hand('R', 'padA')(d); }, dright: hand('R', 'padDR'), start: 'Escape' }], assign: () => 0,
+      pointer: aiming, aim: () => { if (!aiming()) return null; const [sx, sy] = app.toScreen(app.world.pouch.x, app.world.pouch.y), v = app.view; return { x: v.left + sx * v.scale, y: v.top + sy * v.scale, pull: 215 * app.world.cam.zoom * v.scale }; },
+    });
+  }
 }
 
 boot().catch((err) => { console.error(err); fatal('Poochinko could not start. ' + (err && err.message ? err.message : '')); });

@@ -24,12 +24,12 @@ export function createUI(app) {
   }
   function start(f) { if (busy) return; show('loading', { f: 0.5 }); Promise.resolve(safely(f, null)).then((w) => { if (screen === 'loading') show(w ? 'play' : 'title'); }, () => show('title')); }
   function act(what) {
-    if (what === 'play' || what === 'retry') start(() => app.start()); else if (what === 'title') app.menu('title'); else if (SIDE.includes(what)) show(what); else if (what === 'back') show(from === 'play' ? 'title' : from);
+    if (what === 'retry') start(() => app.start()); else if (/^play\d/.test(what)) start(() => app.start({ level: +what.slice(4) })); else if (what === 'title') app.menu('title'); else if (SIDE.includes(what)) show(what); else if (what === 'back') show(from === 'play' ? 'title' : from);
     else if (what === 'pause') app.pause(true); else if (what === 'resume') app.pause(false); else if (what === 'full') full();
     else if (what === 'sound') { const v = app.save.vol; if (muted()) { const w = wasVol || { music: 0.6, fx: 0.8 }; app.setVolume('music', w.music || 0.6); app.setVolume('fx', w.fx || 0.8); } else { wasVol = { ...v }; app.setVolume('music', 0); app.setVolume('fx', 0); } paintSound(); }
   }
   const ui = {
-    get screen() { return screen; }, show,
+    get screen() { return screen; }, show, get node() { return (screens[screen] || {}).node; }, get home() { const s = screens[screen]; return s && s.primary ? s.node.querySelector(`[data-act="${s.primary}"]`) : null; },
     resize() { const v = app.view, k = v.scale, tall = !!v.upright, small = tall || k < SMALL, u = tall ? Math.min(v.width / Math.min(760, Math.max(580, v.width / 0.9)), v.height / 860) : small ? k * ROOM : k, high = v.height / u; root.style.setProperty('--u', u + 'px'); root.style.setProperty('--h', high.toFixed(1)); root.classList.toggle('is-small', small); root.classList.toggle('is-upright', tall); root.classList.toggle('is-squat', tall && high < 1100); root.classList.toggle('is-tiny', tall && high < 940); },
     update(w, dt) { if (screen === 'play') hud.update(w, dt); }, overlay(c, w) { if (screen === 'play') hud.overlay(c, w); }, handle() {}, progress(f, l) { screens.loading.progress(f, l); },
     key(e) {

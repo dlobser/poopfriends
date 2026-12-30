@@ -1,0 +1,5 @@
+// What happened in one drop on one table, line by line: node dev/trace.mjs <table 1..5> <player> <animal> <seed>
+import { LEVEL, NO, ARGS } from './level.mjs';
+import { drop } from './run.mjs'; import { topOf } from '../js/shaft/layout.js'; import { DT } from '../js/shaft/sim.js';
+const [n = 1, player = 'aims', animal = 'rabbit', seed = 1] = ARGS, y0 = topOf(n - 1); let k = 0, last = '';
+drop({ player, animal, seed: +seed, table: n - 1, late: 0.03, track(q, sim) { const p = sim.under(), now = `${p ? p.id + (p.on ? ' up' : ' down') : ''} ${sim.flippers.filter((f) => f.on).map((f) => f.id)}`; for (const e of sim.events) if (/shot|bump|boing|chute|out|cup|spat|nudge|plunger|smack/.test(e.type)) console.log(`   ${q.tt.toFixed(2)} ${e.type} ${e.id || ''} ${Math.round(e.x)},${Math.round(e.y - y0)} ${e.u ? Math.round(e.u * 100) + '%' : ''}`); if (now !== last || k++ % 40 === 0) { last = now; const f = p ? sim.along(p, q) : null; console.log(`${q.tt.toFixed(2)} ${q.mode} ${Math.round(q.b.x)},${Math.round(q.b.y - y0)} v ${Math.round(q.b.vx)},${Math.round(q.b.vy)} on: ${now}${f ? ` u ${Math.round(f.u / p.len * 100)}% h ${f.h.toFixed(1)}` : ''}`); } } });

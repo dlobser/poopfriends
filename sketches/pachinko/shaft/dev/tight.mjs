@@ -1,8 +1,9 @@
 // Every gap between a pin or bumper and its neighbours, against the biggest poo (72). Anything listed is a place a poo could wedge.
-import { LAYOUT, BIG, XL, XR } from '../js/shaft/layout.js';
+import { LEVEL as LAYOUT } from './level.mjs'; import { BIG, XL, XR, DECK, topOf } from '../js/shaft/layout.js';
 const seg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
 const round = [...LAYOUT.pins.map(([x, y, r]) => ({ x, y, r, n: 'pin' })), ...LAYOUT.spots.filter((s) => s.kind === 'bumper').map((s) => ({ ...s, n: 'bumper' }))]; let bad = 0;
-const say = (p, what, d) => { if (d > 6 && d < BIG + 6) { bad++; console.log(`${p.n} (${p.x},${p.y}) r${p.r} to ${what}: ${d.toFixed(0)}`); } };
+const low = (y) => [0, 1, 2, 3].some((n) => y > topOf(n) + 1170 && y < topOf(n) + DECK - 5);      // down there everything is a way out
+const say = (p, what, d) => { if (!low(p.y) && d > 6 && d < BIG + 6) { bad++; console.log(`${p.n} (${p.x},${p.y}) r${p.r} to ${what}: ${d.toFixed(0)}`); } };
 const lying = LAYOUT.props.filter((p) => p.kind === 'plank').map((p) => ({ kind: 'fallen ' + p.id, t: 16, p: [[p.hx, p.hy], [p.hx + Math.cos(p.a1) * p.len, p.hy + Math.sin(p.a1) * p.len]] })), ALL = [...LAYOUT.walls, ...lying], ends = (w) => w.p;
 round.forEach((p, i) => { say(p, 'left side', p.x - p.r - XL - 8); say(p, 'right side', XR - 8 - p.x - p.r); for (const q of round.slice(i + 1)) say(p, `${q.n} (${q.x},${q.y})`, Math.hypot(p.x - q.x, p.y - q.y) - p.r - q.r); for (const w of ALL) if (w.kind !== 'side') { let d = 1e9; for (let k = 1; k < w.p.length; k++) d = Math.min(d, seg(p.x, p.y, w.p[k - 1], w.p[k])); say(p, `${w.kind} from ${w.p[0]}`, d - p.r - (w.t || 20) / 2); } });
 // the ends of walls and fallen planks against every other wall

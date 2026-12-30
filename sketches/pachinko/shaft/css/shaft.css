@@ -22,3 +22,11 @@
 .ps-found h3{font-size:1.05em;font-weight:900}.ps-found p{font-size:.88em;font-weight:700;opacity:.55}.ps-found .is-got{opacity:1}.ps-found em{font-style:normal;font-weight:900;color:#b3124f}
 #ui:not(.is-upright) .ps-found{columns:2;column-gap:1.4em}#ui:not(.is-upright) .ps-found h3{column-span:all}.ps-found p{break-inside:avoid}
 .is-upright .ps-drops{grid-template-columns:repeat(3,1fr)}
+/* lying down there is room beside the table: nothing is written over it */
+#ui:not(.is-upright) .ps-hint.pf-toast{left:calc(var(--u)*12);transform:none;max-width:calc(var(--u)*400)}
+#ui:not(.is-upright) .ps-floor{right:auto;left:calc(var(--u)*24);top:calc(var(--u)*230)}
+#ui.is-upright .ps-floor{top:auto;bottom:calc(var(--u)*24)}
+/* a short phone: score and poo side by side, above the table and not over it */
+.is-squat .ps-top{flex-direction:row;align-items:center}.is-squat .ps-next{display:none}.is-squat .ps-who small{display:none}
+.ps-levels{display:flex;flex-direction:column;align-items:stretch;gap:.7em}.ps-levels .pf-btn{flex-direction:column;line-height:1.15}.ps-levels small{display:block;font-size:.5em;font-weight:800}
+#ui:not(.is-upright) .ps-levels{flex-direction:row}

@@ -1,9 +1,8 @@
-// In play: the score, who is next, the map of the shaft, and what is written on and beside the parts (on the 2D canvas, in sheet units).
+// In play: the score, who is next, five small pictures of the tables, and the numbers on the ways out (on the 2D canvas, in sheet units).
 import { VIEW, ANIMALS } from '../core/catalog.js';
-import { el, fmt, setText, setHidden, ICON } from './dom.js';
+import { el, fmt, setText, setHidden, coarse, ICON } from './dom.js';
 import { setPic } from './art.js';
-import { SCORE, NUDGE } from '../shaft/sim.js';
-import { LAYOUT, FLOORS, SLOTS, SLOT_Y, POOS, CX, H, XL, XR, BOWL } from '../shaft/layout.js';
+import { POOS, XL, XR, DECK, BAND, topOf, pinsOf } from '../shaft/layout.js';
 import { mapBox, toMap } from '../shaft/map.js';
 
 const FONT = '"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif', css = (c, k = 1) => `rgb(${c.map((v) => Math.round(Math.min(255, v * k))).join(',')})`, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -11,49 +10,41 @@ export function createHud(app, act) {
   const node = el(`<div class="ap-hud ps-hud"><div class="ps-top"><div class="ps-score pf-toast"><small>Score</small><b>0</b></div><div class="ps-who pf-toast"><i class="ap-pic"></i><span><b></b><small></small></span></div><div class="ps-next"></div></div>
     <button type="button" class="pf-btn icon ps-pause" data-act="pause" aria-label="Pause">${ICON.pause}</button><p class="ps-hint pf-toast"></p><p class="ps-floor"><b class="pf-plate"></b></p></div>`);
   const score = node.querySelector('.ps-score b'), who = node.querySelector('.ps-who'), next = node.querySelector('.ps-next'), hint = node.querySelector('.ps-hint'), floor = node.querySelector('.ps-floor b');
-  node.querySelector('button').addEventListener('click', () => act('pause')); let shown = 0, key = '', fl = -1, flT = 0, chart = null, chartKey = '';
+  node.querySelector('button').addEventListener('click', () => act('pause')); let shown = 0, key = '', fl = -1, chart = null, chartKey = '';
   function update(w, dt) {
     const st = w.state, id = st.shooter; shown += (st.score[0] - shown) * Math.min(1, dt * 9); if (Math.abs(st.score[0] - shown) < 1) shown = st.score[0]; setText(score, fmt(shown));
     const k = id + st.queue.join(); if (k !== key) { key = k; setHidden(who, !id); if (id) { setPic(who.querySelector('i'), 'poo.' + id); setText(who.querySelector('b'), ANIMALS[id].name); setText(who.querySelector('small'), POOS[id].tag); } next.textContent = ''; for (const a of st.queue) { const i = el('<i class="ap-pic"></i>'); setPic(i, 'poo.' + a); next.append(i); } }
-    const T = app.save.seen || {}, aim = st.phase === 'aim'; setHidden(hint, !aim); if (aim) setText(hint, w.look > 200 ? 'Tap the pink parts to set them. Drag back up to shoot.' : st.shot === 1 && !T.shot ? 'Drag back and let go: up or down picks the rim, harder goes round longer.' : 'Same throw, same way out. Drag lower down to look at the shaft.');
+    const T = app.save.seen || {}, aim = st.phase === 'aim'; setHidden(hint, !aim); if (aim) setText(hint, st.shot === 1 && !T.shot ? 'Drag back and let go. Soft lands left, hard lands right, and it comes out on the side it lands.' : 'Every way out has a number. It comes out where the same number stands.');
+    if (st.phase === 'fall' && !T.hands) { setHidden(hint, !w.slide); setText(hint, coarse() ? 'Touch left or right: that side flips. Hold to catch.' : 'Left and right arrows, or A and D. Hold to catch.'); if (st.table > 1) { T.hands = 1; app.saveNow(); } }
     if (st.phase === 'fall' && !T.shot) { T.shot = 1; app.saveNow(); }
-    const f = st.phase === 'fall' ? st.floor : -1; if (f !== fl) { fl = f; if (f > 0) { flT = 1.6; setText(floor, FLOORS[f].name); } } flT -= dt; node.classList.toggle('is-named', flT > 0 && st.phase === 'fall');
+    const s = st.phase === 'fall' ? w.slide : null; if (s && s.to !== fl) { fl = s.to; setText(floor, `${fl + 1}  ${w.L.tables[fl].name}`); } if (!s) fl = -1; node.classList.toggle('is-named', !!s && s.at > 0.1 && s.at < 0.9 && !!T.hands);      // only on the way there
   }
-  /* ---- glyphs */
-  const arrow = (c, x, y, a, r, col = '#fff') => { c.save(); c.translate(x, y); c.rotate(a); c.strokeStyle = col; c.lineWidth = r * 0.32; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-r * 0.55, 0); c.lineTo(r * 0.55, 0); c.moveTo(r * 0.1, -r * 0.45); c.lineTo(r * 0.55, 0); c.lineTo(r * 0.1, r * 0.45); c.stroke(); c.restore(); };
-  const R = 0, D = Math.PI / 2, L = Math.PI, U = -Math.PI / 2;
-  const dirOf = (p) => (p.kind === 'flap' ? (p.id === 'fork' ? (p.on ? R : L) : p.on ? U : D) : p.kind === 'tip' ? (p.side > 0 ? R : L) : p.kind === 'hatch' ? D : p.kind === 'jet' ? U : p.kind === 'kick' || p.kind === 'puff' ? (p.side > 0 ? R : L) : null);
   /* a word as a lump of clay: a soft dark shadow down to the right, a light edge up to the left */
   function text(c, s, x, y, size, col, a = 1) { c.globalAlpha = a; c.font = `900 ${size}px ${FONT}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = size * 0.2; c.strokeStyle = c.fillStyle = 'rgba(48,14,40,.78)'; c.strokeText(s, x + size * 0.03, y + size * 0.07); c.fillText(s, x + size * 0.05, y + size * 0.1); c.fillStyle = '#fffdf2'; c.fillText(s, x - size * 0.022, y - size * 0.03); c.fillStyle = col; c.fillText(s, x, y); c.globalAlpha = 1; }
   function overlay(c, w) {
-    const z = w.cam.zoom, S = w.sim, st = w.state, P = (x, y) => app.toScreen(x, y), np = w.nextPart, t = w.time, vis = (y, m = 80) => y > -m && y < VIEW.h + m;
-    for (const p of S.parts) { if (p.auto) continue;
-      const [x, y] = P(...p.knob); if (!vis(y)) continue; const r = 26 * z;
-      if (p.kind === 'wheel' || p.kind === 'slide') { arrow(c, x - r * 0.62, y, L, r * 0.75); arrow(c, x + r * 0.62, y, R, r * 0.75); } else if (p.kind === 'arms') { arrow(c, x - r * 0.42, y, L, r * 0.62); arrow(c, x + r * 0.42, y, R, r * 0.62); } else { const a = dirOf(p); if (a != null) arrow(c, x, y, a, r); }
-      if (p.ready < 1) { c.strokeStyle = '#fabc34'; c.lineWidth = 7 * z; c.beginPath(); c.arc(x, y, 42 * z, U, U + Math.max(0, p.ready) * Math.PI * 2); c.stroke(); }
-      if (p === np) { const k = 1 + 0.12 * Math.sin(t * 9); const hot = w.hot(p); c.strokeStyle = hot ? '#fabc34' : '#fffaf0'; c.lineWidth = (hot ? 11 : 6) * z; c.beginPath(); c.arc(x, y, 50 * z * k, 0, 7); c.stroke(); }
+    const z = w.cam.zoom, S = w.sim, st = w.state, P = (x, y) => app.toScreen(x, y), vis = (y, m = 80) => y > -m && y < VIEW.h + m, q0 = S.poo, row = q0 && q0.alive ? q0.row : 0, all = app.params.has('exits');
+    if (all) { c.lineCap = c.lineJoin = 'round'; for (const e of S.exits) if (e.path) { const [, y0] = P(0, Math.min(e.path[0][1], e.lands[1])), [, y1] = P(0, e.lands[1]); if (y1 < 0 || y0 > VIEW.h) continue; for (const [col, lw] of [['rgba(30,10,26,.8)', 13], [e.kind === 'chute' ? '#fabc34' : '#fffaf0', 7]]) { c.strokeStyle = col; c.lineWidth = lw * z; c.beginPath(); e.path.forEach((p, i) => { const [x, y] = P(...p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); } } }
+    for (const e of S.exits) if (e.path) {      // the number of a way out: on its mouth and where it comes out
+      const n = String(e.no), num = (x, y, k = 1) => { const [sx, sy] = P(x, y); if (!vis(sy)) return; c.font = `900 ${31 * k * z}px ${FONT}`; c.textAlign = 'center'; c.fillStyle = '#3a1430'; c.fillText(n, sx, sy + 11 * k * z); };
+      if (e.kind === 'chute') { if (e.plate) num(...e.plate); const [x, y] = P(e.from[0], e.from[1] + e.from[2] + 34); if (vis(y) && !e.used) text(c, fmt(e.pay * (row + 1)), clamp(x, P(XL + 44, 0)[0], P(XR - 44, 0)[0]), y, 27 * z, '#fabc34'); }
+      else num((e.zone[0] + e.zone[1]) / 2, topOf(e.table) + 1290 + 58);
+      if (e.table < 4) num(e.lands[0], e.lands[1] - 16, 0.92); if (all) { const [x, y] = P(e.kind === 'chute' ? e.from[0] : (e.zone[0] + e.zone[1]) / 2, e.kind === 'chute' ? e.from[1] - 66 : e.zone[2] - 18); if (vis(y)) text(c, e.name, clamp(x, P(XL + 100, 0)[0], P(XR - 100, 0)[0]), y, 22 * z, '#9fe6f2'); }
     }
-    const q0 = S.poo; if (q0 && q0.alive && q0.mode === 'cup' && q0.cup.alt) for (const k of [-1, 1]) { const [x, y] = P(q0.cup.x + k * 92, q0.cup.y - 8); arrow(c, x, y, k < 0 ? L : R, 24 * z); }
-    if (w.nudge && q0 && q0.alive && q0.mode === 'air') { const [x, y] = P(q0.b.x, q0.b.y), r = (q0.r + 24) * z, u = clamp(1 - S.cool / NUDGE.rest, 0, 1); c.lineCap = 'round'; c.lineWidth = 7 * z; if (u < 1) { c.strokeStyle = 'rgba(42,16,38,.55)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); } c.strokeStyle = u < 1 ? '#9fe6f2' : 'rgba(159,230,242,.5)'; if (u >= 1) c.lineWidth = 4 * z; c.beginPath(); c.arc(x, y, r, U, U + u * Math.PI * 2); c.stroke(); }
-    for (const s of SLOTS) { const [x, y] = P((s.x0 + s.x1) / 2, SLOT_Y + (s.bowl ? 34 : 200)); if (vis(y)) text(c, s.points ? fmt(s.points) : '0', x, y, (s.points >= 5000 ? 38 : 26) * z, s.points >= 5000 ? '#fabc34' : s.points ? '#fffaf0' : '#b9a9b4'); }
-    const n = S.poo && S.poo.alive ? S.poo.gates : 0; for (const g of S.spots) if (g.kind === 'gate' && !g.gone) { const [x, y] = P(g.x, g.y); if (vis(y)) { text(c, `+${SCORE.gate * (n + 1)}`, x, y + (g.up ? -22 : 40) * z, 26 * z, '#fabc34'); if (g.up) arrow(c, x, y + 36 * z, U, 20 * z, '#fabc34'); } }
-    for (const q of w.fx.texts) { const [x, y] = P(q.x, q.y - 60 * q.t), k = Math.min(1, q.t * 9), big = q.kind === 'big'; const sz = (big ? 74 : q.kind === 'toilet' ? 50 : q.kind === 'small' ? 32 : 42) * (0.6 + 0.4 * k) * Math.max(z, 0.8), hw = 4 * sz; text(c, q.text, clamp(x, P(XL, 0)[0] + hw * Math.min(1, q.text.length / 15), P(XR, 0)[0] - hw * Math.min(1, q.text.length / 15)), Math.max(y, 210), sz, big ? '#fabc34' : q.kind === 'trick' ? '#9fe6f2' : '#fffaf0', q.t > 0.7 ? (1 - q.t) / 0.3 : 1); }
-    map(c, w, np);
+    for (const s of w.L.slots) { const [x, y] = P((s.x0 + s.x1) / 2, w.L.slotY + 34); if (vis(y)) text(c, fmt(s.points), x, y, (s.points >= 5000 ? 38 : 26) * z, s.points >= 5000 ? '#fabc34' : '#fffaf0'); }
+    for (const q of w.fx.texts) { const [x, y] = P(q.x, q.y - 60 * q.t), k = Math.min(1, q.t * 9), big = q.kind === 'big'; const sz = (big ? 74 : q.kind === 'toilet' ? 50 : q.kind === 'small' ? 32 : 42) * (0.6 + 0.4 * k) * Math.max(z, 0.7), hw = 4 * sz * Math.min(1, q.text.length / 15); text(c, q.text, clamp(x, P(XL, 0)[0] + hw, P(XR, 0)[0] - hw), Math.max(y, 90), sz, big ? '#fabc34' : q.kind === 'trick' ? '#9fe6f2' : '#fffaf0', q.t > 0.7 ? (1 - q.t) / 0.3 : 1); }
+    if (st.phase === 'aim' || st.phase === 'pull' || st.phase === 'fall') map(c, w);
   }
-  /* ---- the map: the shaft squeezed into a strip. The walls are drawn once; the parts, the view and the poo every frame */
-  function map(c, w, np) {
-    const b = mapBox(), v = app.view, k = v.scale * v.dpr, K = `${b.w}|${b.h}|${k}`;
-    if (chartKey !== K) {
-      chartKey = K; chart = document.createElement('canvas'); chart.width = Math.ceil((b.w + 12) * k); chart.height = Math.ceil((b.h + 12) * k); const g = chart.getContext('2d'); g.scale(k, k); g.translate(6 - b.x0, 6 - b.y0);
-      g.save(); g.beginPath(); g.roundRect(b.x0 - 3, b.y0 - 5, b.w + 6, b.h + 10, 16); g.fillStyle = 'rgba(42,16,38,.92)'; g.fill(); g.clip(); FLOORS.forEach((f, i) => { const y0 = toMap(b, 0, f.y)[1], y1 = i < FLOORS.length - 1 ? toMap(b, 0, FLOORS[i + 1].y)[1] : b.y1 + 9; g.fillStyle = css(f.color, 0.62); g.fillRect(b.x0, Math.max(y0, b.y0 - 5), b.w, y1 - y0); }); g.lineCap = 'round';
-      const line = (p, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); p.forEach((q, i) => { const [x, y] = toMap(b, ...q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
-      for (const r of LAYOUT.rides) if (r.kind !== 'pipe' && r.kind !== 'hop') line(r.path, r.kind === 'snake' ? '#8fce66' : r.kind === 'chute' ? 'rgba(20,10,20,.42)' : '#5fd6d0', b.w > 100 ? 7 : 5); for (const q of LAYOUT.walls) if (q.kind !== 'side') line(q.p, q.kind === 'soft' ? '#d9b6ec' : q.kind === 'spring' ? '#c6ea58' : '#efe3cc', b.w > 100 ? 2.6 : 2); g.fillStyle = 'rgba(255,250,240,.8)'; for (const [x, y] of LAYOUT.pins) { const m = toMap(b, x, y); g.fillRect(m[0] - 1, m[1] - 1, 2, 2); } for (const s of LAYOUT.spots) if (s.kind === 'bumper') { const m = toMap(b, s.x, s.y); g.fillStyle = '#5fd6d0'; g.beginPath(); g.arc(m[0], m[1], Math.max(2, s.r * b.sx), 0, 7); g.fill(); } else if (s.kind === 'cup') { const m = toMap(b, s.x, s.y); g.fillStyle = '#e8dcc0'; g.beginPath(); g.arc(m[0], m[1], 3.6, 0, 7); g.fill(); g.fillStyle = '#2a1826'; g.beginPath(); g.arc(m[0], m[1], 2, 0, 7); g.fill(); } else if (s.kind === 'gate') line([[s.x0, s.y], [s.x1, s.y]], '#fabc34', 3); { const m = toMap(b, BOWL.x, BOWL.y); g.fillStyle = '#f3e9da'; g.beginPath(); g.ellipse(m[0], m[1], BOWL.rx * b.sx, Math.max(5, BOWL.ry * b.sy), 0, 0, 7); g.fill(); } for (const r of LAYOUT.rides) if (r.kind === 'chute') { const m = toMap(b, r.from[0], r.from[1]); g.fillStyle = '#fabc34'; g.beginPath(); g.arc(m[0], m[1], 4.5, 0, 7); g.fill(); g.fillStyle = '#2a1826'; g.beginPath(); g.arc(m[0], m[1], 2.4, 0, 7); g.fill(); } g.fillStyle = '#fabc34';
-      { const m = toMap(b, CX, SLOT_Y + 190); g.beginPath(); g.arc(m[0], m[1], 6, 0, 7); g.fill(); } g.restore();
-    }
-    c.drawImage(chart, b.x0 - 6, b.y0 - 6, b.w + 12, b.h + 12);
-    for (const p of w.sim.parts) { if (p.auto) continue; const m = toMap(b, ...p.knob), a = p.kind === 'flap' || p.kind === 'tip' ? dirOf(p) : null, r = a != null ? (b.w > 100 ? 9 : 8) : b.w > 100 ? 6 : 4.5; c.fillStyle = p.worn ? '#8d7f8c' : '#f0227a'; c.beginPath(); c.arc(m[0], m[1], r + (p === np ? 2 + Math.sin(w.time * 9) : 0), 0, 7); c.fill(); if (p === np) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); } if (a != null) arrow(c, m[0], m[1], a, 7); }
-    const h = VIEW.h / w.cam.zoom / 2, y0 = Math.max(b.y0 - 3, toMap(b, 0, w.cam.y - h)[1]), y1 = Math.min(b.y1 + 3, toMap(b, 0, w.cam.y + h)[1]); c.strokeStyle = '#fffaf0'; c.lineWidth = 3.5; c.beginPath(); c.roundRect(b.x0 - 3, y0, b.w + 6, Math.max(20, y1 - y0), 12); c.stroke();
-    const q = w.sim.poo; if (q && q.alive) { const m = toMap(b, clamp(q.b.x, XL, XR), Math.max(q.b.y, b.top)); c.fillStyle = '#fff'; c.beginPath(); c.arc(m[0], m[1], 9, 0, 7); c.fill(); c.fillStyle = '#7a4524'; c.beginPath(); c.arc(m[0], m[1], 6.5, 0, 7); c.fill(); }
+  /* ---- five small tables, one above the other: the one the poo is in lights up, and those behind it say which way it went. Their walls are drawn once */
+  function chartOf(L, n, b, k) {
+    const cv = document.createElement('canvas'), v = topOf(n), f = L.floors.find((f) => f.y === pinsOf(n)); cv.width = Math.ceil(b.w * k); cv.height = Math.ceil(b.h * k); const g = cv.getContext('2d'); g.scale(k, k); g.translate(-b.x0, -b.y0); g.beginPath(); g.roundRect(b.x0, b.y0, b.w, b.h, 11); g.clip(); g.fillStyle = css(f.color, 0.72); g.fillRect(b.x0, b.y0, b.w, b.h); g.fillStyle = '#33233a'; if (n < 4) g.fillRect(b.x0, b.y0 + (BAND + 1290) * b.k, b.w, 150 * b.k); g.fillStyle = 'rgba(42,16,38,.34)'; g.fillRect(b.x0, b.y0, b.w, BAND * b.k); g.lineCap = 'round';
+    const line = (p, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); p.forEach((q, i) => { const [x, y] = toMap(b, n, ...q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }, dot = (x, y, r, col) => { const m = toMap(b, n, x, y); g.fillStyle = col; g.beginPath(); g.arc(m[0], m[1], r, 0, 7); g.fill(); };
+    for (const [x, y, , o] of L.pins) if (o && o.band === n) dot(x, y, o.gold ? 2.2 : 1.5, o.gold ? '#fabc34' : '#fffaf0'); for (const q of L.walls) if (q.table === n) line(q.p, '#efe3cc', 2.2); for (const s of L.spots) if (s.table === n) dot(s.x, s.y, s.kind === 'cup' ? 2.4 : 3.4, s.kind === 'cup' ? '#2a1826' : '#5fd6d0'); for (const p of L.parts) if (p.table === n && p.kind === 'flipper') line([[p.x, p.y], [p.x + p.dir * p.len, p.y + p.len * 0.3]], '#f0227a', 4); for (const e of L.exits) if (e.table === n) e.kind === 'chute' ? dot(e.from[0], e.from[1], 4, '#fabc34') : e.kind === 'bottom' ? dot((e.zone[0] + e.zone[1]) / 2, v + 1345, 3, '#f3ead6') : dot((e.zone[0] + e.zone[1]) / 2, v + 1330, e.slot === 2 ? 5 : 3, e.slot === 2 ? '#fabc34' : '#f3ead6'); return cv;
+  }
+  function map(c, w) {
+    const v = app.view, k = v.scale * v.dpr, q = w.sim.poo, live = q && q.alive, at = w.state.table; const ck = `${w.L.id}|${k}|${VIEW.w}|${VIEW.h}`; if (chartKey !== ck) { chartKey = ck; chart = w.L.tables.map((t, n) => chartOf(w.L, n, mapBox(n), k)); }
+    for (let n = 0; n < 5; n++) { const b = mapBox(n), on = n === at; c.globalAlpha = on ? 1 : 0.62; c.drawImage(chart[n], b.x0, b.y0, b.w, b.h); c.globalAlpha = 1; c.lineWidth = on ? 5 : 2; c.strokeStyle = on ? '#fffdf2' : 'rgba(42,16,38,.8)'; c.beginPath(); c.roundRect(b.x0, b.y0, b.w, b.h, 11); c.stroke();
+      const l = live && q.log.find((l) => l.table === n), e = l && w.sim.exit[l.exit]; if (e && n < at) { const x = b.x0 + b.w / 2, y = b.y0 + b.h / 2; c.fillStyle = e.kind === 'chute' ? '#fabc34' : '#f3ead6'; c.beginPath(); c.arc(x, y, 17, 0, 7); c.fill(); c.fillStyle = '#3a1430'; c.font = `900 22px ${FONT}`; c.textAlign = 'center'; c.fillText(e.no, x, y + 8); } }
+    if (live && at >= 0) { const b = mapBox(at), [x, y] = toMap(b, at, clamp(q.b.x, XL, XR), q.b.y); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, clamp(y, b.y0, b.y0 + b.h), 7.5, 0, 7); c.fill(); c.fillStyle = '#7a4524'; c.beginPath(); c.arc(x, clamp(y, b.y0, b.y0 + b.h), 5, 0, 7); c.fill(); }
   }
   return { node, update, overlay, reset() { shown = 0; key = ''; fl = -1; } };
 }

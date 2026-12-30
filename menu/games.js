@@ -28,7 +28,7 @@ export const GAMES = [
 GAMES.push(
   { id: 'drain', cat: 'wip', name: 'Round the Bend', say: 'Steer down the drain. First one out wins.', href: '/poodrain/', p: '1-2P', tag: 'WIP' },
   { id: 'quest', cat: 'wip', name: 'Poop Quest', say: 'Bake it. Eat it. Fire it.', href: '/pooquest/', p: '1P', tag: 'WIP' },
-  { id: 'chinko', cat: 'wip', name: 'Poochinko', say: 'A long drop. Nudge it to the throne.', href: '/sketches/pachinko/shaft/', p: '1P', tag: 'WIP' },
+  { id: 'chinko', cat: 'wip', name: 'Poochinko', say: 'Ten pinball tables, one long drop. Flip it to the throne.', href: '/sketches/pachinko/shaft/', p: '1P', tag: 'WIP' },
   // the first three of the two-player games for the Steam set (the owner, 2026-12-29: "Build the first three")
   { id: 'wars', cat: 'wip', name: 'Stall Wars', say: 'Two stalls. Take turns. Flatten theirs.', href: '/poowars/', p: '1-2P', tag: 'WIP' },
   { id: 'hockey', cat: 'wip', name: 'Poop Hockey', say: 'Air hockey. The puck leaves streaks.', href: '/poohockey/', p: '1-2P', tag: 'WIP' },
