@@ -1,0 +1,31 @@
+/* Stall Wars: the page and the playing field. Screens and the HUD are in ui.css (js/ui). */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#131114;color:#f3ece0}
+#stage{position:fixed;inset:0;overflow:hidden;
+  background:radial-gradient(120% 120% at 50% 40%,#2b2029 0%,#131114 70%)}
+/* js/main.js sets left, top, width and height (the sheet, fitted in the window; html.is-upright when it stands upright) and --u:
+   one world unit in CSS pixels, so ui.css can size things with calc(var(--u) * N) */
+#safe{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}      /* read by layout() */
+#sheet{transform-origin:0 0;position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);border-radius:6px;background:#2a2028;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+#sheet canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab}
+#overlay{pointer-events:none}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui > *{pointer-events:auto}
+
+/* the first thing on screen, until the UI module takes over; also what shows if it never does */
+#veil{position:absolute;inset:0;display:grid;place-items:center;background:#2a2028;transition:opacity .35s;z-index:5}
+#veil.gone{opacity:0;pointer-events:none}
+#veilbox{display:grid;gap:calc(var(--u,1px) * 14);justify-items:center;text-align:center}
+#veilbox b{font-size:calc(var(--u,1px) * 84);font-weight:900;letter-spacing:-.02em;color:#f4eee0;text-shadow:0 calc(var(--u,1px) * 6) 0 #6a2a64}
+#veilbox span{font-size:calc(var(--u,1px) * 24);color:#d5c4a8;min-height:1.3em}
+#veilbox i{display:block;width:calc(var(--u,1px) * 420);height:calc(var(--u,1px) * 18);border-radius:99px;background:#46203f;overflow:hidden}
+#veilbox u{display:block;height:100%;width:0;border-radius:99px;background:#f0227a;transition:width .2s}
+
+/* shown by main if the page cannot start at all */
+.sw-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
+  font:600 18px/1.4 system-ui,sans-serif;background:#160e09;color:#f6e7d0;z-index:99}
+/* the dev line, ?debug */
+#apstat{position:fixed;left:6px;bottom:4px;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;z-index:50;pointer-events:none;white-space:pre}

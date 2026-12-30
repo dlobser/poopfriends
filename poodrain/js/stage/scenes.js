@@ -23,9 +23,9 @@ export class Bowl {
 export class End {
   constructor(st) { this.st = st; this.on = false; this.done = false; this.t = 0; this.w = -1; this.out = false; this.free = { x: 0, y: 0, a: 0, k: 1, ring: false }; this.hit = false; this.emit = 0; const s = st.drain.segs[st.drain.segs.length - 1], e = st.drain.end || {}; this.at = { x: num(e.x, s.x[s.n - 1]), y: num(e.y, s.y[s.n - 1]), a: num(e.a, Math.atan2(s.ty[s.n - 1], s.tx[s.n - 1])) }; }
   start() {
-    const st = this.st, S = st.race.state; this.on = true; this.w = S.winner === 1 ? 1 : 0; this.out = S.why !== 'further'; const P = st.poops[this.w]; P.happy = 1; if (this.out) P.free = this.free;
+    const st = this.st, S = st.race.state; this.on = true; this.w = S.winner === 1 ? 1 : 0; this.out = S.why !== 'further' && S.why !== 'stuck'; const stuck = S.why === 'stuck'; this.quick = stuck; const P = st.poops[this.w]; P.happy = 1; if (this.out) P.free = this.free;
     const q = st.race.poops[this.w], name = (ANIMALS[q.friend] || {}).name || '';
-    for (let v = 0; v < st.views.length; v++) { const mine = st.views[v].player === this.w; st.say(v, 'out', mine ? (this.out ? 'Down the drain first!' : 'Got further!') : `${name} ${this.out ? 'is out first' : 'got further'}`, 0.5, mine ? 0.86 : 0.4, mine ? 52 : 40, END, this.w); }
+    for (let v = 0; v < st.views.length; v++) { const mine = st.views[v].player === this.w; st.say(v, 'out', mine ? (this.out ? 'Down the drain first!' : stuck ? 'Still swimming!' : 'Got further!') : stuck ? `Stuck! ${name} wins` : `${name} ${this.out ? 'is out first' : 'got further'}`, 0.5, mine ? 0.86 : 0.4, mine ? 52 : 40, END, this.w); }
     if (!this.out) st.fx.burst(BUB, P.x, P.y, 14, 200, 0.7, 0.8, 0.2, 0.9, 0, 3, P.up);
     this.place(); if (this.out) st.fx.burst(DROP, this.at.x, this.at.y, 16, 380, 0.6, 1.4, 0.4, 0.9, 0xe6f7fa, 3, false);
   }
@@ -39,7 +39,7 @@ export class End {
     if (this.out && !this.hit && this.t >= FLY) { this.splash(); st.events.push({ type: 'splash', p: this.w }); }
     if (this.out && this.hit) { this.emit += dt; if (this.emit > 0.55) { this.emit = 0; fx.part('ring', this.free.x, this.free.y, 0, 0, 1.4, 0.8, 2.6, 0.35, 0xe6f7fa, 0, false); } }
     const P = st.poops[this.w]; if (this.t < 2.2 && R.next() < dt * 9) { const a = R.range(0, TAU), F = this.out ? this.free : P, o = fx.part('star', F.x + Math.cos(a) * 62, F.y + Math.sin(a) * 62, Math.cos(a) * 190, Math.sin(a) * 190, 1, 0.3, 0.7, 1, 0, 3, P.up && !this.out); o.drag = 1.4; o.av = R.range(-3, 3); }
-    if (this.t >= END) this.done = true;
+    if (this.t >= (this.quick ? 1.1 : END)) this.done = true;      // stuck against the computer: no waiting about (the owner, 2026-12-29)
   }
   splash() { this.hit = true; const f = this.free, fx = this.st.fx; fx.burst(DROP, f.x, f.y, 44, 520, 0.8, 2, 0.5, 1, 0xe6f7fa, 3, false, 2.4); for (let i = 0; i < 3; i++) fx.part('ring', f.x, f.y, 0, 0, 0.6 + i * 0.25, 0.7 + i * 0.2, 2.4 + i * 0.8, 0.6, 0xffffff, 0, false); }
   finish() { this.t = END; this.hit = true; this.done = true; if (this.out) this.place(); }

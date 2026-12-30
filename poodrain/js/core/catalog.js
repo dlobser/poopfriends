@@ -17,6 +17,7 @@ export const DIFF_IDS = Object.keys(DIFFS);
 /* ------------------------------------------------------------------ the poop and how it steers */
 // "you're always veering to the left or right - ie, you can't just stop controlling it, you always have to be steering."
 // A poop always has steer = -1 (left) or +1 (right). There is no straight ahead: to go straight you waggle.
+// (2026-12-29: the camera now stands still unless Settings says Turning; see stage/camera.js. The sign below is unchanged.)
 // THE SIGN, once and for all: the camera keeps the pipe running DOWN the screen, and LEFT must move the poop towards the LEFT of the
 // screen. Travelling down the screen (heading +pi/2), screen-left is heading pi: so steer -1 makes the heading GROW:
 //     turn rate wanted = -steer * TUNE.turn * (speed / TUNE.speed)

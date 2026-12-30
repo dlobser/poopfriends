@@ -100,11 +100,13 @@ export function createSettings(app) {
   const node = el(`<section class="rb-screen rb-settings"><div class="rb-panel pf-slab"><h1 class="pf-plate big yel">Settings</h1>${row('music', 'Music')}${row('fx', 'Effects')}
     <div class="rb-set" data-row="q"><b class="pf-label">Picture</b><div class="rb-seg pf-seg" role="group" aria-label="Picture">${[['Cool', 'saves the battery'], ['Nice', 'most of us'], ['Sharp', 'every drip']].map(([a, b], i) => `<button type="button" class="pf-btn" data-q="${i}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <div class="rb-set" data-row="pace"><b class="pf-label">Pace</b><div class="rb-seg pf-seg" role="group" aria-label="Pace">${[[0.85, 'Gentle', 'time to think'], [1, 'Normal', 'as built'], [1.15, 'Brisk', 'you asked']].map(([v, a, b]) => `<button type="button" class="pf-btn" data-pace="${v}">${a}<small>${b}</small></button>`).join('')}</div></div>
+    <div class="rb-set" data-row="cam"><b class="pf-label">Camera</b><div class="rb-seg pf-seg" role="group" aria-label="Camera">${[['steady', 'Steady', 'the room stays put'], ['turn', 'Turning', 'down is always ahead']].map(([v, a, b]) => `<button type="button" class="pf-btn" data-cam="${v}">${a}<small>${b}</small></button>`).join('')}</div></div>
     <div class="pf-row">${btn('back', 'Done', 'mint')}</div></div></section>`);
   const vol = (k) => num(app.save && app.save.vol && app.save.vol[k], 0.7), rude = () => { if (app.audio && app.audio.play) app.audio.play('boost'); };
   const paint = () => {
     for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.closest('.rb-set').querySelector('output').textContent = v || 'off'; }
     const quality = num(app.save && app.save.quality, 1); for (const b of node.querySelectorAll('[data-q]')) { const on = +b.dataset.q === quality; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const cam = app.save && app.save.cam === 'turn' ? 'turn' : 'steady'; for (const b of node.querySelectorAll('[data-cam]')) { const on = b.dataset.cam === cam; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     const pace = num(app.save && app.save.pace, 1); for (const b of node.querySelectorAll('[data-pace]')) { const on = Math.abs(+b.dataset.pace - pace) < 0.01; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }      // main, 2026-12-29: the whole game's clock, so the drains stay as fair as they were proved
   };
   const set = (k, v) => { if (app.setVolume) app.setVolume(k, clamp01(v)); paint(); };
@@ -114,6 +116,7 @@ export function createSettings(app) {
     const v = e.target.closest('[data-vol]'), b = e.target.closest('[data-q]');
     if (v) { const [k, d] = v.dataset.vol.split(' '); set(k, Math.round(vol(k) * 10 + +d) / 10); if (k === 'fx') rude(); }
     if (b && app.setQuality) { app.setQuality(+b.dataset.q); paint(); }
+    const cm = e.target.closest('[data-cam]'); if (cm && app.setCamera) { app.setCamera(cm.dataset.cam); paint(); }
     const pc = e.target.closest('[data-pace]'); if (pc && app.setPace) { app.setPace(+pc.dataset.pace); paint(); }
   });
   return { node, primary: 'back', back: 'back', enter: paint };

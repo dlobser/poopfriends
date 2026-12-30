@@ -96,6 +96,13 @@ the drain. The end is the outfall: the winner shoots out into open water.
 - **One player**: against the computer's poop (three levels of sharpness), on the same drain. Lying down the computer's view is
   shown beside the player's, exactly like a second player; upright (a phone) the player has the whole screen and the computer's
   poop is seen only when it is near, and on the gauge.
+- **Since 2026-12-29 the camera stands still by default.** The owner: "round the bend rotating camera makes it too hard". The world keeps its
+  own way up (a drain runs down it about 70% of the time, sideways 26%, up 4%) and the camera only slides, keeping more picture ahead of
+  the poop than behind it, and standing back a little where the pipe runs across a narrow view. LEFT still turns the poop the same way
+  as before (towards the left of the screen while it heads down it), so on a sideways stretch it is the wall that WAS on the left.
+  Settings has "Camera: Steady / Turning" (`save.cam`, `app.setCamera`, `stage.setSteady`); what follows describes Turning.
+- **A person stuck against the computer has lost** (the same day: "when I lose against the CPU I don't want to wait for it to finish"):
+  the race ends there (`state.why === 'stuck'`) and the result is up about a second later. Two people, or the computer stuck, play on.
 - **The camera turns with the drain** so the pipe ahead always runs DOWN the screen and LEFT is always the left of the screen. It
   turns smoothly: a U-bend swings the whole world round, as being flushed should.
 - Between (or beside) the views a **gauge**: the drain as a straight strip, the zones marked, a pip for each poop.

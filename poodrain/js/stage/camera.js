@@ -4,12 +4,15 @@ import { TUNE } from '../core/catalog.js';
 import { Spring, HALF, TAU, clamp, ease, num } from './util.js';
 import { zoomFor, speedOf } from './layout.js';
 
-const FROM = 0.0, TO = 0.95, N = 12, TURN = 7.5, KEEP = 0.3;      // the stretch of pipe it looks at (seconds ahead), samples in it, the spring, how much of the poop's own way across the pipe it follows
+// STEADY (the owner, 2026-12-29: "round the bend rotating camera makes it too hard"): by default the camera no longer turns. The world stays the way up it is (drains run down it
+// about 70% of the time, sideways 26%, up 4%), and the camera only slides, so that there is more of the picture AHEAD of the poop than behind it. The old turning camera is kept
+// (cam.steady = false, a setting) for whoever liked it.
+const FROM = 0.0, TO = 0.95, N = 12, TURN = 7.5, KEEP = 0.3, LEAD = 2.6;      // the stretch of pipe it looks at (seconds ahead), samples in it, the spring, how much of the poop's own way across the pipe it follows
 
 export const MOUTH = 0.2, endZoom = (V) => clamp(V.h / 700, V.w / 900, 1.5);      // the end scene: how far down the view the outfall's mouth is, and how close
 
 export class Camera {
-  constructor(path) { this.path = path; this.out = { x: 0, y: 0, rot: 0, zoom: 1 }; this.dim = 0; this.rot = new Spring(); this.zoom = new Spring(1); this.jx = new Spring(); this.jy = new Spring(); this.side = new Spring(); this.fast = new Spring(TUNE.speed); this.base = 0; this.first = true; this.pt = { x: 0, y: 0, tx: 0, ty: 1, w: 60 }; this.lx = this.ly = 0; this.end = 0; }
+  constructor(path) { this.path = path; this.out = { x: 0, y: 0, rot: 0, zoom: 1 }; this.dim = 0; this.rot = new Spring(); this.zoom = new Spring(1); this.jx = new Spring(); this.jy = new Spring(); this.side = new Spring(); this.fast = new Spring(TUNE.speed); this.base = 0; this.first = true; this.pt = { x: 0, y: 0, tx: 0, ty: 1, w: 60 }; this.lx = this.ly = 0; this.end = 0; this.steady = true; this.dx = new Spring(0); this.dy = new Spring(1); }
   /** Everything where it would come to rest (the start; a new shape of sheet; a warp). */
   settle() { this.first = true; }
   step(dt, q, view, bowl, time, end) {
@@ -24,16 +27,24 @@ export class Camera {
       const u = speed * (FROM + (TO - FROM) * (k + 0.5) / N), a = P.ahead(id, i, u);
       if (doubt > 0.001) { const b = P.ahead(other, i * P.segs[id].ds / P.segs[other].ds, u); sum += a + (b - a - TAU * Math.round((b - a) / TAU)) * doubt; } else sum += a;
     }
-    let goal = HALF - (sum / N + turn), want = zoomFor(view, v) * (1 - 0.14 * clamp((speed / v - 1) * 2, 0, 1));
-    if (this.first) { this.rot.set(goal); this.zoom.set(want); this.jx.set(0); this.jy.set(0); this.side.set(side); this.first = false; }
+    const avg = sum / N + turn, ax = Math.cos(avg), ay = Math.sin(avg), steady = this.steady; let goal = steady ? 0 : HALF - avg, want = zoomFor(view, v) * (1 - 0.14 * clamp((speed / v - 1) * 2, 0, 1));
+    const lead = view.y + view.h / 2 - view.ay, leadX = Math.min(lead, view.w * 0.28);
+    if (steady && !this.first) {      // a pipe running across a narrow view has less picture ahead of it than one running down: stand back a little there
+      const X = view.w / 2 + leadX, Y = view.h / 2 + lead, far = 1 / Math.max(Math.abs(this.dx.x) / X, Math.abs(this.dy.x) / Y, 1e-6); want *= clamp(far / Y, 0.72, 1);
+    }
+    if (this.first) { this.rot.set(goal); this.zoom.set(want); this.jx.set(0); this.jy.set(0); this.side.set(side); this.dx.set(ax); this.dy.set(ay); this.first = false; }
     const o = this.out, s = this.side.step(side * KEEP, 6, dt); this.rot.step(goal, TURN, dt); this.zoom.step(want, 2, dt); this.jx.step(0, 6, dt); this.jy.step(0, 6, dt);
     o.x = pt.x + this.jx.x + pt.ty * s; o.y = pt.y + this.jy.x - pt.tx * s; o.rot = this.rot.x; o.zoom = this.zoom.x;
+    this.dx.step(ax, LEAD, dt); this.dy.step(ay, LEAD, dt);
+    if (steady) {      // the poop sits a fifth of the view back from the middle, on the side it is coming from: heading down it is where the turning camera had it
+      o.x += leadX * this.dx.x / o.zoom; o.y += lead * (this.dy.x - 1) / o.zoom;
+    }
     if (time < 0.3 && bowl) {      // the count: the whole bowl; then down through the hole with them
       const b = 1 - ease((time + 0.8) / 1.0), z = Math.min(view.w / (780 * bowl.k), view.h / (920 * bowl.k)), up = (view.y + view.h / 2 - view.ay) / z;
-      o.x += (bowl.cx - bowl.dx * up - o.x) * b; o.y += (bowl.cy - bowl.dy * up - o.y) * b; o.zoom += (z - o.zoom) * b;
+      const bx = steady ? 0 : bowl.dx, by = steady ? 1 : bowl.dy; o.x += (bowl.cx - bx * up - o.x) * b; o.y += (bowl.cy - by * up - o.y) * b; o.zoom += (z - o.zoom) * b;
     }
     if (end) {      // out in the open: the mouth of the pipe near the top, the water below it
-      this.end = Math.min(1, this.end + dt / 0.9); const e = ease(this.end), z = endZoom(view), r = HALF - end.a, up = (view.y + view.h * MOUTH - view.ay) / z;
+      this.end = Math.min(1, this.end + dt / 0.9); const e = ease(this.end), z = endZoom(view), r = steady ? 0 : HALF - end.a, up = (view.y + view.h * MOUTH - view.ay) / z;
       o.x += (end.x - Math.cos(end.a) * up - o.x) * e; o.y += (end.y - Math.sin(end.a) * up - o.y) * e; o.zoom += (z - o.zoom) * e; o.rot += (r + TAU * Math.round((o.rot - r) / TAU) - o.rot) * e;
     }
     return o;

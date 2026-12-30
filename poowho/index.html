@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Who Dealt It? Hide in a waiting room full of yourself, let five go, and point at the other one before they point at you. One or two players on one screen.">
+<title>Who Dealt It?</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><script src="/menu/pad.js?v=3"></script>
+<link rel="stylesheet" href="css/app.css?v=f20b4012ba">
+<link rel="stylesheet" href="css/ui.css?v=4da8014696">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the playing field fitted inside it: 16:9 lying down, 900 units wide and as tall as the window upright (js/main.js layout()).
+       #gl       WebGL2: the room and everybody in it (js/render)
+       #overlay  2D, only for ?render=debug
+       #ui       screens and the HUD (js/ui), sized in --u = CSS px per world unit -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="ui"></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Who Dealt It?</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Who Dealt It? needs JavaScript.</noscript>
+
+<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=9d0da5c5ab","./js/art/index.js":"./js/art/index.js?v=142c1bc04c","./js/art/pics.js":"./js/art/pics.js?v=58093e55db","./js/art/things.js":"./js/art/things.js?v=de16f302dc","./js/audio/bank.js":"./js/audio/bank.js?v=1886bfb472","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=7db9db026a","./js/audio/index.js":"./js/audio/index.js?v=a2cb7f774a","./js/audio/recordings.js":"./js/audio/recordings.js?v=7c5dec6371","./js/audio/sounds.js":"./js/audio/sounds.js?v=6e6454c44e","./js/audio/tunes.js":"./js/audio/tunes.js?v=9bb5b2f126","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=57fa35e652","./js/core/catalog.js":"./js/core/catalog.js?v=1edd63dcdf","./js/figure/cast.js":"./js/figure/cast.js?v=546a73b0d4","./js/figure/figure.js":"./js/figure/figure.js?v=4079fb53d2","./js/figure/gpu.js":"./js/figure/gpu.js?v=de258f9e3e","./js/figure/heads.js":"./js/figure/heads.js?v=ee45b3d58a","./js/figure/index.js":"./js/figure/index.js?v=3d8625aa75","./js/figure/lumps.js":"./js/figure/lumps.js?v=564ff00c6b","./js/figure/poses.js":"./js/figure/poses.js?v=d967f4451b","./js/figure/shaders.js":"./js/figure/shaders.js?v=c813fe2e4f","./js/game/body.js":"./js/game/body.js?v=18fc2203bf","./js/game/brain.js":"./js/game/brain.js?v=539109024c","./js/game/cpu.js":"./js/game/cpu.js?v=559fd1052d","./js/game/index.js":"./js/game/index.js?v=9ab504e832","./js/game/match.js":"./js/game/match.js?v=6860188da2","./js/game/odd.js":"./js/game/odd.js?v=3c9c3b5d2c","./js/game/path.js":"./js/game/path.js?v=01ecafe19b","./js/game/rng.js":"./js/game/rng.js?v=11adf7dcfb","./js/game/room.js":"./js/game/room.js?v=3338195ea4","./js/game/round.js":"./js/game/round.js?v=94de8dc564","./js/game/watch.js":"./js/game/watch.js?v=0d3872d807","./js/main.js":"./js/main.js?v=c920d6dc0c","./js/render/debug.js":"./js/render/debug.js?v=ef1ba919f4","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=30a74a39a1","./js/stage/index.js":"./js/stage/index.js?v=26e55a0e91","./js/stage/sheet.js":"./js/stage/sheet.js?v=ecc7951da1","./js/ui/dom.js":"./js/ui/dom.js?v=1d9e2b7828","./js/ui/frame.js":"./js/ui/frame.js?v=c504e4bb00","./js/ui/hud.js":"./js/ui/hud.js?v=c455bd21ba","./js/ui/index.js":"./js/ui/index.js?v=84abd31f36","./js/ui/input.js":"./js/ui/input.js?v=f63fd2f335","./js/ui/logo.js":"./js/ui/logo.js?v=a06ee33d01","./js/ui/screens.js":"./js/ui/screens.js?v=cd57f422e2"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+</body>
+</html>

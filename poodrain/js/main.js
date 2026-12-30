@@ -32,7 +32,7 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 /* ------------------------------------------------------------------ saved progress */
 function readSave() {
   // best[size][diff]: the first player's fastest finish, in seconds. last: what the setup screen shows next time
-  const s = { v: 1, best: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, pace: 1, seen: {}, last: { mode: 'one', diff: 'easy', cpu: 1, size: 'short', friend: 'rabbit', friend2: 'penguin', seed: 0 }, played: 0 };
+  const s = { v: 1, best: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, pace: 1, cam: 'steady', seen: {}, last: { mode: 'one', diff: 'easy', cpu: 1, size: 'short', friend: 'rabbit', friend2: 'penguin', seed: 0 }, played: 0 };
   if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -41,6 +41,7 @@ function readSave() {
       if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1);
       if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2);
       if (isFinite(v.pace)) s.pace = clamp(+v.pace, 0.7, 1.3);
+      if (v.cam === 'turn') s.cam = 'turn';
       if (v.seen && typeof v.seen === 'object') s.seen = v.seen;
       if (v.last && typeof v.last === 'object') { const l = v.last; if (l.mode === 'two') s.last.mode = 'two'; if (catalog.DIFFS[l.diff]) s.last.diff = l.diff; if (isFinite(l.cpu)) s.last.cpu = clamp(l.cpu | 0, 1, 3); if (catalog.SIZES[l.size]) s.last.size = l.size; if (catalog.ANIMALS[l.friend]) s.last.friend = l.friend; if (catalog.ANIMALS[l.friend2]) s.last.friend2 = l.friend2; if (isFinite(l.seed)) s.last.seed = l.seed | 0; }
       if (isFinite(v.played)) s.played = v.played | 0;
@@ -197,6 +198,8 @@ async function boot() {
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
   app.setQuality = (q) => { save.quality = clamp(q | 0, 0, 2); if (setGLSize() && app.renderer.resize) safe(() => app.renderer.resize(), 'renderer.resize'); safe(() => app.renderer.setQuality(save.quality), 'renderer.setQuality'); app.saveNow(); draw(0); };
   /** How fast the game's own clock runs (1 = as built). Everything slows or quickens together, so a drain that was proved passable still is. */
+  /** 'steady' (the camera only slides; the default since the owner found the turning one too hard) or 'turn' (it turns with the pipe, as first built) */
+  app.setCamera = (v) => { save.cam = v === 'turn' ? 'turn' : 'steady'; app.saveNow(); if (app.stage && app.stage.setSteady) { safe(() => app.stage.setSteady(save.cam !== 'turn'), 'stage.setSteady'); draw(0); } };
   app.setPace = (v) => { save.pace = clamp(+v || 1, 0.7, 1.3); app.saveNow(); };
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock');
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);
@@ -221,7 +224,7 @@ async function boot() {
     try { drain = gameM.buildDrain({ seed, size }); race = gameM.createRace({ drain, players, diff, seed }); } catch (err) { console.error(`${TAG} the race did not start`, err); fatal('That drain would not open. Reload to try again.'); return null; }
     if (params.has('auto') && race.debug && race.debug.auto) safe(() => race.debug.auto(0, clamp(Number(params.get('auto')) | 0 || 2, 1, 3)), 'debug.auto');
     app.game = { mode, players, friends: [me, other], cpu, diff, size, seed, drain };
-    if (stageM && stageM.createStage) stage = safe(() => stageM.createStage({ race, drain, mode, players, diff }), 'createStage');
+    if (stageM && stageM.createStage) stage = safe(() => stageM.createStage({ race, drain, mode, players, diff, steady: save.cam !== 'turn' }), 'createStage');
     if (!stage) stage = createFallbackStage({ race });
     if (my !== gen) return null;
     app.race = race; app.stage = stage; app.paused = false; shown = false; overWait = 0;

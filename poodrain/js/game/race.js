@@ -86,7 +86,9 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     for (const th of things) if (th.kind === 'clog' && th.state === 'there') th.state = 'gone';      // nobody left to throw at
     if (state.phase !== 'run') return;
     if (N < 2) { over(null, null); return; }
-    const o = poops[1 - p]; if (o.state === 'out') { const w = o.s >= poops[p].s ? 1 - p : p; over(w, 'further'); }
+    const o = poops[1 - p]; if (o.state === 'out') { const w = o.s >= poops[p].s ? 1 - p : p; over(w, 'further'); return; }
+    // the owner, 2026-12-29: "when I lose against the CPU I don't want to wait for it to finish". A person stuck against the computer has lost: the race ends there.
+    const cpu = (i) => !!(players[i] && players[i].cpu > 0); if (cpu(1 - p) && !cpu(p)) over(1 - p, 'stuck');
   }
   function over(w, why) { state.phase = 'over'; state.winner = w; state.why = why; frozen = 0; if (w != null) { poops[w].place = 1; if (N > 1) poops[1 - w].place = 2; } say('over', -1, { winner: w, why }); }
 

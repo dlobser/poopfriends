@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Stall Wars: two friends, two toilet stalls, one slingshot each. Take turns, wreck the stall, then the friend in it.">
+<title>Stall Wars</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1">
+<script src="/menu/clay-ui.js?v=1"></script>
+<script src="/menu/pad.js?v=3"></script>
+<link rel="stylesheet" href="css/app.css?v=8753124ae9">
+<link rel="stylesheet" href="css/ui.css?v=4440c1c08a">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the playing field fitted inside it: 16:9 lying down, 900 units wide and as tall as the window upright (js/main.js layout()).
+       #gl       WebGL2: everything in the world (js/render)
+       #overlay  2D, on top: health bars, whose turn, the wind (js/ui)
+       #ui       screens and the HUD (js/ui), sized in --u = CSS px per world unit -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="ui"></div>
+    <div id="veil"><div id="veilbox"><b>Stall Wars</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Stall Wars needs JavaScript.</noscript>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/blocks.js":"./js/art/blocks.js?v=a4b9fc5dcb","./js/art/cast.js":"./js/art/cast.js?v=2a7230bc63","./js/art/clay.js":"./js/art/clay.js?v=1e6b149a5a","./js/art/index.js":"./js/art/index.js?v=77f06e4ff7","./js/art/props.js":"./js/art/props.js?v=3a0cdc4eb9","./js/art/rooms.js":"./js/art/rooms.js?v=23b9715712","./js/art/things.js":"./js/art/things.js?v=10500ec6f0","./js/art/toilets.js":"./js/art/toilets.js?v=760723f597","./js/audio/bank.js":"./js/audio/bank.js?v=be23ade3f2","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=5410234154","./js/audio/index.js":"./js/audio/index.js?v=381110932d","./js/audio/music.js":"./js/audio/music.js?v=f1b63c996d","./js/audio/sounds.js":"./js/audio/sounds.js?v=52f7ed27f3","./js/audio/voice.js":"./js/audio/voice.js?v=87dac9f2cd","./js/audio/worker.js":"./js/audio/worker.js?v=61a8702e83","./js/core/catalog.js":"./js/core/catalog.js?v=3eca195302","./js/figure/cast.js":"./js/figure/cast.js?v=2b7c4a6c7d","./js/figure/figure.js":"./js/figure/figure.js?v=5ee0b5cc4b","./js/figure/gpu.js":"./js/figure/gpu.js?v=989aabc2dd","./js/figure/heads.js":"./js/figure/heads.js?v=897e07c792","./js/figure/index.js":"./js/figure/index.js?v=99e327c6ec","./js/figure/lumps.js":"./js/figure/lumps.js?v=80c0ca6f9d","./js/figure/poses.js":"./js/figure/poses.js?v=e219883476","./js/figure/shaders.js":"./js/figure/shaders.js?v=5e1ba3d97b","./js/game/cpu.js":"./js/game/cpu.js?v=4845a11b17","./js/game/draw.js":"./js/game/draw.js?v=430fb6621e","./js/game/fx.js":"./js/game/fx.js?v=e976416b19","./js/game/index.js":"./js/game/index.js?v=ed93f544f6","./js/game/rules.js":"./js/game/rules.js?v=12fc1abaa3","./js/game/sim.js":"./js/game/sim.js?v=b11ecfd3dd","./js/game/terrain.js":"./js/game/terrain.js?v=90a261b309","./js/game/wars.js":"./js/game/wars.js?v=1b8ef8e2d5","./js/game/warsim.js":"./js/game/warsim.js?v=2f21e92255","./js/game/world.js":"./js/game/world.js?v=6f843bf81c","./js/levels/build.js":"./js/levels/build.js?v=94f7ca7e55","./js/levels/check.js":"./js/levels/check.js?v=5355095da5","./js/levels/geom.js":"./js/levels/geom.js?v=e354d84584","./js/levels/index.js":"./js/levels/index.js?v=0ce70fee38","./js/levels/wars.js":"./js/levels/wars.js?v=08b0ac9fe9","./js/main.js":"./js/main.js?v=ee63e3d721","./js/pad.js":"./js/pad.js?v=89b7624db4","./js/phys/index.js":"./js/phys/index.js?v=a1ccaec84a","./js/render/gl.js":"./js/render/gl.js?v=c40b2aa197","./js/render/index.js":"./js/render/index.js?v=7638691c8a","./js/render/shaders.js":"./js/render/shaders.js?v=20de913e59","./js/render/terrain.js":"./js/render/terrain.js?v=e77ae3428f","./js/ui/art.js":"./js/ui/art.js?v=4a1146688c","./js/ui/dom.js":"./js/ui/dom.js?v=85589176e0","./js/ui/hints.js":"./js/ui/hints.js?v=cea08de226","./js/ui/hud.js":"./js/ui/hud.js?v=ce00332bbb","./js/ui/index.js":"./js/ui/index.js?v=47ac22d583","./js/ui/logo.js":"./js/ui/logo.js?v=ab1cf43814","./js/ui/overlay.js":"./js/ui/overlay.js?v=ef09096e77","./js/ui/screens.js":"./js/ui/screens.js?v=e57e15a464","./js/ui/setup.js":"./js/ui/setup.js?v=b71125117f"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+<script type="module" src="js/pad.js"></script>
+</body>
+</html>

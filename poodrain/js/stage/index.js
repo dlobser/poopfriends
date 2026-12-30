@@ -13,8 +13,8 @@ import { Bowl, End } from './scenes.js';
 
 const MARKS = 40, NONE = [], PICKED = { roll: 'One more life!', bubble: 'Bubble!', chili: 'Chili!', prune: 'Small!', flush: 'Whoosh!', clog: 'Hairball thrown!' }, OUCH = ['Splat!', 'Bonk!', 'Ow!', 'Squish!'];
 
-export function createStage({ race, drain, mode = 'one' } = {}) {
-  drain = drain || race.drain; const path = createPath(drain), cams = [new Camera(path), new Camera(path)], fx = new Fx(drain.seed | 0), draw = new DrawList();
+export function createStage({ race, drain, mode = 'one', steady = true } = {}) {
+  drain = drain || race.drain; const path = createPath(drain), cams = [new Camera(path), new Camera(path)].map((c) => { c.steady = steady !== false; return c; }), fx = new Fx(drain.seed | 0), draw = new DrawList();
   const S = { views: [], ghost: [[], []], items: draw.items, itemN: 0, parts: fx.parts, partN: 0, texts: [], layout: null, events: [], state: { busy: false, scene: 'bowl' },
     // for the stage's own parts
     race, drain, path, fx, draw, time: 0, poops: [], marks: [], cams };
@@ -85,6 +85,8 @@ export function createStage({ race, drain, mode = 'one' } = {}) {
     for (let p = 0; p < 2; p++) { const o = S.layout.gauge.pips[p]; o.f = clamp(Math.max(p ? f1 : f0, low), 0, 1); o.stuck = race.poops[p].state === 'out'; }
     if (end.done && S.state.busy) { S.state.busy = false; S.state.scene = 'result'; }
   };
+  /** the camera stands still (true) or turns with the pipe (false): main, from the Camera setting */
+  S.setSteady = (on) => { for (const c of cams) { c.steady = on !== false; c.settle(); } };
   S.resize = () => { S.layout = createLayout({ mode, drain, cams }); S.views = S.layout.views; S.ghost = S.views.map(() => []); for (const c of cams) c.settle(); };
   S.skip = () => { if (!S.state.busy) return; end.finish(); for (const c of cams) c.end = c.end > 0 || end.out ? 1 : 0; fx.clear(); S.step(0); S.state.busy = false; S.state.scene = 'result'; };
   S.resize(); S.step(0); return S;
