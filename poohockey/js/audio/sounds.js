@@ -89,9 +89,9 @@ function splat(r, s) { const o = buf([.34, .5, .85][s]), k = [1.5, 1, .72][s] * 
 const both = (sec, fn) => { const L = buf(sec), R = buf(sec); fn(L, 0, 1); fn(R, .002, -1); return [L, R]; };
 
 export const SOUNDS = {
-  // ---- plunger on cake: rubber and something hard and wet. step 0 a touch, 1 a push, 2 a swing
+  // ---- plunger on poop: rubber and something hard and wet. step 0 a touch, 1 a push, 2 a swing
   knock: [(r, s) => { const o = buf([.16, .24, .4][s]), k = [1.25, 1, .82][s] * rand(r, .96, 1.04); drop(o, 0, 330 * k, 150 * k, .035, [.022, .03, .045][s], .9, .003); KNOCK.tile(o, r, .001, .8 * k, [.25, .4, .55][s]); KNOCK.clay(o, r, 0, k, .6); if (s) mix(o, splat(r, s - 1), [0, .25, .5][s], .006); return finish(o, [.055, .1, .15][s], [.34, .52, .68][s], .06); }, 4, 3],
-  /** cake on the wall: harder and drier. step 0 soft, 1 hard */
+  /** poop on the wall: harder and drier. step 0 soft, 1 hard */
   wall: [(r, s) => { const o = buf([.2, .34][s]), k = [1.1, .92][s] * rand(r, .95, 1.05); KNOCK.tile(o, r, 0, k, .7); KNOCK.wood(o, r, .001, k * .8, s ? .8 : .4); if (s) flecks(o, r, 5, .03, .14, 600, 1700, .2); return finish(o, [.05, .11][s], [.32, .56][s], .06); }, 4, 2],
   /** down the drain. step 0 a goal, 1 the last one: the whole flush */
   goal: [(r, s, take) => { const [L, R] = flush(r, 1 + s), f = stroke(r, 2 + s, take)[0], out = [L, R].map((c, i) => { const o = buf(Math.max(c.length, f.length) / SR + .2); mix(o, c, 1); mix(o, f, .8, .06 + .002 * i); return o; }); return finish(out, [.17, .19][s], [.72, .78][s], .2); }, 3, 2],
@@ -106,7 +106,7 @@ export const SOUNDS = {
   tiny: [(r) => { const o = buf(.5), f = rand(r, 520, 600); mix(o, parp(r, .14, (k) => f * lerp(.6, 1.2, k), { lo: 900, hi: 2100, rough: .03, breath: .06 }), .5); drop(o, .15, 880, 1500, .14, .06, .5, .006); return finish(o, .08, .46, .08); }, 2, 1],
   /** it is over: one drop going back up */
   end: [(r) => { const o = buf(.3); bubble(o, 0, 262, .7, 1.4, 2); bubble(o, .07, 349, .5, 1.2, 2); return finish(o, .05, .34, .06); }, 2, 1],
-  /** a new cake on the table */
+  /** a new poop on the table */
   serve: [(r) => { const o = buf(.4); KNOCK.tile(o, r, 0, .8, .6); drop(o, 0, 210, 96, .05, .05, .9, .003); mix(o, splat(r, 0), .4, .01); return finish(o, .09, .5, .08); }, 3, 1],
   // ---- the match
   count: [(r) => { const o = buf(.55); bubble(o, 0, 523.25, 1, .6, 1.4); mallet(o, .004, 523.25, .5); chime(o, .004, 1046.5, .16, .2); return finish(o, .1, .55, .12); }, 1, 1],

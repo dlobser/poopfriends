@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#131114">
-<meta name="description" content="Cake Hockey: air hockey on a wet restroom floor, with plungers and a urinal cake. One or two players on one screen.">
-<title>Cake Hockey</title>
+<meta name="description" content="Poop Hockey: air hockey on a wet restroom floor, with plungers and a poop for a puck that smears the floor as it goes. One or two players on one screen.">
+<title>Poop Hockey</title>
 <link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <script src="../menu/inapp.js"></script>
 <link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><script src="/menu/pad.js?v=3"></script>
-<link rel="stylesheet" href="css/app.css?v=7fb56e9d19">
-<link rel="stylesheet" href="css/ui.css?v=5508c59a4a">
+<link rel="stylesheet" href="css/app.css?v=e07f89d6a4">
+<link rel="stylesheet" href="css/ui.css?v=e0dfa248ab">
 </head>
 <body>
 
@@ -26,12 +26,12 @@
     <canvas id="gl"></canvas>
     <canvas id="overlay" hidden></canvas>
     <div id="ui"></div>
-    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Cake Hockey</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Poop Hockey</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
   </div>
 </div>
 <i id="safe"></i>
-<noscript>Cake Hockey needs JavaScript.</noscript>
-<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=4c9427f7a8","./js/art/index.js":"./js/art/index.js?v=f38f0c345b","./js/art/things.js":"./js/art/things.js?v=f4507f2a98","./js/audio/bank.js":"./js/audio/bank.js?v=366b14e596","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=465e87fb99","./js/audio/index.js":"./js/audio/index.js?v=518ee9bc4b","./js/audio/recordings.js":"./js/audio/recordings.js?v=31576d2a38","./js/audio/sounds.js":"./js/audio/sounds.js?v=4a1d2f8e94","./js/audio/tunes.js":"./js/audio/tunes.js?v=b5750b0cfd","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=d135c9594d","./js/core/catalog.js":"./js/core/catalog.js?v=033af48a2b","./js/game/cpu.js":"./js/game/cpu.js?v=323adc3432","./js/game/index.js":"./js/game/index.js?v=d7b5767915","./js/game/match.js":"./js/game/match.js?v=aaa4b038ea","./js/game/rng.js":"./js/game/rng.js?v=2e80c3de7e","./js/main.js":"./js/main.js?v=6cd0f8ba36","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=1c6e2c9414","./js/render/words.js":"./js/render/words.js?v=d320cc50c3","./js/stage/index.js":"./js/stage/index.js?v=86ec914326","./js/ui/art.js":"./js/ui/art.js?v=14bbddce3b","./js/ui/dom.js":"./js/ui/dom.js?v=e61534ba45","./js/ui/hud.js":"./js/ui/hud.js?v=566d1b0dff","./js/ui/index.js":"./js/ui/index.js?v=b339ec8798","./js/ui/input.js":"./js/ui/input.js?v=554cfecbd4","./js/ui/logo.js":"./js/ui/logo.js?v=69ddd59e0c","./js/ui/screens.js":"./js/ui/screens.js?v=6cc711523c","./js/ui/setup.js":"./js/ui/setup.js?v=8fada79114"}}</script><!--/stamp-->
+<noscript>Poop Hockey needs JavaScript.</noscript>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=4c9427f7a8","./js/art/index.js":"./js/art/index.js?v=10514716bc","./js/art/things.js":"./js/art/things.js?v=ce1eae5cec","./js/audio/bank.js":"./js/audio/bank.js?v=366b14e596","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=465e87fb99","./js/audio/index.js":"./js/audio/index.js?v=bd4321084e","./js/audio/recordings.js":"./js/audio/recordings.js?v=31576d2a38","./js/audio/sounds.js":"./js/audio/sounds.js?v=55e5614e1f","./js/audio/tunes.js":"./js/audio/tunes.js?v=b5750b0cfd","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=d135c9594d","./js/core/catalog.js":"./js/core/catalog.js?v=a733d4c3a4","./js/game/cpu.js":"./js/game/cpu.js?v=32cb2a39c8","./js/game/index.js":"./js/game/index.js?v=d7b5767915","./js/game/match.js":"./js/game/match.js?v=894007088e","./js/game/rng.js":"./js/game/rng.js?v=2e80c3de7e","./js/main.js":"./js/main.js?v=3c9b463015","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=1e75854206","./js/render/words.js":"./js/render/words.js?v=649dc2232d","./js/stage/index.js":"./js/stage/index.js?v=8c375ced57","./js/ui/art.js":"./js/ui/art.js?v=a37f65b2a1","./js/ui/dom.js":"./js/ui/dom.js?v=e61534ba45","./js/ui/hud.js":"./js/ui/hud.js?v=566d1b0dff","./js/ui/index.js":"./js/ui/index.js?v=b339ec8798","./js/ui/input.js":"./js/ui/input.js?v=554cfecbd4","./js/ui/logo.js":"./js/ui/logo.js?v=9e4ffd0745","./js/ui/screens.js":"./js/ui/screens.js?v=809d11fd49","./js/ui/setup.js":"./js/ui/setup.js?v=8fada79114"}}</script><!--/stamp-->
 <script type="module">import './js/main.js';</script>
 </body>
 </html>

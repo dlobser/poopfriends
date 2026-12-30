@@ -125,7 +125,17 @@ export class War extends World {
   aimCam() {
     const [a, b] = this.sim.men, me = this.man, o = a === me ? b : a, BACK = 290, FRONT = 200, tall = Math.abs(a.y - b.y) + 200, H0 = VIEW.h, gap = Math.abs(o.x - me.x);
     const z = clamp(Math.min(VIEW.w / (gap + BACK + FRONT), H0 * 0.58 / tall), this.minZoom(), 1); if (VIEW.h > VIEW.w || z < 0.5) return this.slingCam(); const w = VIEW.w / z, h = H0 / z, dir = Math.sign(o.x - me.x) || me.face, spare = Math.max(0, w - gap - BACK - FRONT);
-    return this.clampCam({ x: o.x + dir * (FRONT + spare / 2 - w / 2), y: Math.min(Math.max(a.y, b.y), this.H) + h * 0.2 - h / 2, zoom: z });
+    // How far down the sheet the two stand: as low as 0.74 over flat ground, up to the middle when the ground between them drops away (a valley, the river, the foot of
+    // a tower), so that what a shot can land on is in view before it is fired. 2026-12-29, the user: "camera is too high on desktop - can't see what's happening until i fire"
+    const line = Math.min(Math.max(a.y, b.y), this.H), f = clamp(1 - (this.lowBetween(a, b) + 130 - line) / h, 0.5, 0.74);
+    return this.clampCam({ x: o.x + dir * (FRONT + spare / 2 - w / 2), y: line + h * (0.5 - f), zoom: z });
+  }
+  /** The deepest open place between the two of them: the bottom of the valley, the river, the foot of a cliff. Looked up again only when the dirt or their places change. */
+  lowBetween(a, b) {
+    const T = this.terrain, key = T.version + ':' + Math.round(a.x / 20) + ':' + Math.round(b.x / 20); if (this.lowKey === key) return this.lowY;
+    const x1 = Math.max(a.x, b.x), top = this.river || this.H; let low = 0;
+    for (let x = Math.min(a.x, b.x); x <= x1 && low < top; x += 48) { let y = top; while (y > 0 && T.solid(x, y)) y -= 24; if (y > low) low = y; }
+    this.lowKey = key; return this.lowY = Math.min(low, top);
   }
   drawSling(s, q, mine) { super.drawSling(s, q, mine); const o = this.slings[1 - this.state.turn]; super.drawSling(o, o, false); }
 }

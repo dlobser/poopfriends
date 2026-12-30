@@ -1,4 +1,4 @@
-// Cake Hockey: the computer's hand. It sees the cakes a moment late, thinks thirty times a second, and only says where its plunger should go and how fast:
+// Poop Hockey: the computer's hand. It sees the poops a moment late, thinks thirty times a second, and only says where its plunger should go and how fast:
 // the plunger then moves by the same physics as a person's. It works in its own mirror: X grows towards ITS drain, whichever end that is.
 import { TABLE as T, TUNE, CPUS } from '../core/catalog.js';
 
@@ -12,9 +12,9 @@ export function createCpu(match, p, rng) {
 
   function remember() {
     head = (head + 1) % KEEP; const f = past[head]; f.n = 0;
-    for (const c of match.cakes) if (c.state === 'live' && f.n < 2) { const o = f.c[f.n++]; o.id = c.id; o.X = c.x * s; o.y = c.y; o.VX = c.vx * s; o.vy = c.vy; o.r = c.r; }
+    for (const c of match.poops) if (c.state === 'live' && f.n < 2) { const o = f.c[f.n++]; o.id = c.id; o.X = c.x * s; o.y = c.y; o.VX = c.vx * s; o.vy = c.vy; o.r = c.r; }
   }
-  /** the cake that matters most: the one that will be at my drain first */
+  /** the poop that matters most: the one that will be at my drain first */
   function look(C) {
     const back = Math.min(KEEP - 1, Math.round(C.late * TUNE.hz)), f = past[(head - back + KEEP) % KEEP]; let best = null, bt = 1e9;
     for (let i = 0; i < f.n; i++) { const o = f.c[i], t = o.VX > 60 ? (T.L - o.X) / o.VX : o.X > 0 ? 3 - o.X / T.L : 9 - o.X / T.L; if (t < bt) { bt = t; best = o; } }

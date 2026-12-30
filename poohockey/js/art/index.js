@@ -1,4 +1,4 @@
-// Cake Hockey: the clay pictures. Sculpted, ray-marched and lit once, then kept in the browser's cupboard (IndexedDB `poohockey-art`).
+// Poop Hockey: the clay pictures. Sculpted, ray-marched and lit once, then kept in the browser's cupboard (IndexedDB `poohockey-art`).
 // The darkroom (clay.js) and the cupboard are copies from poodrain/js/art.
 //   art.sprites  ImageData, everything that moves; art.frames[name] = { x, y, w, h (px in it), half (units from its middle to its edge) }
 //   art.table(upright)  -> a promise of the table's picture, lit for the way it will lie; made when first asked for
@@ -50,6 +50,6 @@ async function picture(name, scene, cache, say) {
 export async function bakeArt({ progress = () => {}, upright = false, cache = true } = {}) {
   const T0 = performance.now(), { frames, scene } = spriteScene(), tables = [null, null], ask = (up, say = () => {}) => (tables[+up] ||= picture('table-' + (up ? 'up' : 'flat'), tableScene(up), cache, say).catch((e) => { tables[+up] = null; throw e; }));
   progress(0.02, 'Laying the tiles'); await ask(!!upright, (f) => progress(0.02 + 0.7 * f, 'Laying the tiles'));
-  progress(0.72, 'Pressing the cakes'); const sprites = await picture('sprites', scene, cache, (f) => progress(0.72 + 0.27 * f, 'Pressing the cakes'));
+  progress(0.72, 'Rolling the poops'); const sprites = await picture('sprites', scene, cache, (f) => progress(0.72 + 0.27 * f, 'Rolling the poops'));
   return { sprites, frames, table: (up) => ask(!!up), ms: Math.round(performance.now() - T0) };
 }

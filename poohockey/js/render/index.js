@@ -1,4 +1,4 @@
-// Cake Hockey: the renderer. The table, whatever is round it and the dirt on it are put together once a match (or a resize) into one picture the size of the
+// Poop Hockey: the renderer. The table, whatever is round it and the dirt on it are put together once a match (or a resize) into one picture the size of the
 // canvas; a frame is that picture and ONE batch of sprites, one pass, no post-processing (HEAT, CONTRACT.md section 4).
 //   stage.items[i] = { s (a sprite of art.frames | '.blob' '.ring' '.line' (soft shapes) | '#word' (words.js)), x, y (sheet), a b c d (its half axes: x axis a, b; y axis c, d),
 //                      r, g, bl (0..1 tint), al, soft }
@@ -6,7 +6,7 @@ import { helpers } from './gl.js';
 import { VIEW, LAY, TABLE as T, sheetX, sheetY } from '../core/catalog.js';
 import { createWords } from './words.js';
 
-const MAX = 320;
+const MAX = 640;      // the streaks alone can be 220
 const QUAD_VS = `uniform vec4 uAt, uAx; uniform vec2 uView; out vec2 v; void main(){ vec2 q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)); v=q; q=q*2.-1.; vec2 p=uAt.xy+uAx.xy*q.x+uAx.zw*q.y; gl_Position=vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`;
 /* round the table: a slab of dark clay with thumb marks, and the table's soft shadow on it */
 const GROUND_FS = `in vec2 v; uniform vec2 uView; uniform vec4 uBox; uniform float uSeed; out vec4 o;

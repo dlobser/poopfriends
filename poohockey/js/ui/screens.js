@@ -1,12 +1,12 @@
 // The small screens: loading, title, pause, result, how to play, settings. (Setting up is setup.js.) Still pictures, all of them (HEAT). From poodrain/js/ui/screens.js.
 import { el, btn, num, clamp01, onCoarse, ICON, setText } from './dom.js';
-import { friendName, plungerSVG, plunger, cake } from './art.js';
+import { friendName, plungerSVG, plunger, poop } from './art.js';
 import { CPUS, TABLES, kmh } from '../core/catalog.js';
 import { howTo, handOf } from './hud.js';
 import { createLogo } from './logo.js';
 
 export function createLoading() {
-  const node = el('<section class="ch-screen ch-loading pf-table"><div><h1 class="pf-title yel">Cake Hockey</h1><div class="ch-load"><u><i></i></u></div><p class="ch-note"></p></div></section>'), bar = node.querySelector('u i'), note = node.querySelector('.ch-note'); let f0 = 0;
+  const node = el('<section class="ch-screen ch-loading pf-table"><div><h1 class="pf-title yel">Poop Hockey</h1><div class="ch-load"><u><i></i></u></div><p class="ch-note"></p></div></section>'), bar = node.querySelector('u i'), note = node.querySelector('.ch-note'); let f0 = 0;
   return { node, enter() { f0 = 0; this.progress(0.02, ''); }, progress(f, label) { f0 = Math.max(f0, clamp01(num(f))); bar.style.transform = `translateX(${(f0 - 1) * 100}%)`; if (label) note.textContent = label; } };
 }
 const FULL = `<button type="button" class="pf-btn icon sky ch-full" data-act="full" aria-label="Full screen" hidden>${ICON.full}</button>`;
@@ -31,10 +31,10 @@ export function createResult(app) {
 const PIC = (body) => `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-200-200H400V400H-200z" fill="#4c4682"/><path d="M-200 20H400M-200 100H400M-200 180H400M20-200V400M100-200V400M180-200V400" stroke="#352f60" stroke-width="5"/>${body}</svg>`, G = (x, y, k, s) => `<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`, W = (d, w = 7) => `<path d="${d}" stroke="#ffd566" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
 const POOL = '<path d="M-52 0C-60-40-20-56 8-50 50-54 62-20 54 8 58 44 20 56-8 50-44 56-54 26-52 0z" fill="#78c8ec" opacity=".9"/><path d="M-26 8A28 28 0 0 1 26-10M28 10A26 26 0 0 1-14 26M26-10l3-14M26-10l-14-2" stroke="#e8f8ff" stroke-width="7" stroke-linecap="round" fill="none"/>';
 const CARDS = [
-  ['Push the cake', 'Your plunger stays in your own half. The harder you swing, the faster it goes.', PIC(`${G(62, 128, 0.75, plunger('goose', 0))}${G(128, 72, 0.8, cake())}${W('M96 98l10-9')}${W('M150 50l24-22m-20 0h20v20')}`)],
-  ['Down their drain', 'That is a goal. Down your own counts for them.', PIC(`<path d="M150-200H400V400H150z" fill="#1fa3a9"/><rect x="136" y="30" width="50" height="140" rx="8" fill="#1a1422"/><path d="M136 50h50M136 74h50M136 98h50M136 122h50M136 146h50" stroke="#b4c0cc" stroke-width="7"/><rect x="136" y="30" width="50" height="140" rx="8" fill="none" stroke="#b4c0cc" stroke-width="8"/>${G(84, 100, 0.8, cake())}${W('M14 84h26M4 102h34M14 120h26')}`)],
-  ['Nobody dawdles', 'Leave the cake in one half for seven seconds and the ceiling drips on it.', PIC(`${G(100, 146, 0.85, cake())}<path d="M100 18c18 28 24 38 24 50a24 24 0 0 1-48 0c0-12 6-22 24-50z" fill="#8fd8f5"/><path d="M88 66q0 12 10 14" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>${W('M50 118l-14-10M150 118l14-10')}`)],
-  ['The messy table', 'Puddles bend its path. A second cake, a big one, a tiny one. Always announced first.', PIC(`${G(66, 66, 0.95, POOL)}${G(146, 134, 1.15, cake([255, 190, 214]))}${G(54, 158, 0.55, cake([214, 190, 255]))}`)],
+  ['Push the poop', 'Your plunger stays in your own half. Down their drain is a goal; down your own counts for them.', PIC(`${G(62, 128, 0.75, plunger('goose', 0))}${G(128, 72, 0.8, poop())}${W('M96 98l10-9')}${W('M150 50l24-22m-20 0h20v20')}`)],
+  ['It leaves streaks', 'A streak is sticky. A poop that crosses one is slowed and dragged along it.', PIC(`<path d="M-14 168L214 92" stroke="#5a3212" stroke-width="26" stroke-linecap="round" opacity=".9"/><path d="M-14 168L214 92" stroke="#7a4a1e" stroke-width="9" stroke-linecap="round" opacity=".7" transform="translate(-2 -5)"/>${G(52, 44, 0.62, poop())}${W('M78 70L112 112Q124 126 172 108m-20-8l20 8-10 18')}`)],
+  ['Nobody dawdles', 'Leave the poop in one half for seven seconds and the ceiling drips on it.', PIC(`${G(100, 146, 0.85, poop())}<path d="M100 18c18 28 24 38 24 50a24 24 0 0 1-48 0c0-12 6-22 24-50z" fill="#8fd8f5"/><path d="M88 66q0 12 10 14" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>${W('M50 118l-14-10M150 118l14-10')}`)],
+  ['The messy table', 'Puddles bend its path and wash streaks away. A second poop, a big one, a tiny one. Always announced first.', PIC(`${G(66, 66, 0.95, POOL)}${G(146, 134, 1.15, poop())}${G(54, 158, 0.55, poop([128, 142, 58]))}`)],
 ];
 export function createHow(app) {
   const node = el(`<section class="ch-screen ch-how"><h1 class="pf-plate big">How to play</h1><div class="ch-cards">${CARDS.map(([t, s, p]) => `<article class="pf-slab"><div class="ch-card-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div><div class="ch-line"></div><div class="pf-row ch-foot">${btn('back', 'Got it', 'pink')}</div></section>`), line = node.querySelector('.ch-line');

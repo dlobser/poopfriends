@@ -1,4 +1,4 @@
-/* Cake Hockey: screens and the HUD (js/ui). How a thing looks (clay: slabs, buttons, plates, sliders) is the site's menu kit, /menu/clay-ui.css, loaded
+/* Poop Hockey: screens and the HUD (js/ui). How a thing looks (clay: slabs, buttons, plates, sliders) is the site's menu kit, /menu/clay-ui.css, loaded
    before this and worn as pf- classes; here is where things sit, and what only this game has. The kit is sized in em, so it follows the font size of #ui,
    which is in --u (calc(var(--u) * N); what a --u is, js/ui/index.js decides). HEAT: nothing in here is animated for ever, and nothing large at all. */
 #ui{--pink:var(--pf-pink);--p2:#289ea0;--hot:#b8125c;font-family:var(--pf-font);font-size:calc(var(--u) * 22);line-height:1.25;color:var(--pf-paper);-webkit-font-smoothing:antialiased}

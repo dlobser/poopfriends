@@ -1,4 +1,4 @@
-// Cake Hockey: what is sculpted (the tools are clay.js's). Units of the table; x right, y UP in here, z toward us. Seen from straight above.
+// Poop Hockey: what is sculpted (the tools are clay.js's). Units of the table; x right, y UP in here, z toward us. Seen from straight above.
 // Things that are tinted are pale: the renderer multiplies a colour in.
 import { TABLE as T, PLAYER_COLORS } from '../core/catalog.js';
 const N = [250, 248, 240], EN = { mat: 3 }, en = (o) => ({ mat: 3, ...o }), K = Math.cos, S = Math.sin, TAU = Math.PI * 2, D = Math.PI / 180;
@@ -6,10 +6,11 @@ const PALE = [238, 232, 224], STEEL = [170, 182, 196], DARK = [24, 18, 32], WOOD
 
 /** name: [how far it reaches from its middle, how it is made] */
 export const THINGS = {
-  /** a urinal cake: a chunky disc with a soft edge. 35 across its half */
-  cake: [40, (k) => k.disc([0, 0, 0], 35, 13, 9, N, en({ k: 2 })).ring([0, 0, 11], 25, 2.6, N, en({ k: 3, cut: 1 }))],
-  /** its holes, laid over it and turned with it */
-  holes: [30, (k) => { const c = [120, 96, 110]; k.disc([0, 0, 0], 5, 3, 2, c, EN); for (let i = 0; i < 6; i++) k.disc([K(i / 6 * TAU) * 15.5, S(i / 6 * TAU) * 15.5, 0], i ? 4.2 : 5.6, 3, 2, c, EN); }],
+  /** the puck, a poop seen from above: a fat round pat. 35 across its half */
+  poop: [40, (k) => k.disc([0, 0, 0], 34, 11, 10, N, en({ k: 3 })).ball([0, 0, 4], [27, 27, 13], N, en({ k: 8 }))],
+  /** its coil, laid over it and turned with it: twice round and up to a point */
+  swirl: [34, (k) => { const n = 13, at = (i) => { const u = i / n, a = u * 2.2 * TAU, r = 3 + 21 * (1 - u) ** 0.85; return [K(a) * r, S(a) * r, 2 + 17 * u]; };
+    for (let i = 0; i < n; i++) { const a = at(i), c = at(i + 1), m = at(i + 0.5), b = m.map((v, q) => 2 * v - (a[q] + c[q]) / 2); k.coil(a, b, c, 9 - 4.6 * i / n, 9 - 4.6 * (i + 1) / n, N, en({ k: 2 })); } k.ball([0, 0, 21], [4.5, 4.5, 5], N, en({ k: 2 })); }],
   /** the rubber cup of a plunger from above, 56 across its half */
   cup: [60, (k) => { k.disc([0, 0, -8], 55, 8, 7, PALE, en({ k: 3 })).ball([0, 0, -8], [48, 48, 26], PALE, en({ k: 6 })).disc([0, 0, 14], 25, 8, 5, PALE, en({ k: 5 })); k.ring([0, 0, 2], 42, 2, PALE, en({ cut: 1, k: 3 })); }],
   /** the ring round it in the player's colour, 60 across its half */

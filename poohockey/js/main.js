@@ -1,4 +1,4 @@
-// Cake Hockey: boot, the save, the app object and the frame loop (CONTRACT.md). The shell is poodrain/js/main.js cut down to this game.
+// Poop Hockey: boot, the save, the app object and the frame loop (CONTRACT.md). The shell is poodrain/js/main.js cut down to this game.
 //   ?manual        no animation loop: app.step(n) advances n sixtieths of a second
 //   ?start         straight into a match     &mode=one|two  &cpu=1..3  &table=messy|clean  &goals=5|7|11  &seed=<n>  &f=rabbit,cow
 //   ?auto[=1..3]   the computer has both plungers
@@ -37,7 +37,7 @@ function createDebugRenderer() {
       g.fillStyle = '#2b2440'; g.fillRect(0, 0, VIEW.w, VIEW.h); if (!m) return; const z = LAY.z, X = catalog.sheetX, Y = catalog.sheetY; g.lineWidth = 4;
       const box = (x0, y0, x1, y1, c) => { const a = X(x0, y0), b = Y(x0, y0), u = X(x1, y1), v = Y(x1, y1); g.strokeStyle = c; g.strokeRect(Math.min(a, u), Math.min(b, v), Math.abs(u - a), Math.abs(v - b)); }, dot = (x, y, r, c, fill) => { g.beginPath(); g.arc(X(x, y), Y(x, y), r * z, 0, 7); if (fill) { g.fillStyle = c; g.fill(); } else { g.strokeStyle = c; g.stroke(); } };
       box(-T.L, -T.W, T.L, T.W, '#fff'); box(0, -T.W, 0, T.W, '#889'); for (const s of [-1, 1]) box(s * T.L, -T.mouth, s * (T.L + 60), T.mouth, '#fc3'); if (m.puddle) dot(m.puddle.x, m.puddle.y, m.puddle.r, '#6cf'); if (m.warn) dot(m.warn.x, m.warn.y, 60, '#fff');
-      for (const c of m.cakes) dot(c.x, c.y, c.r, c.twin ? '#c9f' : '#fe8', true); m.pushers.forEach((q, p) => dot(q.x, q.y, catalog.TUNE.R, p ? '#2aa' : '#f27', true));
+      for (const c of m.poops) dot(c.x, c.y, c.r, c.twin ? '#c9f' : '#fe8', true); m.pushers.forEach((q, p) => dot(q.x, q.y, catalog.TUNE.R, p ? '#2aa' : '#f27', true));
       g.fillStyle = '#fff'; g.font = '700 40px system-ui'; g.fillText(m.state.score.join(' : ') + '  ' + m.state.phase + ' ' + (m.state.count || ''), 20, 50);
     },
   };
@@ -134,4 +134,4 @@ async function boot() {
   if (!app.ui || params.has('start') || params.has('auto')) await app.start({ mode: params.get('mode') || 'one', friends: (params.get('f') || '').split(','), cpu: params.has('cpu') ? params.get('cpu') | 0 : undefined, table: params.get('table'), goals: params.get('goals'), seed: params.get('seed') | 0 }); else { app.screen = 'title'; ui('show', 'title'); music('title'); unveil(); }
 }
 
-boot().catch((err) => { console.error(err); fatal('Cake Hockey could not start. ' + (err && err.message ? err.message : '')); });
+boot().catch((err) => { console.error(err); fatal('Poop Hockey could not start. ' + (err && err.message ? err.message : '')); });
