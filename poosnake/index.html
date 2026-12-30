@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Don't Step In It: you cannot stop walking, and you cannot stop going. A trail of poo grows behind you on a bathroom floor, and it is up to you not to step in it. One or two players on one screen.">
+<title>Don't Step In It</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><script src="/menu/pad.js?v=3"></script>
+<link rel="stylesheet" href="css/app.css?v=a5df1fef12">
+<link rel="stylesheet" href="css/ui.css?v=347a1971ee">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the playing field fitted inside it: 1600 x 900 units or more lying down, 900 units wide and as tall as the window upright (js/main.js layout()).
+       #gl       WebGL2: the room and everything in it (js/render)
+       #overlay  2D: only used by ?render=debug
+       #ui       screens and the HUD (js/ui) -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay" hidden></canvas>
+    <div id="ui"></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Don't Step In It</b><span id="veilline">Mopping the floor</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Don't Step In It needs JavaScript.</noscript>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=9d0da5c5ab","./js/art/index.js":"./js/art/index.js?v=a29c980093","./js/art/sheet.js":"./js/art/sheet.js?v=2fbd8be061","./js/art/things.js":"./js/art/things.js?v=ac4aabfd72","./js/audio/bank.js":"./js/audio/bank.js?v=366b14e596","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=465e87fb99","./js/audio/index.js":"./js/audio/index.js?v=25a66f5d6d","./js/audio/recordings.js":"./js/audio/recordings.js?v=31576d2a38","./js/audio/sounds.js":"./js/audio/sounds.js?v=59d03b862a","./js/audio/tunes.js":"./js/audio/tunes.js?v=e59862ed0f","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=d135c9594d","./js/core/catalog.js":"./js/core/catalog.js?v=9371af1762","./js/figure/cast.js":"./js/figure/cast.js?v=643ef43fd4","./js/figure/figure.js":"./js/figure/figure.js?v=06b6e47f12","./js/figure/gpu.js":"./js/figure/gpu.js?v=7a550b65ae","./js/figure/heads.js":"./js/figure/heads.js?v=f0973f1208","./js/figure/index.js":"./js/figure/index.js?v=a2b0ae9ed9","./js/figure/lumps.js":"./js/figure/lumps.js?v=2780141976","./js/figure/poses.js":"./js/figure/poses.js?v=ee491d9ef4","./js/figure/shaders.js":"./js/figure/shaders.js?v=719f51955e","./js/game/bot.js":"./js/game/bot.js?v=a361e473f7","./js/game/field.js":"./js/game/field.js?v=db347fcc3e","./js/game/index.js":"./js/game/index.js?v=72bc51307b","./js/game/mop.js":"./js/game/mop.js?v=a3d69c97b9","./js/game/rng.js":"./js/game/rng.js?v=2e80c3de7e","./js/game/run.js":"./js/game/run.js?v=87f2bde9f0","./js/game/visitors.js":"./js/game/visitors.js?v=6471c9fead","./js/main.js":"./js/main.js?v=0f4765c5cd","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=7fb6500cca","./js/render/muck.js":"./js/render/muck.js?v=b8ca6d31cb","./js/render/words.js":"./js/render/words.js?v=356d16dfe6","./js/stage/index.js":"./js/stage/index.js?v=85724db068","./js/ui/art.js":"./js/ui/art.js?v=af87ee656d","./js/ui/dom.js":"./js/ui/dom.js?v=e61534ba45","./js/ui/hud.js":"./js/ui/hud.js?v=ec05cf81a2","./js/ui/index.js":"./js/ui/index.js?v=1fd2448192","./js/ui/input.js":"./js/ui/input.js?v=4c9413c2fd","./js/ui/logo.js":"./js/ui/logo.js?v=47387ac371","./js/ui/screens.js":"./js/ui/screens.js?v=30de391e52","./js/ui/setup.js":"./js/ui/setup.js?v=f583f0ff25"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+</body>
+</html>

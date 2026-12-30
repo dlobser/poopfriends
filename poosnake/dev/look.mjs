@@ -1,0 +1,4 @@
+// node dev/look.mjs <out folder> [w h] ["&query"] [steps,steps,..]     a quick look: pictures of a run by the bot after so many sixtieths each
+import { open } from './browser.mjs';
+const [, , out, w = 1280, h = 720, q = '&mode=one&pace=regular&seed=3&auto', steps = '60,600,1200'] = process.argv, b = await open();
+try { await b.size(+w, +h, +w < 700); console.log('up', await b.go('&manual' + q), b.errors.slice(0, 8)); let n = 0; for (const s of steps.split(',')) { console.log(s, await b.run(`app.step(${+s}); const s = app.run && app.run.state; return JSON.stringify({ ...s, items: app.renderer.stats, missing: [...(app.renderer.missing || [])] })`)); await b.shot(`${out}/look-${w}-${n++}.jpg`); } console.log(b.errors.slice(0, 8), await b.run('return JSON.stringify(app.bench(120))')); } finally { await b.close(); }

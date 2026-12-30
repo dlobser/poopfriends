@@ -1,0 +1,11 @@
+// node dev/bots.mjs [runs] [pace,..] [level,..]     how long runs last and what ends them. Pure: no browser
+import { createRun, createBot } from '../js/game/index.js';
+export function play(o, level, max = 900) { const run = createRun(o), bots = run.friends.filter((f) => !(o.mode === 'cpu' && f.p)).map((f) => createBot({ run, p: f.p, level, seed: o.seed * 31 + f.p, doors: o.doors !== false })), cov = []; let last = 0; while (run.state.phase !== 'over' && run.state.clock < max) { if (run.state.phase === 'play') for (const b of bots) b.step(1 / 60); run.step(1 / 60); for (const e of run.events) if (e.type === 'bell') cov.push(run.mop.coverAt); last = run.state.clock; } return { run, time: last, cov }; }
+const q = (a, k) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * k)];
+export function table(n, paces, levels, more = {}) {
+  for (const pace of paces) for (const level of levels) {
+    const T = [], P = [], W = [], C = {}, V = [], D = []; let t0 = performance.now(), steps = 0; for (let i = 0; i < n; i++) { const r = play({ mode: 'one', pace, seed: i + 1, ...more }, level), f = r.run.friends[0]; T.push(r.time); P.push(r.run.state.score); W.push(r.run.state.waves); V.push(...r.cov); D.push(f.stats.doors); const c = r.run.state.end ? r.run.state.end.cause : 'alive'; C[c] = (C[c] || 0) + 1; steps += r.time * 60; }
+    const r = more.oneShoe ? ' one shoe' : ''; console.log(`${pace}${r} / ${level}: ${n} runs. seconds: 10% ${q(T, .1).toFixed(0)}, half ${q(T, .5).toFixed(0)}, 90% ${q(T, .9).toFixed(0)}, longest ${q(T, 1).toFixed(0)} | points ${q(P, .5)} (90% ${q(P, .9)}) | waves ${q(W, .5)} (90% ${q(W, .9)}) | floor under muck at the bell ${(100 * V.reduce((a, b) => a + b, 0) / Math.max(1, V.length)).toFixed(0)}% | doors used ${(D.reduce((a, b) => a + b, 0) / n).toFixed(1)} | ${((performance.now() - t0) / steps * 1000).toFixed(0)} us a step\n    ended by ${Object.entries(C).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + Math.round(v / n * 100) + '%').join(', ')}`);
+  }
+}
+if (process.argv[1] && process.argv[1].endsWith('bots.mjs')) table(+process.argv[2] || 60, (process.argv[3] || 'easy,regular,nasty').split(','), (process.argv[4] || 'random,dodge,good').split(','), process.argv[5] ? JSON.parse(process.argv[5]) : {});

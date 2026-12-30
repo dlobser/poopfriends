@@ -1,0 +1,11 @@
+// The menus' own drawings. Plain SVG, all still; the friends are portraits of the living figures (app.portrait).
+import { ANIMALS } from '../core/catalog.js';
+export const friendName = (id) => (ANIMALS[id] ? ANIMALS[id].name : 'Someone');
+/** a length of trail along a path, with its light on it */
+export const trail = (d, w = 26, c = ['#4c2a10', '#8a5222', '#b67a3c']) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#1c0b20" stroke-opacity=".3" stroke-width="${w}" transform="translate(4 6)"/><path d="${d}" stroke="${c[0]}" stroke-width="${w}"/><path d="${d}" stroke="${c[1]}" stroke-width="${w * 0.76}" transform="translate(-1 -1.500)"/><path d="${d}" stroke="${c[2]}" stroke-width="${w * 0.3}" stroke-dasharray="${w * 0.5} ${w * 0.8}" transform="translate(-3 -5)"/><path d="${d}" stroke="#fff6e0" stroke-opacity=".75" stroke-width="${w * 0.12}" stroke-dasharray="${w * 0.4} ${w * 1.9}" transform="translate(-4 -7)"/></g>`;
+/** a boulder */
+export const lump = (x, y, r) => `<g transform="translate(${x} ${y})"><circle r="${r}" cx="4" cy="6" fill="#1c0b20" opacity=".3"/><circle r="${r}" fill="#4c2a10"/><circle r="${r * 0.9}" cx="-1" cy="-2" fill="#8a5222"/><circle r="${r * 0.5}" cx="${-r * 0.2}" cy="${-r * 0.25}" fill="#a96c32"/><path d="M${-r * 0.6} ${-r * 0.3}A${r * 0.65} ${r * 0.65} 0 0 1 ${-r * 0.1} ${-r * 0.66}" stroke="#fff6e0" stroke-width="${r * 0.13}" stroke-linecap="round" fill="none" opacity=".8"/></g>`;
+/** a clean shoe from the side */
+export const shoe = (c = '#f0227a') => `<svg viewBox="0 0 60 46" aria-hidden="true"><path d="M6 8q0-4 5-4h12q5 0 6 5 3 8 12 10 13 3 14 13v3H6z" fill="${c}" stroke="#2a1026" stroke-width="3" stroke-linejoin="round"/><path d="M4 34h52v3q0 5-6 5H9q-5 0-5-5z" fill="#fbf5e8" stroke="#2a1026" stroke-width="3" stroke-linejoin="round"/><path d="M27 15l7-3M31 21l7-4" stroke="#fbf5e8" stroke-width="4" stroke-linecap="round"/><path d="M11 9q-1 8 0 14" stroke="#fff" stroke-opacity=".5" stroke-width="3.500" stroke-linecap="round" fill="none"/></svg>`;
+/** puts a friend's portrait in host; cheap to call again with the same one */
+export function setFace(app, host, id, px = 260) { if (host._pic === id) return; const c = app.portrait && app.portrait(id, px); if (!c) return; host._pic = id; host.textContent = ''; host.append(c); }
