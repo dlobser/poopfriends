@@ -27,7 +27,7 @@ const GLY = {
   H: 'M0 0L0 6M4 0L4 6M0 3L4 3', I: 'M.5 0L.5 6', J: 'M3.4 0L3.4 4.4Q3.2 6 1.7 6Q.4 6 0 4.6', K: 'M0 0L0 6M3.8 0L0 3.5M1.4 2.5L4 6', L: 'M0 0L0 6L3.6 6', M: 'M0 6L0 0L2.5 3.6L5 0L5 6',
   N: 'M0 6L0 0L4 6L4 0', O, P, Q: O + 'M2.6 4.4L4.2 6.4', R: P + 'M2 3.4L4 6', S: 'M3.8 1Q3 -.2 1.8 0Q.2 .2 .3 1.6Q.4 2.8 2 3Q3.8 3.3 3.8 4.5Q3.8 6 2 6Q.6 6 0 4.9', T: 'M0 0L4 0M2 0L2 6',
   U: 'M0 0L0 4Q0 6 2 6Q4 6 4 4L4 0', V: 'M0 0L2 6L4 0', W: 'M0 0L1.2 6L2.6 2L4 6L5.2 0', X: 'M0 0L4 6M4 0L0 6', Y: 'M0 0L2 3L4 0M2 3L2 6', Z: 'M0 0L4 0L0 6L4 6',
-  1: 'M.3 1.3L1.6 0L1.6 6', 2: 'M.2 1.3Q.6 0 2 0Q3.8 .1 3.7 1.6Q3.6 2.8 .2 6L4 6', '-': 'M.5 3.2L2.9 3.2',
+  1: 'M.3 1.3L1.6 0L1.6 6', 2: 'M.2 1.3Q.6 0 2 0Q3.8 .1 3.7 1.6Q3.6 2.8 .2 6L4 6', 8: 'M2 3Q.3 2.8 .4 1.5Q.5 0 2 0Q3.5 0 3.6 1.5Q3.7 2.8 2 3Q0 3.2 0 4.5Q0 6 2 6Q4 6 4 4.5Q4 3.2 2 3Z', '-': 'M.5 3.2L2.9 3.2',
 };
 const ADV = { I: 1, M: 5, W: 5.2, 1: 2, '-': 3.4, ' ': 2.2 }, GAP = 1.7;
 const wide = (str) => { let w = 0; for (const ch of str.toUpperCase()) w += (ADV[ch] ?? 4) + GAP; return w - GAP; };
@@ -91,7 +91,10 @@ ICONS.trail = { w: 14, h: 12, max: 2, pieces: [{ d: 'M2 2.6H8.2Q11.4 2.6 11.4 5.
 // a brick on its way to a bowl, and a pellet on its way to the brick
 ICONS.brick = { w: 13, h: 12, max: 2, pieces: [{ d: 'M2.4 8.4Q2.8 11.6 6.5 11.6Q10.2 11.6 10.6 8.4Z', grow: 0.6, c: K.white, t: 1.6, r: 1.3, gloss: 0.8 }, { d: el(6.5, 8.3, 4.4, 1.2), c: K.sky, t: 0.7, r: 0.6, gloss: 0.7 }, { d: 'M3 1.6L9.6 .6L10.2 3.6L3.6 4.6Z', grow: 0.5, c: K.red, t: 1.4, r: 0.9, gloss: 0.3 },
   { parts: [{ d: round(5.2, 2.8, 0.5) }, { d: round(6.9, 2.6, 0.5) }, { d: round(8.6, 2.3, 0.5) }], c: K.ink, t: 0.3, r: 0.3 }, { d: round(11.7, 5.8, 1.2), c: K.choc, t: 1.3, r: 1.2, gloss: 0.4 }] };
-const KIND = { patrol: 'brick', snake: 'trail', pigeon: 'bird', belt: 'belt', tube: 'rings', wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
+// a die with three pips, and the stack it has built so far
+ICONS.die = { w: 13, h: 12, max: 2, pieces: [{ d: 'M1.6 5.2H7.6V11.2H1.6Z', grow: 0.8, c: K.white, t: 1.6, r: 1.2, gloss: 0.8 }, { parts: [{ d: round(3, 6.6, 0.6) }, { d: round(4.6, 8.2, 0.6) }, { d: round(6.2, 9.8, 0.6) }], c: K.choc, t: 0.4, r: 0.35 },
+  { parts: [{ d: el(10.6, 10.5, 2.1, 1.1) }, { d: el(10.3, 8.2, 1.8, 1.05) }, { d: el(10.8, 6, 1.5, 0.95) }, { d: el(10.3, 3.9, 1.25, 0.85) }, { d: el(10.7, 2, 0.95, 0.75) }], c: K.choc, t: 1.4, r: 1.2, gloss: 0.4 }] };
+const KIND = { poople: 'die', patrol: 'brick', snake: 'trail', pigeon: 'bird', belt: 'belt', tube: 'rings', wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
 // the one in the tagline, where the heart would be
 const POO = { w: 10, h: 10, pieces: [{ d: el(5, 8, 4.6, 2), c: K.wal, t: 1.6, r: 1.4, gloss: 0.4 }, { d: el(5, 5.6, 3.5, 1.8), c: K.wal, t: 1.5, r: 1.3, gloss: 0.4 }, { d: el(5, 3.5, 2.3, 1.5), c: K.wal, t: 1.3, r: 1.1, gloss: 0.4 }, { d: 'M4.6 2.8Q4.3 .9 6.2 .7', w: 1.3, c: K.wal, t: 0.8, r: 0.6, gloss: 0.4 },
   { parts: [{ d: round(3.7, 5.4, 0.9) }, { d: round(6.3, 5.4, 0.9) }], c: K.white, t: 0.5, r: 0.5, gloss: 0.8 }, { parts: [{ d: round(3.9, 5.5, 0.4) }, { d: round(6.1, 5.5, 0.4) }], c: K.ink, t: 0.3, r: 0.3, gloss: 0.9 }, { d: 'M3.9 7.6Q5 8.5 6.1 7.6', w: 0.5, c: K.ink, t: 0.3, r: 0.25 }] };
@@ -106,9 +109,9 @@ const join = (a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.ma
 /* ---------- where things go. Units: the wide sheet is 320 x 180, the tall one 180 x 494. ---------- */
 const WIDE = { W: 320, H: 180,
   logo: [6, 7, 78, 48], tag: [6, 58.2, 78, 12.8], fill: [],
-  // the right-hand side: finished games in the upper half (two columns of two), the eleven unfinished ones in the lower (a row of six over a row of five, their names in two lines: the section will want a layout of its own when more come)
+  // the right-hand side: finished games in the upper half (two columns of two), the twelve unfinished ones in the lower (two rows of six, their names in two lines: the section will want a layout of its own when more come)
   games: { flushed: [92, 9, 79, 61], skid: [181, 9, 69, 38], runs: [181, 52, 69, 37], angry: [258, 9, 56, 38], golf: [258, 52, 56, 37], fighter: [6, 82, 66, 45], puzzle: [80, 82, 66, 38],
-           patrol: [181, 103, 20, 34], drain: [203.6, 103, 20, 34], wars: [226.2, 103, 20, 34], hockey: [248.8, 103, 20, 34], who: [271.4, 103, 20, 34], snake: [294, 103, 20, 34], tube: [181, 142, 24.2, 34], belt: [208.2, 142, 24.2, 34], pigeon: [235.4, 142, 24.2, 34], quest: [262.6, 142, 24.2, 34], chinko: [289.8, 142, 24.2, 34],
+           poople: [181, 103, 20, 34], patrol: [203.6, 103, 20, 34], drain: [226.2, 103, 20, 34], wars: [248.8, 103, 20, 34], hockey: [271.4, 103, 20, 34], who: [294, 103, 20, 34], snake: [181, 142, 20, 34], tube: [203.6, 142, 20, 34], belt: [226.2, 142, 20, 34], pigeon: [248.8, 142, 20, 34], quest: [271.4, 142, 20, 34], chinko: [294, 142, 20, 34],
            painter: [6, 135, 50, 39], studio: [60, 129, 57, 45], toones: [121, 127, 56, 47] },
   tabs: { adventure: [100, 3], shots: [262, 3], versus: [10, 76], make: [10, 129], wip: [185, 96.6] },
   streets: [[4, 72.6, 170, 4], [252.4, 4, 4, 90], [174.4, 4, 4, 92], [178, 92.6, 138, 3.6], [73.6, 78, 4, 46], [76, 121.8, 98, 3.4], [4, 129.6, 54, 3.6]],
@@ -123,11 +126,11 @@ const WIDE2 = { W: 320, H: 180,
   streets: [[4, 77.4, 104, 3.6], [108.2, 4, 3.6, 172], [112, 110.6, 146, 3.4], [209.4, 62, 3.4, 48], [4, 131.4, 102, 3.6]],
   pals: [[72, 91, 34, 42, '/menu/skid-cow.png'], [231, 124, 30, 52, '/menu/runs-rabbit.png']],
   old: [246, 112.3, 4.2] };
-const TALL = { W: 180, H: 896,
+const TALL = { W: 180, H: 914,
   logo: [20, 4, 140, 37], tag: [56, 42.4, 104, 11.8], fill: [[6, 8, 10, 30], [164, 8, 10, 30], [116, 114, 26, 20], [146, 114, 28, 20], [96, 204, 78, 6], [122, 410, 52, 16]],
   games: { flushed: [6, 60, 104, 74], skid: [116, 60, 58, 50], fighter: [6, 146, 84, 60], puzzle: [96, 146, 78, 54], runs: [6, 214, 168, 42, 'wide'], angry: [6, 268, 80, 60], golf: [92, 268, 82, 66],
            painter: [6, 344, 84, 62], studio: [96, 344, 78, 58], toones: [6, 412, 110, 54],
-           drain: [6, 480, 94, 62], wars: [106, 480, 68, 56], hockey: [6, 548, 168, 42, 'wide'], who: [6, 598, 80, 60], quest: [92, 598, 82, 64], chinko: [6, 666, 168, 42, 'wide'], tube: [6, 714, 82, 60], belt: [94, 714, 80, 60], pigeon: [6, 782, 82, 60], snake: [94, 782, 80, 60], patrol: [6, 850, 168, 42, 'wide'] },
+           drain: [6, 480, 94, 62], wars: [106, 480, 68, 56], hockey: [6, 548, 168, 42, 'wide'], who: [6, 598, 80, 60], quest: [92, 598, 82, 64], chinko: [6, 666, 168, 42, 'wide'], tube: [6, 714, 82, 60], belt: [94, 714, 80, 60], pigeon: [6, 782, 82, 60], snake: [94, 782, 80, 60], patrol: [6, 850, 82, 60], poople: [94, 850, 80, 60] },
   tabs: { adventure: [10, 54], versus: [10, 140], shots: [10, 262], make: [10, 338], wip: [10, 474] },
   streets: [[4, 136.6, 172, 4], [4, 258.4, 172, 4], [4, 334.4, 172, 4], [4, 470.4, 172, 4], [110.4, 58, 3.6, 78], [90.4, 142, 3.6, 68], [100.4, 476, 3.6, 68], [4, 592.2, 172, 3.6], [86.4, 598, 3.6, 66]],
   pals: [[120, 428, 30, 44, '/menu/runs-rabbit.png'], [146, 430, 30, 42, '/menu/skid-cow.png', true]],
