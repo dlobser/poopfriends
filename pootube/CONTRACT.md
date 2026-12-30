@@ -1,0 +1,190 @@
+# Down the Hatch: the build contract
+
+A run down the inside of somebody, for poopfriends.com/pootube. One or two players on one screen. You are swallowed at the top and come
+out at the bottom. The owner's words, all of them:
+
+> (2026-12-29) "how about this for an idea - you (and a friend 1-2 players) go down a throat, through a stomach and have to rotate out of
+> the way of obstacles, with powerups you can click to flip over to the other side of the tube, first person perspective where 2d layers
+> of colon arc out in front of you and come towards you, bits of semi-digested food, parasites, and things that you accidentally ate are
+> in the way. 2 players on one screen moving together and can push each other out of the way - or you can just do a run on your own for
+> points. then at the end you emerge from the butt as a pile of poo."
+
+> (2026-12-29, later) "start building my one where you go down the colon - it would be a little like the early tempest in that you are
+> circling the outside - i think you are just avoiding obstacles though."
+
+Everything else in this file (the name too) is the main session's reading of that, and can change.
+
+**It is its own game.** The owner named an old arcade game only for one idea: you sit on the rim of a tube and go round it. Take that idea
+and nothing else: no shapes, colours, enemies, sounds, words or level layouts from that game or from any other. There is **no shooting**:
+you only get out of the way.
+
+House style: everything is clay, photographed. Mid-century colours (teals, browns, plums, hot pink, bone white), cute and a bit disgusting,
+for trouble-making twelve-year-olds. Faces are big black eyes and a mouth, no nose. This first pass is about how it PLAYS: keep pictures
+simple and readable, no polish rounds. The owner expects to change things.
+
+The ground rules, the heat rules and the habits are those of `poodrain/CONTRACT.md` sections 0 and 0.1 (read them; where they say
+`poodrain`, read `pootube`; one builder owns every file in `pootube/` this time). The skeleton to copy is `poohockey/` (shell, clay
+darkroom, renderer, clay menus, controller, audio engine, headless tests), taken from git (`git archive HEAD poohockey`), because the
+working copy of that folder is being changed by the main session today.
+
+## 1. The game
+
+### 1.1 What you see
+You look straight down a tube. Its wall is made of flat clay **rings**, one behind the other ("2d layers"), each a little smaller and
+dimmer than the one in front, all sliding toward you: the far ones are born small in the middle, the nearest one slides off past the
+edges of the screen. The tube sways: the rings' middles follow a slow curve, so the far end drifts left, right, up and down, and bends
+are seen coming. **The camera never turns** (the owner, of another game here, the same day: "rotating camera makes it too hard").
+
+The nearest whole ring is the **rim**. The players sit on the rim, on the inside of the wall, and go round it. They never move forward
+or back: the tube comes to them.
+
+### 1.2 Going round
+- Two buttons a player: LEFT and RIGHT take you round the rim, at `TUNE.spin` (about a full turn in 1.6 s), with a quick ease in and out.
+  Let go and you stay where you are (the tube's own slope may let you slide a little toward the bottom in some places: a place's own trick,
+  not a rule everywhere).
+- LEFT is the way that goes toward the left of the screen when you are at the bottom of the rim, and it keeps going the same way round
+  (bottom, left side, top, right side). It never swaps over at the top. Say so once, at the first start, with a picture.
+- A third button: **FLIP** (1.4).
+- With a stick, Settings may offer "Point": push the stick toward the place on the rim you want and you go there the short way. Default
+  is "Round" (left and right). Only if it is cheap; say in your report whether it is there.
+
+### 1.3 What is in the way
+Everything in the way rides a ring toward you at a place round it (an angle and a width). It **arrives** when its ring reaches the rim:
+if a player is under it then, that is a hit. So the whole game is reading where things will land and being somewhere else.
+
+- **Always readable.** Everything is seen at least `TUNE.warn` (about 1.3 s at the slowest, never under 0.8 s) before it lands, and the
+  rim itself shows where: the stretch of rim it will land on lights up or darkens as it comes, strongest in the last half second. A
+  player must never be hit by something they could not have seen and placed. (The owner, of another game on this site: "i never know
+  where anything is going to wind up". Not here.)
+- **Always fair.** The course generator leaves a way through that a player going round at `TUNE.spin` can reach from wherever the last
+  safe place was, without a flip. Proved in a node test by a simple bot over 300 courses a pace, as Round the Bend's drains are.
+- Three families, as the owner listed them, each with a few kinds (your choice of which; these are suggestions):
+  - **half-digested food**: lumps that just sit on their ring (a pea, a sweetcorn kernel, a noodle that covers a long arc, a bone
+    that covers nearly half the rim, a flap of lettuce);
+  - **parasites**: they move round their ring as it comes (a worm that crawls one way, one that turns back, a pair that close a gap),
+    slow enough to read;
+  - **things you ate by accident**: a coin, a marble, a button, a key, a toy brick, a lump of chewing gum (gum does not hurt: it holds
+    you still for a moment).
+- Each part of the journey has something of its own: the **throat** squeezes (a ring that closes down to a gap, the gap seen from far
+  off); the **stomach** is wide with a pool at the bottom that hurts while it is in (it rises and sinks slowly, announced); the **small
+  intestine** is narrow, fast and bendy with long spirals of things (follow the spiral round); the **colon** is wide and lumpy with the
+  biggest things. Five or six stretches in all (`catalog.ZONES`), each plainly its own place by colour at a glance, each called out by
+  name as it starts, each a little faster than the one before.
+- Things to pick up ride rings the same way and are taken by being under them: a **flip** (1.4), a **heart**, and small things for points.
+
+### 1.4 The flip
+"powerups you can click to flip over to the other side of the tube". A player holds up to 3 flips and starts with 1. FLIP throws them
+straight across the middle to the opposite place on the rim, in about `TUNE.flip` (0.35 s); in the air nothing can hit them and they pass
+over the other player. They land where they land: if something arrives there as they do, it hits.
+
+### 1.5 Hits
+A player has 3 hearts. A hit takes one, shakes them and makes them safe for `TUNE.safe` (about 1.5 s, flickering).
+- **Alone** ("you can just do a run on your own for points"): no hearts left ends the run where it is, with the score and how far down
+  they got. Getting out of the far end is the win.
+- **Two players**: nobody is ever out for good and nobody waits (the owner, of another game: "I don't want to wait for it to finish").
+  No hearts left: that player is gone for `TUNE.back` (about 3 s), loses some points, and drops back in at a safe place with their hearts.
+
+### 1.6 Two on one rim
+"2 players on one screen moving together and can push each other out of the way". Both are on the same rim in the same picture (no split
+screen). A player takes up some of the rim and they cannot pass through each other: one going round pushes the other along in front,
+more slowly than going alone; both pushing at each other go nowhere. Pushing your friend under something is the fun, so a push must
+feel firm and fair, never sticky. A flip is the way past. Player 1 has a hot pink ring, player 2 a teal one, always.
+
+### 1.7 Points
+Distance; things picked up; a **near miss** (something lands right beside you); a whole stretch with no hit. Two players each have their
+own score and the result says who has more, but both come out. Keep the best score for each pace in the save.
+
+### 1.8 The start and the end
+- The start: a mouth. The count (3, 2, 1) is the chew; at Go you are swallowed.
+- Who you are: a mouthful with a face. Each player picks whose mouthful they are from the eight friends (`catalog.ANIMALS` as in
+  `poohockey/js/core/catalog.js`); it starts as bright food and gets browner stretch by stretch, and is a poo in that friend's colour by
+  the colon.
+- The end: "then at the end you emerge from the butt as a pile of poo". The last ring opens to daylight and the picture cuts to the
+  outside: a clay bottom over a toilet (round and funny, nothing more), and each player plops into the bowl as a pile of poo with their
+  ring's colour on it, the bigger pile for the bigger score. About 3 s, skippable, then the result.
+- A run is one journey of about 3 minutes at the middle pace. Three paces (`catalog.PACES`: Gentle, Regular, Spicy). A course comes from a
+  number (`seed`): the same number is the same course ("Meal No. 48213"), with Same meal again and New meal on the result.
+
+### 1.9 Hands
+- Keys: A and D go round, W flips (player 1); the arrows go round, Up flips (player 2). Alone: either set, and Space flips too.
+- Controller (`/menu/PAD.md`, `/menu/pad.js?v=3`): stick or d-pad left and right, the bumpers too; A flips; Start pauses; B backs out of
+  menus. Controller 1 is player 1; with one controller player 2 has the keyboard.
+- Touch, alone: hold the left or right half of the screen; a flip button at the bottom middle. Two on one upright phone: each has their
+  own end of the screen with left, right and flip, player 2's turned round for them (as `poohockey` and `poowho` do it).
+- At every start, for the length of the count, show each player's real buttons.
+
+## 2. How it is built
+
+Plain ES modules, WebGL2, no libraries. The house layout: `js/core/catalog.js` (every number and name), `js/main.js` (shell, loop, save,
+`window.app`), `js/game/` (the rules and the course generator: pure, runs under node, the same seed and hands give the same run),
+`js/stage/` (what is on screen and when), `js/art/` and `js/render/` (clay pictures baked once and kept in IndexedDB `pootube-art`; the
+renderer), `js/ui/` and `css/ui.css` (screens with the site's clay kit and nothing else: `/menu/CLAY-UI.md`, `/menu/clay-ui.css?v=1`,
+`/menu/clay-ui.js?v=1`, `pfClay.home()` at the top left of the title), `js/audio/` and `sounds/`, `dev/`.
+
+```js
+createRun({ players: [{ friend, name }, ...] (1 or 2), pace: 'gentle' | 'regular' | 'spicy', seed }) -> run
+run.step(dt)             // any dt up to 0.1: fixed steps inside, the rest carried over
+run.turn(p, dir)         // -1 left, 0 still, +1 right (held)
+run.flip(p)
+run.players[p], run.things (what is coming, nearest first), run.state = { phase: 'count' | 'run' | 'out' | 'over', zone, depth 0..1, ... }, run.events
+```
+`window.app`: `start({ mode: 'one' | 'two', friends, pace, seed })`, `again()`, `next()`, `menu()`, `pause(on)`, `step(n)` (n sixtieths),
+`bench(n)`, `skip()`, `screen`, `run`, `stage`, `save`, `setVolume`, `setQuality`, and `window.appBack()` for a phone's Back button.
+URL: `?manual` (no loop), `?start` (`&mode= &pace= &seed= &f=rabbit,cow`), `?auto` (a bot plays, for tests and pictures), `?mute`,
+`?fresh`, `?render=debug`, `?q=0|1|2`, `?debug`.
+
+**Heat** (`poodrain/CONTRACT.md` 0.1, all of it). This picture is the dangerous kind: a stack of screen-sized layers. So:
+- a ring is drawn as a band (a mesh between its own hole and the hole of the ring in front of it), opaque, not as a screen-sized
+  see-through quad. Average overdraw of the tube under 2 layers; say what you measured;
+- one pass, no post-processing, nothing uploaded each frame; the dimming with distance is a colour sent with each ring;
+- the loop runs only during a run, at most 60 pictures a second; title, menus, pause and a settled result draw nothing;
+- no allocation in `step()` or `draw()` after the first second.
+
+## 3. How to test, and what to hand back
+
+- `node pootube/dev/game-test.mjs`: the same seed twice; every rule of section 1 (a hit, safe time, the flip, the push, gum, the pool,
+  out and back in for two, the end of a run alone); the bot through 300 courses a pace with no hit; how often a careless bot (one that
+  reacts 0.35 s late) is hit, by pace, so the paces can be judged; `step` time.
+- `node pootube/dev/page-test.mjs <out folder>`: headless Edge (copy `poohockey/dev/browser.mjs`; it must replace `navigator.getGamepads`,
+  because a real controller is plugged into this machine) at 1280 x 720 and 412 x 915: title, a run alone, a run for two, pause, the end
+  scene, the result; frames and draws counted on the title, in play and on pause at a made-up 120 Hz display; pictures saved. Look at
+  the pictures yourself and say what you see, including what looks wrong.
+- Every test page is opened with `?mute`. Nothing may sound on the owner's machine, and nobody on this build can hear: say plainly that
+  no sound was listened to.
+- `dev/tile.jpg`, 480 x 360: one good picture of the game in play, for the site's main page (the main session puts it there).
+- Do not touch anything outside `pootube/`. Do not commit, push, or stamp. Do not start or stop the dev server
+  (`http://localhost:8377/pootube/`). The main session is running headless tests of another game on the same server this hour: if a
+  page fails to load a file, wait a few seconds and load it again before believing it, and run only one browser at a time.
+- Scratch files: `C:\Users\david\AppData\Local\Temp\claude\s\712389835437\scratchpad\tube\`.
+- Write section 4 of this file as you go ("Settled while building": every choice of yours that this file did not make, newest last),
+  and end with a plain report: what works and the numbers you measured, what you did not check, what you would change next.
+
+## 4. Settled while building
+
+- **Angles.** 0 is the bottom of the rim and angles grow the way LEFT goes. A full turn takes 1.6 s. A player is 0.29 rad wide to touch and
+  only 0.20 rad wide to be hit, so what looks like a miss is a miss.
+- **The whole course is laid out before the run**, in time, from the seed and the pace. Rows are spaced so that from any safe place of one row
+  a safe place of the next can be reached at running speed, with a quarter of a second to think. No flip is ever needed.
+- **Warning**: a thing's mark is on the rim 1.9 / 1.6 / 1.3 s before it lands (Gentle / Regular / Spicy). Marks start thin and amber and grow
+  thick and orange-red, with a glow above them in the last half second. Mint marks are things to pick up, pink marks are gum.
+- **Paces** differ in speed, spacing, warning and how wide the ways through are. A run lasts about 196 / 178 / 157 s.
+- **Six stretches**: Throat, Stomach, Small Intestine, The Appendix, Colon, The Way Out. The gut is nine metres long.
+- **Points**: 17 a second, sweet 20, near miss 25, clean stretch 300, a heart or a flip you have no
+  room for 100, 100 for a shove that lands somebody under something within 0.9 s, 250 off for being digested in a run for two.
+- **Players start apart** (0.6 rad either side of the bottom) and may move during the count, but not flip. The pool counts as a hit once and
+  washes you to its edge. A squeeze is a wall on the ring that closes as it comes.
+- **Push**: push somebody who sits still and both of you go at 0.58 of running speed; two that push against each other go nowhere; letting go parts them.
+- **A small pip in your colour** across the rim shows where a flip would land. This was not asked for.
+- **Landscape touch**: the bottom middle is the rim, so alone there is a flip button in both bottom corners; for two, each has a cluster in
+  their own corner. Upright it is as the contract says.
+- **The rim sits still**: bends move the far end of the tube, never the rim, so the marks can always be trusted. A hit shakes the picture a
+  little for a third of a second and never turns it.
+- **Stick "Point"** is in Settings (Round is the default): the stick points at a place on the rim and they go there the short way.
+- **"Which way is left"** is shown once, before the first run, whichever number of players; How to play does not repeat the picture.
+- **What they look like**: a bitten mouthful in the friend's food colour until 24 % down, a lump to 56 %, then a pile. The poo colours of the
+  friends are lightened so that they stand out in the colon. In the menus they are always the bitten mouthful.
+- **The end**: the smaller pile plops first. In a run for two the bigger score wins, hits or no hits. A press skips the end after 0.9 s.
+- **Best scores** are kept for each pace and are shared by one and two players. A run played by `?auto` or begun with `?at` never counts.
+- **Drawing**: instance buffers (a few kilobytes: rings, things, pool) are written each picture; no texture and nothing large is.
+- **Sound**: the tools, the voices, the flush, the recordings and the title, won and lost tunes are copies from Cake Hockey and Round the
+  Bend; the other effects and the run's own tune are new. Everything was only measured (`dev/audio-test.mjs`), never listened to.

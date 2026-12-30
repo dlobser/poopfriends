@@ -5,6 +5,7 @@
 import { helpers } from './gl.js';
 import { VIEW, LAY, TABLE as T, sheetX, sheetY } from '../core/catalog.js';
 import { createWords } from './words.js';
+import { createPaint } from './paint.js';
 
 const MAX = 640;      // the streaks alone can be 220
 const QUAD_VS = `uniform vec4 uAt, uAx; uniform vec2 uView; out vec2 v; void main(){ vec2 q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)); v=q; q=q*2.-1.; vec2 p=uAt.xy+uAx.xy*q.x+uAx.zw*q.y; gl_Position=vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`;
@@ -19,16 +20,18 @@ const PIC_FS = `in vec2 v; uniform sampler2D uTex; uniform vec4 uUv, uTint; out 
 const FLASH_FS = `in vec2 v; uniform sampler2D uTex; uniform vec4 uFlash; out vec4 o; void main(){ vec3 c=textureLod(uTex,vec2(v.x,1.-v.y),0.).rgb; o=vec4(mix(c,c*(.55+uFlash.rgb)+uFlash.rgb*.16,uFlash.a),1.); }`;
 const BATCH_VS = `layout(location=0) in vec4 aAt; layout(location=1) in vec4 aAx; layout(location=2) in vec4 aUv; layout(location=3) in vec2 aK; layout(location=4) in vec4 aTint; uniform vec2 uView; out vec2 v,q; flat out vec4 t; flat out vec2 k;
 void main(){ q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)); v=aUv.xy+q*aUv.zw; q=q*2.-1.; t=aTint; k=aK; vec2 p=aAt.xy+aAx.xy*q.x+aAx.zw*q.y; gl_Position=vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`;
-/* k.x: 0 a clay sprite (its brightest spots stay white whatever the tint), 1 a word, 2 a soft blob, 3 a ring (k.y how thick), 4 a line with round soft ends (k.y its length over its width) */
-const BATCH_FS = `in vec2 v,q; flat in vec4 t; flat in vec2 k; uniform sampler2D uArt,uWord; out vec4 o;
+/* k.x: 0 a clay sprite (its brightest spots stay white whatever the tint), 1 a word, 2 a soft blob, 3 a ring (k.y how thick), 4 a line with round soft ends (k.y its length over its width),
+   5 the muck on the floor (paint.js: its lit picture, the whole table at once) */
+const BATCH_FS = `in vec2 v,q; flat in vec4 t; flat in vec2 k; uniform sampler2D uArt,uWord,uPaint; out vec4 o;
 void main(){ vec4 a=texture(uArt,v),w=texture(uWord,v); float al;
+  if(k.x>4.5){ o=texture(uPaint,q*.5+.5)*t.a; return; }
   if(k.x<.5){ a.rgb/=max(a.a,.004); vec3 c=a.rgb*t.rgb; float g=dot(a.rgb,vec3(.333)); c+=(1.-c)*.55*smoothstep(.86,1.,g)*step(t.r+t.g+t.b,2.98); o=vec4(c,1.)*(a.a*t.a); return; }
   if(k.x<1.5){ o=vec4(w.rgb*t.rgb,w.a)*t.a; return; }
   float d=length(q); if(k.x<2.5) al=smoothstep(1.,k.y,d); else if(k.x<3.5) al=smoothstep(k.y,k.y*.4,abs(d-1.+k.y)); else { vec2 p=vec2(max(abs(q.x)*k.y-k.y+1.,0.),q.y); al=smoothstep(1.,.25,length(p)); }
   o=vec4(t.rgb,1.)*(al*t.a); }`;
 
 export function createRenderer(canvas, { art, quality = 1 }) {
-  let gl, H, P, tArt, tWord, tTable = null, tBack = null, fBack = null, bw = 0, bh = 0, tableUp = null, buf, vao, level = null, dirty = true, words, lost = false; const missing = new Set(), stats = { items: 0, draws: 0 };
+  let gl, H, P, tArt, tWord, tTable = null, tBack = null, fBack = null, bw = 0, bh = 0, tableUp = null, buf, vao, level = null, dirty = true, words, paint = null, lost = false; const missing = new Set(), stats = { items: 0, draws: 0 };
   const F = {};
   function picTex(src, mips) {
     const w = src.width, h = src.height, L = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, t = H.tex(w, h, gl.RGBA8, { levels: L }); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t;
@@ -41,11 +44,11 @@ export function createRenderer(canvas, { art, quality = 1 }) {
     tArt = picTex(pre(art.sprites), true); words = createWords(); tWord = picTex(words.canvas, true); const S = art.sprites; for (const n in art.frames) { const f = art.frames[n]; F[n] = { u: f.x / S.width, v: f.y / S.height, w: f.w / S.width, h: f.h / S.height, half: f.half }; }
     vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, MAX * 72, gl.DYNAMIC_DRAW);
     const stride = 72; [[0, 4, 0], [1, 4, 16], [2, 4, 32], [3, 2, 48], [4, 4, 56]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, o); gl.vertexAttribDivisor(i, 1); }); gl.bindVertexArray(null);
-    tTable = tBack = fBack = null; tableUp = null; dirty = true;
+    tTable = tBack = fBack = null; tableUp = null; dirty = true; paint = createPaint(gl, H, canvas);
   }
   const batch = new Float32Array(MAX * 18);
   init();
-  const api = { gl, stats, missing, words, onReady: null, get lost() { return lost; } };
+  const api = { gl, stats, missing, words, onReady: null, get lost() { return lost; }, get paint() { return paint; } };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; try { init(); api.gl = gl; want(); } catch (e) { console.error('[poohockey] the picture did not come back', e); } if (api.onReady) api.onReady(); });
 
@@ -67,19 +70,19 @@ export function createRenderer(canvas, { art, quality = 1 }) {
   const DIRT = [['splat', -560, 292, 0.4, 0.9, 0.34], ['splat', -505, 318, 1.9, 0.5, 0.34], ['splat', 330, -300, 2.2, 0.8, 0.3], ['splat', 590, 270, 1.1, 0.6, 0.3], ['splat', -210, -318, 0.2, 0.55, 0.28], ['paper', 655, -376, 0.5, 0.9, 1], ['paper', -640, 384, 2.4, 0.8, 1]];
 
   Object.assign(api, {
-    setLevel(m) { level = m; dirty = true; want(); }, resize() { dirty = true; want(); }, setQuality() { dirty = true; },
+    setLevel(m) { level = m; dirty = true; paint.clear(); want(); }, resize() { dirty = true; paint.resize(); paint.turn(); want(); }, setQuality() { dirty = true; },
     draw(stage) {
       if (lost) return; if (!stage) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0.1, 0.06, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-      if (dirty) compose(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); const fl = stage.flash;
+      if (stage.dabs) paint.flush(stage); else paint.draws = 0; if (dirty) compose(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); const fl = stage.flash;
       P.flash.use().tex('uTex', tBack).f2('uView', VIEW.w, VIEW.h).f4('uAt', VIEW.w / 2, VIEW.h / 2, 0, 0).f4('uAx', VIEW.w / 2, 0, 0, VIEW.h / 2).f4('uFlash', fl.r, fl.g, fl.b, fl.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       let n = 0; const B = batch;
       for (let i = 0; i < stage.itemN && n < MAX; i++) {
         const it = stage.items[i], s = it.s, c = s.charCodeAt(0); let u = 0, v = 0, w = 0, h = 0, k = 0, e = it.soft;
-        if (c === 46) k = s === '.blob' ? 2 : s === '.ring' ? 3 : 4; else { const f = c === 35 ? words.at[s] : F[s]; if (!f) { missing.add(s); continue; } u = f.u; v = f.v; w = f.w; h = f.h; if (c === 35) k = 1; }
+        if (c === 46) { k = s === '.blob' ? 2 : s === '.ring' ? 3 : s === '.paint' ? 5 : 4; if (k === 5 && paint.empty) continue; } else { const f = c === 35 ? words.at[s] : F[s]; if (!f) { missing.add(s); continue; } u = f.u; v = f.v; w = f.w; h = f.h; if (c === 35) k = 1; }
         const o = n++ * 18; B[o] = it.x; B[o + 1] = it.y; B[o + 2] = 0; B[o + 3] = 0; B[o + 4] = it.a; B[o + 5] = it.b; B[o + 6] = it.c; B[o + 7] = it.d; B[o + 8] = u; B[o + 9] = v; B[o + 10] = w; B[o + 11] = h; B[o + 12] = k; B[o + 13] = e; B[o + 14] = it.r; B[o + 15] = it.g; B[o + 16] = it.bl; B[o + 17] = it.al;
       }
-      stats.items = n; stats.draws = 1 + (n ? 1 : 0); if (!n) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 18);
-      P.batch.use().tex('uArt', tArt).tex('uWord', tWord).f2('uView', VIEW.w, VIEW.h); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
+      stats.items = n; stats.draws = 1 + (n ? 1 : 0) + paint.draws; if (!n) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 18);
+      P.batch.use().tex('uArt', tArt).tex('uWord', tWord).tex('uPaint', paint.tex).f2('uView', VIEW.w, VIEW.h); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
     },
   });
   want(); return api;

@@ -31,6 +31,19 @@ any other. The ground rules, the heat rules and the habits are those of `poodrai
   its speed that goes ACROSS the streak (`grip` a second) and keeps the part that goes along it, so it is slowed and dragged round to run along
   the streak. Along a streak nothing is lost. No streak makes a poop slower than `keep`, and a poop is not held by what it laid in the last
   `fresh` seconds. Both tables have streaks; a puddle washes away the ones under it. `skid {id, x, y, a}` is sent while a streak is dragging a poop.
+- **How the muck looks** (the owner, 2026-12-29, of the first streaks, which were soft brown lines: "poop hockey's trail painting should use things
+  from poopainter - it should splatter and be real gross - right now it's just leaving a brown airbrush trail, boring"). `js/render/paint.js` does
+  it Poopainter's way: the stage lays dabs (`stage.dabs`: lumps along the poop's way while the rules say it smears, and bits that fly off every hit,
+  wall and goal and land as teardrops); each dab is a soft kernel added into a small field of thickness in table space; the field is cut into goo
+  with a rounded edge and lit (key light, window reflection, shadows, corn), and what is thinner is a stain. The field dries evenly so that
+  thickness 1 is gone in `streak.last` seconds, like the rule's pieces, and much faster under a puddle. Only the smear is sticky: the splatter is
+  for looks. HEAT: the lit picture is one sprite of the batch; new dabs light only their own rectangle; drying is a whole pass about six times a
+  second; with a clean floor a frame is 2 draw calls, with muck being laid at most 5.
+- **Breaking apart** (the same day: "maybe sometimes if it's been hit hard enough it'll break apart into multiple pieces"; `TUNE.split`): a
+  plunger that meets the poop at `hard` (1540) or more breaks it, `chance` (0.6) of the time, into three pieces of `size` of its radius, fanned
+  out the way it was going (`split {id, ids, p, x, y, a}`, "Splat!"). It is still ONE poop: the first piece down a drain is the goal, the other
+  pieces go with it (`clump {id, x, y}`) and a whole one is served. Not while there are two poops, a big or tiny one or a warning, not for a
+  piece, and not again within `again` (12) seconds. About three times a match between the two better computers; the sleepy one never hits that hard.
 - **The drip**: a poop that has been in one half for `TUNE.stuck` (7) seconds gets a drop from the ceiling (its shadow is seen `dripWarn` before) that
   knocks it over the middle line. If it is still there it drips again after `dripAgain`.
 - **Tables**: `clean` (shown as "Plain") has only the streaks. `messy` (the default) has one small thing at a time, each announced `TUNE.warn` (1) second ahead:
@@ -49,7 +62,8 @@ index.html, css/app.css, css/ui.css
 js/core/catalog.js   every number and name, and the sums between table and sheet
 js/main.js           the shell: canvas, loop, save, settings, window.app
 js/game/             index.js -> createMatch: the rules, no DOM (match.js, cpu.js, rng.js)
-js/stage/            index.js -> createStage: what is on screen and when (sprites, words, drops, wet streaks)
+js/stage/            index.js -> createStage: what is on screen and when (sprites, words, drops, the dabs of muck)
+js/render/paint.js   the muck: field of thickness, drying, lighting (see section 1)
 js/art/, js/render/  the clay pictures (baked once, kept in IndexedDB `poohockey-art`) and the renderer
 js/ui/               screens, HUD, every hand on the table (input.js)
 js/audio/, sounds/   the engine and tools from poodrain, this game's sounds

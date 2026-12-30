@@ -7,12 +7,12 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), KEEP = 48, THINK = 4;   
 export function createCpu(match, p, rng) {
   const s = p ? 1 : -1, past = [], me = { level: 2, x: 0, y: 0, speed: 0 };
   let head = 0, tick = p * 2, off = 0, wrong = 0, aimY = 0, bank = 0, hits = -1, rest = 0, held = 0, strike = 0, idle = 0, sx = 0, sy = 0;
-  for (let i = 0; i < KEEP; i++) past.push({ n: 0, c: [0, 1].map(() => ({ id: 0, X: 0, y: 0, VX: 0, vy: 0, r: 0 })) });
+  for (let i = 0; i < KEEP; i++) past.push({ n: 0, c: [0, 1, 2].map(() => ({ id: 0, X: 0, y: 0, VX: 0, vy: 0, r: 0 })) });
   const seen = { X: 0, y: 0, VX: 0, vy: 0, r: 0 };
 
   function remember() {
     head = (head + 1) % KEEP; const f = past[head]; f.n = 0;
-    for (const c of match.poops) if (c.state === 'live' && f.n < 2) { const o = f.c[f.n++]; o.id = c.id; o.X = c.x * s; o.y = c.y; o.VX = c.vx * s; o.vy = c.vy; o.r = c.r; }
+    for (const c of match.poops) if (c.state === 'live' && f.n < 3) { const o = f.c[f.n++]; o.id = c.id; o.X = c.x * s; o.y = c.y; o.VX = c.vx * s; o.vy = c.vy; o.r = c.r; }
   }
   /** the poop that matters most: the one that will be at my drain first */
   function look(C) {

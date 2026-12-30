@@ -35,6 +35,8 @@ export function createRound({ seed = 1, tall = false, friend = 'rabbit', first =
   }
   function gasIn() {
     for (const p of [0, 1]) hid.gas[p] = Math.min(T.gasMost, hid.gas[p] + 1); ev('gas'); round.gasT = T.gasEvery;
+    // the score at the top counts up at the bell, and only clouds that are tellMin old: so it never says which cloud it was
+    for (let i = 0; i < tells.length; i++) if (round.time - tells[i].at >= T.tellMin) { const t = tells[i]; tells.splice(i--, 1); round.shown[t.p] += t.n; ev('score', { p: t.p, n: round.shown[t.p] }); }
     // the game's animals have gas of their own, and are as likely to be quick with it as a player
     const crowd = bodies.filter((b) => alive(b) && !isPlayer(b)), want = T.decoys * crowd.length / (N - 2); let n = Math.floor(want) + (r() < want % 1 ? 1 : 0); if (n && r() < 0.18) n--; else if (r() < 0.18) n++;
     for (; n > 0 && crowd.length; n--) decoys.push({ t: round.time + 0.2 + T.gasEvery * 0.95 * r() ** 1.35, id: crowd[r.int(crowd.length)].id, big: r() < T.decoyBig });
@@ -43,9 +45,9 @@ export function createRound({ seed = 1, tall = false, friend = 'rabbit', first =
     const I = round.input[p], b = bodies[me[p]]; b.want = I.dir;
     if (round.phase !== 'run' || b.blushT > 0) { hid.charge[p] = 0; hid.held[p] = I.hold; I.accuse = false; return; }
     hid.waitT[p] = Math.max(0, hid.waitT[p] - dt);
-    // a press that began before play does not count: let go first
-    if (I.hold && !hid.held[p]) { if (hid.gas[p] > 0) hid.charge[p] += dt; if (hid.charge[p] >= T.maxHold) { deal(b, hid.gas[p] > 1, p); hid.charge[p] = 0; hid.held[p] = true; } }
-    else if (!I.hold) { if (hid.charge[p] > 0) deal(b, hid.charge[p] >= T.bigHold && hid.gas[p] > 1, p); hid.charge[p] = 0; hid.held[p] = false; }
+    // a press lets one go at once, if there is gas; the button has to be let go before the next. A press that began before play does not count
+    if (I.hold && !hid.held[p]) { hid.held[p] = true; if (hid.gas[p] > 0) deal(b, false, p); }
+    else if (!I.hold) hid.held[p] = false;
     if (I.accuse) { I.accuse = false; if (hid.waitT[p] <= 0) accuse(p, b); }
   }
   const target = (b) => inFront(b, bodies);
@@ -87,10 +89,9 @@ export function createRound({ seed = 1, tall = false, friend = 'rabbit', first =
       const pub = { id: cloudId++, x: d.x, y: d.y, big: d.big, at: round.time }, c = { ...pub, pub, t: 0, life }; round.clouds.push(c); ev('cloud', { x: d.x, y: d.y, big: d.big });
       const R = d.big ? T.bigSmell : T.smell; for (const b of bodies) { if (!alive(b)) continue; if (!b.moving && Math.hypot(b.x - d.x, b.y - d.y) < R) b.waveIn = r.range(0.1, 0.7); if (!isPlayer(b)) brains[b.id].smell(b, pub); }
       for (const p of [0, 1]) if (minds[p]) minds[p].smell(bodies[me[p]], pub);
-      if (d.p >= 0) { const n = d.big ? 2 : 1; hid.pts[d.p] += n; tells.push({ t: round.time + r.range(T.tellMin, T.tellMax), p: d.p, n }); if (hid.pts[d.p] >= T.need) { end(d.p, 'dealt'); break; } }
+      if (d.p >= 0) { const n = d.big ? 2 : 1; hid.pts[d.p] += n; tells.push({ at: round.time, p: d.p, n }); if (hid.pts[d.p] >= T.need) { end(d.p, 'dealt'); break; } }
     }
     for (let i = round.clouds.length - 1; i >= 0; i--) { const c = round.clouds[i]; c.t += dt; if (c.t >= c.life) round.clouds.splice(i, 1); }
-    for (let i = tells.length - 1; i >= 0; i--) if (round.time >= tells[i].t) { const t = tells[i]; tells.splice(i, 1); if (live) { round.shown[t.p] += t.n; ev('score', { p: t.p, n: round.shown[t.p] }); } }
     if (round.phase === 'run' && round.left <= 0) { round.left = 0; const [a, b] = hid.pts; end(a === b ? -1 : a > b ? 0 : 1, a === b ? 'draw' : 'time'); }
     if (round.phase === 'over') { round.shown[0] = hid.pts[0]; round.shown[1] = hid.pts[1]; }
   }

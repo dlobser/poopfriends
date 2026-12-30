@@ -33,6 +33,12 @@ GAMES.push(
   { id: 'wars', cat: 'wip', name: 'Stall Wars', say: 'Two stalls. Take turns. Flatten theirs.', href: '/poowars/', p: '1-2P', tag: 'WIP' },
   { id: 'hockey', cat: 'wip', name: 'Poop Hockey', say: 'Air hockey. The puck leaves streaks.', href: '/poohockey/', p: '1-2P', tag: 'WIP' },
   { id: 'who', cat: 'wip', name: 'Who Dealt It?', say: 'Hide in the crowd. Deal it. Accuse.', href: '/poowho/', p: '1-2P', tag: 'WIP' },
+  // the owner's own (2026-12-29): down a throat and out the other end, circling the rim, only dodging
+  { id: 'tube', cat: 'wip', name: 'Down the Hatch', say: 'Throat to butt. Circle the rim. Dodge.', href: '/pootube/', p: '1-2P', tag: 'WIP' },
+  // the second fighter (the owner, 2026-12-29: standing on the ground, combinations and blocks, "the loser is the one covered in more poop")
+  { id: 'belt', cat: 'wip', name: 'Brown Belt', say: 'Stand and fight. The more covered one loses.', href: '/poobelt/', p: '1-2P', tag: 'WIP' },
+  // the owner's own (2026-12-30): a pigeon with an assignment, "poop on the redhead"
+  { id: 'pigeon', cat: 'wip', name: 'Look Out Below', say: 'You are a pigeon. Find them. Dive. Drop.', href: '/poopigeon/', p: '1P', tag: 'WIP' },
 );
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;

@@ -18,13 +18,17 @@ Our own room, rules, words, look and sounds. The characters are work in progress
 - Twenty animals. Everybody walks at one speed, in eight directions (a stick is snapped to them), turns at one rate, and all bodies obey `game/body.js`:
   it does not know who is a player.
 - **Find yourself**: 5 s at the start of the first round (4 s after that) in which you can only walk.
-- **Gas** comes in for both players at the same moment, every 10 s (the ring at the top shows when). Each can hold two at most. Nothing shows who has
-  used theirs.
-- **Let one go**: hold and let go. A short hold uses one gas and is worth 1. Held 1.1 s it is a big one: two gas, worth 2, and the dealer wobbles as it goes.
-  At 3 s it goes by itself.
-- 1.5 s later the **cloud** shows, up to 36 units away from where it was dealt. Anybody standing still near it waves a hand (players' animals too, by themselves); most of the
-  game's animals then move off. The game's animals deal as well: 2.2 for each gas that comes in, a third of them big, wobble included.
-- A cloud counts when it shows, but the **score** at the top follows 3 to 7 s later, so the score does not say which cloud it was.
+- The owner, 2026-12-29, after playing the first version (hold and let go, a cloud 1.5 s later and off to one side, a ring round the clock, a score
+  3 to 7 s late): "it's kind of confusing - like - i fart - but then - i don't fart right away? And there's a counter that doesn't seem related to
+  anything?" So the three rules below are new. There are no big ones any more.
+- **The bell**: a ring at the top with a cloud in it fills every 8 s. When it is full, both players have one to let go (one held at most, so after
+  a bell everybody has exactly one) and the tag under the ring says "Gas!" for a moment. The time left hangs under the ring as 1:23. Nothing shows
+  who has used theirs.
+- **Let one go**: a press, and the **cloud** is there at once, where the dealer stands (10 units off at most). Worth 1. The button has to be let go
+  before the next. Anybody standing still near a cloud waves a hand (players' animals too, by themselves); most of the game's animals then move off.
+  The game's animals deal as well: 1.8 for each bell.
+- A cloud counts when it shows, but the **score** at the top only counts up at a bell, and only clouds that are 2.5 s old by then: so the score
+  does not say which cloud it was.
 - **Accuse**: points at the nearest animal in front (95 units, 50 degrees to each side). Nobody there: nothing happens. Everything stops for a second.
   Right: the round is won. Wrong: the accuser stands blushing for 3 s and the accused walks out in a huff.
 - **Fidgets**: whoever has not got 50 units away from one place for 9 s (sitting 16 s) starts hopping from foot to foot until they go. The game's

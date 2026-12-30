@@ -1,0 +1,63 @@
+// The computer's hands. It sees the other fighter a little late (CPUS[level].see), has an idea now and then, and presses the same buttons a person would.
+import { CPUS, MOVES, RULES, ROOM } from '../core/catalog.js';
+
+const blank = () => ({ x: 0, down: false, fling: false, blast: false, grab: false, block: false });
+export function createBrain(b, me, level, rng) {
+  const L = CPUS[level], past = [], script = [], N = 40; let hand = blank(), wait = 0, seenUid = -1, answer = null, comboDone = -1, brokeAt = -1, mood = 0.5;
+  const f = b.fighters[me], o = b.fighters[1 - me];
+  /** What he looked like `see` seconds ago. */
+  const look = () => past[Math.max(0, past.length - 1 - Math.round(L.see * 60))];
+  const press = (keys, hold = 0.05, after = 0) => { script.push({ t: hold, h: keys }); if (after) script.push({ t: after, h: {} }); };
+  const DO = {
+    fling: () => press({ fling: true }), low: () => press({ down: true, fling: true }), smear: () => press({ x: 't', fling: true }), blast: () => press({ blast: true }), lob: () => press({ x: 'a', blast: true }), skid: () => press({ down: true, blast: true }),
+    rub: () => press({ x: 't', grab: true }, 0.24), sit: () => press({ x: 'a', grab: true }, 0.24), shake: () => press({ down: true, grab: true }), brown: () => press({ fling: true, blast: true }),
+    come: (t = 0.3) => press({ x: 't' }, t), leave: (t = 0.3) => press({ x: 'a' }, t), dash: () => { press({ x: 't' }, 0.05); press({}, 0.05); press({ x: 't' }, 0.06); }, hop: () => { press({ x: 'a' }, 0.05); press({}, 0.05); press({ x: 'a' }, 0.06); },
+    guard: (t, low) => press({ block: true, down: !!low }, t), duck: () => press({ down: true }, 0.25), stand: (t = 0.2) => press({}, t),
+  };
+  const pick = (list) => { let s = 0; for (const [, w] of list) s += Math.max(0, w); let r = rng.next() * s; for (const [k, w] of list) { r -= Math.max(0, w); if (r <= 0) return k; } return list[0][0]; };
+
+  function idea(s) {
+    const gap = b.gap(), near = gap < 46, mid = gap < 100, far = gap > 210, free = s.state === 'idle' || s.state === 'walk' || s.state === 'crouch' || s.state === 'block', full = f.meter >= RULES.meterMax, corner = Math.min(f.x, ROOM.w - f.x) < 130;
+    const open = s.state === 'broken' || (s.state === 'move' && s.phase === 'rec' && (s.move === 'blast' || s.move === 'skid' || s.move === 'brown' || s.move === 'shake')) || (s.state === 'move' && s.move === 'shake') || s.state === 'hit';
+    if (open && rng.next() < L.punish) {
+      if (full && s.state !== 'hit' && rng.next() < 0.6) return DO.brown(); if (near) return rng.next() < 0.55 ? DO.smear() : DO.fling(); if (mid) return DO.fling(); if (gap < 230) { DO.dash(); return rng.next() < 0.6 ? DO.smear() : DO.fling(); } return rng.next() < 0.6 ? DO.blast() : DO.dash();
+    }
+    if (s.state === 'down' || s.state === 'rise' || s.state === 'fall') {      // he is on the floor: time for a shake, or to get close, or to throw one that lands when he is up
+      if (f.cover > 30 && gap > 60 && rng.next() < 0.18 + f.cover * 0.006) return DO.shake(); return DO[pick([['come', gap > 60 ? 3 : 0], ['lob', gap > 120 ? 1.2 : 0.2], ['guard', 0.5], ['leave', near ? 1.4 : 0.2], ['blast', far ? 0.8 : 0.1]])](0.25);
+    }
+    if (f.cover > 38 && gap > 170 && free && rng.next() < 0.10 + f.cover * 0.0032) return DO.shake();
+    if (full && gap < 420 && rng.next() < 0.10 + 0.10 * level) return DO.brown();
+    if (rng.next() > L.bold) return DO[pick([['stand', 2.2 - level * 0.4], ['leave', mid ? 1.6 : 0.5], ['come', far ? 3 : 1], ['guard', mid ? 1.4 : 0.3], ['duck', 0.4], ['hop', near ? 0.7 : 0.1]])](0.12 + rng.next() * 0.3, rng.next() < 0.4);
+    const turtle = s.state === 'block' || s.blocking ? 1 : 0;
+    if (near) return DO[pick([['fling', 2.6], ['low', 1.7], ['smear', 2.0], ['rub', 0.8 + turtle * 3], ['sit', 0.6 + turtle * 2 + (corner ? 1.2 : 0)], ['hop', 0.4], ['skid', 0.35], ['blast', 0.18], ['shake', f.cover > 60 ? 0.2 : 0]])]();
+    if (mid) return DO[pick([['fling', 2.8], ['low', 1.9], ['smear', 1.0], ['dash', 0.6], ['skid', 0.8], ['blast', 0.4], ['come', 1.2], ['lob', 0.3]])]();
+    if (!far) return DO[pick([['come', 2.4], ['dash', 1.6], ['skid', 1.1], ['blast', 1.0], ['lob', 0.8], ['leave', 0.3]])]();
+    return DO[pick([['come', 2.6], ['dash', 1.6], ['blast', 1.5], ['lob', 1.4], ['skid', 0.7], ['stand', 0.4], ['shake', f.cover > 20 ? 0.5 : 0]])]();
+  }
+
+  return function hands(dt) {
+    past.push({ state: o.state, move: o.move, phase: o.phase, uid: o.uid, x: o.x, blocking: o.blocking, lob: b.shots.some((s) => s.kind === 'lob' && s.by !== me) }); if (past.length > N) past.shift();
+    const s = look(), gap = b.gap(); if (b.state !== 'fight') { script.length = 0; return (hand = blank()); }
+    // an attack is coming: one chance to notice it
+    if (s.state === 'move' && s.uid !== seenUid && s.phase !== 'rec' && s.move !== 'shake') {
+      seenUid = s.uid; const m = MOVES[s.move], threat = m.reach > 200 || gap < m.reach + m.step + 30 || s.move === 'skid'; answer = null;
+      if (threat) {
+        const slow = m.wind > 0.35;
+        if (s.move === 'grab') { if (rng.next() < L.block) { script.length = 0; DO.fling(); } }
+        else if (slow && s.phase === 'wind' && gap < 90 && rng.next() < L.punish * 0.6) { script.length = 0; DO.fling(); }      // too slow, too close: hit him first
+        else if (rng.next() < L.block) { const right = rng.next() < L.read, low = m.high === 'low' ? right : m.high === 'high' ? !right : rng.next() < 0.3; script.length = 0; DO.guard(s.move === 'brown' ? 1.6 : s.move === 'lob' ? 0.9 : slow ? 0.62 : 0.3, low); }
+      }
+    }
+    if (f.state === 'held' && brokeAt !== o.uid) { brokeAt = o.uid; if (rng.next() < L.brk) { script.length = 0; press({ grab: true }, 0.05); } }
+    // it has landed: go on?
+    if (f.state === 'move' && f.landed && comboDone !== f.uid && MOVES[f.move].chain.length) {
+      comboDone = f.uid; if (rng.next() < L.combo) { const c = MOVES[f.move].chain, close = gap < 58; let n;
+        if (c.includes('brown')) n = f.meter >= RULES.meterMax ? 'brown' : ''; else if (f.move === 'smear') n = rng.next() < 0.6 ? 'blast' : 'skid'; else if (f.string >= 3) n = close && rng.next() < 0.45 ? 'smear' : rng.next() < 0.6 ? 'blast' : 'skid'; else n = pick([['fling', 2.4], ['low', 1.8], ['smear', close ? 1.6 : 0], ['blast', level > 1 ? 0.6 : 0.2]]);
+        if (n) { script.length = 0; DO[n](); } }
+    }
+    if (!script.length) { wait -= dt; if (wait <= 0 && f.state !== 'hit' && f.state !== 'fall' && f.state !== 'down') { wait = rng.range(...L.think) * (0.8 + mood * 0.4); mood = rng.next(); idea(s); } }
+    hand = blank(); const now = script[0];
+    if (now) { Object.assign(hand, now.h); hand.x = now.h.x === 't' ? f.facing : now.h.x === 'a' ? -f.facing : 0; now.t -= dt; if (now.t <= 0) script.shift(); }
+    return hand;
+  };
+}

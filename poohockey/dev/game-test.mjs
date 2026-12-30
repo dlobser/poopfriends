@@ -11,6 +11,15 @@ const sum = (m) => JSON.stringify([m.state, m.poops, m.pushers.map((q) => [q.x, 
   const play = (seed, dt) => { const m = createMatch({ players: two(0, 2), seed }), r = createRng(9); let log = ''; for (let t = 0; t < 40; t += 1 / 30) { m.aim(0, -r() * 700, (r() - 0.5) * 700); for (let k = 0; k < Math.round(1 / 30 / dt); k++) { m.step(dt); for (const e of m.events) log += e.type[0]; } } return sum(m) + log; };
   ok(play(5, 1 / 60) === play(5, 1 / 60), 'same seed and hands, same match'); ok(play(5, 1 / 60) === play(5, 1 / 120), 'the same at 60 and 120 pictures a second'); ok(play(5, 1 / 60) !== play(6, 1 / 60), 'another seed, another match');
 }
+{ // breaking apart: three pieces, still one poop
+  const B = TUNE.split, m = createMatch({ players: two(), table: 'clean', goals: 7, seed: 11 }); run(m, 3.1); const c = m.poops[0]; c.vx = 900; c.vy = 0; m.debug.split(); let ev = null; m.step(DT); for (const e of m.events) if (e.type === 'split') ev = e;
+  ok(ev && ev.ids.length === 3 && m.poops.length === 3, m.poops.length, 'pieces after a break'); ok(m.poops.every((o) => o.piece && Math.abs(o.r - TUNE.r * B.size) < 0.01), 'every piece is small'); ok(m.poops.every((o) => o.vx > 300), 'they all go on the way it was going');
+  run(m, 1.5); ok(m.poops.filter((o) => o.state === 'live').length === 3, 'the pieces stay'); const a = m.poops[0]; a.x = T.L + 1; a.y = 0; let goals = 0, clumps = 0; for (let i = 0; i < 5; i++) { m.step(DT); for (const e of m.events) { if (e.type === 'goal') goals++; if (e.type === 'clump') clumps++; } }
+  ok(goals === 1 && clumps === 2, goals, 'goal and', clumps, 'pieces gone with it'); ok(m.state.score[0] === 1 && m.state.phase === 'goal' && !m.poops.some((o) => o.state === 'live'), 'one poop, one goal, then a serve'); run(m, 2); ok(m.poops.length === 1 && !m.poops[0].piece && m.poops[0].r === TUNE.r, 'a whole one is served');
+  // how often, with the computer's hands: sometimes, not always
+  let n = 0, t = 0; for (let seed = 1; seed <= 12; seed++) { const q = createMatch({ players: [{ friend: 'rabbit', cpu: 2 }, { friend: 'cow', cpu: 3 }], table: 'messy', goals: 7, seed }); for (let i = 0; i < 60 * 900 && q.state.phase !== 'over'; i++) { q.step(DT); for (const e of q.events) if (e.type === 'split') n++; } ok(q.state.phase === 'over', 'a match with breaks ends'); t += q.state.time; }
+  console.log('       it breaks apart', (n / 12).toFixed(1), 'times a match (level 2 against 3,', (t / 12).toFixed(0), 's a match)'); ok(n >= 6 && n / 12 <= 8, n, 'breaks in 12 matches');
+}
 { // never off the table, never through a plunger or a wall
   let out = 0, through = 0, deep = 0, most = 0, nan = 0, steps = 0, fastest = 0; const near = (a, b, c, d) => Math.hypot(a - c, b - d);
   for (let seed = 1; seed <= 400; seed++) {

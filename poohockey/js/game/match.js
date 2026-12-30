@@ -7,14 +7,14 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), DT = 1 / TUNE.hz;
 
 export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
   const rng = createRng(seed), S = { phase: 'count', t: TUNE.countIn, count: 3, score: [0, 0], winner: -1, rally: 0, bestRally: 0, fastest: { speed: 0, p: -1 }, time: 0 };
-  const events = [], poops = [], home = T.L - 200, K = TUNE.streak, streaks = [];
+  const events = [], poops = [], home = T.L - 200, K = TUNE.streak, B = TUNE.split, streaks = [];
   for (let i = 0; i < K.max; i++) streaks.push({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, ux: 1, uy: 0, len: 0, w: 0, t: 0, by: 0, twin: false });
   const pushers = [0, 1].map((p) => ({ p, side: p ? 1 : -1, x: p ? home : -home, y: 0, vx: 0, vy: 0, mode: 'push', tx: 0, ty: 0, dx: 0, dy: 0, cap: TUNE.reach }));
   const m = { players, table, goals, seed, state: S, events, poops, streaks, pushers, puddle: null, warn: null, size: null, hits: 0, debug: null };
   const hands = players.map((q, p) => (q.cpu ? createCpu(m, p, createRng(seed * 7 + p + 1)) : null)); hands.forEach((h, p) => { if (h) h.me.level = players[p].cpu; });
-  let carry = 0, ids = 1, si = 0, last = -1, next = TUNE.first, lastMess = '', serveTo = 0;
+  let carry = 0, ids = 1, si = 0, last = -1, next = TUNE.first, lastMess = '', serveTo = 0, crackWait = 0, forced = false;
   const say = (e) => events.push(e);
-  const poop = (x, y, twin = false) => { const c = { id: ids++, x, y, vx: 0, vy: 0, r: TUNE.r, want: TUNE.r, spin: 0, a: rng() * 6, twin, left: twin ? TUNE.twin.last : Infinity, state: 'live', t: 0, stay: 0, half: x < 0 ? -1 : 1, drip: 0, safe: 0, bump: 0, sx: x, sy: y, pen: false, grip: 0, gx: 1, gy: 0, skid: 0 }; poops.push(c); return c; };
+  const poop = (x, y, twin = false) => { const c = { id: ids++, x, y, vx: 0, vy: 0, r: TUNE.r, want: TUNE.r, spin: 0, a: rng() * 6, twin, left: twin ? TUNE.twin.last : Infinity, state: 'live', t: 0, stay: 0, half: x < 0 ? -1 : 1, drip: 0, safe: 0, bump: 0, sx: x, sy: y, pen: false, grip: 0, gx: 1, gy: 0, skid: 0, piece: false }; poops.push(c); return c; };
   /** nothing lying there already */
   const free = (x, y) => pushers.every((q) => Math.hypot(q.x - x, q.y - y) > TUNE.R + TUNE.r + 2) && poops.every((c) => c.state !== 'live' || Math.hypot(c.x - x, c.y - y) > c.r + TUNE.r + 2);
   const lay = (x) => { let y = 0; for (const t of [0, 125, -125, 250, -250]) if (free(x, t)) { y = t; break; } return poop(x, y); };
@@ -44,6 +44,17 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
       if (c.state !== 'live') continue; const pen = Math.hypot(c.vx, c.vy) >= K.min; if (!pen || !c.pen) { c.sx = c.x; c.sy = c.y; } c.pen = pen; smear(c, false);
       hold(c); c.skid -= DT; if (c.grip > 0.3 && c.skid <= 0 && Math.abs(c.vx * c.gy - c.vy * c.gx) > 260) { c.skid = 0.3; say({ type: 'skid', id: c.id, x: c.x, y: c.y, a: Math.atan2(c.gy, c.gx) }); }
     }
+  }
+
+  /* ---- breaking apart */
+  function crack(c, p, sure) {
+    if (!sure && (S.phase !== 'play' || c.piece || c.twin || m.size || m.warn || crackWait > 0 || live() !== 1 || rng() >= B.chance)) return false;
+    const v = Math.max(300, Math.hypot(c.vx, c.vy)), a = Math.atan2(c.vy, c.vx), r = TUNE.r * B.size, list = [c.id]; c.piece = true; c.r = c.want = r;
+    for (const s of [-1, 1]) {
+      const b = a + s * B.fan * rng.range(0.7, 1.2), u = v * rng.range(0.82, 1), o = poop(c.x - Math.sin(a) * s * r * 1.5, c.y + Math.cos(a) * s * r * 1.5); o.piece = true; o.r = o.want = r; o.vx = Math.cos(b) * u; o.vy = Math.sin(b) * u; o.by = c.by; o.own = c.own; o.safe = 0.07;
+      confine(o, o.r, true); list.push(o.id);
+    }
+    crackWait = B.again; say({ type: 'split', id: c.id, ids: list, p, x: c.x, y: c.y, a }); return true;
   }
 
   /* ---- walls */
@@ -77,6 +88,7 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
       if (vn < -40 && c.safe <= 0) {
         c.safe = 0.07; m.hits++; if (last !== q.p) { S.rally++; S.bestRally = Math.max(S.bestRally, S.rally); } last = q.p; c.by = q.p; c.own = !coming && c.vx * q.side > 100;      // a shot that glances off the keeper is not an own goal
         const v = Math.hypot(c.vx, c.vy); if (v > S.fastest.speed) { S.fastest.speed = v; S.fastest.p = q.p; } say({ type: 'hit', p: q.p, id: c.id, x: q.x + nx * TUNE.R, y: q.y + ny * TUNE.R, k: clamp(-vn / 2200, 0, 1), a: Math.atan2(ny, nx) });
+        if (-vn >= B.hard) crack(c, q.p, false);
       }
     }
   }
@@ -135,6 +147,7 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
 
   function scored(c) {
     const by = c.x > 0 ? 0 : 1; c.state = 'drain'; c.t = 0; c.dx = c.vx; c.dy = c.vy; c.vx = c.vy = 0; S.score[by]++; serveTo = 1 - by; S.rally = 0; last = -1;
+    if (c.piece) for (const o of poops) if (o !== c && o.piece && o.state === 'live') { o.state = 'gone'; o.t = 1; say({ type: 'clump', id: o.id, x: o.x, y: o.y }); }      // it was one poop: the rest of it goes too
     say({ type: 'goal', p: by, by: c.by ?? -1, own: !!c.own && c.by === 1 - by, x: c.x, y: c.y, score: S.score[by] });
     if (S.score[by] >= goals) { S.phase = 'over'; S.t = 0; S.winner = by; tidy(); say({ type: 'over', winner: by }); return; }
     const other = poops.find((o) => o.state === 'live'); if (other) { other.twin = false; other.left = Infinity; } else { S.phase = 'goal'; S.t = TUNE.goalWait; tidy(); }
@@ -161,7 +174,7 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
   }
 
   function step() {
-    S.time += S.phase === 'play' ? DT : 0;
+    S.time += S.phase === 'play' ? DT : 0; if (crackWait > 0) crackWait -= DT; if (forced) { forced = false; const c = poops.find((o) => o.state === 'live' && !o.piece); if (c) crack(c, 0, true); }
     if (S.phase === 'count') { S.t -= DT; const n = Math.ceil(S.t); if (n !== S.count && n > 0) { S.count = n; say({ type: 'count', n }); } if (S.t <= 0) { S.phase = 'play'; S.t = 0; S.count = 0; lay(0); say({ type: 'go' }); } }
     else if (S.phase === 'goal') { if ((S.t -= DT) <= 0) { S.phase = 'play'; S.t = 0; const x = serveTo ? 210 : -210; const c = lay(x); say({ type: 'serve', x, y: c.y }); } }
     else S.t += DT;
@@ -173,6 +186,7 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
       for (const q of pushers) slide(q, h);
       for (const c of poops) if (c.state === 'live') { roll(c, h); for (const q of pushers) meet(q, c); settle(c); }
       for (let a = 0; a < poops.length; a++) for (let b = a + 1; b < poops.length; b++) if (poops[a].state === 'live' && poops[b].state === 'live') touch(poops[a], poops[b]);
+      if (poops.length > 2) for (const c of poops) if (c.state === 'live') settle(c);      // three in a heap: pushing them apart may have pushed one into a plunger
       for (const c of poops) if (c.state === 'live' && Math.abs(c.x) > T.L && S.phase === 'play') scored(c);
     }
     for (let i = poops.length - 1; i >= 0; i--) {
@@ -185,6 +199,6 @@ export function createMatch({ players, table = 'messy', goals = 7, seed = 1 }) {
   m.aim = (p, x, y) => { const q = pushers[p]; if (!isFinite(x) || !isFinite(y)) return; q.mode = 'aim'; q.tx = q.side < 0 ? clamp(x, TUNE.R - T.L, -TUNE.R) : clamp(x, TUNE.R, T.L - TUNE.R); q.ty = clamp(y, TUNE.R - T.W, T.W - TUNE.R); };
   /** a still stick does not take the plunger away from a mouse or a finger */
   m.push = (p, dx, dy) => { const q = pushers[p], d = Math.hypot(dx, dy); if (!isFinite(d) || (q.mode === 'aim' && d < 0.05)) return; q.mode = 'push'; const k = d > 1 ? 1 / d : 1; q.dx = dx * k; q.dy = dy * k; };
-  m.debug = { poop, scored(p) { const c = poops.find((o) => o.state === 'live') || poop(0, 0); c.x = p ? -T.L - 1 : T.L + 1; c.y = 0; }, mess(kind) { next = 0; m.puddle = m.size = null; m.warn = { kind, t: 0.01, x: kind === 'puddle' ? 150 : 0, y: kind === 'twin' ? 300 : 0, turn: 1 }; } };
+  m.debug = { poop, split() { forced = true; }      /* at the next step, so that its event is heard */, scored(p) { const c = poops.find((o) => o.state === 'live') || poop(0, 0); c.x = p ? -T.L - 1 : T.L + 1; c.y = 0; }, mess(kind) { next = 0; m.puddle = m.size = null; m.warn = { kind, t: 0.01, x: kind === 'puddle' ? 150 : 0, y: kind === 'twin' ? 300 : 0, turn: 1 }; } };
   return m;
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Look Out Below: you are a pigeon over a busy clay park, somebody down there is your assignment, and the clock is running. Soar, dive, drop.">
+<title>Look Out Below</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><script src="/menu/pad.js?v=3"></script>
+<link rel="stylesheet" href="css/app.css?v=ba43c99edd">
+<link rel="stylesheet" href="css/ui.css?v=1402c9e08d">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the playing field fitted inside it: 1600 x 900 units or more lying down, 900 units wide and as tall as the window upright (js/main.js layout()).
+       #gl       WebGL2: the park and everybody in it (js/render)
+       #overlay  2D: only used by ?render=debug
+       #ui       screens and the HUD (js/ui) -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay" hidden></canvas>
+    <div id="ui"></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Look Out Below</b><span id="veilline">Rolling out the clay</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Look Out Below needs JavaScript.</noscript>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=4c9427f7a8","./js/art/index.js":"./js/art/index.js?v=12147906a8","./js/art/things.js":"./js/art/things.js?v=1811e10187","./js/audio/bank.js":"./js/audio/bank.js?v=366b14e596","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=465e87fb99","./js/audio/index.js":"./js/audio/index.js?v=d4833b6876","./js/audio/recordings.js":"./js/audio/recordings.js?v=31576d2a38","./js/audio/sounds.js":"./js/audio/sounds.js?v=65862c912b","./js/audio/tunes.js":"./js/audio/tunes.js?v=a171ab2213","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=d135c9594d","./js/core/catalog.js":"./js/core/catalog.js?v=7949cae576","./js/game/bot.js":"./js/game/bot.js?v=a1be2a52ac","./js/game/cards.js":"./js/game/cards.js?v=21495c7deb","./js/game/flight.js":"./js/game/flight.js?v=71b8427e8e","./js/game/index.js":"./js/game/index.js?v=2ccafb8883","./js/game/park.js":"./js/game/park.js?v=87c05c0244","./js/game/people.js":"./js/game/people.js?v=7db2131452","./js/game/rng.js":"./js/game/rng.js?v=2e80c3de7e","./js/game/run.js":"./js/game/run.js?v=b49dff251e","./js/main.js":"./js/main.js?v=ae295fefb2","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=c51c5261d1","./js/render/words.js":"./js/render/words.js?v=06a88f6757","./js/stage/bird.js":"./js/stage/bird.js?v=82d72483cb","./js/stage/camera.js":"./js/stage/camera.js?v=d52627ab66","./js/stage/index.js":"./js/stage/index.js?v=ab86d38481","./js/stage/people.js":"./js/stage/people.js?v=b661b650ed","./js/ui/art.js":"./js/ui/art.js?v=dc98549d72","./js/ui/debug.js":"./js/ui/debug.js?v=3a6dcb535e","./js/ui/dom.js":"./js/ui/dom.js?v=e61534ba45","./js/ui/hud.js":"./js/ui/hud.js?v=c9140c366f","./js/ui/index.js":"./js/ui/index.js?v=8da7ec52ff","./js/ui/input.js":"./js/ui/input.js?v=646382107a","./js/ui/logo.js":"./js/ui/logo.js?v=1a8cb1d03b","./js/ui/screens.js":"./js/ui/screens.js?v=1ee2853644","./js/ui/setup.js":"./js/ui/setup.js?v=29fdf3ea1f"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+// Down the Hatch: the renderer. One pass, no post-processing (HEAT, CONTRACT.md section 2). The tube is flat clay rings that are cut to fit each other: each is a
+// band from its own hole to the hole of the ring in front of it, opaque, all in one draw, so every spot of the tube is painted once.
+//   stage.rings (Float32Array, RING floats each), stage.ringN    in: middle x, y, radius, seed | the same of the ring in front | its shape: lobes, amp, frill, fine | that of the ring in front | r g b, glow
+//   stage.items[i], stage.itemN, in drawing order:
+//     { kind: 0, s (a sprite of art.frames | '.blob' '.ring' '.fill' | '#word'), x, y, a b c d (its half axes), r g bl al, soft }
+//     { kind: 1, x, y, r0, r1 (radii), a, w (its middle and half its width, radians), look (0 mark, 1 roll, 2 bone, 3 squeeze, 4 groove, 5 glow), seed, r g bl al }
+//     { kind: 2, from, n: a strip of stage.pool (POOL floats a corner), al }
+import { helpers } from './gl.js';
+import { VIEW } from '../core/catalog.js';
+import { createWords } from './words.js';
+
+export const RING = 20, POOL = 6, MAX_RINGS = 40, MAX_POOL = 160; const MAX = 260, SEG = 132, ASEG = 44;
+const TO = `uniform vec2 uView; vec4 to(vec2 p){ return vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`, COUNT = `uniform float uCount;`, L = `const vec3 LI=vec3(-.40,-.56,.73);`;
+const RING_VS = `layout(location=0) in vec4 aIn; layout(location=1) in vec4 aOut; layout(location=2) in vec4 aShIn; layout(location=3) in vec4 aShOut; layout(location=4) in vec4 aCol; ${TO}
+out float vT,vQ; out vec2 vE; flat out vec4 vC; flat out float vS; out vec2 vP;
+float hole(float a, float s, vec4 h){ return 1.+h.y*(.5+.5*sin(h.x*a+s))+h.w*abs(sin(h.z*.5*a+s*3.))+.012*(1.+sin(2.*a+s*1.7)); }
+void main(){ int i=gl_VertexID>>1; float o=float(gl_VertexID&1), a=float(i)/${SEG}.*6.2831853; vec2 e=vec2(-sin(a),cos(a)); float ri=aIn.z*hole(a,aIn.w,aShIn), ro=aOut.z*hole(a,aOut.w,aShOut);
+  vec2 p=o<.5?aIn.xy+e*ri:aOut.xy+e*(ro+1.5); vT=o; vQ=o*max(0.,(ro-ri)/max(aIn.z,1.)); vE=e; vC=aCol; vS=aIn.w; vP=(p-aIn.xy)/max(aIn.z,1.); gl_Position=to(p); }`;
+const RING_FS = `in float vT,vQ; in vec2 vE; flat in vec4 vC; flat in float vS; in vec2 vP; uniform sampler2D uTile; ${COUNT} ${L} out vec4 o;
+void main(){ if(uCount>.5){ o=vec4(1./32.); return; } if(vC.a>.5){ o=vec4(vC.rgb,1.); return; } vec3 t=texture(uTile,vP*.62+vec2(vS*.37,vS*.71)).rgb; vec2 e=normalize(vE), s=(t.rg-.5)*1.5;
+  float lip=1.-smoothstep(0.,.10,vQ); vec3 n=normalize(vec3(-s-e*(lip*1.25)+e*.22*smoothstep(.15,.9,vQ),1.)); float l=clamp(dot(n,LI),0.,1.);
+  float left=vQ/max(vT,.001)-vQ, sh=mix(.42,1.,smoothstep(0.,.30,left)); vec3 c=vC.rgb*(.30+1.02*l)*sh*(.86+.22*t.b)+vec3(.10)*lip*pow(l,6.); o=vec4(c,1.); }`;
+const ARC_VS = `layout(location=0) in vec4 aAt; layout(location=1) in vec4 aW; layout(location=2) in vec4 aCol; ${TO} out vec2 v; out float vA; flat out vec4 vC; flat out vec3 vK;
+void main(){ float u=float(gl_VertexID>>1)/${ASEG}.*2.-1., o=float(gl_VertexID&1); float a=aW.x+u*aW.y, th=max(.5,(aAt.w-aAt.z)*.5), rm=(aAt.w+aAt.z)*.5, r=mix(aAt.w,aAt.z,o), wv=aW.z>.5&&aW.z<1.5?sin(a*9.+aW.w)*th*.07:0.; vec2 e=vec2(-sin(a),cos(a));
+  float n=aW.y*rm/th; v=vec2(u*n,o*2.-1.); vA=a; vC=aCol; vK=vec3(aW.z,aW.w,n); gl_Position=to(aAt.xy+e*(r+wv)); }`;
+/* v.x along it in half thicknesses, v.y +1 at the side of the middle of the tube */
+const ARC_FS = `in vec2 v; in float vA; flat in vec4 vC; flat in vec3 vK; uniform sampler2D uTile; ${COUNT} ${L} out vec4 o;
+void main(){ if(uCount>.5){ o=vec4(1./32.); return; } float k=vK.x, over=max(abs(v.x)-vK.z+1.,0.)*sign(v.x), al; vec2 e=vec2(-sin(vA),cos(vA)), tg=vec2(-cos(vA),-sin(vA)); vec3 c=vC.rgb;
+  if(k<.5){ float d=length(vec2(over,v.y)), w=fwidth(d); al=1.-smoothstep(1.-w*1.5,1.,d); c*=.92+.2*(1.-d*d); o=vec4(c,1.)*(al*vC.a); return; }
+  if(k>4.5){ float q=.5-.5*v.y; al=q*q*(1.-smoothstep(vK.z-.5,vK.z,abs(v.x))); o=vec4(c,1.)*(al*vC.a); return; }
+  if(k>3.5){ float d=abs(v.y), w=fwidth(v.y); al=1.-smoothstep(1.-w*1.5,1.,d); c*=.8+.35*smoothstep(-1.,1.,v.y*dot(e,LI.xy)*1.6); o=vec4(c,1.)*(al*vC.a); return; }
+  vec3 t=texture(uTile,vec2(vA*1.2+vK.y,v.y*.16)).rgb; vec2 g=(t.rg-.5); float y=v.y;
+  if(k>2.5){ float f=sin(vA*24.+vK.y)*.5, ed=smoothstep(vK.z-.55,vK.z,abs(v.x)), lip=smoothstep(.55,1.,y), aa=fwidth(y); vec3 n=normalize(vec3(-e*(lip*1.3-.25*smoothstep(0.,-1.,y))+tg*(cos(vA*24.+vK.y)*.45*(.4+.6*lip)+sign(v.x)*ed*1.3)-e*g.y,1.)); float l=clamp(dot(n,LI),0.,1.);
+    float r=length(vec2(max(abs(v.x)-vK.z+.45,0.),max(y-.55,0.))/.45); al=1.-smoothstep(1.-aa*3.,1.,r); c*=(.32+1.0*l)*mix(.55,1.,smoothstep(-1.,-.35,y))*(.92+.1*f)*(.88+.2*t.b); o=vec4(c+.16*lip*pow(l,8.),1.)*(al*vC.a); return; }
+  if(k>1.5) y/=mix(.60,1.,smoothstep(vK.z-3.0,vK.z-1.5,abs(v.x))+.0);
+  float d2=over*over+y*y, d=sqrt(d2), w=fwidth(d); al=1.-smoothstep(1.-w*1.5,1.,d); float z=sqrt(max(0.,1.-d2)); vec3 n=normalize(vec3(tg*over-e*y+(tg*g.x-e*g.y)*.8,z+.12)); float l=clamp(dot(n,LI),0.,1.);
+  c*=(.34+.95*l)*(.9+.16*t.b); o=vec4(c+vec3(.30)*pow(l,18.),1.)*(al*vC.a); }`;
+const POOL_VS = `layout(location=0) in vec2 aP; layout(location=1) in vec4 aV; ${TO} out vec3 v; void main(){ v=aV.xyz; vec4 p=to(aP); gl_Position=vec4(p.xyz*aV.w,aV.w); }`;
+const POOL_FS = `in vec3 v; uniform sampler2D uTile; uniform float uAl, uTime; ${COUNT} out vec4 o; void main(){ if(uCount>.5){ o=vec4(1./32.); return; } vec3 t=texture(uTile,vec2(v.x*.5+uTime*.05,v.y*.42)).rgb; float a=t.r-.5+t.g-.5; vec3 c=mix(vec3(.50,.66,.06),vec3(.80,.94,.20),clamp(t.b*.7+a*1.6+.1,0.,1.)); c+=vec3(.35,.35,.2)*smoothstep(.16,.36,a); c+=.25*smoothstep(.86,1.,abs(v.x)); o=vec4(c*v.z,1.)*uAl; }`;
+const BATCH_VS = `layout(location=0) in vec4 aAt; layout(location=1) in vec4 aAx; layout(location=2) in vec4 aUv; layout(location=3) in vec2 aK; layout(location=4) in vec4 aTint; ${TO} out vec2 v,q; flat out vec4 t; flat out vec2 k;
+void main(){ q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)); v=aUv.xy+q*aUv.zw; q=q*2.-1.; t=aTint; k=aK; gl_Position=to(aAt.xy+aAx.xy*q.x+aAx.zw*q.y); }`;
+/* k.x: 0 a clay sprite (its brightest spots stay white whatever the tint), 1 a word, 2 a soft blob, 3 a ring (k.y how thick), 5 a plain field (k.y how much darker at its foot) */
+const BATCH_FS = `in vec2 v,q; flat in vec4 t; flat in vec2 k; uniform sampler2D uArt,uWord; ${COUNT} out vec4 o;
+void main(){ if(uCount>.5){ o=vec4(1./32.); return; } vec4 a=texture(uArt,v),w=texture(uWord,v); float al;
+  if(k.x<.5){ a.rgb/=max(a.a,.004); vec3 c=a.rgb*t.rgb; float g=dot(a.rgb,vec3(.333)); c+=(1.-c)*.55*smoothstep(.9,1.,g)*step(t.r+t.g+t.b,2.98)*k.y; o=vec4(c,1.)*(a.a*t.a); return; }
+  if(k.x<1.5){ o=vec4(w.rgb*t.rgb,w.a)*t.a; return; } if(k.x>4.5){ o=vec4(t.rgb*(1.-k.y*(q.y*.5+.5)),1.)*t.a; return; }
+  float d=length(q); if(k.x<2.5) al=smoothstep(1.,k.y,d); else al=smoothstep(k.y,k.y*.4,abs(d-1.+k.y)); o=vec4(t.rgb,1.)*(al*t.a); }`;
+
+export function createRenderer(canvas, { art, quality = 1 }) {
+  let gl, H, P, tArt, tWord, tTile, words, lost = false, count = 0; const missing = new Set(), stats = { items: 0, draws: 0, rings: 0 }, F = {}, V = {};
+  function picTex(src, wrap) { const w = src.width, h = src.height, t = H.tex(w, h, gl.RGBA8, { levels: Math.floor(Math.log2(Math.max(w, h))) + 1, ...(wrap ? { wrapS: gl.REPEAT, wrapT: gl.REPEAT } : {}) }); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); return t; }
+  function pre(im) { const o = new ImageData(im.width, im.height), a = im.data, b = o.data; for (let i = 0; i < a.length; i += 4) { const k = a[i + 3] / 255; b[i] = a[i] * k; b[i + 1] = a[i + 1] * k; b[i + 2] = a[i + 2] * k; b[i + 3] = a[i + 3]; } return o; }
+  /** a buffer of `most` lots of `size` floats, and what is where in it */
+  function lots(name, size, most, parts, div) { const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, size * most * 4, gl.DYNAMIC_DRAW); let at = 0; parts.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, size * 4, at * 4); if (div) gl.vertexAttribDivisor(i, 1); at += n; }); gl.bindVertexArray(null); V[name] = { vao, buf, size }; }
+  /** an instanced lot that begins at `from`: WebGL2 has no first instance, so the pointers move */
+  function aim(name, from, parts) { const q = V[name]; gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); let at = from * q.size; for (let i = 0; i < parts.length; i++) { gl.vertexAttribPointer(i, parts[i], gl.FLOAT, false, q.size * 4, at * 4); at += parts[i]; } }
+  const SPR = [4, 4, 4, 2, 4], ARC = [4, 4, 4], B = new Float32Array(MAX * 18), A = new Float32Array(MAX * 12);
+  function init() {
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power' }); if (!gl) throw new Error('no WebGL2'); H = helpers(gl); H.tidy();
+    P = { ring: H.program('ring', RING_FS, RING_VS), arc: H.program('arc', ARC_FS, ARC_VS), pool: H.program('pool', POOL_FS, POOL_VS), batch: H.program('batch', BATCH_FS, BATCH_VS) };
+    tArt = picTex(pre(art.sprites)); tTile = picTex(art.tile, true); words = createWords(); tWord = picTex(words.canvas); const S = art.sprites; for (const n in art.frames) { const f = art.frames[n]; F[n] = { u: f.x / S.width, v: f.y / S.height, w: f.w / S.width, h: f.h / S.height }; }
+    lots('ring', RING, MAX_RINGS, [4, 4, 4, 4, 4], true); lots('batch', 18, MAX, SPR, true); lots('arc', 12, MAX, ARC, true); lots('pool', POOL, MAX_POOL, [2, 4], false);
+  }
+  init(); const api = { gl, stats, missing, words, frames: art.frames, onReady: null, get lost() { return lost; } };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; try { init(); api.gl = gl; } catch (e) { console.error('[pootube] the picture did not come back', e); } if (api.onReady) api.onReady(); });
+
+  const load = (name, data, n) => { if (!n) return; gl.bindBuffer(gl.ARRAY_BUFFER, V[name].buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * V[name].size); };
+  function draw(stage) {
+    if (lost) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); if (count || !stage || !stage.ringN) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } if (!stage) return; let draws = 0;
+    // sort into two lots, then draw them in runs
+    let nb = 0, na = 0; const I = stage.items, n = stage.itemN;
+    for (let i = 0; i < n; i++) {
+      const it = I[i]; it.slot = -1;
+      if (it.kind === 1) { if (na >= MAX) continue; it.slot = na; const o = na++ * 12; A[o] = it.x; A[o + 1] = it.y; A[o + 2] = it.r0; A[o + 3] = it.r1; A[o + 4] = it.a; A[o + 5] = it.w; A[o + 6] = it.look; A[o + 7] = it.seed; A[o + 8] = it.r; A[o + 9] = it.g; A[o + 10] = it.bl; A[o + 11] = it.al; }
+      else if (it.kind === 0) {
+        if (nb >= MAX) continue; const s = it.s, c = s.charCodeAt(0); let u = 0, v = 0, w = 0, h = 0, k = 0; if (c === 46) k = s === '.blob' ? 2 : s === '.ring' ? 3 : 5; else { const f = c === 35 ? words.at[s] : F[s]; if (!f) { missing.add(s); continue; } u = f.u; v = f.v; w = f.w; h = f.h; if (c === 35) k = 1; }
+        it.slot = nb; const o = nb++ * 18; B[o] = it.x; B[o + 1] = it.y; B[o + 2] = 0; B[o + 3] = 0; B[o + 4] = it.a; B[o + 5] = it.b; B[o + 6] = it.c; B[o + 7] = it.d; B[o + 8] = u; B[o + 9] = v; B[o + 10] = w; B[o + 11] = h; B[o + 12] = k; B[o + 13] = it.soft; B[o + 14] = it.r; B[o + 15] = it.g; B[o + 16] = it.bl; B[o + 17] = it.al;
+      } else it.slot = 0;
+    }
+    load('batch', B, nb); load('arc', A, na); load('pool', stage.pool, stage.poolN); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+    if (stage.ringN) { load('ring', stage.rings, stage.ringN); P.ring.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count); gl.bindVertexArray(V.ring.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, SEG * 2 + 2, stage.ringN); draws++; }
+    if (!count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    for (let i = 0; i < n;) {
+      const it = I[i], k = it.kind; if (it.slot < 0) { i++; continue; } let j = i + 1; if (k !== 2) while (j < n && I[j].kind === k && I[j].slot >= 0) j++;
+      if (k === 0) { aim('batch', it.slot, SPR); P.batch.use().tex('uArt', tArt).tex('uWord', tWord).f2('uView', VIEW.w, VIEW.h).f1('uCount', count); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, j - i); }
+      else if (k === 1) { aim('arc', it.slot, ARC); P.arc.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, ASEG * 2 + 2, j - i); }
+      else { P.pool.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count).f1('uAl', it.al).f1('uTime', stage.clock || 0); gl.bindVertexArray(V.pool.vao); gl.drawArrays(gl.TRIANGLE_STRIP, it.from, it.n); }
+      draws++; i = j;
+    }
+    gl.bindVertexArray(null); stats.items = n; stats.draws = draws; stats.rings = stage.ringN;
+  }
+  Object.assign(api, { draw, setLevel() {}, resize() {}, setQuality() {},
+    /** how many times the average spot of the picture is painted: every fragment adds one */
+    overdraw(stage) { const w = canvas.width, h = canvas.height, px = new Uint8Array(w * h * 4), of = (f) => { count = 1; f(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); count = 0; let s = 0; for (let i = 0; i < px.length; i += 4) s += px[i]; return +(s / 255 * 32 / (w * h)).toFixed(2); }; const all = of(() => draw(stage)), n = stage.itemN; stage.itemN = 0; const tube = of(() => draw(stage)); stage.itemN = n; draw(stage); return { all, tube }; } });
+  return api;
+}

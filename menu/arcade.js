@@ -80,7 +80,13 @@ ICONS.bend = { w: 12, h: 12, max: 2, pieces: [{ d: 'M3 1.2L3 5.6Q3 9 6.4 9L9.2 9
 ICONS.pins = { w: 11, h: 13, max: 2, pieces: [{ parts: [{ d: round(2.2, 2.4, 1.6) }, { d: round(8.8, 2.4, 1.6) }, { d: round(5.5, 6.6, 1.6) }, { d: round(2.2, 10.8, 1.6) }, { d: round(8.8, 10.8, 1.6) }], c: K.gold, t: 1.3, r: 1.2, gloss: 0.7, lit: 1 }, { d: round(6.4, 2.7, 2.1), c: K.choc, t: 1.9, r: 1.8, gloss: 0.4 }] };
 ICONS.puck = { w: 14, h: 12, max: 2, pieces: [{ d: round(4.4, 7.4, 3.6), c: K.sky, t: 1.6, r: 1.4, gloss: 0.7 }, { d: round(4.4, 7.4, 1.3), c: K.white, t: 0.8, r: 0.7, gloss: 0.6 }, { d: round(10.2, 4.2, 3), c: K.red, t: 2, r: 1.6, gloss: 0.6 }, { d: round(10.2, 4.2, 1.1), c: K.wal, t: 1.2, r: 1 }] };
 ICONS.whiff = { w: 14, h: 12, max: 2, pieces: [{ parts: [{ d: round(4.2, 7, 3.2) }, { d: round(8, 5, 3.8) }, { d: round(11, 7.6, 2.6) }, { d: round(7, 8.4, 2.8) }], c: K.mint, t: 1.6, r: 1.6, gloss: 0.5, lit: 1 }, { parts: [{ d: 'M6.4 4.6V6.6', w: 1 }, { d: 'M9.4 4.6V6.6', w: 1 }], c: K.ink, t: 0.5, r: 0.4 }] };
-const KIND = { wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
+// rings coming at you, and somebody on the rim of the nearest
+ICONS.rings = { w: 12, h: 12, max: 2, pieces: [{ d: round(6, 6, 4.9), w: 1.5, c: K.red, t: 1.4, r: 0.8, gloss: 0.6 }, { d: round(6, 6, 2.7), w: 1.1, c: K.wal, t: 1, r: 0.6, gloss: 0.5 }, { d: round(6, 6, 1), c: K.ink, t: 0.5, r: 0.5 }, { d: round(3.2, 9.6, 1.7), c: K.choc, t: 1.7, r: 1.5, gloss: 0.4 }] };
+// a belt with a knot and two ends hanging
+ICONS.belt = { w: 14, h: 11, max: 2, pieces: [{ d: 'M1.4 4.2H12.6', w: 2.8, c: K.choc, t: 1.5, r: 1.1, gloss: 0.4 }, { parts: [{ d: 'M6.4 5L4.6 9.6', w: 2 }, { d: 'M7.6 5L9.6 9.4', w: 2 }], c: K.choc, t: 1.3, r: 0.9, gloss: 0.4 }, { d: round(7, 4.4, 1.9), c: K.wal, t: 1.8, r: 1.5, gloss: 0.5 }] };
+// a pigeon, and what it has just let go of
+ICONS.bird = { w: 14, h: 12, max: 2, pieces: [{ d: 'M2.2 3.2L6 5', w: 2, c: K.iron, t: 1.1, r: 0.8, gloss: 0.4 }, { d: el(7, 5.2, 3.6, 2.3), c: K.iron, t: 1.9, r: 1.7, gloss: 0.5 }, { d: round(10.6, 3.6, 1.7), c: K.iron, t: 1.6, r: 1.4, gloss: 0.5 }, { d: 'M12 3.8L13.4 4.3', w: 0.9, c: K.gold, t: 0.6, r: 0.4, gloss: 0.6 }, { d: round(11, 3.2, 0.45), c: K.ink, t: 0.3, r: 0.3, gloss: 0.9 }, { d: el(5.6, 10, 1.1, 1.5), c: K.white, t: 1.1, r: 0.9, gloss: 0.7, lit: 1 }] };
+const KIND = { pigeon: 'bird', belt: 'belt', tube: 'rings', wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
 // the one in the tagline, where the heart would be
 const POO = { w: 10, h: 10, pieces: [{ d: el(5, 8, 4.6, 2), c: K.wal, t: 1.6, r: 1.4, gloss: 0.4 }, { d: el(5, 5.6, 3.5, 1.8), c: K.wal, t: 1.5, r: 1.3, gloss: 0.4 }, { d: el(5, 3.5, 2.3, 1.5), c: K.wal, t: 1.3, r: 1.1, gloss: 0.4 }, { d: 'M4.6 2.8Q4.3 .9 6.2 .7', w: 1.3, c: K.wal, t: 0.8, r: 0.6, gloss: 0.4 },
   { parts: [{ d: round(3.7, 5.4, 0.9) }, { d: round(6.3, 5.4, 0.9) }], c: K.white, t: 0.5, r: 0.5, gloss: 0.8 }, { parts: [{ d: round(3.9, 5.5, 0.4) }, { d: round(6.1, 5.5, 0.4) }], c: K.ink, t: 0.3, r: 0.3, gloss: 0.9 }, { d: 'M3.9 7.6Q5 8.5 6.1 7.6', w: 0.5, c: K.ink, t: 0.3, r: 0.25 }] };
@@ -95,9 +101,9 @@ const join = (a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.ma
 /* ---------- where things go. Units: the wide sheet is 320 x 180, the tall one 180 x 494. ---------- */
 const WIDE = { W: 320, H: 180,
   logo: [6, 7, 78, 48], tag: [6, 58.2, 78, 12.8], fill: [],
-  // the right-hand side: finished games in the upper half (two columns of two), the six unfinished ones in the lower (three columns of two)
+  // the right-hand side: finished games in the upper half (two columns of two), the nine unfinished ones in the lower (a row of four over a row of five, their names in two lines: the section will want a layout of its own when more come)
   games: { flushed: [92, 9, 79, 61], skid: [181, 9, 69, 38], runs: [181, 52, 69, 37], angry: [258, 9, 56, 38], golf: [258, 52, 56, 37], fighter: [6, 82, 66, 45], puzzle: [80, 82, 66, 38],
-           drain: [181, 103, 41, 34], wars: [227, 103, 41, 34], hockey: [273, 103, 41, 34], who: [181, 142, 41, 34], quest: [227, 142, 41, 34], chinko: [273, 142, 41, 34],
+           drain: [181, 103, 30.4, 34], wars: [215.2, 103, 30.4, 34], hockey: [249.4, 103, 30.4, 34], who: [283.6, 103, 30.4, 34], tube: [181, 142, 24.2, 34], belt: [208.2, 142, 24.2, 34], pigeon: [235.4, 142, 24.2, 34], quest: [262.6, 142, 24.2, 34], chinko: [289.8, 142, 24.2, 34],
            painter: [6, 135, 50, 39], studio: [60, 129, 57, 45], toones: [121, 127, 56, 47] },
   tabs: { adventure: [100, 3], shots: [262, 3], versus: [10, 76], make: [10, 129], wip: [185, 96.6] },
   streets: [[4, 72.6, 170, 4], [252.4, 4, 4, 90], [174.4, 4, 4, 92], [178, 92.6, 138, 3.6], [73.6, 78, 4, 46], [76, 121.8, 98, 3.4], [4, 129.6, 54, 3.6]],
@@ -112,11 +118,11 @@ const WIDE2 = { W: 320, H: 180,
   streets: [[4, 77.4, 104, 3.6], [108.2, 4, 3.6, 172], [112, 110.6, 146, 3.4], [209.4, 62, 3.4, 48], [4, 131.4, 102, 3.6]],
   pals: [[72, 91, 34, 42, '/menu/skid-cow.png'], [231, 124, 30, 52, '/menu/runs-rabbit.png']],
   old: [246, 112.3, 4.2] };
-const TALL = { W: 180, H: 712,
+const TALL = { W: 180, H: 828,
   logo: [20, 4, 140, 37], tag: [56, 42.4, 104, 11.8], fill: [[6, 8, 10, 30], [164, 8, 10, 30], [116, 114, 26, 20], [146, 114, 28, 20], [96, 204, 78, 6], [122, 410, 52, 16]],
   games: { flushed: [6, 60, 104, 74], skid: [116, 60, 58, 50], fighter: [6, 146, 84, 60], puzzle: [96, 146, 78, 54], runs: [6, 214, 168, 42, 'wide'], angry: [6, 268, 80, 60], golf: [92, 268, 82, 66],
            painter: [6, 344, 84, 62], studio: [96, 344, 78, 58], toones: [6, 412, 110, 54],
-           drain: [6, 480, 94, 62], wars: [106, 480, 68, 56], hockey: [6, 548, 168, 42, 'wide'], who: [6, 598, 80, 60], quest: [92, 598, 82, 64], chinko: [6, 666, 168, 42, 'wide'] },
+           drain: [6, 480, 94, 62], wars: [106, 480, 68, 56], hockey: [6, 548, 168, 42, 'wide'], who: [6, 598, 80, 60], quest: [92, 598, 82, 64], chinko: [6, 666, 168, 42, 'wide'], tube: [6, 714, 82, 60], belt: [94, 714, 80, 60], pigeon: [6, 782, 168, 42, 'wide'] },
   tabs: { adventure: [10, 54], versus: [10, 140], shots: [10, 262], make: [10, 338], wip: [10, 474] },
   streets: [[4, 136.6, 172, 4], [4, 258.4, 172, 4], [4, 334.4, 172, 4], [4, 470.4, 172, 4], [110.4, 58, 3.6, 78], [90.4, 142, 3.6, 68], [100.4, 476, 3.6, 68], [4, 592.2, 172, 3.6], [86.4, 598, 3.6, 66]],
   pals: [[120, 428, 30, 44, '/menu/runs-rabbit.png'], [146, 430, 30, 42, '/menu/skid-cow.png', true]],
@@ -174,7 +180,7 @@ function build(look, wideSheet, H) {
     const [x, y0, w, h0, shape] = rect, y = Y(y0), h = h0 * sy, tilt = tiltOf(), M = at(x, y, tilt, w / 2, h / 2), C = look.group[g.cat] || (look.group.shots === K.tan ? K.rose : K.tan), ink = inkOn(C), pad = 3, ic = ICONS[KIND[g.id]], lean = (ic.tilt || 0) + (R() - 0.5) * 6;
     pieces.push({ d: slab(0, 0, w, h, 3.4, R), m: M, c: C, t: 3.4, r: 2.4, lump: 0.65, box: boxOf(M, 0, 0, w, h, 4) });
     const nameW = wide(g.name), plW = wide(g.p) * 0.5, col = [K.pink, K.gold, K.sky, K.mint, K.tan, K.paper].filter((c) => c !== C), sY = pad;
-    let sw, sh, sx, nx = pad + 0.8, ny, ns, ibox = null, bbox = null;
+    let sw, sh, sx, nx = pad + 0.8, ny, ns, ibox = null, bbox = null, label = g.name;
     // a button: round on a cabinet, a square in a square otherwise
     const button = (cx, cy, r, c) => { const b = boxOf(M, cx - r, cy - r, cx + r, cy + r, 1.6); bbox = join(bbox, b);
       if (look.cab) buttons.push({ d: round(cx, cy, r), m: M, c, t: r * 0.75, r: r * 0.82, gloss: 0.65, glow: glow * 0.8, lump: 0.1, box: b });
@@ -199,15 +205,26 @@ function build(look, wideSheet, H) {
         for (let k = 0; k < n; k++) button(qx + qw / 2 + (k % 2 ? 1 : -1) * Math.min(1.2, qw * 0.12), by + r + k * r * 2.4, r, col[k % col.length]);
         pieces.push(word(g.p, w - pad - plW - 0.6, ny + 6 * ns - 3.2, 0.5, ink, M, { fat: 1.5 }));
       } else {      // the screen fills the width: the icon stands beside the name (and takes no more than 14 of its width, however tall the tile)
-        sx = (w - sw) / 2; const room = under - 0.6, a = Math.min(room, 14), s = Math.min(a / ic.h, a / ic.w, 1.7);
+        sx = (w - sw) / 2; const room = under - 0.6;
+        if (w < 34) {      // a narrow tile (the unfinished games, nine of them by 2026-12-30): the name in two lines across it, the icon small in the corner beside the number of players
+          const ws = g.name.split(' '); let cut = 0, best = 1e9;
+          for (let i = 1; i < ws.length; i++) { const d = Math.abs(wide(ws.slice(0, i).join(' ')) - wide(ws.slice(i).join(' '))); if (d < best) { best = d; cut = i; } }
+          const lines = cut ? [ws.slice(0, cut).join(' '), ws.slice(cut).join(' ')] : [g.name], a = Math.min(room * 0.36, 5.2), s = Math.min(a / ic.h, a / ic.w, 1.7);
+          ns = Math.min(0.8, (w - pad * 2 - 1.6) / Math.max(...lines.map(wide)), (room - a - 1.8) / (7.8 * lines.length)); ny = sY + sh + 1.8; label = lines[0];
+          if (lines[1]) pieces.push(word(lines[1], nx, ny + 7.8 * ns, ns, ink, M, { glow: glow && ink === K.white ? 0.25 : 0 }));
+          ibox = stamp(icons, ic, M, w - pad - 0.4 - ic.w * s, h - pad - ic.h * s + 0.6, s, lean, glow);
+          pieces.push(word(g.p, nx, h - pad - 2.6, 0.5, ink, M, { fat: 1.5 }));
+        } else {
+        const a = Math.min(room, 14), s = Math.min(a / ic.h, a / ic.w, 1.7);
         ibox = stamp(icons, ic, M, w - pad - 0.6 - (a + ic.w * s) / 2, sY + sh + 1 + (room - ic.h * s) / 2, s, lean, glow);
         ns = Math.min(1, (w - pad * 2 - a - 4) / nameW); ny = sY + sh + 1 + (room - 6 * ns - 4.4) / 2;
         pieces.push(word(g.p, nx, ny + 6 * ns + 1.5, 0.5, ink, M, { fat: 1.5 }));
+        }
       }
     }
     pieces.push({ d: slab(sx - 1.1, sY - 1.1, sw + 2.2, sh + 2.2, 2, R), m: M, c: K.paper, t: 1.4, r: 1, lump: 0.4, box: boxOf(M, sx - 2, sY - 2, sx + sw + 2, sY + sh + 2, 2) });
     pieces.push({ d: slab(sx, sY, sw, sh, 1.2, R), m: M, c: K.ink, t: 1.1, r: 0.8, cut: 1, lump: 0, box: boxOf(M, sx, sY, sx + sw, sY + sh, 2) });
-    pieces.push(word(g.name, nx, ny, ns, ink, M, { glow: glow && ink === K.white ? 0.25 : 0 }));
+    pieces.push(word(label, nx, ny, ns, ink, M, { glow: glow && ink === K.white ? 0.25 : 0 }));
     links.push({ kind: 'game', g, x, y, w, h, tilt, shot: [sx / w, sY / h, sw / w, sh / h], ibox, bbox });
   }
   // a tab for each kind of game

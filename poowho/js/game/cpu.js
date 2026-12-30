@@ -9,12 +9,12 @@ import { inFront } from './body.js';
 const MIND = [null,
   { notice: 0.55, blur: 78, forget: 0.024, mix: 0.30, sure: 0.50, patience: 18, first: 28, greed: 0.35, near: false, wait: [2.0, 9], score: 0, odd: 0.2, seeBlush: 0.45, react: 1.3 },
   { notice: 0.72, blur: 64, forget: 0.018, mix: 0.22, sure: 0.60, patience: 11, first: 15, greed: 0.22, near: true, wait: [1.0, 8], score: 0.2, odd: 0.6, seeBlush: 0.85, react: 0.7 },
-  { notice: 0.92, blur: 40, forget: 0.008, mix: 0.08, sure: 0.66, patience: 8, first: 5, greed: 0.15, near: true, wait: [0.5, 6], score: 0.6, odd: 1, seeBlush: 1, react: 0.35 }];
+  { notice: 0.8, blur: 46, forget: 0.008, mix: 0.08, sure: 0.66, patience: 8, first: 5, greed: 0.15, near: true, wait: [0.5, 6], score: 0.6, odd: 1, seeBlush: 1, react: 0.35 }];
 const HZ = 10, KEEP = 20;
 
 export function createCpu({ level, p, id, brain, room, r }) {
   const M = MIND[level], n = T.crowd, L = new Float32Array(n), P = new Float32Array(n), hx = new Float32Array(n * KEEP), hy = new Float32Array(n * KEEP), odd = createOdd(n), K = new Float32Array(n), near = [];
-  let tick = 0, at = 0, gas = 0, lastGas = 0, started = false, holdT = 0, dealT = 0, big = false, mine = [], cool = M.first * (1 + 0.6 * r()), target = -1, chase = 0, plan = 0, seenPhase = 'find', shown = 0, talk = [], blushing = -1, blushIn = 0, pointer = -1, leaveT = 0;
+  let tick = 0, at = 0, gas = 0, lastGas = 0, started = false, down = false, holdT = 0, dealT = 0, big = false, mine = [], cool = M.first * (1 + 0.6 * r()), target = -1, chase = 0, plan = 0, seenPhase = 'find', shown = 0, talk = [], blushing = -1, blushIn = 0, pointer = -1, leaveT = 0;
   const share = () => { let m = -1e9, s = 0; for (let i = 0; i < n; i++) if (P[i] >= 0 && L[i] > m) m = L[i]; for (let i = 0; i < n; i++) if (P[i] >= 0) { P[i] = Math.exp(L[i] - m); s += P[i]; } for (let i = 0; i < n; i++) if (P[i] >= 0) P[i] /= s; };
   P[id] = -1;
   const mind = { P, level, get target() { return target; },
@@ -28,7 +28,7 @@ export function createCpu({ level, p, id, brain, room, r }) {
       odd.step(dt, eyes.seen); I.dir = -1; I.hold = false;
       tick -= dt; if (tick <= 0) { tick += 1 / HZ; at = (at + 1) % KEEP; for (const s of eyes.seen) { hx[at * n + s.id] = s.x; hy[at * n + s.id] = s.y; } muse(eyes); }
       if (eyes.phase === 'run') {
-        if (!started || eyes.gasT > lastGas + 1) { started = true; gas = Math.min(T.gasMost, gas + 1); if (dealT <= 0) { big = gas > 1 ? r() < 0.6 : r() < M.greed; dealT = r.range(M.wait[0], M.wait[1]); } } lastGas = eyes.gasT;
+        if (!started || eyes.gasT > lastGas + 1) { started = true; gas = Math.min(T.gasMost, gas + 1); if (dealT <= 0) { big = T.gasMost > 1 && (gas > 1 ? r() < 0.6 : r() < M.greed); dealT = r.range(M.wait[0], M.wait[1]); } } lastGas = eyes.gasT;
         deal(dt, eyes, b, I); hunt(dt, eyes, b, I);
       }
       if (I.dir < 0) I.dir = brain.think(b, B, dt);
@@ -53,11 +53,12 @@ export function createCpu({ level, p, id, brain, room, r }) {
   }
   function deal(dt, eyes, b, I) {
     if (leaveT > 0) { leaveT -= dt; if (leaveT <= 0 && brain.mode === 'stay') brain.left = 0; }
-    if (gas <= 0 || b.blushT > 0) { holdT = 0; return; }
-    if (holdT > 0) { I.hold = true; holdT -= dt; if (holdT <= 0) { I.hold = false; mine.push(eyes.time); gas -= big ? 2 : 1; dealT = gas > 0 ? r.range(1.5, 6) : 0; big = false; if (brain.mode === 'stay') leaveT = r.range(0.2, 1.4); } return; }
-    if (big && gas < 2) return; dealT -= dt; if (dealT > 0) return;
+    if (gas <= 0 || b.blushT > 0) { holdT = 0; down = false; return; }
+    // the press itself lets it go (the round deals on the same step): that is the moment to remember as mine
+    if (holdT > 0) { I.hold = true; holdT -= dt; if (!down) { down = true; mine.push(eyes.time); gas--; dealT = gas > 0 ? r.range(1.5, 6) : 0; if (brain.mode === 'stay') leaveT = r.range(0.2, 1.4); } if (holdT <= 0) down = false; return; }
+    down = false; dealT -= dt; if (dealT > 0) return;
     let close = 0; for (const s of eyes.seen) if (s.id !== id && s.there && Math.hypot(s.x - b.x, s.y - b.y) < 110) close++;
-    if ((M.near ? close >= 2 : close === 0) || dealT < -5) holdT = big ? r.range(T.bigHold + 0.15, T.bigHold + 0.6) : r.range(0.08, 0.3);
+    if ((M.near ? close >= 2 : close === 0) || dealT < -5) holdT = r.range(0.08, 0.3);
   }
   function hunt(dt, eyes, b, I) {
     cool -= dt; if (cool > 0 || b.blushT > 0) return;

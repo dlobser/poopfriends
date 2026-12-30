@@ -8,16 +8,18 @@ export const TUNE = Object.freeze({
   tall: 122,             // how tall everybody is drawn, floor to hood
   speed: 128, ease: 0.07, notch: 0.045,       // walking; seconds to get going or stop; seconds for each eighth of a turn
   findFirst: 5, find: 4, time: 90,
-  // gas: one at the start of play, one more every gasEvery for BOTH, never more than gasMost
-  gasEvery: 10, gasMost: 2, bigHold: 1.1, maxHold: 3, need: 5,
-  scatter: 36,           // a cloud shows up to this far from where it was dealt
-  cloudDelay: 1.5, cloudLife: 7, bigLife: 10, smell: 125, bigSmell: 170,
-  tellMin: 3, tellMax: 7,                     // the score at the top follows a cloud this much later
+  // The bell (2026-12-29, the owner: "i fart - but then - i don't fart right away? And there's a counter that doesn't seem related to anything?"):
+  // the ring round the clock fills every gasEvery; when it is full BOTH players get gas for one (never more than gasMost held) and the score at the
+  // top counts up. A press lets one go at once, right where the dealer stands. There are no big ones any more (bigLife, bigSmell, wobble: unused).
+  gasEvery: 8, gasMost: 1, need: 5,
+  scatter: 10,           // a cloud shows up to this far from where it was dealt
+  cloudDelay: 0, cloudLife: 7, bigLife: 10, smell: 125, bigSmell: 170,
+  tellMin: 2.5, tellMax: 10.5,                // the score counts a cloud at the first bell that is tellMin after it: so at most gasEvery + tellMin later
   wobble: 0.55, wave: 1.1,
   reach: 95, cone: 50 * Math.PI / 180, point: 1.0, blush: 3, again: 1.2,      // accusing
   fidget: 9, fidgetSit: 16, fidgetMost: 2.5, shift: 50,      // see CONTRACT.md 1: fidgets
   settle: 0.35, near: 30,                     // standing still this long, this near to a chair (or the cooler ...) uses it
-  decoys: 2.2, decoyBig: 0.32,                // clouds of the game's own animals for each gas that comes in (18 animals), and how many are big
+  decoys: 1.8, decoyBig: 0,                // clouds of the game's own animals for each gas that comes in (18 animals), and how many are big
   huff: 1.3, endTime: 3.6, wins: 3,
 });
 export const DIRX = [1, Math.SQRT1_2, 0, -Math.SQRT1_2, -1, -Math.SQRT1_2, 0, Math.SQRT1_2], DIRY = [0, Math.SQRT1_2, 1, Math.SQRT1_2, 0, -Math.SQRT1_2, -1, -Math.SQRT1_2];

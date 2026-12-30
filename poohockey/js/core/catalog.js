@@ -26,6 +26,11 @@ export const TUNE = Object.freeze({
   // its speed that goes ACROSS the streak (`grip` of it a second) and keeps the part that goes along it, so it is dragged round to run along the
   // streak; no streak makes it slower than `keep`. `max` pieces at once, the oldest go first.
   streak: { min: 300, seg: 64, w: 0.46, reach: 0.5, last: 15, fade: 4, fresh: 0.6, grip: 5, keep: 240, wash: 7, max: 220 },
+  // breaking apart (2026-12-29, the owner: "maybe sometimes if it's been hit hard enough it'll break apart into multiple pieces"). A plunger that meets
+  // the poop at `hard` or more breaks it, `chance` of the time, into three pieces of `size` of its radius that fan out by `fan` radians. It is still one
+  // poop: the first piece down a drain is the goal and the others go with it. Not while there are two poops or one of another size, and not again
+  // within `again` seconds.
+  split: { hard: 1540, chance: 0.6, size: 0.64, fan: 0.42, again: 12 },
 });
 export const MESS = { puddle: 'Slippery!', twin: 'Two poops!', big: 'Big poop!', tiny: 'Tiny poop!' };
 export const MESS_IDS = Object.keys(MESS);

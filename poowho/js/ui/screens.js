@@ -49,8 +49,8 @@ export function createResult(app) {
 }
 const CARDS = [
   ['find', 'Find yourself', 'Everybody looks the same. Two of them are players. Walk, and see who walks.'],
-  ['deal', 'Let five go', 'A tap is worth one. Hold it for a big one, worth two, but you wobble. The smell shows a moment later. The others do it too.'],
-  ['look', 'Act bored', 'Stroll, stop, sit down. Stand still too long and you fidget. Gas comes in when the ring round the clock is full.'],
+  ['deal', 'Let five go', 'Press, and it is out at once, right where you stand. You have one each time the ring at the top fills. The others do it too.'],
+  ['look', 'Act bored', 'Stroll, stop, sit down. Stand still too long and you fidget. The score only counts up when the ring fills, so it never says whose cloud it was.'],
   ['accuse', 'Point the finger', 'Walk up to them and accuse. Right: you win the round. Wrong: you blush, and everybody sees who you are.'],
 ];
 export function createHow(app) {
