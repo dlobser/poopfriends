@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><title>Cast sheets</title>
+<style>body{margin:0;background:#2a2230}canvas{display:block;width:100%}</style>
+<!-- One friend's model sheet: seen from five sides, eighteen faces, six poses, his colours. The owner, 2026-12-31: "can you create a character turnaround for each character
+     with a variety of expressions to use elsewhere - one .png per character". Made into files by dev/cast-sheets.mjs (cast-sheets/<name>.png at the top of the site's folder).
+     ?who=rabbit ?w=3200 (px across) ?bg=E8E3DA ?clear (no ground: the clay on nothing). window.done is true when it is drawn, window.__png holds the picture. -->
+<canvas id="c"></canvas>
+<script type="module">
+import { createCamera, pose } from '../js/figure/index.js';
+import { LOOK } from '../js/figure/cast.js';
+import { CAST } from '../js/core/catalog.js';
+import { BEST } from '../js/studio/moments.js';
+
+const Q = new URLSearchParams(location.search), who = CAST[Q.get('who')] ? Q.get('who') : 'rabbit', W = +(Q.get('w') || 3200), K = W / 4000, clear = Q.has('clear'), BG = '#' + (Q.get('bg') || 'E8E3DA'), INK = '#432536';
+const turnOf = (deg) => (deg <= 76 ? 1 - deg / 76 : -(deg - 76) / 104);      // the figure's turn runs 1 (to us) .. 0 (76 degrees round) .. -1 (away)
+const VIEWS = [[0, 'Front', { look: 0 }], [45, 'Three-quarter front', { look: 0.5 }], [90, 'Side', { look: 1 }], [135, 'Three-quarter back', { look: 1 }], [180, 'Back', { peek: 0 }]].map(([deg, label, more]) => [{ turn: turnOf(deg), ...more }, label]);
+const FACES = [                                  // [label, pose, mood]: a mood changes the face of a pose that leaves it free; the others bring a face of their own
+  ['Neutral', 'idle'], ['Happy', 'idle', 'happy'], ['Sad', 'idle', 'sad'], ['Angry', 'idle', 'angry'], ['Scared', 'idle', 'scared'], ['Smug', 'idle', 'smug'], ['Grossed out', 'idle', 'gross'], ['Manic', 'idle', 'manic'],
+  ['Laughing', 'laugh'], ['Crying', 'cry'], ['Gasp', 'gasp'], ['Shouting', 'shout'], ['In love', 'love'], ['Thinking', 'thinking'], ['Whispering', 'whisper'], ['Wincing', 'wince'], ['Straining', 'strain'], ['Relief', 'relief'],
+];
+const POSES = [['Wave', 'wave'], ['Cheer', 'cheer'], ['Walk', 'walk'], ['Run', 'run'], ['Sit', 'sit'], ['Squat', 'squat']];
+const CHIPS = [['suit', 'Coat'], ['trim', 'Trim'], ['skin', 'Face'], ['belly', 'Belly'], ['hand', 'Hands'], ['foot', 'Feet'], ['horn', 'Extras']];
+const FONT = '"Arial Rounded MT Bold", "Segoe UI", "Trebuchet MS", sans-serif';
+
+try {
+  const cam = createCamera(document.createElement('canvas')); await cam.ready; if (!cam.up) throw new Error('no camera');
+  const at = (name, more) => pose(who, name, BEST[name] ?? 0.6, { face: 1, ...more, ...(name === 'shout' ? { talk: 0.7 } : null) });
+  const c = document.getElementById('c'), g = c.getContext('2d'), X = (v) => Math.round(v * K);
+  c.width = W; c.height = X(5600); g.imageSmoothingQuality = 'high';
+  const words = (t, x, y, size, o = {}) => { g.font = `${o.weight || 700} ${X(size)}px ${FONT}`; g.textAlign = o.align || 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = o.color || INK; g.globalAlpha = o.alpha ?? 1; g.fillText(t, x, y); g.globalAlpha = 1; };
+  const head = (t, y) => { words(t.toUpperCase(), X(110), y, 40, { align: 'left', alpha: 0.6 }); const w = g.measureText(t.toUpperCase()).width; g.fillStyle = INK; g.globalAlpha = 0.18; g.fillRect(X(110) + w + X(30), y - X(16), W - X(250) - w, X(4)); g.globalAlpha = 1; };
+  const shadow = (x, y, r) => { g.fillStyle = 'rgba(67,37,54,0.13)'; g.beginPath(); g.ellipse(x, y, r, r * 0.15, 0, 0, 7); g.fill(); };
+  if (!clear) { g.fillStyle = BG; g.fillRect(0, 0, c.width, c.height); }
+
+  /* his name, and what he is made of */
+  words(CAST[who].name, X(110), X(215), 170, { align: 'left', weight: 900 });
+  const nameW = g.measureText(CAST[who].name).width; words(CAST[who].animal + '  ·  Poop Friends', X(110) + nameW + X(50), X(215), 54, { align: 'left', alpha: 0.6 });
+  const L = LOOK[who] || {}, hex = (v) => '#' + v.map((q) => Math.round(255 * Math.pow(1 - Math.exp(-2.75 * q), 1 / 2.2)).toString(16).padStart(2, '0')).join('').toUpperCase(), chips = [];
+  for (const [k, label] of CHIPS) { if (!L[k]) continue; const h = hex(L[k]), had = chips.find((q) => q.h === h); if (had) had.label += ', ' + label.toLowerCase(); else chips.push({ h, label }); }
+  g.font = `700 ${X(30)}px ${FONT}`; let right = W - X(110); for (const q of chips) q.w = Math.max(X(150), g.measureText(q.label).width) + X(50);
+  [...chips].reverse().forEach((q) => { q.x = right - q.w / 2; right -= q.w; });
+  chips.forEach((q) => { const x = q.x, y = X(130); g.fillStyle = q.h; g.beginPath(); g.arc(x, y, X(58), 0, 7); g.fill(); g.lineWidth = X(5); g.strokeStyle = 'rgba(67,37,54,0.45)'; g.stroke(); words(q.label, x, y + X(104), 30, { alpha: 0.8 }); words(q.h, x, y + X(140), 26, { alpha: 0.5, weight: 400 }); });
+
+  /* from five sides: one size, one floor */
+  let y = X(380); head('Turnaround', y);
+  const boxes = VIEWS.map(([more]) => at('idle', more).model.slice()), top = Math.max(...boxes.map((b) => b[3])), low = Math.min(...boxes.map((b) => b[1])), wide = Math.max(...boxes.map((b) => b[2] - b[0]));
+  const TW = W / VIEWS.length, sT = Math.min(X(1080) / (top - low), (TW - X(30)) / wide), floor = y + X(50) + top * sT, foot = (boxes[0][2] - boxes[0][0]) * 0.33;
+  VIEWS.forEach(([more, label], i) => {
+    const f = at('idle', more), p = cam.still(f.k, sT, f.model, f.how), cx = TW * (i + 0.5); if (!p) throw new Error('no picture: ' + label);
+    shadow(cx, floor, foot * sT); g.drawImage(p.img, Math.round(cx - p.ax), Math.round(floor - p.ay)); words(label, cx, floor + X(100), 38, { alpha: 0.85 });
+  });
+
+  /* eighteen faces: the same window round the head each time. How big it must be is measured: each face is photographed small, and what is above his chin is looked at.
+     The window always holds the whole of the plain head; an ear that droops or an arm thrown out may reach a little further, and goes out softly at the edge. */
+  y = floor + X(250); head('Expressions', y);
+  const PER = 6, FT = 0.85, down = 1.35, n0 = at('idle', { turn: FT }), h0 = n0.head, r0 = h0[2], faceOf = ([, name, mood]) => at(name, { turn: FT, ...(mood ? { mood } : null) });
+  const reach = (f) => {      // -> [how far to either side, how far up] the clay goes above his chin, in head radii from the middle of the head
+    const h = f.head || h0, s = 26 / r0, p = cam.still(f.k, s, [h[0] - 4 * r0, h[1] - 0.6 * r0, h[0] + 4 * r0, h[1] + 5 * r0], f.how); if (!p) return [1.2, 1.2];
+    const m = p.img, d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data; let sx = 1, sy = 1;
+    for (let py = 0; py < m.height; py++) for (let px = 0; px < m.width; px++) if (d[(py * m.width + px) * 4 + 3] > 60) { sx = Math.max(sx, Math.abs((px - p.ax) / p.s - h[0]) / r0); sy = Math.max(sy, ((p.ay - py) / p.s - h[1]) / r0); }
+    return [sx, sy];
+  };
+  const plain = reach(n0), all = FACES.map((F) => reach(faceOf(F))), side = Math.min(3.6, Math.max(plain[0], Math.min(2.7, plain[0] + 0.9, Math.max(...all.map((a) => a[0])))) + 0.15), up = Math.min(4.6, Math.max(plain[1], Math.min(plain[1] + 0.9, Math.max(...all.map((a) => a[1])))) + 0.15);
+  const EW = W / PER, sE = Math.min((EW - X(36)) / (2 * side * r0), X(560) / ((up + down) * r0)), EH = Math.ceil((up + down) * r0 * sE);
+  FACES.forEach((F, i) => {
+    const f = faceOf(F), h = f.head || h0, box = [h[0] - side * r0, h[1] - down * r0, h[0] + side * r0, h[1] + up * r0], p = cam.still(f.k, sE, box, f.how); if (!p) throw new Error('no picture: ' + F[0]);
+    const m = p.img, q = m.getContext('2d'), fade = q.createLinearGradient(0, m.height * 0.80, 0, m.height); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)'); q.globalCompositeOperation = 'destination-out'; q.fillStyle = fade; q.fillRect(0, m.height * 0.80, m.width, m.height * 0.2 + 1);
+    for (const [x0, x1] of [[m.width * 0.07, 0], [m.width * 0.93, m.width]]) { const e = q.createLinearGradient(x0, 0, x1, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,1)'); q.fillStyle = e; q.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0) + 1, m.height); }
+    const top0 = q.createLinearGradient(0, m.height * 0.05, 0, 0); top0.addColorStop(0, 'rgba(0,0,0,0)'); top0.addColorStop(1, 'rgba(0,0,0,1)'); q.fillStyle = top0; q.fillRect(0, 0, m.width, m.height * 0.05 + 1);
+    const cx = EW * (i % PER + 0.5), cy = y + X(50) + Math.floor(i / PER) * (EH + X(120));
+    g.drawImage(m, Math.round(cx - m.width / 2), Math.round(cy + EH - m.height)); words(F[0], cx, cy + EH + X(62), 36, { alpha: 0.85 });
+  });
+
+  /* six poses, a little smaller, on one floor: the widest of them still stays in its own place */
+  y += X(50) + Math.ceil(FACES.length / PER) * (EH + X(120)) + X(80); head('Poses', y);
+  const pb = POSES.map(([, name]) => at(name, { turn: 0.6 }).model.slice()), PW = W / POSES.length, sP = Math.min(sT * 0.74, (PW - X(24)) / Math.max(...pb.map((b) => b[2] - b[0]))), floorP = y + X(50) + Math.max(...pb.map((b) => b[3])) * sP;
+  POSES.forEach(([label, name], i) => {
+    const f = at(name, { turn: 0.6 }), p = cam.still(f.k, sP, f.model, f.how), b = pb[i], cx = PW * (i + 0.5), ox = cx - (b[0] + b[2]) / 2 * sP; if (!p) throw new Error('no picture: ' + label);      // ox: where his feet's own middle comes
+    shadow(ox, floorP, foot * sP); g.drawImage(p.img, Math.round(ox - p.ax), Math.round(floorP - p.ay)); words(label, cx, floorP + X(96), 36, { alpha: 0.85 });
+  });
+
+  /* cut the sheet to what was used */
+  const H = Math.round(floorP + X(170)), keep = g.getImageData(0, 0, W, H); c.height = H; g.putImageData(keep, 0, 0);
+  window.__png = c.toDataURL('image/png'); window.done = true;
+} catch (e) { console.error(e); window.done = 'failed: ' + e.message; }
+</script>

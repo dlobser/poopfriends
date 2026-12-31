@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Card Shop: print</title>
+<!-- PRINT by itself, with a stand-in for the pictures: a coloured face with its name, an arrow pointing up and a ruler along every edge.
+     ?size= ?paper= ?method= ?single= ?flip= ?crossed ?edge= ?bare (empty inside)   one plan: its sheet sides as they come out, and the paper folded (flat, half, closed, open)
+     ?panel   the print panel      ?sheets=all&paper=  every method for four cards      ?test  the test sheet      window.app.print for the rest -->
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><link rel="stylesheet" href="../css/print.css">
+<style>body{margin:0;background:#cfc6b8;font:700 14px "Trebuchet MS",sans-serif;color:#432536}#out{padding:12px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}figure{margin:0}figure canvas{display:block;box-shadow:0 2px 8px #0006}figcaption{margin:0 0 5px}.fold{width:300px;height:290px;background:#8b7f95;display:grid;place-items:center;overflow:hidden}form{padding:10px 12px 0;display:flex;gap:8px;flex-wrap:wrap}h3{width:100%;margin:0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}</style></head>
+<body><form id="f"></form><div id="out"></div>
+<script type="module">
+import { SIZES, PAPERS } from '../js/core/catalog.js';
+import { newCard } from '../js/core/model.js';
+import { createPrint, plan, methods } from '../js/print/index.js';
+import { drawSide, testSheet, printHTML } from '../js/print/sheet.js';
+import { foldable } from '../js/print/fold.js';
+const COL = { front: ['#F0307F', 'FRONT'], inL: ['#6CC08C', 'IN LEFT'], inR: ['#3D9DC8', 'IN RIGHT'], back: ['#F8BC34', 'BACK'] };
+async function render(card, id, w, h) { // the stand-in for PICTURE
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), u = Math.min(w, h) / 100, ppi = w / (card.size.unit === 'mm' ? card.size.w / 25.4 : card.size.w), [col, name] = COL[id]; g.fillStyle = col; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; g.beginPath(); for (const [x, y] of [[0, -34], [16, -14], [6, -14], [6, 6], [-6, 6], [-6, -14], [-16, -14]]) g.lineTo(w / 2 + x * u, h / 2 + y * u); g.fill(); g.fillStyle = '#432536'; g.textAlign = 'center'; g.font = `900 ${15 * u}px Arial`; g.fillText(name, w / 2, h / 2 + 24 * u); g.font = `700 ${6 * u}px Arial`; g.fillText('up is up', w / 2, h / 2 + 33 * u);
+  g.strokeStyle = '#432536'; g.lineWidth = Math.max(1, ppi / 80); g.beginPath(); for (let i = 0; i * ppi / 4 < w; i++) for (const y of [0, h]) { g.moveTo(i * ppi / 4, y); g.lineTo(i * ppi / 4, Math.abs(y - (i % 4 ? 0.1 : 0.2) * ppi)); } for (let i = 0; i * ppi / 4 < h; i++) for (const x of [0, w]) { g.moveTo(x, i * ppi / 4); g.lineTo(Math.abs(x - (i % 4 ? 0.1 : 0.2) * ppi), i * ppi / 4); } g.stroke(); return c;
+}
+const q = new URLSearchParams(location.search), print = createPrint({ render }), $out = document.getElementById('out');
+function make(size) { const c = newCard(size, { unit: 'in', w: +q.get('w') || 5, h: +q.get('h') || 7, fold: q.get('fold') || 'side' }); c.name = 'Test card'; for (const id of ['front', 'back', ...(q.has('bare') ? [] : ['inL', 'inR'])]) c.faces[id].bg = { id: 'dots', colors: [], seed: 1 }; return c; }
+const fig = (t, e) => { const f = document.createElement('figure'), c = document.createElement('figcaption'); c.textContent = t; f.append(c, e); return f; };
+async function sides(card, p, long = 330) { const faces = {}; for (const id of Object.keys(COL)) faces[id] = await render(card, id, Math.round(card.size.w * 400 / Math.max(card.size.w, card.size.h)), Math.round(card.size.h * 400 / Math.max(card.size.w, card.size.h))); return p.sheets.map((s) => { const c = drawSide(s, faces, 760 / Math.max(s.w, s.h)); c.style.width = long * s.w / Math.max(s.w, s.h) + 'px'; return c; }); }
+async function one(card, opts, folds = [0.55, 1, 1.6], long) {
+  const p = plan(card, opts), row = document.createElement('div'); row.className = 'row'; const h = document.createElement('h3'); h.textContent = p.refused || `${card.size.id} on ${opts.paper}: ${p.method}${p.single ? ' / ' + p.single : ''}${p.flip ? ', flip on ' + p.flip + ' edge' + (opts.crossed ? ' (crossed)' : '') : ''}, ${Math.round(p.scale * 100)}%`; row.append(h);
+  if (!p.refused) { const cs = await sides(card, p, long); cs.forEach((c, i) => row.append(fig(p.sheets[i].title, c))); for (const t of folds) { const f = foldable(p, cs, 150), box = document.createElement('div'); box.className = 'fold'; f.set(t); box.append(f.el); row.append(fig(t === 0 ? 'flat' : t < 1 ? 'folding' : t === 1 ? 'closed' : 'opened', box)); } }
+  $out.append(row); return p;
+}
+window.app = { print, plan, methods, make, render, printHTML, one, up: false };
+if (q.has('panel')) { document.getElementById('f').remove(); print.open(make(q.get('size') || 'half-letter'), document.body).then(() => { window.app.closed = true; }); }
+else if (q.has('test')) { const l = q.has('wide'); for (const s of testSheet({ w: l ? 11 : 8.5, h: l ? 8.5 : 11, landscape: l, mm: false }, 72)) $out.append(fig(s.title, s.canvas)); }
+else if (q.get('sheets') === 'all') { for (const size of (q.get('sizes') || 'half-letter,half-letter-top,quarter-letter,a7').split(',')) { const card = make(size); for (const m of methods(card, q.get('paper') || 'letter')) for (const w of m.ways || [{}]) await one(card, { paper: q.get('paper') || 'letter', method: m.id, single: w.id }, [1, 1.6], 230); } }
+else {
+  const v = (k, d) => q.get(k) || d, form = document.getElementById('f'), sel = (k, l, now) => `<select name="${k}">${l.map((x) => `<option${x === now ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+  form.innerHTML = sel('size', SIZES.map((s) => s.id), v('size', 'half-letter')) + sel('paper', PAPERS.map((s) => s.id), v('paper', 'letter')) + sel('method', ['duplex', 'manual', 'single'], v('method', 'duplex')) + sel('single', ['four', 'outside', 'glue'], v('single', 'four')) + sel('flip', ['short', 'long'], v('flip', 'short')) + sel('edge', ['margin', 'bleed'], v('edge', 'margin')) + ' <a href="?panel">the panel</a>'; form.onchange = () => form.submit();
+  await one(make(v('size', 'half-letter')), { paper: v('paper', 'letter'), method: v('method', 'duplex'), single: v('single'), flip: v('flip'), edge: v('edge', 'margin'), crossed: q.has('crossed') });
+}
+window.app.up = true;
+</script></body></html>

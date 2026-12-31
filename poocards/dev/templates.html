@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Card Shop: every template</title>
+<style>body{margin:0;background:#432536;color:#F6EBD6;font:12px system-ui}#m{display:flex;flex-wrap:wrap;gap:10px;padding:10px}figure{margin:0}figure>div{display:flex;gap:3px}canvas{display:block;background:#fff}figcaption{padding:2px 0}</style>
+<!-- Every ready-made card through the real modules. ?o=birthday,love (occasions) ?i=id,id ?size=square ?w=170 (px across the short side) ?f=front,inR (faces) ?blank (nothing: for tests).
+     window.done is true when all are drawn. -->
+<div id="m"></div>
+<script type="module">
+const Q = new URLSearchParams(location.search);
+if (!Q.has('blank')) try {
+  const { createStudio } = await import('../js/studio/index.js'), { createPicture } = await import('../js/picture/index.js'), { TEMPLATES, fromTemplate } = await import('../js/templates/index.js'), { createIO } = await import('../js/io/index.js');
+  let paint = null, io = createIO({ name: 'poocards-look' }); try { paint = (await import('../js/paint/index.js')).createPaint({ images: io.images }); } catch (e) { console.log('no paint', e); }
+  const studio = createStudio({}), picture = createPicture({ studio, images: io.images, paint }); await studio.ready;
+  const o = Q.get('o')?.split(','), i = Q.get('i')?.split(','), s = +(Q.get('w') || 170), faces = (Q.get('f') || 'front,inR').split(',');
+  for (const t of TEMPLATES.filter((t) => (!o || o.includes(t.occasion)) && (!i || i.includes(t.id)))) {
+    const c = fromTemplate(t.id, Q.get('size') || undefined), a = c.size.w / c.size.h, w = Math.round(a >= 1 ? s * a : s), h = Math.round(a >= 1 ? s : s / a), f = document.createElement('figure'), d = document.createElement('div'), n = document.createElement('figcaption');
+    n.textContent = t.id; f.append(d, n); document.getElementById('m').append(f);
+    for (const id of faces) { try { d.append(await picture.render(c, id, w, h, {})); } catch (e) { console.error(t.id, id, e); } }
+  }
+  window.done = true;
+} catch (e) { console.error(e); window.done = 'failed'; }
+</script>

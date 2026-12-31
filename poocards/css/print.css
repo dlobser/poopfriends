@@ -1,0 +1,75 @@
+/* Card Shop, PRINT: where the parts of the print panel lie. The parts themselves are the clay kit's (/menu/clay-ui.css, needed first). */
+.prt{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;font-size:16px;--pf-table:#73397A;outline:none;overflow:hidden}
+.prt h3,.prt h4,.prt p,.prt ol,.prt figure{margin:0;padding:0}
+.prt h3{font:900 1.2em/1.2 var(--pf-font);margin-bottom:.7em;display:flex;align-items:center;gap:.5em}
+.prt h3 i{flex:none;display:grid;place-items:center;width:1.55em;height:1.55em;border-radius:50% 46% 52% 48%;background:var(--pf-m-dome) center/100% 100% var(--pf-pink);color:var(--pf-paper);font-style:normal;font-size:.9em;box-shadow:.06em .12em .2em rgba(48,14,40,.4)}
+.prt h4{font:900 1em/1.25 var(--pf-font);margin:1em 0 .55em}
+.prt small{display:block;font:700 .84em/1.35 var(--pf-font)}
+.prt-top{display:flex;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));flex:none}
+.prt-top .pf-plate.big{font-size:1.45em}
+.prt-top .prt-pic{width:1.3em;height:1.3em}
+.prt-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(350px,410px) minmax(0,1fr);gap:0 6px;max-width:1320px;width:100%;margin:0 auto}
+.prt-ask,.prt-show{overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 26px;display:flex;flex-direction:column;gap:18px;scrollbar-width:thin;scrollbar-color:rgba(255,250,232,.5) transparent}
+.prt .pf-slab{flex:none}
+.prt-pic{flex:none;display:block;width:3.6em;height:2.7em;filter:drop-shadow(.05em .08em .06em rgba(48,14,40,.45))}
+.prt-papers{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.prt-papers .prt-pic{width:2.1em;height:2.6em}
+.prt-pick{gap:.7em;padding:.5em .8em .6em;min-height:3.6em}
+.prt-pick span{min-width:0}
+.prt-pick b{display:block;font-weight:900}
+.prt-pick small{font-size:.78em;line-height:1.25;margin-top:.15em}
+.prt-papers .prt-pick{padding:.4em .55em .5em;gap:.45em;font-size:.94em}
+.prt-no{opacity:.6}
+.prt-wide{width:100%;margin-top:.9em}
+.prt-hint{margin-top:.5em;opacity:.85}
+.prt-count{display:flex;align-items:center;gap:.6em}
+.prt-count b{min-width:1.6em;text-align:center;font:900 1.35em/1 var(--pf-font)}
+.prt-count .pf-btn.icon{font-size:1em;width:2.75em;height:2.75em}
+.prt .pf-field .pf-label{flex:1 1 auto;min-width:0}
+.prt-seg{display:flex}
+.prt-seg .pf-btn{min-height:2.75em}
+.prt-big{font:900 1.05em/1.4 var(--pf-font)}
+/* the sheets: paper on the table */
+.prt-sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;justify-items:center;align-items:end}
+.prt-sheets figure{width:100%;max-width:460px}
+.prt-sheets.tall figure{max-width:300px}
+.prt-sheet{position:relative;background:#fff;box-shadow:0 1px 2px rgba(48,14,40,.5),3px 7px 14px rgba(48,14,40,.35)}
+.prt-sheet canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.prt-sheet span{position:absolute;transform:translate(-50%,calc(-100% - .5em));padding:.2em .6em .25em;border-radius:.8em;background:rgba(67,37,54,.86);color:#F6EBD6;font:900 .72em/1.15 var(--pf-font);text-align:center;width:max-content;max-width:42%}
+.prt-sheet em{display:block;font-style:normal;font-size:.86em;color:#F8BC34}
+.prt figcaption{margin-top:.6em;text-align:center;font:900 .95em/1.2 var(--pf-font)}
+.prt-note{margin-top:.8em!important;padding:.55em .8em!important;border-radius:.8em;background:rgba(248,188,52,.38);font:700 .9em/1.4 var(--pf-font)}
+.prt-foldbox{margin-top:1.1em;display:grid;justify-items:center;gap:.3em}
+.prt-foldbox[data-at] .prt-fold{height:290px;width:100%;overflow:hidden}
+.prt-foldbox[data-at=tall] .prt-fold{height:410px}
+.prt-foldbox canvas{box-shadow:0 0 0 .5px rgba(67,37,54,.25)}
+.prt-foldbox .pf-slider{max-width:380px}
+.prt-ends{display:flex;justify-content:space-between;width:100%;max-width:380px;font:900 .85em/1 var(--pf-font)}
+.prt-steps{list-style:none;counter-reset:s;display:grid;gap:.75em}
+.prt-steps li{counter-increment:s;position:relative;padding-left:2.2em;font:700 .97em/1.45 var(--pf-font)}
+.prt-steps li::before{content:counter(s);position:absolute;left:0;top:-.05em;width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:rgba(62,18,50,.16);font-weight:900}
+.prt-foot{flex:none;padding:10px 14px max(14px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;color:var(--pf-paper);background:linear-gradient(transparent,rgba(44,18,40,.4) 30%)}
+.prt-foot:empty{display:none}
+.prt-foot .pf-row{flex-wrap:wrap}
+.prt-over{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(44,18,40,.66);z-index:2}
+.prt-over[hidden]{display:none}
+.prt-over>.pf-slab{width:min(30em,100%);max-height:100%;display:flex;flex-direction:column;gap:.9em;box-sizing:border-box}
+.prt-over h3{margin:0}
+.prt-over p{font:700 1em/1.45 var(--pf-font)}
+.prt-test{display:grid;gap:1em;max-height:calc(100dvh - 90px)}
+.prt-answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:.6em}
+.prt-answers .pf-item{flex-direction:column;justify-content:center;text-align:center;padding:.6em .4em .7em}
+.prt-answers .prt-pic{width:2.8em;height:2.8em}
+.prt-bar{height:1em;border-radius:.6em;background:rgba(62,18,50,.25);overflow:hidden;box-shadow:inset 1px 2px 4px rgba(62,18,50,.45)}
+.prt-bar i{display:block;height:100%;width:4%;border-radius:.6em;background:var(--pf-pink);transition:width .25s}
+.prt-files{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.4em,1fr));gap:.8em;overflow-y:auto;min-height:0;padding:.2em}
+.prt-files a{color:inherit;text-decoration:none;text-align:center;font:900 .78em/1.2 var(--pf-font)}
+.prt-files img{display:block;width:100%;height:7em;object-fit:contain;margin-bottom:.4em;filter:drop-shadow(1px 2px 3px rgba(48,14,40,.5))}
+@media (max-width:760px){
+  .prt{font-size:15px}
+  .prt-body{display:block;overflow-y:auto;overscroll-behavior:contain}
+  .prt-ask,.prt-show{overflow:visible;padding:8px 12px 12px;gap:14px}
+  .prt-show{padding-bottom:26px}
+  .prt-foot .pf-btn{padding-left:.95em;padding-right:.95em}
+  .prt-foot small{text-align:center}
+}

@@ -1,0 +1,39 @@
+/* The card in the air (js/view). Every class starts cv-; the buttons, the plate and the slab are the site's clay kit (/menu/clay-ui.css). */
+.cv-view{position:absolute;inset:0;overflow:hidden;background:#22102a;color:#F6EBD6;font:700 16px/1.35 "Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.cv-view.whole{position:fixed;z-index:60}
+.cv-air{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none;outline:none}
+.cv-view:has(.cv-air:focus-visible)::after{content:"";position:absolute;inset:6px;border:3px dashed #F8BC34;border-radius:14px;pointer-events:none}
+.cv-hint{position:absolute;left:50%;bottom:0;margin-bottom:10px;transform:translateX(-50%);font-size:16px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .4s .9s}
+.cv-view.up .cv-hint{opacity:1}
+.cv-view .cv-hint.gone{opacity:0;transition:opacity .2s}
+.cv-foot{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 12px;padding:8px 12px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+.cv-foot:empty{padding:8px}
+.cv-foot>*{pointer-events:auto;min-height:44px}
+.cv-foot.sent{flex-direction:column;gap:8px}
+@media (min-aspect-ratio:1/1){.cv-foot.sent{flex-direction:row;gap:16px}}
+@media (max-width:480px){.cv-foot:not(.sent){font-size:14px;gap:8px}.cv-foot:not(.sent)>*{font-size:14px;padding-left:.8em;padding-right:.8em}}
+.cv-close{position:absolute!important;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));min-height:44px;z-index:2}
+.cv-says{position:absolute;left:50%;top:16px;width:max-content;max-width:min(30em,calc(100% - 130px));transform:translate(-50%,-140%);box-sizing:border-box;padding:.6em 1em;border-radius:1em;background:#F6EBD6;color:#432536;font-size:15px;text-align:center;box-shadow:0 5px 14px rgba(20,6,24,.45);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s;z-index:4}
+.cv-says.up{transform:translate(-50%,0);opacity:1}
+.cv-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cv-panel{position:absolute!important;left:50%;top:50%;width:min(25em,calc(100% - 24px));transform:translate(-50%,-50%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;z-index:3}
+.cv-panel b{font-size:1.25em}.cv-panel p{margin:0;font-size:.95em;min-height:2.6em}
+.cv-panel .pf-btn{min-height:44px}
+.cv-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.cv-bar{display:block;width:100%;height:16px;border-radius:9px;background:rgba(62,18,50,.25);box-shadow:inset 0 2px 4px rgba(62,18,50,.45);overflow:hidden}
+.cv-bar[hidden]{display:none}
+.cv-bar u{display:block;width:0;height:100%;border-radius:9px;background:#F0307F;box-shadow:inset 0 2px 2px rgba(255,250,232,.45),inset 0 -3px 4px rgba(62,18,50,.35)}
+
+/* without WebGL */
+.cv-noair{background:radial-gradient(circle at 45% 40%,#67346a,#22102a 75%);perspective:1600px}
+.cv-book{position:absolute;transform-style:preserve-3d;transition:left .7s,top .7s,width .7s,height .7s}
+.cv-leaf{position:absolute;inset:0;transform-style:preserve-3d}
+.cv-leaf.lid{transform-origin:0 50%;transition:transform .8s cubic-bezier(.3,.1,.3,1.25)}
+.cv-side{position:absolute;inset:0;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 26px rgba(20,6,24,.4)}
+.cv-side canvas{display:block;width:100%;height:100%}
+.cv-side.in{transform:rotateY(180deg)}
+.cv-book.top .lid{transform-origin:50% 0}.cv-book.top .cv-side.in{transform:rotateX(180deg)}.cv-book.none .lid{transform-origin:50% 50%}
+.cv-book.side .lid{transform:rotateY(-4deg)}.cv-book.top .lid{transform:rotateX(4deg)}
+.cv-book.side.open .lid{transform:rotateY(-179deg)}.cv-book.top.open .lid{transform:rotateX(179deg)}.cv-book.none.open .lid{transform:rotateY(180deg)}
+.cv-book.calm,.cv-book.calm .lid{transition-duration:.25s;transition-timing-function:ease}
+@media (prefers-reduced-motion:reduce){.cv-hint,.cv-says{transition:none}}

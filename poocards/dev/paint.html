@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Card Shop: PAINT</title>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1">
+<script src="/menu/clay-ui.js?v=1"></script>
+<style>
+body{margin:0;background:#8a7f86;font:14px/1.3 system-ui,sans-serif;color:#432536}
+#bar{position:sticky;top:0;padding:10px;display:flex;gap:10px;flex-wrap:wrap;background:#d8cfd4;z-index:1}
+#sheet{display:grid;gap:10px;padding:10px;grid-template-columns:repeat(var(--n,9),1fr)}
+figure{margin:0}figure canvas{width:100%;display:block;background:var(--g,#F6EBD6);border-radius:3px}
+#out{display:flex;gap:10px;padding:10px}#out canvas{height:auto;width:calc((100% - 20px)/3);max-width:300px}
+</style>
+<!-- ?kinds=pile,heart  only these   ?seeds=1,2,3   ?w=1000&h=1400  shape   ?color=%23E27896   ?text=...   ?ground=%23fff   ?cols=6   ?none  start empty -->
+<div id="bar"><button class="pf-btn pink" id="go">Open paint mode</button><button class="pf-btn" id="again">Paint over it again</button><span id="say"></span></div>
+<div id="out"></div><div id="sheet"></div>
+<script type="module">
+import { createPaint } from '../js/paint/index.js';
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), paint = createPaint({}); window.paint = paint;
+const w = +q.get('w') || 1000, h = +q.get('h') || 1400, seeds = (q.get('seeds') || '1,2,3').split(',').map(Number), only = q.get('kinds')?.split(',');
+document.documentElement.style.setProperty('--n', q.get('cols') || 9); if (q.get('ground')) document.documentElement.style.setProperty('--g', q.get('ground'));
+window.times = {};
+if (!q.has('none')) for (const a of paint.AUTOS) if (!only || only.includes(a.id)) for (const seed of seeds) {
+  const t = performance.now(), c = await paint.auto({ kind: a.id, seed, color: q.get('color') || '#683E22', text: q.get('text') || ['Happy birthday', 'Oh poop!', 'Thank you for being number one at number two'][seed % 3] }, { w, h });
+  (times[a.id] ||= []).push(Math.round(performance.now() - t));
+  const f = document.createElement('figure'), l = document.createElement('figcaption'); l.textContent = a.name + ' ' + seed; f.append(c, l); $('sheet').append(f);
+}
+/** a made-up face: a sky, a hill and somebody's words */
+const face = () => { const c = document.createElement('canvas'); c.width = 700; c.height = 980; const g = c.getContext('2d'); g.fillStyle = '#7CC4E8'; g.fillRect(0, 0, 700, 980); g.fillStyle = '#A9C64C'; g.beginPath(); g.ellipse(350, 1000, 620, 330, 0, 0, 7); g.fill(); g.fillStyle = '#432536'; g.font = '900 74px "Arial Rounded MT Bold",sans-serif'; g.textAlign = 'center'; g.fillText('Happy birthday', 350, 150); return c; };
+let last = null;
+window.openMode = async (existing) => { window.result = undefined; const r = window.result = await paint.edit({ aspect: 5 / 7, under: face(), existing, title: 'Front' }); if (r) { last = r; $('out').replaceChildren(); for (const col of ['#fff', '#1b1424', null]) { const c = document.createElement('canvas'); c.width = r.width; c.height = r.height; const g = c.getContext('2d'); if (col) { g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); } else g.drawImage(face(), 0, 0, c.width, c.height); g.drawImage(r, 0, 0); $('out').append(c); } } $('say').textContent = r ? `done: ${r.width} x ${r.height}` : 'cancelled'; };
+$('go').onclick = () => openMode(); $('again').onclick = () => openMode(last);
+window.ready = true;
+</script>
+</html>
