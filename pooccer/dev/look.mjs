@@ -1,0 +1,4 @@
+// node dev/look.mjs <out folder> [w h] ["&query"] [steps,steps,..]     a quick look: pictures of a match after so many sixtieths each. A query without &start shows the title.
+import { open } from './browser.mjs';
+const [, , out, w = 1280, h = 720, q = '&seed=3&auto', steps = '60,600,1200'] = process.argv, b = await open();
+try { await b.size(+w, +h, +w < 700); console.log('up', await b.go('&manual' + q), b.errors.slice(0, 8)); let n = 0; for (const s of steps.split(',')) { console.log(s, await b.run(`app.step(${+s}); const m = app.match; return JSON.stringify(m ? { phase: m.phase, clock: m.clock, score: m.score, ball: m.ball.s } : app.screen)`)); await b.shot(`${out}/${process.env.TAG || 'look'}-${w}-${n++}.jpg`); } console.log(b.errors.slice(0, 8), await b.run('return JSON.stringify(app.match ? app.bench(240) : 0)')); } finally { await b.close(); }

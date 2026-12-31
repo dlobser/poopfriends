@@ -45,6 +45,8 @@ GAMES.push(
   { id: 'patrol', cat: 'wip', name: 'Bowl Patrol', say: 'Three toilets. Things falling. Shoot them off course.', href: '/poopatrol/', p: '1-2P', tag: 'WIP' },
   // the owner's own (2026-12-30): a dice game of nerve "for up to n players ... the players are stacking poo and the poo falls over when you crash out"; one controller passed round, or all of them
   { id: 'poople', cat: 'wip', name: 'Poople', say: 'Five dice. Stack it high. Stop before it falls.', href: '/poople/', p: '1-8P', tag: 'WIP' },
+  // the owner's own (2026-12-30): "you're driving a little go cart and there's a ball of poo and there's piles of poo on the course and as the poo ball rolls over the piles of poo it gets bigger and bigger and the bigger it gets the higher score gets when you shoot it into the opponents goal"
+  { id: 'pooccer', cat: 'wip', name: 'Pooccer', say: 'Karts. A ball that grows. A bowl to put it in.', href: '/pooccer/', p: '1-4P', tag: 'WIP' },
 );
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;

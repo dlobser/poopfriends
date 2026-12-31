@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#131114">
+<meta name="description" content="Pooccer: go-karts, a bathroom floor and a ball of poo that grows as it rolls. The bigger it is, the more it is worth in their toilet. One to four players on one screen.">
+<title>Pooccer</title>
+<link rel="icon" href="../favicon.png" sizes="96x96" type="image/png"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="../menu/inapp.js"></script>
+<link rel="stylesheet" href="/menu/clay-ui.css?v=1"><script src="/menu/clay-ui.js?v=1"></script><script src="/menu/pad.js?v=3"></script>
+<link rel="stylesheet" href="css/app.css?v=76013dfaac">
+<link rel="stylesheet" href="css/ui.css?v=c107de068d">
+</head>
+<body>
+
+<!-- #stage fills the window; #sheet is the picture fitted inside it: 1600 x 900 units or more lying down, 900 units wide and as tall as the window upright (js/main.js layout(), js/core/catalog.js place()).
+       #view   the match (js/render)
+       #ui     screens, the score and the thumbs (js/ui) -->
+<div id="stage">
+  <div id="sheet">
+    <canvas id="view"></canvas>
+    <div id="ui"></div>
+    <div id="veil" class="pf-table"><div id="veilbox"><b class="pf-title pink">Pooccer</b><span id="veilline">Putting the seats down</span><i><u id="veilbar"></u></i></div></div>
+  </div>
+</div>
+<i id="safe"></i>
+<noscript>Pooccer needs JavaScript.</noscript>
+<!--stamp--><script type="importmap">{"imports":{"./js/art/clay.js":"./js/art/clay.js?v=9d0da5c5ab","./js/art/heads.js":"./js/art/heads.js?v=3c8a27d21a","./js/art/index.js":"./js/art/index.js?v=11fe89e3f8","./js/art/things.js":"./js/art/things.js?v=b3e9b20f84","./js/audio/band.js":"./js/audio/band.js?v=ca4266bb53","./js/audio/bank.js":"./js/audio/bank.js?v=ab683c2312","./js/audio/dsp.js":"./js/audio/dsp.js?v=fd7cd6c304","./js/audio/engine.js":"./js/audio/engine.js?v=0c28cfb52e","./js/audio/index.js":"./js/audio/index.js?v=bbec5a6ab6","./js/audio/kit.js":"./js/audio/kit.js?v=d91f7212e3","./js/audio/motors.js":"./js/audio/motors.js?v=92eb26d3fc","./js/audio/recordings.js":"./js/audio/recordings.js?v=a47091014a","./js/audio/score.js":"./js/audio/score.js?v=5544fddf9d","./js/audio/sounds.js":"./js/audio/sounds.js?v=b2bea13488","./js/audio/voice.js":"./js/audio/voice.js?v=85f6d72dfb","./js/audio/worker.js":"./js/audio/worker.js?v=32ebc6fc31","./js/core/catalog.js":"./js/core/catalog.js?v=4151a4aa91","./js/core/input.js":"./js/core/input.js?v=f458c071ee","./js/figure/cast.js":"./js/figure/cast.js?v=643ef43fd4","./js/figure/figure.js":"./js/figure/figure.js?v=06b6e47f12","./js/figure/gpu.js":"./js/figure/gpu.js?v=7a550b65ae","./js/figure/heads.js":"./js/figure/heads.js?v=f0973f1208","./js/figure/index.js":"./js/figure/index.js?v=a2b0ae9ed9","./js/figure/lumps.js":"./js/figure/lumps.js?v=2780141976","./js/figure/poses.js":"./js/figure/poses.js?v=ee491d9ef4","./js/figure/shaders.js":"./js/figure/shaders.js?v=719f51955e","./js/game/ball.js":"./js/game/ball.js?v=7ce2902af9","./js/game/driver.js":"./js/game/driver.js?v=aaf7313b2d","./js/game/hits.js":"./js/game/hits.js?v=26b3bf0e2b","./js/game/index.js":"./js/game/index.js?v=c10d81c0a8","./js/game/kart.js":"./js/game/kart.js?v=b87d083801","./js/game/look.js":"./js/game/look.js?v=503bdb5e0f","./js/game/match.js":"./js/game/match.js?v=c43808ada6","./js/game/pitch.js":"./js/game/pitch.js?v=37cd07b725","./js/game/rng.js":"./js/game/rng.js?v=2e80c3de7e","./js/main.js":"./js/main.js?v=096248d632","./js/render/ball.js":"./js/render/ball.js?v=6116f662ad","./js/render/gl.js":"./js/render/gl.js?v=99bb2c4d0c","./js/render/index.js":"./js/render/index.js?v=f2b8047c00","./js/render/paint.js":"./js/render/paint.js?v=84684c868e","./js/render/words.js":"./js/render/words.js?v=fbb2e5bcbd","./js/stage/index.js":"./js/stage/index.js?v=375089843d","./js/stage/list.js":"./js/stage/list.js?v=544383fc65","./js/ui/art.js":"./js/ui/art.js?v=db6ff14e65","./js/ui/dom.js":"./js/ui/dom.js?v=e61534ba45","./js/ui/hud.js":"./js/ui/hud.js?v=ea9aea3d8e","./js/ui/index.js":"./js/ui/index.js?v=8cb631ad50","./js/ui/logo.js":"./js/ui/logo.js?v=8d5a3f2af2","./js/ui/screens.js":"./js/ui/screens.js?v=eac8519b63","./js/ui/setup.js":"./js/ui/setup.js?v=77a5f3fe58","./js/ui/touch.js":"./js/ui/touch.js?v=dc8212ff71"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+</body>
+</html>
