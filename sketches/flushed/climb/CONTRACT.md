@@ -42,35 +42,63 @@ boss and boss room; each gets a layout of its own: boiler `maze` (done), laundry
   the new ones. `node dev/level-golden.mjs` checks both; a layout is recorded again with `node dev/level-golden.mjs maze --write`, a stage's
   name never is. `dev/world-golden.mjs` plays the Boiler Room's classic levels.
 
-### R11.1 The Boiler Room is a maze (`layouts.js`, `maze`)
+### R11.1 How hard a layout is to be
 
-**What it is.** Storeys, about 169 px apart, of catwalks from wall to wall, each with one way up, and the ways up lie far from each other:
-he walks 450 px or more between two of them (650 on average), to and fro. Where a side of a floor is not needed for the way it becomes a
+**The user's words.** "well - too easy isn't good - if anything - the current variety should be the easiest and any changes should, if
+anything, make things harder - but harder technique wise - not in terms of how much poop you can accumulate."
+
+- A stage's classic layout is the floor: its new one is at least as hard, by what the hands do (a run-up, a small landing, something to be
+  timed or passed on the way), never by supply. Food, filling at hand, power-ups and hearts are not touched to get there, nor are build gates
+  made taller or more.
+- `demands()` in dev/level-shape-numbers.mjs counts it over the way through the pads: jumps, jumps that fail with 80 % of his speed and jump, the
+  widths he lands on, dangers that run by the clock on the way, creatures near it. `dev/level-play.mjs` over the same 40 seeds says what it costs.
+- Hard is not unfair. Found by the bot and forbidden since: a flag beside his way instead of on it (he died at 2472 and woke at 4600); a hot
+  pipe wedged in the mouth of a gap; a hot pipe where he steps off steam he has to ride.
+
+### R11.2 The Boiler Room is a maze (`layouts.js`, `maze`)
+
+**What it is.** Storeys, about 180 px apart, of catwalks from wall to wall, each with one way up, and the ways up lie far from each other:
+he walks 450 px or more between two of them (about 630 on average), to and fro. Where a side of a floor is not needed for the way it becomes a
 room: a dead end behind an upright with a doorway (68 px high), a closed chamber whose doorway is stopped with soft ash (`vault`), or a room
 with a hot pipe across its doorway (`hot`: cool it with poop, or turn its valve). In them lie the hearts, the power-ups and food
-(`info.treats`). Uprights are the kit's own catwalks turned a quarter (`upright()`); no new kit piece was made. Two storeys have a trough of
-water let into the floor. Three gates as before: a filling to be eaten through (`plug`), a floor 168 to 186 px up with nothing under it
-to be built up to (`build`, with two or three heaps of ash beside it to eat), and a coal door or a coal lid. Steam comes up through a gap in
-the floor over it and saves him a walk; some of it blows in the side rooms. `info.forks` are the second ways up.
+(`info.treats`). Uprights are the kit's own catwalks turned a quarter (`upright()`); no new kit piece was made. One storey has a trough of
+boiling water let into the floor. Three gates as before: a filling to be eaten through (`plug`), a floor 168 to 186 px up with nothing under it
+to be built up to (`build`, with two or three heaps of ash beside it to eat), and a coal door or a coal lid.
 
-**The rule that makes it climbable.** Every step of the way (floor, tank or crate, floor over it) is proven when it is put down by
-`joins()`, with plain jumps only, no steam, no pools' help and no filling; every floor is one piece from the step he comes up by to the
-step he goes up by, or has gaps a plain jump crosses. A second way up is proven the same way. When all the clay is in, everything is walked
-once more (`everywhere()`), dead ends and second ways that cannot be reached are struck off the lists, and with fewer than three dead ends or
-rooms, two choices of way (a second stair, or steam in a side room, at least one of them a stair) and two vents the try is thrown away. After 80 tries it may do with
-one choice, after 105 with none; if 120 tries give nothing the seed gets its classic level (never seen).
+**What makes it a test** (`LAID.maze` in level.js): `thin`, the share of steps up that are a post or a stub 36 px wide instead of a hung ledge, set
+so that a hop of 84 to 92 px is left; `cracks`, floors with a gap across his way, as wide as .8 of what can be jumped under that ceiling or a
+little more, or (`stubs`) two jumps with a stub between; `rides`, three storeys with no steps at all, where he has to step into the steam as it
+blows and steer off at the top (gate kind `steam`; their vents are `must`, blow by the clock, and a valve can only leave them on, never off).
+Hot pipes and creatures prefer `plot.guards`: the landings of gaps, the foot and the head of the ways up. Flags stand there too.
+
+**Light leads.** The first lamps hang one beside every way up (`info.ways`, `lit`); what is left of `lamps` goes elsewhere.
+
+**The rule that makes it climbable.** Every step of the way (floor, post, stub, tank or crate, floor over it) is proven when it is put down by
+`joins()`, with plain jumps only, no pools' help and no filling; every floor is one piece from the step he comes up by to the step he goes up
+by, or has gaps a plain jump crosses. The three rides are the one exception: there the jet is checked instead (at least 46 px higher than the
+storey, clear air all the way, nothing over it that washes or burns). A second way up is proven as the first is. When all the clay is in,
+everything is walked once more (`everywhere()`); what cannot be reached is struck off the lists, and with fewer than three dead ends or rooms, two
+choices of way (`choices()`: a second stair, or steam in a side room), four vents or six hot pipes the try is thrown away. Late tries may do
+with less; if 120 tries give nothing the seed gets its classic level (never seen).
 
 **What must not be forgotten when it is changed.** A step may not reach in under the trough (17 cells clear) or his head sticks between the
-two; a hot pipe keeps 200 px off the water of a trough, and out of the hops to dead ends and second ways.
+two; a hot pipe keeps 200 px off the water of a trough, and out of the hops to dead ends and second ways. The shaft has room for three rides and
+one trough, or two and two, not for three and two: then every try fails and every seed is quietly a classic one (`info.count` is missing).
 
-**The numbers** (`dev/level-numbers.mjs`, medians over 20 seeds, 2026-12-30). Boiler classic: firm 22 %, soft 23 %, air 56 %; 25.0 standing places per 1000 px; firm place 160 px wide; firm piece 176 x 36; longest walk 796 px; 256 px eaten through; 5 vents. Boiler maze: firm 27 %, soft 12 %, air 61 %; 25.6 places; firm place 136 px; firm piece 152 x 36; longest walk 768 px; 168 px eaten through; 3 vents, 5 dead ends and rooms, 2 choices of way, 648 px from one way up to the next. The shares, places and longest walk hardly tell the two apart; the floors, the uprights, the dead ends and the distance between ways up do. Made in 1261 ms against 1115 (slowest 2532 against 1788). Bot, 40 seeds: 34 at the first try and 40 within three (classic 36 and 39).
+**The numbers** (`dev/level-numbers.mjs`, medians over 20 seeds, classic -> maze). Jumps on the way 37 -> 35, of them over 80 % of his reach 10 -> 15;
+landings 176 -> 136 px wide, the narrowest 60 -> 36; dangers by the clock on the way 4 -> 8; creatures near it 20 -> 22; vents 5 -> 6. Firm 22 -> 24 %,
+soft 23 -> 12 %, air 56 -> 64 %. Food 33, pick-ups 12, hearts 4 in both. Made in 1124 -> 744 ms (slowest 1756 -> 1948). Drawing 10.2 -> 11.9 ms a frame.
+Bot, 80 seeds: classic 76 at the first try, 79 within three, 791.5 hearts, 84 deaths; maze 74, 80, 794 hearts, 67 deaths. So it costs as many
+hearts in less time, but fewer deaths.
 
-### R11.2 Tests
+### R11.3 Tests
 
 - `node dev/level-test.mjs 200 --stage=boiler [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
 - `STAGE=boiler node dev/level-play.mjs 40 --again=2` (`CLASSIC=1`: the old layout): the bot climbs whole levels in the real world.js.
   Changed this round: it swims out of a pool toward the next platform, not the last; held up at a tank's shoulder a second time it jumps
-  properly; and it steers off steam that a valve left on.
+  properly; it steers off steam that a valve left on; it rides steam where there
+  is no other way, eats level through a soft door instead of piling up before it, jumps off a hot pipe, and shakes itself loose after 15 s on one
+  spot. So its numbers for the classic layout were taken again too.
 - `node dev/level-numbers.mjs 20 boiler`: the numbers above. `dev/level-shapes.html?seed=5[&classic][&stages=boiler]`: all stages as plain shapes, with
   their numbers under them. `dev/level-view.html?stage=boiler&seed=1[&classic]`: one level.
 - `[CLASSIC=1] node dev/world-boiler-real.mjs 1,2,3`: vents, pipes, valves and the Stoker in generated levels.

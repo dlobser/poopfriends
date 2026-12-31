@@ -79,7 +79,7 @@ export const STAGES = [
       down: 'The Stoker is out cold! The way out is open', upstairs: 'Somebody is shovelling up there', kills: 'Cinders stamped out',
     },
     // ROUND 11: the layout it has now (layouts.js; the table LAID in level.js has the rest of its numbers). What is here comes over gen, foes and falls above, which are the first layout's: tune.gen.classic, ?classic
-    layout: { kind: 'maze', gen: { steam: 6, lamps: 11 }, foes: {}, falls: {} },
+    layout: { kind: 'maze', gen: { steam: 6, lamps: 11, hot: 11 }, foes: { count: 88, mix: { cinder: 0.38, ember: 0.28, wisp: 0.34 }, armoured: 0.42, proof: 0.2, throwers: 0.55 }, falls: { rate: 2.1 } },
   },
   {
     id: 'laundry', name: 'The Laundry', n: 4,
