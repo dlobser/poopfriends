@@ -37,11 +37,11 @@ export function createInput(app) {
     write(m) {
       if (!on) return; const scheme = app.save.scheme === 'wheel' ? 'wheel' : 'point';
       people.forEach((seat, n) => {
-        const h = m.hands[seat], d = hands[n]; if (!h) return; let x = 0, y = 0; h.boost = h.ram = h.brake = false; if (!d) return; const sets = d.kind === 'all' ? [0, 1] : d.sets || [];
+        const h = m.hands[seat], d = hands[n]; if (!h) return; let x = 0, y = 0, stick = false; h.boost = h.ram = h.brake = false; if (!d) return; const sets = d.kind === 'all' ? [0, 1] : d.sets || [];
         for (const src of [held, taps]) for (const c of src) { const k = NAMES.get(c); if (!sets.includes(k[0])) continue; if (DOES.includes(k[1])) h[k[1]] = true; else if (src === held) { if (k[1] === 'left') x--; else if (k[1] === 'right') x++; else if (k[1] === 'up') y--; else y++; } } x = Math.sign(x); y = Math.sign(y); if (scheme === 'point' && x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
-        const list = d.kind === 'all' ? pads.map((_, i) => i) : d.kind === 'pad' ? [d.pad] : []; for (const i of list) { const q = pads[i]; if (!q) continue; if (q.x || q.y) { x = q.x; y = q.y; } for (const k of DOES) if (q.now[k] || q.tap[k]) h[k] = true; }
-        if (d.kind === 'all') { if (touch.x || touch.y) { x = touch.x; y = touch.y; } for (const k of DOES) if (touch[k]) h[k] = true; }
-        h.scheme = scheme; if (scheme === 'point') [h.x, h.y] = pushOf(x, y); else { h.x = x; h.y = y; }
+        const list = d.kind === 'all' ? pads.map((_, i) => i) : d.kind === 'pad' ? [d.pad] : []; for (const i of list) { const q = pads[i]; if (!q) continue; if (q.x || q.y) { x = q.x; y = q.y; stick = true; } for (const k of DOES) if (q.now[k] || q.tap[k]) h[k] = true; }
+        if (d.kind === 'all') { if (touch.x || touch.y) { x = touch.x; y = touch.y; stick = true; } for (const k of DOES) if (touch[k]) h[k] = true; }
+        h.scheme = scheme; if (scheme === 'point') [h.x, h.y] = pushOf(x, y); else if (stick) { h.x = x; h.y = y > 0.38 && y > Math.abs(x) * 0.7 ? y : -Math.min(1, Math.hypot(x, y)); } else { h.x = x; h.y = y; }      // By kart on a stick, a d-pad or a thumb: one thumb cannot hold the gas and turn, so any push that is not a pull back is also the gas (hard over = a full turn at full gas); the keys keep a gas key of their own
       }); taps.clear(); for (const p of pads) if (p) p.tap = {};
     },
     get people() { return people; }, get on() { return on; },
