@@ -9,7 +9,7 @@ const WHITE = [1, 1, 1], BLACK = [0.07, 0.02, 0.09], POO = [0.56, 0.32, 0.13], P
 const hash = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5; return v - Math.floor(v); };
 
 export function createStage({ run, half }) {      // half(name): half the size of a sprite, room units
-  const n = run.n, st = { items: [], itemN: 0, flash: { r: 1, g: 1, b: 1, a: 0 }, events: [], sheets: [], words: null, rate: 1, show: { rev: 1, cur: run.cur, stack: 0, bank: Array(n).fill(0), floor: 0, offer: null, off: false, last: false, need: 0, start: true, shake: 0 } };
+  const n = run.n, st = { items: [], itemN: 0, flash: { r: 1, g: 1, b: 1, a: 0 }, events: [], sheets: [], words: null, rate: 1, show: { rev: 1, cur: run.cur, stack: 0, bank: Array(n).fill(0), floor: 0, offer: null, off: false, last: false, need: 0, start: true, shake: 0, card: null } };      // card: what the coach says (js/game/coach.js)
   const show = st.show, heaps = Array.from({ length: n }, () => []), act = Array.from({ length: n }, () => ({ n: '', t: 0, at: 0 })), walk = Array.from({ length: n }, (_, p) => ({ u: 0, to: 0 })), dice = Array.from({ length: 5 }, (_, i) => ({ face: i, x: 0, y: 0, a: 0, k: 1, sx: 0, sy: 0, sk: 1, t: 9, d: 1, rail: -1, tum: 0, land: 0, glow: 0, spin: 1, seen: true })), rings = COLORS.map((c) => c.map((v) => Math.min(1, v / 255 * 1.1)));
   let tower = [], fly = [], loose = [], pile = [], queue = [], step = null, clock = 0, lean = 0, bugs = 0, flashT = 0, seed = 7, hold = 0, sat = [], where = [];
   const bits = [], words = [], marks = []; let bi = 0, si = 0; for (let i = 0; i < BITS; i++) bits.push({ on: false, s: 'bit', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 1, k: 1, r: 1, g: 1, b: 1, a: 0, w: 0, grow: 0, fall: 0 }); for (let i = 0; i < WORDS; i++) words.push({ on: false, s: '', x: 0, y: 0, t: 0, life: 1, size: 1, rise: 0 }); for (let i = 0; i < SPOTS; i++) marks.push({ on: false, x: 0, y: 0, k: 1, a: 0, t: 0 });
@@ -54,6 +54,8 @@ export function createStage({ run, half }) {      // half(name): half the size o
     tower = []; show.stack = 0; said();
   }
   const ON = {
+    /** the coach: a card (null: none). marks: the dice that scored, lit while he says so; secs: how long the rest waits for it; hold: until somebody presses, or max seconds */
+    say: (e) => { add(e.hold ? Infinity : e.secs || 0.001, () => { show.card = e.card; if (e.marks) dice.forEach((d, i) => { d.glow = e.marks.includes(i) ? 2 : 0; d.dim = d.rail < 0 && !d.glow; }); said(); return e.hold ? e.max : 0; }, null, () => { if (e.marks) for (const d of dice) { d.glow = 0; d.dim = false; } if (e.hold) said(); }); const q = queue[queue.length - 1]; q.say = true; q.hold = !!e.hold; },
     turn: (e) => add(T.walk, () => { walk.forEach((w, p) => { w.to = p === e.p ? 1 : 0; }); show.cur = e.p; show.offer = null; show.start = true; show.off = !!e.off; show.last = !!e.last; show.need = e.need || 0; show.stack = 0; lean = 0; bugs = 0; hold = T.lock; dice.forEach((d, i) => { d.glow = 0; toTray(i, i * 0.03); }); said(); tell('turn', { p: e.p }); }),
     roll: (e) => add(e.why === 'roll' || e.why === 'off' ? T.roll : T.dare, () => {
       const m = me(), dare = e.why !== 'roll' && e.why !== 'off', order = e.idx.slice(); show.start = false; show.offer = null; show.rolling = true; said(); pose(show.cur, 'roll', 0.6); if (dare) others('gasp', T.dare); if (e.why === 'swat') { tell('swat'); } tell(dare ? 'dare' : 'shake', { n: order.length });
@@ -103,8 +105,8 @@ export function createStage({ run, half }) {      // half(name): half the size o
   function die(d, i) {
     const t = d.d && d.t < d.d ? clamp(d.t / d.d, 0, 1) : 1, up = d.tum && t < 1; let x = d.x, y = d.y, a = d.a, s = 'die' + d.face, k = d.k, sq = 1;
     if (up) { const h = Math.abs(Math.sin(Math.min(1, t * 1.02) * Math.PI * 2.5)) * (1 - t) * 190; y -= h; const f = Math.floor((1 - Math.pow(1 - t, 1.7)) * (d.d > 1 ? 26 : 13)); s = 'tum' + ((f * 2 + i) % 5); a = d.spin * (1 - t) * 9; blob(x, d.y + 34 * k, 34 * k * (1 - h / 500), 9 * k, BLACK, 0.35, 0.2); }
-    else { if (d.land > 0) sq = 1 - 0.22 * Math.sin(d.land * Math.PI) * d.land; blob(x + 3, y + 33 * k, 38 * k, 11 * k, BLACK, 0.36, 0.2); if (d.glow) { const g = 0.6 + 0.4 * Math.sin(clock * 7); blob(x, y, 62 * k, 62 * k, show.offer && show.offer.kind === 'swat' ? RED : GOLD, 0.5 * g, 0.4); } }
-    pic(s, x, y, k, a, show.doom && d.rail < 0 && !up ? [0.75, 0.6, 0.6] : WHITE, show.start && !up ? 0.94 : 1, sq);
+    else { if (d.land > 0) sq = 1 - 0.22 * Math.sin(d.land * Math.PI) * d.land; blob(x + 3, y + 33 * k, 38 * k, 11 * k, BLACK, 0.36, 0.2); if (d.glow) { const g = 0.6 + 0.4 * Math.sin(clock * 7); blob(x, y, 62 * k, 62 * k, show.offer && show.offer.kind === 'swat' ? RED : GOLD, 0.5 * g, 0.4); if (d.glow > 1) { blob(x, y, 58 * k, 52 * k, GOLD, 1, 0.75); y -= 9 * k; } } }
+    pic(s, x, y, k, a, show.doom && d.rail < 0 && !up ? [0.75, 0.6, 0.6] : d.dim ? [0.55, 0.52, 0.58] : WHITE, show.start && !up ? 0.94 : 1, sq);
   }
   function build() {
     st.itemN = 0; for (const o of marks) if (o.on) { const h = half('splat') * o.k * LAY.z; put('splat', X(o.x), Y(o.y), h, 0, 0, h * 0.36, POOD, clamp((9 - o.t) / 2, 0, 1) * 0.9); }
@@ -121,10 +123,15 @@ export function createStage({ run, half }) {      // half(name): half the size o
   function begin() { step = queue.shift() || null; if (!step) return; const d = step.on && step.on(); if (d) step.d = d; }
   place(LAY.upright); sit(); dice.forEach((d) => { d.k = DIE(); }); walk[run.cur].u = 0;
   const api = {
-    get busy() { return !!(step || queue.length || hold > 0); }, get calm() { return !st.busy && !fly.length && !loose.length && !words.some((w) => w.on) && !bits.some((b) => b.on) && act.every((a, p) => a.t <= 0) && walk.every((w) => w.u === w.to); }, get moving() { return tower.length || pile.length || bugs || show.offer; },
+    /** a card is up that waits for a press (not at once: somebody may still be pressing for what was before it) */
+    get waiting() { return !!step && !!step.hold && step.t > T.lock; }, get holding() { return !!step && !!step.hold; },
+    release() { if (!st.waiting) return false; step.t = step.d = 0; hold = T.lock; return true; },
+    /** the coach is switched off: he stops in the middle of a word */
+    hush() { for (const d of dice) if (d.dim) { d.dim = false; d.glow = 0; } queue = queue.filter((q) => !q.say); if (step && step.say) { step.t = step.d = 0; } show.card = null; said(); },
+    get busy() { return !!(step || queue.length || hold > 0); }, get calm() { return (!st.busy || st.waiting) && !fly.length && !loose.length && !words.some((w) => w.on) && !bits.some((b) => b.on) && act.every((a, p) => a.t <= 0) && walk.every((w) => w.u === w.to); }, get moving() { return tower.length || pile.length || bugs || show.offer; },
     /** what the match said */
     push(evs) { for (const e of evs) if (ON[e.type]) ON[e.type](e); if (evs.some((e) => e.type === 'roll' && e.why === 'swat')) st.swat = true; else if (evs.length) st.swat = false; },
-    resize() { sit(); dice.forEach((d) => { d.t = d.d; d.k = d.rail < 0 ? DIE() : RAIL(); }); build(); },
+    resize() { sit(); dice.forEach((d) => { if (d.tum) { d.face = d.next; d.tum = 0; d.a = 0; } d.t = d.d; d.k = d.rail < 0 ? DIE() : RAIL(); }); build(); },
     /** straight to the end of everything that is still to be shown (tests) */
     finish() { let i = 0; while ((st.busy || fly.length) && i++ < 4000) st.step(0.05); }, settle() { for (const w of words) w.on = false; for (const b of bits) b.on = false; flashT = 0; st.flash.a = 0; build(); },
     get tower() { return tower; }, get pile() { return pile; }, heaps,

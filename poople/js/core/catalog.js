@@ -1,6 +1,6 @@
 // Poople: every number, name and word (CONTRACT.md).
 export const FACES = [
-  { id: 'poo', name: 'Poo', many: 'poos', one: 3 }, { id: 'corn', name: 'Corn', many: 'corncobs', one: 2 },
+  { id: 'poo', name: 'Poo', many: 'poos', one: 3 }, { id: 'corn', name: 'Corn', many: 'corns', one: 2 },
   { id: 'bean', name: 'Bean', many: 'beans', one: 0 }, { id: 'chili', name: 'Chili', many: 'chilis', one: 0 }, { id: 'prune', name: 'Prune', many: 'prunes', one: 0 }, { id: 'fly', name: 'Fly', many: 'flies', one: 0 },
 ];
 /** three of a kind, in lumps, by face (flies never make a set). TIMES: what four and five of a kind in one roll are worth; PUSH: what they are worth when pushed for */
@@ -15,8 +15,11 @@ export const targetFor = (length, players) => Math.round(LENGTHS[length].to * (p
 /** the computer's three temperaments */
 export const TEMPERS = { careful: { name: 'Clencher', say: 'careful' }, steady: { name: 'Clockwork', say: 'steady' }, greedy: { name: 'Gusher', say: 'greedy' } }, TEMPER_IDS = Object.keys(TEMPERS);
 
+/** Training: a short game against the careful one. COACHES: who stands at the side, the first of them who does not play */
+export const TRAINING = { length: 'short', who: 'careful' }, COACHES = ['cow', 'hippo', 'goose', 'elephant', 'wombat', 'bird', 'penguin', 'rabbit', 'kengo'];
+
 /* ---- how long things take, seconds */
-export const TIME = { walk: 0.55, roll: 1.05, dare: 1.9, aside: 0.34, lump: 0.055, lumps: 1.1, hold: 0.55, fall: 2.7, floor: 0.7, offer: 0.45, clean: 0.7, win: 2.9, lock: 0.35, calm: 24, rest: 20 };      // calm: pictures a second while only the stack sways; rest: after so many seconds of nobody pressing anything, none
+export const TIME = { walk: 0.55, roll: 1.05, dare: 1.9, aside: 0.34, lump: 0.055, lumps: 1.1, hold: 0.55, fall: 2.7, floor: 0.7, offer: 0.45, clean: 0.7, win: 2.9, lock: 0.35, calm: 24, rest: 20 };      // calm: pictures a second while only the stack sways; rest: after so many seconds of nobody pressing anything, none; mark: the coach shows which dice score; said, idea: how long his cards stay outside Training
 
 /* the gambles: their names, their pictures (a face), and what they say */
 export const DARES = {
@@ -50,9 +53,9 @@ export const ROOMS = {
   wide: { W: 1600, H: 900, wall: 500, lid: [762, 474], base: 610, me: [596, 612, 1.3], pile: [930, 606], tray: [800, 712, 290, 82], row: [748, 104], rail: [660, 62], card: [1010, 330], buttons: [800, 846], high: 400 },
   tall: { W: 900, H: 1440, wall: 1010, lid: [385, 992], base: 1130, me: [178, 1134, 1.4], pile: [560, 1128], tray: [450, 1300, 400, 118], row: [1352, 144], rail: [1226, 92], card: [716, 790], buttons: [450, 0], high: 400 },
 };
-export const LAY = { upright: false, x: 0, y: 0, z: 1, room: ROOMS.wide };      // LIVE: x, y the room's top left corner on the sheet; z: sheet units to a room unit
+export const LAY = { upright: false, coach: false, x: 0, y: 0, z: 1, room: ROOMS.wide };      // LIVE: x, y the room's top left corner on the sheet; z: sheet units to a room unit; coach: his card needs a place (upright: between the room and the buttons)
 export function place(upright = LAY.upright) {
-  const R = upright ? ROOMS.tall : ROOMS.wide, up = VIEW.h > VIEW.w; LAY.upright = upright; LAY.room = R; const top = up ? 84 : 0, foot = up ? 300 : 0; LAY.z = Math.min(VIEW.w / R.W, (VIEW.h - top - foot) / R.H); LAY.x = (VIEW.w - R.W * LAY.z) / 2; LAY.y = up ? top + Math.max(0, (VIEW.h - top - foot - R.H * LAY.z) / 2) : (VIEW.h - R.H * LAY.z) / 2; return LAY;
+  const R = upright ? ROOMS.tall : ROOMS.wide, up = VIEW.h > VIEW.w; LAY.upright = upright; LAY.room = R; const top = up ? 84 : 0, foot = up ? (LAY.coach ? 500 : 300) : 0; LAY.z = Math.min(VIEW.w / R.W, (VIEW.h - top - foot) / R.H); LAY.x = (VIEW.w - R.W * LAY.z) / 2; LAY.y = up ? top + Math.max(0, (VIEW.h - top - foot - R.H * LAY.z) / 2) : (VIEW.h - R.H * LAY.z) / 2; return LAY;
 }
 /** Where everybody waits: [{ x, y: the floor under them, k: how big, fx: the friend, hx: the heap, face }]. Round the room the way the clock goes, from the lower left. */
 export function spots(n, upright) {

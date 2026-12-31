@@ -66,6 +66,7 @@ export function createUI(app) {
     switch (what) {
       case 'play': show('setup'); break;
       case 'go': { const c = screens.setup.choice; begin(() => app.start(c)); break; }
+      case 'train': begin(() => app.train()); break;
       case 'again': begin(() => app.again()); break;
       case 'setup': if (app.menu) app.menu('setup'); show('setup'); break;
       case 'title': case 'menu': if (screen === 'setup') show('title'); else if (app.menu) app.menu('title'); else show('title'); break;
@@ -100,6 +101,7 @@ export function createUI(app) {
       if (screen === 'play') { if (e.ctrlKey || e.metaKey || e.altKey) return false; if (c === 'Escape' || c === 'KeyP') { if (!e.repeat) act('pause'); return true; } const go = KEYS.roll.includes(c), keep = KEYS.keep.includes(c); if (!go && !keep) return false; if (!e.repeat) app.press(go ? 'go' : 'keep'); return true; }
       const s = screens[screen]; if (!s || screen === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return false;
       if (c === 'Escape' || (c === 'KeyP' && screen === 'pause')) { if (!e.repeat && s.back) act(s.back); return screen !== 'title'; }
+      if (screen === 'title' && c === 'KeyT') { if (!e.repeat) act('train'); return true; }
       const focused = document.activeElement && document.activeElement !== document.body && root.contains(document.activeElement);
       if (c === 'Enter' || c === 'Space') { if (focused) return false; if (!e.repeat && s.primary && !early()) act(s.primary); return true; }      // the button that has the focus is pressed by the browser
       return s.key ? s.key(e) : false;

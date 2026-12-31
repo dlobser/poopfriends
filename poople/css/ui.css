@@ -25,7 +25,10 @@
 .pp-title>.pf-home{justify-self:start}.pp-title-name{width:100%;height:100%;min-height:0;display:grid;place-items:center}.pp-title-in{display:grid;justify-items:center;width:100%;text-align:center;font-weight:900;font-size:1.35em}
 .pp-logo{height:calc(var(--u) * 350);aspect-ratio:1040/400;max-width:100%}.pp-logo svg{display:block;width:100%;height:100%;overflow:visible}
 .pp-lt{filter:var(--pf-emboss,drop-shadow(.02em .03em 0 rgba(48,14,40,.7)))}.pp-lt text{font-weight:900;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;text-anchor:middle}
-.pp-title-go{display:grid;gap:calc(var(--u) * 16);width:min(100%,calc(var(--u) * 560))}.pp-more{display:grid;grid-template-columns:1fr 1fr;gap:inherit}
+.pp-title-go{display:grid;gap:calc(var(--u) * 16);width:min(100%,calc(var(--u) * 560))}.pp-main{display:grid;grid-template-columns:1fr 1fr;gap:inherit}.pp-more{display:grid;grid-template-columns:1fr 1fr;gap:inherit}
+
+/* the coach's switch: pause, and before a game */
+#ui .pp-coachsw{flex-direction:row;justify-content:space-between;gap:.8em;padding-top:.3em;padding-bottom:.4em}.pp-coachsw>span{display:grid;text-align:left;line-height:1.1}.pp-coachsw .pf-toggle{font-size:.8em;pointer-events:none}
 
 /* before a game */
 .pp-setup{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);gap:calc(var(--u) * 14);max-width:calc(var(--u) * 1150);margin:0 auto;padding:calc(var(--u) * 14) calc(var(--u) * 26) calc(var(--u) * 24)}
@@ -34,7 +37,7 @@
 .pp-facebtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:calc(var(--u) * 10);width:100%;min-width:0;min-height:0;border-radius:calc(var(--u) * 20);color:var(--pf-ink)}.pp-facebtn .pp-pic{flex:none;width:calc(var(--u) * 96);height:calc(var(--u) * 96);border-radius:50%;overflow:hidden;background:var(--c);box-shadow:inset 2px 3px 5px rgba(62,18,50,.35),inset -2px -2px 3px rgba(255,250,232,.45)}.pp-facebtn b{font-size:1.02em;font-weight:900;overflow-wrap:anywhere}
 .pp-seat [data-who]{width:100%;font-size:.86em;line-height:1.1}.pp-seat [data-out]{position:absolute;right:calc(var(--u) * -7);top:calc(var(--u) * -8);font-size:.72em}
 #ui .pp-add{width:calc(var(--u) * 262);height:calc(var(--u) * 186)}.pp-add .pf-ico{width:2em;height:2em}
-.pp-opts{--pf-c:var(--pf-lil);justify-self:center;display:flex;align-items:center;gap:calc(var(--u) * 16);padding:calc(var(--u) * 8) calc(var(--u) * 20) calc(var(--u) * 12);width:min(100%,calc(var(--u) * 700))}.pp-opts>b{white-space:nowrap}
+.pp-opts{--pf-c:var(--pf-lil);justify-self:center;display:flex;align-items:center;gap:calc(var(--u) * 16);padding:calc(var(--u) * 8) calc(var(--u) * 20) calc(var(--u) * 12);width:min(100%,calc(var(--u) * 960))}.pp-opts>b{white-space:nowrap}
 .pp-setup .pp-foot{justify-self:center}.pp-setup .pp-foot .lg{min-width:calc(var(--u) * 340)}
 
 /* pause, settings */
@@ -76,8 +79,14 @@
 .pp-go.is-idle [data-press=go]{grid-column:1/-1}.pp-go.is-idle [data-press=keep]{display:none}
 .is-upright .pp-hud .pp-go .pf-btn{font-size:calc(var(--s) * 58)}.is-upright .pp-go small{font-size:.48em;white-space:normal}
 
+/* the coach (hud.js speak, placeCoach): --b his letters, --k smaller when there is much to say */
+.pp-hud .pp-coach{--pf-c:#fff3d8;position:absolute;overflow:hidden;padding:calc(var(--s) * 13) calc(var(--s) * 22) calc(var(--s) * 18) calc(var(--s) * 16);color:var(--pf-ink);font-weight:800;font-size:calc(var(--b) * var(--k,1));line-height:1.24}.pp-coach .pp-pic{float:left;width:4.5em;height:4.5em;margin:0 .7em .1em 0;border-radius:50%;overflow:hidden;background:#8cc7b9}
+#ui .pp-coach p+p{margin-top:.3em}.pp-coach .pp-was{color:#6b4a5c}.pp-now b{font-size:1.14em;font-weight:900;color:#a50f50}.pp-coach[data-kind=idea] .pp-now b{display:block;font-size:1.25em}
+.pp-star{display:none;position:absolute;right:calc(var(--f) * 7);top:calc(var(--f) * -9);width:calc(var(--f) * 34);height:calc(var(--f) * 34);transform:rotate(12deg)}.pp-star svg{display:block;width:100%;height:100%}.is-best .pp-star{display:block}.pp-hud .pp-go .is-best{--pf-ring:0 0 calc(var(--f) * 16) calc(var(--f) * 5) rgba(255,214,90,.85)}
+.is-upright .pp-star{width:calc(var(--f) * 58);height:calc(var(--f) * 58);right:calc(var(--f) * 10);top:calc(var(--f) * -14)}
+
 /* ------------------------------------------------------------------ a phone lying down */
-.is-small .pp-screen .pf-plate.big{font-size:1.2em}.is-small .pp-setup{gap:calc(var(--u) * 8);padding:calc(var(--u) * 6) calc(var(--u) * 16) calc(var(--u) * 10)}.is-small .pp-seat,.is-small .pp-add{height:calc(var(--u) * 166)!important;width:calc(var(--u) * 244)!important}.is-small .pp-result-in{gap:calc(var(--u) * 8)}.is-small .pp-box{gap:calc(var(--u) * 9)}.is-small .pp-box .pf-col{gap:.35em}.is-small .pp-box .pf-btn{min-height:2.6em}.is-small .pp-panel{gap:calc(var(--u) * 8)}.is-small .pp-logo{height:calc(var(--u) * 270)}
+.is-small .pp-screen .pf-plate.big{font-size:1.2em}.is-small .pp-setup{gap:calc(var(--u) * 8);padding:calc(var(--u) * 6) calc(var(--u) * 16) calc(var(--u) * 10)}.is-small .pp-seat,.is-small .pp-add{height:calc(var(--u) * 166)!important;width:calc(var(--u) * 244)!important}.is-small .pp-result-in{gap:calc(var(--u) * 8)}.is-small .pp-box{gap:calc(var(--u) * 9)}.is-small .pp-box .pf-col{gap:.35em}.is-small .pp-box .pf-btn{min-height:2.6em}.is-small .pp-panel{gap:calc(var(--u) * 8)}.is-small .pp-logo{height:calc(var(--u) * 236)}#ui.is-small .pp-cards p{font-size:.74em}.is-small .pp-cards h3{font-size:.95em;margin-top:calc(var(--u) * 4)}.is-small .pp-prices{padding-top:0;padding-bottom:0}.is-small .pp-prices>div{font-size:.8em;line-height:1}.is-small .pp-prices svg{width:calc(var(--u) * 30);height:calc(var(--u) * 28)}.is-small .pp-line{font-size:.8em;gap:0}.is-small .pp-how{gap:calc(var(--u) * 7);padding-top:calc(var(--u) * 6);padding-bottom:calc(var(--u) * 12)}.is-small .pp-how .pf-btn{min-height:2.4em}
 
 .is-small .pp-facebtn .pp-pic{width:calc(var(--u) * 84);height:calc(var(--u) * 84)}#ui.is-small .pp-dares p{font-size:.7em;line-height:1.16}
 

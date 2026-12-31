@@ -6,6 +6,7 @@ import { createMatch } from '../js/game/match.js';
 import { createBot } from '../js/game/bot.js';
 import { best, after } from '../js/game/policy.js';
 import { createRng } from '../js/game/rng.js';
+import { coachChecks } from './coach-checks.mjs';
 const GAMES = +process.argv[2] || 1500; let bad = 0; const ok = (v, s) => { if (!v) bad++; console.log(v ? 'ok  ' : 'BAD ', s); }, pct = (p) => (p * 100).toFixed(1) + '%';
 const [P, K, B, H, R, F] = [0, 1, 2, 3, 4, 5], is = (faces, lumps, used, what) => { const j = judge(faces); ok(j.lumps === lumps && j.used.filter(Boolean).length === used, `${what}: ${j.lumps} lumps, ${j.used.filter(Boolean).length} dice aside`); };
 // ---- what scores
@@ -27,6 +28,8 @@ ok(kind([0, 1, 2, 3, 4]) === 'buffet' && kind([0, 1, 2, 3, 5]) === 'buffet', 'fi
   [m, e] = find((m) => { let e = m.roll(); if (m.phase === 'offer') return; for (let i = 0; i < 6 && m.phase === 'choose' && m.turn === 1; i++) { const s = m.stack; if (has(e, 'clean')) return { s }; e = m.roll(); } }); ok(m && m.left() === 5 && m.stack === e.s && e.s > 0, `all five aside: five dice again, the stack (${e.s}) stays`);
   for (const k of ['squeeze', 'push', 'swat', 'buffet']) { let [w, a] = find((m) => { m.roll(); if (m.phase !== 'offer' || m.offer.kind !== k) return; const o = m.offer, e = m.yes(), q = has(e, 'won'); return q && { o, q }; }); ok(w.stack >= a.o.win && w.left() === 5, `${C.DARES[k].name} won: +${a.q.lumps}, five dice again`); [w, a] = find((m) => { m.roll(); if (m.phase !== 'offer' || m.offer.kind !== k) return; const e = m.yes(); return has(e, 'poople') && { t: m.turn }; }); ok(a.t === 2, `${C.DARES[k].name} lost: a poople`); [w, a] = find((m) => { m.roll(); if (m.phase !== 'offer' || m.offer.kind !== k) return; const o = m.offer; m.no(); return { o }; }); ok(w.stack === Math.max(0, a.o.sure) && w.phase === 'choose', `${C.DARES[k].name} refused: ${w.stack} lumps for sure`); }
 }
+// ---- the coach
+coachChecks(ok);
 // ---- whole games
 const T = { roll: 1.6, dare: 2.8, choose: 2.6, ask: 4, start: 1.2, poople: 3.4, keep: 1.8, turn: 2.6 };      // seconds: the pictures as they are (TIME), and a person's thinking
 const KINDS = ['careful', 'steady', 'greedy'];
