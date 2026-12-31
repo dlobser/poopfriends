@@ -577,3 +577,84 @@ One in every area but the kitchen. `use()` at one: `game.outhouses[area] = true`
 - Snapshot `v` is 3; a `v` 2 one loads whole, with nothing broken and no outhouse used.
 - ~ menu: "Ways about" (outhouses, logs and rocks); the rest comes from the tables.
 - `node dev/pad-test.mjs`: four made-up pads on the real page. `node dev/look.mjs [name ...]`: the pictures in `dev/shots/`.
+
+## 14. Round four (2026-12-31): the Moon, the Driver, and the way home
+
+The owner, 2026-12-31: "when you're in a good place to do it - finish up poop quest if it's not done yet". What the first brief asked
+for and the game still lacks (their words, 2026-12-28): "you can take a rocket and go to the moon and hang out with witches and
+dinosaurs. Witches will help you in various ways and you can also cook stuff on the moon to get different kinds of poop", and "you
+need to find things to get your spaceship working again - but maybe what you need to find is your other poopfriends ... 5 friends
+who are in 5 different areas". (Other planets were a "perhaps": not in this round.) Everything below is the main session's design
+unless quoted; every new picture is a plain placeholder, by the owner's standing rule ("for any new things just keep it super simple
+and we can do a fix pass on that later"). Section 12.1 still holds: it is a little bus, friends on a road trip; no spaceship words.
+
+### 14.1 The bus flies
+- With the Mechanic found, the bus card gets a tank: **gas** poop fills it (stand at the bus and poop gas at it, or a button on the
+  card that takes it from the gut; `BUS.tank` units, about four gas poops). The card says what is still missing in plain words
+  ("The Mechanic can make it fly. It runs on gas. Bean chili.").
+- A full tank: the card offers **Fly to the Moon**. A short lift-off (the bus rises on a brown cloud; two seconds, skippable), then
+  the area `moon`. On the Moon the bus stands where you land and its card offers **Fly home** (free: the tank holds the round trip).
+- The outhouse network (13.4) does not reach the Moon until the Moon's own outhouse has been used once.
+
+### 14.2 The Moon (`moon`, about 3200 x 2400)
+- **Low gravity**: a jump goes about twice as far and hangs; poops fly further; knock-backs carry further. One number in the area's
+  table (`gravity: 0.4`), read by the rules, not a special case in code.
+- Grey dust floor (an existing floor kind in another colour: no new shader program; see the slow-load note in section 11), craters
+  as walls and pits, the Earth small in the sky if the stage has a place for it.
+- **Dinosaurs** (two beasts, new `ai` only where an old one will not do): `raptor`, small, in threes, runs you down and kicks dust
+  balls backwards (re-use `flock` or `charge` if it fits); `bronto`, huge and slow, does not care about you, drops a boulder-sized
+  pile from high up now and then (a shadow shows where; jump clear), cannot be dazed but its tail can be ridden over a crater wall.
+  Raptor tufts sew a **dino suit**: raptors ignore you and the bronto lets you climb it.
+- **Witches** (three, each a `TALK` teacher that also does something): the Cook-witch keeps a **cauldron** (a second kitchen with
+  one pot: the same `advance(state, seconds)` rules, runs while you are away, its own short recipe list); the Seamstress swaps
+  tufts for any suit you lack; the Healer fills your hearts once per visit. They talk in bubbles like the worms.
+- **Moon cooking**: moon cheese (lies about in craters) and star fruit (from a moon tree, shaken like apples) cook in the cauldron
+  into **fondue**, whose poop is **glow**: it lies shining for a long time, lights the dark, and raptors keep out of its light.
+- **The dark side**: the far third of the Moon is dark (the stage draws a black veil with holes where glow poop lies and a small
+  one round you). Pits you cannot see knock you back to the edge of the dark and cost a heart. The **Driver** stands at the far
+  end of the dark, in a dino suit, among raptors. Found like the others; bonus: the bus needs no gas from then on.
+- The Moon has an outhouse near the landing place and a stash, like the other areas.
+
+### 14.3 The way home (the ending)
+- With all five friends found, the bus card on Earth offers **Drive home**. A short scene (everyone at the windows, the bus goes up
+  on a cloud and away; plain, ten seconds at most, skippable), then an end card: how long it took, friends found, things baked,
+  poops fired, animals dazed, how many times knocked out; **Keep playing** (back to the farm, everything kept, the card says the
+  trip can wait) and **Start again**. The save remembers that the end was seen (`game.done`), and the title screen says so.
+- Hints: the bus card and the pause card always say the next thing to do in one line, from the first minute to the end (eat; bake;
+  find the Cook ...; fill the tank; find the Driver in the dark; drive home), so nobody is lost. One table (`GOALS`), in order.
+
+### 14.4 The rest
+- Snapshot `v` goes to 4; a `v` 3 save loads whole (no tank, Moon unseen, not done).
+- ~ menu: fill the tank, go to the Moon, find or lose any friend, give glow poop and moon things, show the ending.
+- Controllers, keys and touch reach everything new (the tank button, the cauldron, fly, the end card): `node dev/pad-test.mjs` grows.
+- Tests grow with the rules (`dev/game-test.mjs`: tank, flight, gravity, cauldron offline time, glow and the dark, the Driver, the
+  ending, old saves), and `node dev/look.mjs` gets pictures of the Moon, the dark side with glow, a witch's bubble, lift-off, the
+  end card.
+- Sound: one more tune for the Moon and a lift-off noise if the sound module makes that cheap; otherwise the hill's tune and say so.
+
+### 14.5 Settled while building (2026-12-31)
+- **The tank.** Four loads of gas (`BUS.tank`). "Fill the tank" on the card takes what is in the gut; gas let go within 110 of the bus also goes in,
+  and the aim help turns to the bus. It is emptied when you land on the Moon, not at lift-off (closing the page in the air loses nothing). Flying
+  home is always free. The bus stands in both places at once, so being knocked out on the Moon (you wake at home) strands nobody. With the Driver
+  found no gas is needed. The Moon's outhouse joins the network once used, and is then a second way up.
+- **Weight.** `gravity: 0.4` in the area's table: a jump lasts and rises about twice as much (146 high in 62 frames; 70 in 30 on the farm), lobs
+  fly 1.44 times as far, knocks carry further.
+- **Holes** (`THINGS.pit`): on foot, a heart, and back to the rim; in the dark, back to where the dark begins. You can jump them.
+- **Dinosaurs.** `raptor`: the `flock` ai with a bite and dust kicked back; it will not enter a glow poop's light. `bronto`: a new ai, `drop`; nothing
+  dazes it. "Ride its tail" became simpler: beside it in the dino suit, `use` throws you into the ring of rocks (stash, tree, cheese).
+- **Witches.** The pot (`trip.js`: a kitchen with one oven and a shelf of six, run by the same `advance`) takes every moon ingredient out of your basket
+  when you use it. Two recipes: fondue (cheese and star fruit, 4 glow) and star jelly (star fruit, 4 plops), so nobody starves up there. Stirring
+  is a second a press. The Seamstress: any suit for four tufts of any kind, those at home count. The Healer heals by herself, once a visit.
+- **Glow** shines 240 s, 190 around it (`zones`, `kind: 'glow'`). It grows nothing in the garden. Its button in the HUD appears once you have had it.
+- **The dark** is a quarter-size canvas in `ui/overlay.js` (no new shader), also there while paused. A friend's arrow shows through it.
+- **Scenes** (`game.scene`): lift-off 2 s, the way home 8 s; poop, jump or use skips them. Nothing else runs meanwhile, and closing the page in one
+  puts you back beside the bus.
+- **The end** can be seen again from the bus card at any time. Keep playing changes nothing but `game.done`.
+- **Cards with the keyboard**: arrows or WASD move a mark over the buttons of a card, Enter, Space or E presses it (before, only Enter and Escape
+  worked, so the outhouse card needed a mouse). With nothing marked, Enter still closes the card.
+- **Sound**: no new tune (the Moon plays the pasture's) and no new samples; the ten new events are made of sounds that were there.
+- **Drawing**: the Moon is the pasture's ground (`kind: 5`) in grey, so it has grey grass and daisies. The bus flies with its loose wheel and its heap
+  of dirt, as they are part of its sculpture. All for the fix pass.
+- **Atlas**: all the new standing things of the Moon are on the coarse sheet (1.05 px a unit), to keep it under 4096 high (4096 x 3920 now, 3656 before).
+- New events: `fuel liftoff cauldron seamstress stir brew fling pit light end`. New file: `js/game/trip.js`. `node dev/play-test.mjs [keys|pad|touch]`
+  plays the round from the tank to the end card.

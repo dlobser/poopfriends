@@ -2,7 +2,7 @@
 import { BEASTS } from '../core/catalog.js';
 import { clamp, num, hash, Give, Records, TAU } from './parts.js';
 
-const DAZED = { cow: 214, goose: 91, chicken: 64, wombat: 96, squirrel: 70, goat: 140, rabbit: 74 };      // how tall their dazed pictures are
+const DAZED = { cow: 214, goose: 91, chicken: 64, wombat: 96, squirrel: 70, goat: 140, rabbit: 74, raptor: 88 };      // how tall their dazed pictures are
 const SUNK = 20;      // how deep a swimmer sits: a sprite cannot be cut off at the water line, so a bit of water is laid over its feet
 const TURN = 0.24, BIRDS = new Set(['chicken', 'goose']), ACTING = new Set(['wind', 'act', 'flee']), REAR = new Set(['lob', 'roll']);      // REAR: these turn round to do it
 

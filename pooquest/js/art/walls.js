@@ -47,6 +47,8 @@ const BEYOND = {
   water: { sky: [[156, 204, 208], [244, 230, 208]], blobs: [[300, 200, 420, 60, [122, 168, 140], 0.05], [1000, 196, 460, 66, [138, 180, 142], 0.05], [768, 260, 1500, 50, [130, 192, 198], 0.05]] },
 };
 const CLOUDS = [[180, 84, 70, 17], [230, 74, 46, 20], [700, 66, 80, 16], [650, 58, 44, 17], [1130, 92, 76, 15], [1180, 80, 44, 18]];
+/** over the Moon's edge: black, stars, and home, small and a long way up */
+const space = () => dreamy(FAR_W, FAR_H, [[14, 12, 30], [44, 38, 70]], [-WIDE, 0, WIDE].flatMap((d) => [[1010 + d + 40, 96, 40, 40, [96, 168, 214], 0.12], [998 + d + 40, 86, 18, 13, [140, 190, 116], 0.3], [1024 + d + 40, 108, 14, 10, [140, 190, 116], 0.3], [1012 + d + 40, 70, 16, 5, [250, 250, 246], 0.4], ...Array.from({ length: 70 }, (_, i) => { const r = 1.6 + 1.8 * Math.abs(S(i * 3.7)); return [(i * 397.3) % WIDE + d + 40, 14 + (i * 71.7) % 190, r, r, [255, 250, 226], 0.5]; })]), null, 0.5);
 const beyond = (id) => { const b = BEYOND[id], all = [...CLOUDS.map(([x, y, rx, ry]) => [x, y, rx, ry, [255, 252, 244], 0.4, 0.9]), ...b.blobs]; return dreamy(FAR_W, FAR_H, b.sky, [-WIDE, 0, WIDE].flatMap((d) => all.map(([x, ...q]) => [x + d + 40, ...q])), null, 0.5); };
 
 const R = {
@@ -74,6 +76,11 @@ const R = {
     floor: { units: 1024, px: 1.5, kind: 5, colors: [[214, 206, 160], [202, 196, 146], [182, 186, 122], [250, 240, 220], [190, 194, 138]] }, surround: [66, 66, 50], far: 'hills',
     things: () => [...hedge(34, () => false)],
   },
+  // round four: the pasture's ground again, in grey
+  moon: {
+    floor: { units: 1024, px: 1.5, kind: 5, colors: [[186, 184, 194], [174, 172, 184], [152, 150, 166], [222, 220, 228], [164, 162, 178]] }, surround: [22, 20, 36], far: 'space',
+    things: () => Array.from({ length: 14 }, (_, i) => [i * 110 + 20, 0, 0, { build: (k) => { for (let j = 0; j < 3; j++) k.ball([(j - 1) * 40, 8, 6 * S(i + j)], [44, 26 + 16 * Math.abs(S(i * 1.9 + j * 2.3)), 26], [[150, 146, 164], [168, 164, 180], [132, 128, 150]][(i + j) % 3], { k: 5 }); } }]),
+  },
   pond: {
     floor: { units: 1024, px: 1.5, kind: 6, colors: [[192, 206, 156], [180, 196, 146], [150, 176, 114], [240, 236, 220], [190, 170, 136]] }, surround: [34, 62, 52], far: 'water',
     things: () => [...hedge(40, () => false), [170, 0, 8, { build: willow, s: 1 }], [600, 0, 4, { build: willow, s: 0.86 }], [980, 0, 8, { build: willow, s: 1.02 }], [1350, 0, 4, { build: willow, s: 0.9 }]],
@@ -87,6 +94,6 @@ export function placeOf(id) {
   // what stands near the left end is there again past the right end, where the picture is joined to itself
   const objs = r.things().flatMap(([x, up, z, o]) => [0, ...(x < TURN + 130 ? [WIDE] : []), ...(x > WIDE - 130 ? [-WIDE] : [])].map((d) => { const q = solid(o.build, [x + d, HIGH - up, z], { cell: 22, lump: 0.5, seed: (i * 1.37) % 19 + 0.5, s: o.s || 1, rot: o.rot }); return q; }).map((q, _, a) => { q.seed = a[0].seed; return q; }).map((q) => { i++; return q; }));
   const T = { kind: 0, tile: 128, gap: 0, corner: 0, bulge: 0, tilt: 0, uneven: 0, gloss: 0 }, open = r.far, holes = open ? [{ x: (WIDE + TURN) / 2, y: HIGH / 2, w: FAR_W, h: FAR_H, r: 0 }] : w ? [{ x: w.x, y: HIGH - w.up, w: w.w, h: w.h, r: w.r }] : [];
-  return { surround: r.surround, floor: { units: 512, px: 2, ...T, ...r.floor }, made: JSON.stringify([r.sky || 0, open ? [BEYOND[open], CLOUDS] : 0]) + dreamy + beyond, wall: { w: WIDE, h: HIGH, pad: TURN, px: 1.25, ss: 2, blur: 2.6, haze: [250, 240, 236, 0.10], objs, ao: 12, key: open ? [2.0, 1.84, 1.56] : [1.85, 1.68, 1.46], sky: open ? [0.62, 0.66, 0.70] : [0.52, 0.52, 0.58], ground: [0.44, 0.36, 0.34], lamps: open ? [] : [0, 1, 2, 3, 4, 5].map((n) => glow(128 + n * 256)),
-    wall: { turn: WIDE, colors: r.colors || [[200, 200, 180]], zones: (r.zones || []).map(({ y0, y1, ...z }) => ({ ...z, y0: HIGH - y1, y1: HIGH - y0 })), holes, far: open ? beyond(open) : w && dreamy(280, 200, ...r.sky, null, 0.5) } } };
+  return { surround: r.surround, floor: { units: 512, px: 2, ...T, ...r.floor }, made: JSON.stringify([r.sky || 0, open ? [BEYOND[open], CLOUDS] : 0]) + dreamy + beyond + (open === 'space' ? space : ''), wall: { w: WIDE, h: HIGH, pad: TURN, px: 1.25, ss: 2, blur: 2.6, haze: [250, 240, 236, 0.10], objs, ao: 12, key: open ? [2.0, 1.84, 1.56] : [1.85, 1.68, 1.46], sky: open ? [0.62, 0.66, 0.70] : [0.52, 0.52, 0.58], ground: [0.44, 0.36, 0.34], lamps: open ? [] : [0, 1, 2, 3, 4, 5].map((n) => glow(128 + n * 256)),
+    wall: { turn: WIDE, colors: r.colors || [[200, 200, 180]], zones: (r.zones || []).map(({ y0, y1, ...z }) => ({ ...z, y0: HIGH - y1, y1: HIGH - y0 })), holes, far: open === 'space' ? space() : open ? beyond(open) : w && dreamy(280, 200, ...r.sky, null, 0.5) } } };
 }

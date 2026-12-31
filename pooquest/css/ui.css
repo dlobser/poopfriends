@@ -135,3 +135,11 @@
 /* a phone on its side */
 :root:not(.is-upright) .pq-card.is-bus{width:min(94%,calc(var(--u) * 900))}:root:not(.is-upright) .pq-seats{grid-template-columns:1fr 1fr}
 .is-small:not(.is-upright) .pq-title .pf-title{font-size:calc(var(--u) * 78)}
+
+/* ------------------------------------------------------------------ round four: the bus's tank, the pot, the Seamstress, the end */
+.pq-tank{display:flex;align-items:center;justify-content:center;gap:.8em}.pq-tank i{display:flex;gap:.3em}.pq-tank i b{width:2em;height:1.5em;border-radius:.5em;background:rgba(62,18,50,.45);box-shadow:var(--pf-dent)}.pq-tank i b.on{background:#a8c84e}
+.pq-card.is-cauldron,.pq-card.is-seamstress,.pq-card.is-end{width:min(94%,calc(var(--u) * 560))}.pq-card .pf-row{flex-wrap:wrap}
+.pq-brew{flex:1;gap:.5em;text-align:left}.pq-brew .pq-pic{width:2.4em;height:2.4em}.pq-brew small{display:block;font-size:.72em}.pq-cook .pq-bar{margin-top:.3em}
+.pq-card :is(.pq-food,.pq-row){text-align:left}.pq-card .pq-food .pq-pic{width:2.4em;height:2.4em}
+.pq-gang{display:flex;justify-content:center;gap:.2em}.pq-gang .pq-pic{flex:0 1 4.6em;min-width:0;height:auto;aspect-ratio:1}
+.pq-sums{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.2em 1.2em}

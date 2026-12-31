@@ -1,12 +1,21 @@
 // The poop friends: you, and the lost ones. Each is a live figure (an entry of stage.figures), always PLAYER.tall units tall, whatever the suit.
 import { PLAYER, HERO, SUITS, CREW } from '../core/catalog.js';
 import { clamp, num, hash, Give, PUFF } from './parts.js';
+import { flight } from './things.js';
 
 const SCALE = PLAYER.tall / 150, STRIDE = 380, SINK = 50 * SCALE;      // both from figure/poses.js: the ground a second of `waddle` covers at scale 1 (STRIDE.waddle); how deep a swimmer sits in the water (SWIM.deep)
-const HOME = { cook: 'eat', navigator: 'sit', mechanic: 'squat', doctor: 'idle' };                // what a found friend does in the kitchen
+const HOME = { cook: 'eat', navigator: 'sit', mechanic: 'squat', doctor: 'idle', driver: 'sit' };                // what a found friend does in the kitchen
 const entry = (id, x, y, player) => ({ id, x, y, face: 1, turn: 0.6, pose: 'idle', poseT: 0, scale: SCALE, mood: 'happy', strain: 0, fat: 0, al: 1, player, squash: 0, lean: 0, look: undefined, clip: 0 });
 /** turn: -1 back to us .. 1 facing us, from the way somebody faces */
 const turnOf = (dx, dy) => clamp(Math.atan2(dy, Math.abs(dx)) / (Math.PI / 2), -1, 1);
+/** the way home: where everybody is in the bus, from the middle of its near side: [x, y, drawn above this]. You and the Cook sit on the roof; the rest look out of the windows */
+const SEAT = { you: [-60, -205, 0], cook: [40, -205, 0], navigator: [-128, -134, -168], mechanic: [-46, -118, -152], doctor: [36, -102, -136], driver: [118, -85, -119] }, RIDE = 0.62;
+/** puts figure f in its seat. -> false: this one is not aboard */
+function ride(C, f, it, id) {
+  const S = C.game.scene, bus = (C.game.things || []).find((t) => t && t.kind === 'bus'), at = SEAT[id]; if (!bus || !S || S.kind !== 'home' || !at) return false;
+  const F = flight(C.game), k = F.k, c = Math.cos(F.a), s = Math.sin(F.a), put = (x, y) => [num(bus.x) + F.x + (x * c - y * s) * k, num(bus.y) + F.y + (x * s + y * c) * k], [x, y] = put(at[0], at[1]);
+  f.x = x; f.y = y; f.scale = SCALE * RIDE * k; f.clip = at[2] ? put(at[0], at[2])[1] : 0; f.turn = 0.9; f.mood = 'happy'; f.al = 1; it.x = x; it.y = y; it.sy = num(bus.y) + 1; it.on = true; return true;
+}
 const strike = (f, pose, dt, t0 = 0) => { if (pose !== f.pose) { f.pose = pose; f.poseT = t0; } else f.poseT += dt; };
 const figureOf = (p) => (SUITS[p.suit] || HERO).figure;
 
@@ -23,6 +32,8 @@ export class You {
   }
   puff(n = 7) { this.C.fx.burst(PUFF, this.x, this.y - 40, n, 120, 0.5, 0.5, 1, 20, { drag: 2, al: 0.7 }); }
   step(dt) {
+    if (this.C.game.scene) { const f = this.fig; strike(f, 'cheer', dt); f.id = figureOf(this.C.game.player); this.it.on = ride(this.C, f, this.it, 'you'); this.moving = false; this.away = true; return; }
+    if (this.away) { this.away = false; this.fig.scale = SCALE; this.it.on = true; }
     const C = this.C, p = C.game.player, f = this.fig, x = num(p.x, this.x), y = num(p.y, this.y), gone = Math.hypot(x - this.px, y - this.py), v = dt > 0 && gone < 120 ? gone / dt : 0, q = 1 - Math.exp(-dt * 16); this.px = this.x = x; this.py = this.y = y; if (gone > 400) C.camera.fresh = true;
     const out = num(p.out) > 0, swim = !!p.swim && !out, up = Math.max(0, num(p.z)), move = this.moving = !!p.moving && !out && v > 12; this.sp += (Math.min(v, 500) - this.sp) * q; this.pushT += dt; this.eatT += dt; this.cheerT += dt;
     // which way: as the game says, except for the moment a poop leaves
@@ -53,11 +64,12 @@ export class Friends {
   constructor(C) { this.C = C; this.l = []; }
   clear() { for (const o of this.l) o.it.gone = true; this.l.length = 0; }
   step(dt) {
-    const C = this.C, G = C.game.friends || [], L = this.l, fx = C.fx; let k = 0;
+    const C = this.C, S = C.game.scene, G = S && S.kind === 'home' ? Object.keys(CREW).map((id) => ({ id, state: 'ride', x: 0, y: 0 })) : C.game.friends || [], L = this.l, fx = C.fx; let k = 0;
     for (const o of L) { if (G.some((g) => g && g.id === o.id)) { L[k++] = o; continue; } fx.burst(PUFF, o.fig.x, o.fig.y - 45, 9, 130, 0.6, 0.5, 1.1, 30, { drag: 2, al: 0.8 }); o.it.gone = true; } L.length = k;      // gone home, in a puff
     for (const g of G) {
       if (!g || !CREW[g.id]) continue; let o = L.find((e) => e.id === g.id); if (!o) { o = { id: g.id, fig: entry(g.figure || CREW[g.id].figure || HERO.figure, 0, 0, 1), it: C.stand.take('fig'), h: hash(g.id.length * 7 + 3) * 6 }; o.it.s = 'fig'; L.push(o); }
       const f = o.fig, t = C.time + o.h; f.x = num(g.x); f.y = num(g.y); f.look = undefined;
+      if (g.state === 'ride') { strike(f, 'cheer', dt); f.poseT = t; o.it.on = ride(C, f, o.it, g.id); continue; }
       if (g.state === 'found') { strike(f, 'cheer', dt); f.turn = 0.9; f.mood = 'happy'; }
       else if (g.state === 'home') { const as = HOME[g.id] || 'idle'; strike(f, as === 'eat' && t % 7 > 2 ? 'idle' : as, dt); f.turn = 0.7; }
       else { strike(f, 'idle', dt); f.face = Math.sin(t * 0.7) < 0 ? -1 : 1; f.turn = 0.5; f.look = Math.sin(t * 2.1); f.mood = 'scared'; }      // hiding: glancing about

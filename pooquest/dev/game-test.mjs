@@ -1,7 +1,7 @@
 // node dev/game-test.mjs : the rules, checked (CONTRACT.md 3.8)
 import { createGame, advance } from '../js/game/index.js';
 import { newKitchen, newOven } from '../js/game/kitchen.js';
-import { AREAS, AREA_IDS, BEASTS, CREW, BLOWN, CROPS, CROP_IDS, FRUIT, GARDEN, GUT, KITCHEN, PLAYER, POOPS, RECIPES, TALK, THINGS, TIPS, UPGRADES } from '../js/core/catalog.js';
+import { AREAS, AREA_IDS, BEASTS, BUS, CREW, GOALS, nextGoal, BLOWN, CROPS, CROP_IDS, FRUIT, GARDEN, GUT, KITCHEN, PLAYER, POOPS, RECIPES, TALK, THINGS, TIPS, UPGRADES } from '../js/core/catalog.js';
 
 let good = 0, bad = 0;
 const ok = (what, yes, more = '') => { if (yes) good++; else { bad++; console.log('FAIL', what, more); } };
@@ -78,7 +78,7 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
     g.move(0, 0); run(g, 120); ok(`and stays there`, g.area === e.to && !sane(g).length);
     const back = AREAS[e.to].exits.find((b) => b.to === id); ok(`${e.to} has a way back`, !!back && Math.hypot(back.x + back.w / 2 - p.x, back.y + back.h / 2 - p.y) < 400);
   }
-  eq('all areas', seen.size, AREA_IDS.length);
+  eq('all areas but the Moon', [seen.size, seen.has('moon')], [AREA_IDS.length - 1, false]);
   for (const id of AREA_IDS) {      // a long blind walk, everything on
     const g = make(id); let worst = 0; const homes = g.animals.map((a) => a.r);
     run(g, 60 * 90, (q, i) => { if (i % 40 === 0) { const a = i * 1.7; g.move(Math.cos(a), Math.sin(a)); } if (i % 25 === 0) { g.debug.give('load', ['plop', 'pellet', 'pie'][(i / 25) % 3], 1); g.next(); g.area !== 'kitchen' && g.poop(); } if (i % 90 === 0) g.jump();
@@ -163,7 +163,7 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
   const h = createGame({ save: s, now: g.now }); run(h, 1); const p = h.player;
   eq('what you own is kept', [p.corn, h.up.belly, h.kitchen.ovens.length, h.crew, p.suits, p.pack[0], h.kitchen.pantry.pie, h.kitchen.stock.milk, h.stats.found], [44, 2, 2, { cook: true }, ['cow'], { kind: 'suit', id: 'cow' }, 3, 2, 1]);
   eq('at the start, all ready, the garden empty', [h.area, p.x, p.y, h.things.filter((t) => THINGS[t.kind].regrow || THINGS[t.kind].shake).every((t) => t.state === 2), h.garden.map((b) => b.crop), h.heard, sane(h)], ['yard', ...AREAS.yard.start, true, [null, null, null, null], {}, []]);
-  ok('and it is a new one from now on', h.snapshot().v === 3);
+  ok('and it is a new one from now on', h.snapshot().v === 4);
 }
 
 /* ---- suits and the pack */
@@ -240,6 +240,63 @@ const kit = (ovens, stock, pantry = {}) => { const k = newKitchen(0); k.ovens = 
   g = quiet('hill'); g.player.hp = g.player.hpMax; const s2 = g.things.find((t) => t.kind === 'spring'); put(g, s2.x, s2.y); run(g, 2); eq('nobody thirsty: it stays', s2.state, 2);
   g = make('kitchen'); g.debug.rescue('mechanic'); run(g, 1); const t = g.kitchen.ovens[0].t; g.tap(0); eq('the Mechanic: a tap is three seconds', Math.round(g.kitchen.ovens[0].t - t), 3);
   g.debug.give('corn', null, 1000); ok('boots and sauce', g.buy('boots') && g.buy('sauce')); g.debug.goto('pasture'); a = only(g, 'cow', 1500, 1000); g.debug.calm(true); g.debug.fill(); put(g, 1500, 1200, 0, 1); g.poop(); run(g, 50); eq('sauce', a.hits, BEASTS.cow.hits - UPGRADES.sauce.dmg[1]); g.move(1, 0); run(g, 60); ok('boots', Math.abs(g.player.vx - PLAYER.speed * UPGRADES.boots.speed[1]) < 1, g.player.vx);
+}
+
+/* ---- round four: the tank, the Moon, the dark, the way home (CONTRACT.md 14) */
+{
+  const M = AREAS.moon, still = (id) => { const g = make(id); g.animals.length = 0; run(g, 1); return g; }, thing = (g, kind) => g.things.find((t) => t.kind === kind), by = (g, kind) => { const t = thing(g, kind); put(g, t.x, t.y + (THINGS[kind].box ? 40 : 75)); return run(g, 1); };
+  // the tank
+  let g = still('yard'), ev; by(g, 'bus'); eq('at the bus', g.player.prompt, 'bus'); g.debug.give('load', 'gas', 3);
+  eq('no Mechanic, no tank', [g.fuel(), g.fly(), g.tank], [false, false, 0]); g.debug.rescue('mechanic'); run(g, 1);
+  eq('all the gas on you that fits', [g.fuel(), g.tank, g.player.gut.gas], [3, 3, 0]); eq('not full: it says no', [g.fly(), g.fuel()], [false, false]); ok('and why', run(g, 1).filter((e) => e.type === 'nope').map((e) => e.why).join() === 'tank,gas');
+  g.debug.give('load', 'gas', 3); g.player.dirY = 1; g.select('gas'); g.poop(); ev = run(g, 60); eq('pooped at the bus it goes in the tank, and is no cloud', [g.tank, has(ev, 'fuel'), has(ev, 'gas')], [BUS.tank, true, false]);
+  g.poop(); ev = run(g, 60); ok('a full tank: a cloud again', has(ev, 'gas') && g.tank === BUS.tank && g.fuel() === false);
+  { const h = still('yard'); h.debug.give('load', 'gas', 2); by(h, 'bus'); h.select('gas'); h.poop(); ok('without the Mechanic gas is gas', has(run(h, 60), 'gas') && h.tank === 0); }
+  // there
+  ok('lift off', g.fly() && g.scene.kind === 'fly' && g.player.prompt === 'skip'); g.move(1, 0); const x0 = g.player.x; run(g, 30); eq('nothing else meanwhile', [g.player.x, g.area, g.tank], [x0, 'yard', BUS.tank]);
+  { const h = createGame({ save: g.snapshot(), now: g.now }); eq('closed in mid-air: still on the ground, tank full', [h.area, h.tank, h.scene], ['yard', BUS.tank, null]); }
+  g.move(0, 0); ev = run(g, 60 * BUS.up); eq('and there', [g.area, g.tank, g.scene, has(ev, 'area')], ['moon', 0, null, true]); g.animals.length = 0; by(g, 'bus'); ok('home is free', g.fly()); g.use(); ev = run(g, 2); eq('any button skips it', [g.area, g.tank], ['yard', 0]);
+  g.debug.tank(); by(g, 'bus'); g.fly(); g.jump(); run(g, 1); eq('jump, too', g.area, 'moon');
+  // light on your feet
+  const hop = (id) => { const h = still(id); h.debug.god(true); h.debug.fill(); h.things.length = 0; h.debug.broken(); h.animals.length = 0; put(h, 1300, 1900, 1, 0); h.move(1, 0); run(h, 20); const x = h.player.x; h.jump(); let top = 0, n = 0; run(h, 400, () => { top = Math.max(top, h.player.z); n++; return n < 3 || h.player.jumpT >= 0; }); return [h.player.x - x, top]; };
+  const [far, high] = hop('pasture'), [farM, highM] = hop('moon'); ok('a jump goes about twice as far and high', farM / far > 1.8 && farM / far < 2.5 && highM / high > 1.8, `${far} ${farM} ${high} ${highM}`);
+  const lob = (id) => { const h = still(id); h.debug.fill(); put(h, 1300, 1900, 0, 1); h.poop(); const e = run(h, 120).find((q) => q.type === 'splat'); return 1900 - e.y; }; ok('a poop flies further', lob('moon') > lob('pasture') * 1.3);
+  // holes
+  g = still('moon'); let hole = g.things.find((t) => t.kind === 'pit' && t.x < M.dark), dark = g.things.find((t) => t.kind === 'pit' && t.x > M.dark); put(g, hole.x - 180, hole.y); g.move(1, 0); ev = run(g, 60); ok('a hole on foot: a heart, and you are beside it', has(ev, 'pit') && g.player.hp === 2 && Math.abs(g.player.x - hole.x) > 100); g.move(0, 0);
+  g = still('moon'); g.debug.fill(); put(g, hole.x - 135, hole.y); g.move(1, 0); run(g, 1); g.jump(); ev = run(g, 62); ok('jumped over', !has(ev, 'pit') && g.player.x > hole.x + 100, g.player.x);
+  g = still('moon'); put(g, dark.x, dark.y); ev = run(g, 1); eq('in the dark: back to its edge', [g.player.x < M.dark, g.player.hp, ev.find((e) => e.type === 'pit').dark], [true, 2, true]);
+  g.player.hp = 1; g.player.safe = 0; put(g, dark.x, dark.y); run(g, 200); eq('the last heart: home, and nobody is stuck', [g.area, g.player.hp], ['kitchen', 3]);
+  // everything can be walked to
+  { const h = still('moon'), S = 20, W = M.w / S, H = M.h / S, seen = new Uint8Array(W * H), clear = (x, y) => x > 25 && y > 25 && x < M.w - 25 && y < M.h - 25 && !h.things.some((t) => { const K = THINGS[t.kind]; if (K.pit) return ((x - t.x) / (K.pit[0] + 12)) ** 2 + ((y - t.y) / (K.pit[1] + 12)) ** 2 < 1; if (K.box) return x > t.x - K.box[0] / 2 - 23 && x < t.x + K.box[0] / 2 + 23 && y > t.y - K.box[1] - 23 && y < t.y + 23; return K.r && Math.hypot(x - t.x, y - t.y) < K.r + 23; });
+    const go = [[Math.floor(M.start[0] / S), Math.floor(M.start[1] / S)]]; while (go.length) { const [i, j] = go.pop(); if (i < 0 || j < 0 || i >= W || j >= H || seen[j * W + i] || !clear(i * S, j * S)) continue; seen[j * W + i] = 1; go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+    const near = (x, y, r) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (seen[j * W + i] && Math.hypot(i * S - x, j * S - y) < r) return true; return false; };
+    ok('on foot, without a jump: the Driver', near(...CREW.driver.at, 60)); for (const t of h.things) { const K = THINGS[t.kind]; if (t.tip || K.gives || K.shake || K.prompt) ok(`on foot: ${t.kind} ${t.x} ${t.y}`, near(t.x, t.y, (K.r || K.size[0] / 2) + (t.tip ? 60 : 45))); } }
+  // the pot
+  g = still('moon'); const tree = thing(g, 'moontree'); put(g, tree.x + 51, tree.y); run(g, 1); ok('a moon tree: star fruit', g.drops.filter((d) => d.kind === 'starfruit').length === 3); run(g, 200); ok('it goes in the basket', g.player.basket.starfruit >= 1); g.player.basket = { starfruit: 3, 'tuft.cow': 1 };
+  const cheese = thing(g, 'mooncheese'); put(g, cheese.x, cheese.y); run(g, 2); eq('moon cheese', g.player.basket.mooncheese, 1); by(g, 'cauldron'); eq('at the pot', g.player.prompt, 'cauldron'); g.use(); ev = run(g, 1); eq('what it can cook goes in', [ev.find((e) => e.type === 'cauldron').put, g.player.basket, g.pot.ovens[0].now], [{ mooncheese: 1, starfruit: 3 }, { 'tuft.cow': 1 }, 'fondue']);
+  const s = g.snapshot(); let h = createGame({ save: s, now: g.now + 3600e3 }); eq('an hour with the page closed: cooked, and the pot waits', [h.pot.pantry.fondue, h.pot.stock.starfruit, h.pot.ovens[0].state], [1, 2, 'need']);
+  h = createGame({ save: s, now: g.now }); h.debug.goto('pasture'); run(h, 1); h.step(DT, h.now + 61e3); eq('it cooks while you are elsewhere', h.pot.pantry.fondue, 1);
+  for (let i = 0; i < 80; i++) g.stir(); ev = run(g, 1); ok('stirred to done', has(ev, 'brew') && g.pot.pantry.fondue === 1); eq('the other recipe', [g.brew('jelly'), g.brew('bun'), g.recipe(0, 'fondue')], [true, false, false]); ev = run(g, 1); ok('needs only star fruit', g.pot.ovens[0].now === 'jelly');
+  eq('eaten: glow', [g.ladle('fondue'), g.player.gut.glow, g.pot.pantryN, g.stats['ate.fondue']], [true, 4, 0, 1]); g.debug.skip(600); eq('or packed for the road', [g.ladle('jelly', 'pack'), g.player.pack[0], g.pot.pantry.jelly], [true, { kind: 'food', id: 'jelly' }, 1]); put(g, 900, 1400); run(g, 1); eq('only at the pot', [g.ladle('jelly'), g.brew('fondue'), g.stir()], [false, false, false]);
+  // glow
+  g = make('moon'); const R = g.animals.filter((a) => a.kind === 'raptor').slice(0, 3); g.animals.length = 0; g.animals.push(...R); R.forEach((a, i) => { a.x = 1500 + i * 60; a.y = 1200; }); g.debug.god(true); g.debug.give('load', 'glow', 2); g.select('glow'); put(g, 1500, 1500, 0, 1); g.zones.push({ uid: 1, kind: 'glow', mine: true, x: 1500, y: 1500, r: POOPS.glow.light.r, t: 0, life: 99, color: 1, slow: 1 });
+  let inside = 0; run(g, 900, () => { if (g.time > 3) inside += R.filter((a) => a.state !== 'dazed' && Math.hypot(a.x - 1500, a.y - 1500) < POOPS.glow.light.r - 30).length; }); ok('raptors keep out of the light', inside < 40, inside); g.animals.length = 0; g.poop(); ev = run(g, 90); const z = g.zones.find((q) => q.kind === 'glow' && q.uid !== 1); ok('glow lies and shines', has(ev, 'light') && z && z.life === POOPS.glow.light.secs);
+  // raptors, the bronto, the dino suit
+  g = make('moon'); let a = only(g, 'raptor', 1500, 1200); put(g, 1500, 1420); ok('a raptor bites or kicks', has(run(g, 600), 'hurt')); g = make('moon'); g.debug.give('suit', 'dino'); g.player.pack[0] = { kind: 'suit', id: 'dino' }; g.player.suit = 'dino'; const B = only(g, 'bronto', 1300, 640); g.debug.fill(); put(g, 1300, 820); run(g, 1); eq('beside the bronto, dressed for it', g.player.prompt, 'ride'); ok('up', g.use()); ev = run(g, 120); ok('over the rocks', has(ev, 'fling') && has(ev, 'land') && Math.hypot(g.player.x - M.over[0], g.player.y - M.over[1]) < 60, [g.player.x, g.player.y]);
+  g.player.suit = null; put(g, B.x, B.y + 220); ev = run(g, 60 * 12, () => { put(g, B.x, B.y + 220); }); ok('undressed: it drops one on you', has(ev, 'lob') && has(ev, 'hurt') && g.player.prompt !== 'ride'); g.debug.daze(); eq('nothing dazes it', B.state === 'dazed', false);
+  // the witches
+  g = still('moon'); g.player.hp = 1; by(g, 'healer'); ok('the Healer', g.player.hp === 3 && has(g.events, 'heal')); g.player.hp = 1; run(g, 60); eq('once a visit', g.player.hp, 1); g.debug.goto('moon'); g.animals.length = 0; by(g, 'healer'); eq('and again on the next', g.player.hp, 3);
+  by(g, 'seamstress'); eq('at the Seamstress', [g.player.prompt, g.swap('goose')], ['seamstress', false]); g.player.basket = { 'tuft.raptor': 1 }; g.debug.give('stock', 'tuft.cow', 5); eq('four tufts of anything, from the house too', [g.swap('goose'), g.player.basket['tuft.raptor'], g.kitchen.stock['tuft.cow'], g.player.suits, g.player.pack[0]], [true, 0, 2, ['goose'], { kind: 'suit', id: 'goose' }]);
+  // the outhouse, the Driver, home
+  g = still('yard'); g.debug.give('load', 'plop', 8); by(g, 'outhouse'); g.use(); eq('the Moon is not on the list yet', g.travel('moon'), false); g.debug.goto('moon'); g.animals.length = 0; by(g, 'outhouse'); g.use(); run(g, 1); ok('used once: home and back', g.travel('yard') && (run(g, 2), g.travel('moon')));
+  g = still('moon'); put(g, CREW.driver.at[0] - 60, CREW.driver.at[1]); ev = run(g, 2); ok('the Driver', has(ev, 'friend') && g.crew.driver); g.debug.goto('kitchen'); ok('at home with the others', g.friends.some((f) => f.id === 'driver')); g.debug.rescue('mechanic'); g.debug.goto('yard'); by(g, 'bus'); eq('no gas needed', [g.tank, g.fuel(), g.fly()], [0, false, true]); g.use(); run(g, 1); eq('there', g.area, 'moon');
+  g.debug.goto('yard'); by(g, 'bus'); eq('three are missing', g.driveHome(), false); for (const id in CREW) g.debug.rescue(id); g.debug.goto('moon'); by(g, 'bus'); eq('not from the Moon', g.driveHome(), false); g.debug.goto('yard'); by(g, 'bus'); ok('home', g.driveHome()); ev = run(g, 60 * BUS.home + 2); ok('the end', has(ev, 'end') && g.done && g.area === 'yard' && !g.scene); run(g, 60); h = createGame({ save: g.snapshot(), now: g.now }); ok('the save knows', h.done && h.snapshot().v === 4); by(h, 'bus'); ok('it can be seen again', h.driveHome());
+  g = make('pasture'); ok('the ~ menu shows it', g.debug.ending() && g.scene.kind === 'home');
+  // what to do next, in order
+  g = make('yard'); const said = [], next = () => said.push(nextGoal(g).id); next(); g.stats.eaten = 1; next(); g.stats.baked = 1; next(); for (const id of ['cook', 'navigator', 'mechanic', 'doctor']) { g.debug.rescue(id); next(); } g.debug.tank(); next(); g.debug.goto('moon'); next(); g.debug.give('load', 'glow', 1); next(); g.debug.rescue('driver'); next(); g.debug.goto('yard'); next(); g.done = true; next();
+  eq('what to do next', said, ['eat', 'bake', 'cook', 'navigator', 'mechanic', 'doctor', 'tank', 'fly', 'glow', 'driver', 'home', 'home', 'free']); ok('one line each', GOALS.every((q) => { const t = typeof q.text === 'function' ? q.text(g) : q.text; return t && t.length < 130; }));
+  // a save from before
+  g = make('hill'); g.debug.rescue('cook'); g.player.corn = 9; const old = g.snapshot(); old.v = 3; delete old.tank; delete old.done; delete old.pot; delete old.you.gut.glow; delete old.crew.driver; h = createGame({ save: old, now: g.now }); run(h, 60); eq('a version 3 save', [h.area, h.player.corn, h.tank, h.done, h.crew, h.player.gut.glow, h.pot.ovens[0].recipe, sane(h).length], ['hill', 9, 0, false, { cook: true }, 0, 'fondue', 0]);
 }
 
 /* ---- knocked out */

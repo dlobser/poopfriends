@@ -137,6 +137,7 @@ function tail(k, id, L, r, o, V, up, lat, rr, wag) {
     for (const s of [-1, 1]) k.ball([e[0] + s * q * 0.24, e[1] + q * 0.14, e[2]], [q * 0.27, q * 0.15, q * 0.12], L.trim, { k: 1.2, rot: turn(0, 0, s * (0.5 + 0.2 * wag)) }); return;
   }
   if (id === 'wombat') { k.ball(P(0.30, -0.55), q * 0.17, L.suit, { k: 2 }); return; }
+  if (id === 'dino') { k.coil(root, P(0.7, -0.25, wag * 0.15), P(1.35, 0.05, wag * 0.5), q * 0.42, q * 0.10, L.suit, { k: 2 }); return; }
   const n = id === 'penguin' ? 0.7 : id === 'goose' ? 1.05 : 1.35;
   for (const a of [-0.32, 0, 0.32]) k.coil(P(-0.25, -0.2), P(0.3 * n, 0.1 + a * 0.4, a * 0.3), P(0.78 * n, (0.42 + a * 0.75 + wag * 0.05) * n, a * 0.7), q * 0.24, q * (id === 'goose' ? 0.09 : 0.15), a && id === 'bird' ? L.trim : L.suit, { k: 1.8 });
 }

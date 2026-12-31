@@ -51,6 +51,9 @@ export const POOPS = {
             text: 'A cloud that hangs about. No animal will stand in it. In the garden: beans.' },
   brick:  { name: 'Bricks',  kind: 'lob', sprite: 'shot.cube', range: 230, flight: 0.85, blast: 60,  dmg: 4,   r: 20, splat: 30, color: 0x4a3426, cd: 1.3, breaks: true,
             text: 'Slow, heavy, hard. Breaks log piles and rockfalls, and most animals.' },
+  // round four (CONTRACT.md 14). light: it lies there shining for `secs`: it lights the dark within r, and beasts with `shuns: 'light'` keep out of it. late: the HUD does not show it before you have had some
+  glow:   { name: 'Glow',    kind: 'lob', sprite: 'shot.blob', range: 300, flight: 0.6,  blast: 70,  dmg: 1,   r: 16, splat: 46, color: 0x9ce85a, cd: 0.5, light: { r: 190, secs: 240 }, late: true,
+            text: 'It shines for a long time. Raptors keep out of its light. In the garden: nothing.' },
 };
 export const POOP_IDS = Object.keys(POOPS);
 
@@ -66,18 +69,29 @@ export const RECIPES = {
   stew:    { name: 'Pumpkin stew', secs: 300, needs: { pumpkin: 1, milk: 1 }, poop: 'pie',  loads: 5, text: 'Needs a pumpkin and milk. Five cow pies.' },
   chili:   { name: 'Bean chili',   secs: 90,  needs: { bean: 2 },             poop: 'gas',   loads: 3, text: 'Needs two beans, from the woods or the garden. Makes gas.' },
   toastie: { name: 'Cheese toastie', secs: 150, needs: { cheese: 1 },         poop: 'brick', loads: 2, text: 'Needs cheese. Somebody leaves it lying on tree stumps. Makes bricks.' },
+  // at: 'cauldron': only the witch's pot on the Moon makes these, no oven does
+  fondue:  { name: 'Moon fondue', secs: 60, needs: { mooncheese: 1, starfruit: 1 }, poop: 'glow', loads: 4, at: 'cauldron', text: 'Needs moon cheese and star fruit. What it turns into shines.' },
+  jelly:   { name: 'Star jelly',  secs: 30, needs: { starfruit: 1 },                poop: 'plop', loads: 4, at: 'cauldron', text: 'Needs star fruit. Four plops in a wobble.' },
 };
 export const RECIPE_IDS = Object.keys(RECIPES);
-export const INGREDIENTS = { egg: { name: 'Egg' }, milk: { name: 'Milk' }, berry: { name: 'Berry' }, pumpkin: { name: 'Pumpkin' }, bean: { name: 'Bean' }, cheese: { name: 'Cheese' }, 'tuft.cow': { name: 'Cow hair' }, 'tuft.goose': { name: 'Goose feather' }, 'tuft.wombat': { name: 'Wombat hair' }, 'tuft.rabbit': { name: 'Rabbit fluff' } };      // everything the basket and the stock can hold
+export const OVEN_IDS = RECIPE_IDS.filter((id) => !RECIPES[id].at), POT_IDS = RECIPE_IDS.filter((id) => RECIPES[id].at === 'cauldron');      // what an oven can bake; what the cauldron can
+export const INGREDIENTS = { egg: { name: 'Egg' }, milk: { name: 'Milk' }, berry: { name: 'Berry' }, pumpkin: { name: 'Pumpkin' }, bean: { name: 'Bean' }, cheese: { name: 'Cheese' }, mooncheese: { name: 'Moon cheese' }, starfruit: { name: 'Star fruit' }, 'tuft.cow': { name: 'Cow hair' }, 'tuft.goose': { name: 'Goose feather' }, 'tuft.wombat': { name: 'Wombat hair' }, 'tuft.rabbit': { name: 'Rabbit fluff' }, 'tuft.raptor': { name: 'Raptor fuzz' } };      // everything the basket and the stock can hold
 export const INGREDIENT_IDS = Object.keys(INGREDIENTS);
 export const KITCHEN = Object.freeze({
   tap: 1,               // a tap knocks this many seconds off a bake
   start: { pantry: { bun: 4 }, stock: {} },      // what is in the house when you first get in ("leftovers")
   awayMax: 24 * 3600,   // the most real time one catch-up counts
+  potCap: 6,            // how many finished things the witch's cauldron holds
   awayTell: 60,         // an absence longer than this gets a "while you were away" card
   ovenSpots: [[340, 150], [520, 150], [700, 150], [880, 150]],      // where ovens stand in the kitchen (the first UPGRADES.oven level of them exist)
-  cookAt: [250, 400], navAt: [1040, 430], mechAt: [250, 720], docAt: [900, 780],        // where found friends stand in the kitchen
+  cookAt: [250, 400], navAt: [1040, 430], mechAt: [250, 720], docAt: [900, 780], driveAt: [460, 540],        // where found friends stand in the kitchen
 });
+
+/* ------------------------------------------------------------------ the bus flies (CONTRACT.md 14.1) */
+// tank: loads of gas it takes to fill (with the Mechanic found). near: gas of yours landing this near the bus goes into it. up, home: seconds the lift-off and the drive home last.
+// It is spent as you lift off for the Moon; the way back is always free. at: where you stand after landing at home.
+export const BUS = Object.freeze({ tank: 4, near: 110, up: 2, home: 8, at: [700, 1260] });
+export const SWAP = Object.freeze({ need: 4 });      // the Seamstress on the Moon: any suit for this many tufts of any kind, from your basket and from the house
 
 /* ------------------------------------------------------------------ the garden: poop grows food (CONTRACT.md 12.2) */
 // Beds of soil beside the farmhouse. Land a poop on an empty bed and the crop that poop grows (`from`) is planted; it grows for `secs`
@@ -119,6 +133,12 @@ export const TIPS = {
   goat:   'Goats roll it down the hill at you. Jump over it. Do not stand close.',
   rabbit: 'Rabbits do everything together. Dressed as one you run faster.',
   rocks:  'Bricks break rocks. Without one, walk along to where the ledge ends.',
+  moon:   'Nothing weighs much here. Jump over the holes.',
+  potwitch: 'Moon cheese and star fruit go in my pot. That is fondue. What it turns into shines.',
+  seamstress: 'Any suit for four tufts. Any tufts. I fetch them from your house. Do not ask how.',
+  healer: 'Hold still. There. Once a visit, no more.',
+  bronto: 'The big one drops them from high up. Watch for the ring. Dressed as a dinosaur, you can ride its tail over the rocks.',
+  dark:   'Dark from here on, and full of holes. Glow poop shows them. Raptors hate it.',
 };
 
 // Bought with corn, in the kitchen. cost[i]: corn to go from level i to i + 1 (level starts at 0; there are cost.length levels to buy).
@@ -145,12 +165,13 @@ export const SUITS = {
   goose: { name: 'Goose suit', figure: 'goose', tuft: 'tuft.goose', need: 3, calm: ['goose'], swim: true, text: 'Geese leave you alone. You can swim.' },
   wombat: { name: 'Wombat suit', figure: 'wombat', tuft: 'tuft.wombat', need: 3, calm: ['wombat'], text: 'Wombats leave you alone.' },
   rabbit: { name: 'Rabbit suit', figure: 'rabbit', tuft: 'tuft.rabbit', need: 3, calm: ['rabbit'], speed: 1.2, text: 'Rabbits leave you alone. You run faster.' },
+  dino:  { name: 'Dino suit',  figure: 'dino',  tuft: 'tuft.raptor', need: 3, calm: ['raptor'], rides: 'bronto', text: 'Raptors leave you alone. The big one gives you a lift.' },      // rides: beside one of these, `use` has it throw you to its area's `over`
 };
 export const SUIT_IDS = Object.keys(SUITS);
 export const BLOWN = Object.freeze({ secs: 10, r: 320 });      // hit an animal while dressed as one: it and its kind within r are angry for this long
 
-/* ------------------------------------------------------------------ the crew: five lost friends (four can be found so far) */
-// They are aliens on a road trip, in a little bus that has crashed into the farm. The bus goes nowhere until all five are back.
+/* ------------------------------------------------------------------ the crew: five lost friends */
+// They are aliens on a road trip, in a little bus that has come to rest on the farm. The bus goes nowhere until all five are back.
 // Each hides in a suit among the animals of an area. Touch them to find them. Found, they live at the house and help.
 export const CREW = {
   cook:      { name: 'The Cook',      area: 'pasture', at: [2560, 1160], figure: 'cow',   bonus: { bake: 1.5 },  text: 'Ovens bake half as fast again.', hint: 'Among the cows, at the far end of the pasture.' },
@@ -158,9 +179,26 @@ export const CREW = {
   mechanic:  { name: 'The Mechanic',  area: 'woods',   at: [2560, 420],  figure: 'wombat', bonus: { tap: 3 },     text: 'Oiled the ovens: a tap knocks off three seconds.', hint: 'In the woods, past the pasture. Behind the thicket.' },
   // heal: seconds for a heart to come back on the road; and coming home fills them all
   doctor:    { name: 'The Doctor',    area: 'hill',    at: [1300, 330],  figure: 'rabbit', heal: 45,              text: 'Patches you up at home, and a heart comes back every 45 seconds on the road.', hint: 'At the top of the hill, among the rabbits.' },
-  driver:    { name: 'The Driver',    area: null, text: 'Not on this planet.', hint: 'Nobody has seen the Driver. Yet.' },      // not in the game yet: shown as missing
+  // free: the bus needs no gas any more
+  driver:    { name: 'The Driver',    area: 'moon',    at: [3010, 1240], figure: 'dino', free: true,            text: 'Drives on fumes: the bus needs no gas any more.', hint: 'On the Moon, at the far end of the dark, among the raptors.' },
 };
 export const CREW_IDS = Object.keys(CREW);
+
+/* ------------------------------------------------------------------ what to do next (CONTRACT.md 14.3) */
+// In order. The first that is not `done(game)` is the next thing: the bus card and the pause card say its `text` (a string, or a function of the game). One line, plain words, from the first minute to the end.
+const got = (g, id) => !!g.crew[id], onMoon = (g) => g.area === 'moon', seek = (id) => ({ id, done: (g) => got(g, id), text: `Find ${CREW[id].name.replace('The', 'the')}. ${CREW[id].hint}` });
+export const GOALS = [
+  { id: 'eat',  done: (g) => g.stats.eaten > 0, text: 'Eat something. The farmhouse kitchen is up the path.' },
+  { id: 'bake', done: (g) => g.stats.baked > 0, text: 'Bake something. The ovens in the kitchen start by themselves.' },
+  seek('cook'), seek('navigator'), seek('mechanic'), seek('doctor'),
+  { id: 'tank', done: (g) => got(g, 'driver') || onMoon(g) || g.tank >= BUS.tank, text: (g) => `Fill the tank of the bus with gas: ${g.tank} of ${BUS.tank}. Bean chili makes gas.${g.outhouses.moon ? ' Or take the outhouse to the Moon.' : ''}` },
+  { id: 'fly',  done: (g) => got(g, 'driver') || onMoon(g), text: 'The tank is full. Fly to the Moon: the last one is up there.' },
+  { id: 'glow', done: (g) => got(g, 'driver') || g.player.gut.glow > 0 || g.stats['ate.fondue'] > 0, text: 'Cook fondue in the witch\'s pot, from moon cheese and star fruit, and eat it. The far side is dark.' },
+  { id: 'driver', done: (g) => got(g, 'driver'), text: 'Find the Driver, at the far end of the dark. Glow poop shows the holes.' },
+  { id: 'home', done: (g) => g.done, text: (g) => (onMoon(g) ? 'Everybody is found. Fly home in the bus.' : 'Everybody is back. Go to the bus and drive home.') },
+  { id: 'free', done: () => false, text: 'You could go home any time. The trip can wait.' },
+];
+export const nextGoal = (g) => { const q = GOALS.find((o) => !o.done(g)); return { id: q.id, text: typeof q.text === 'function' ? q.text(g) : q.text }; };
 
 /* ------------------------------------------------------------------ the animals of the world (real ones, not friends in suits) */
 // r: the circle that collides. size: [w, h] of the picture (anchor: the middle of its feet). hits: how much dmg dazes it.
@@ -186,6 +224,11 @@ export const BEASTS = {
              bite: { dmg: 1, every: 1.4, knock: 1100 }, squirt: { sprite: 'shot.blob', n: 3, spread: 0.55, every: 3, wind: 0.75, speed: 300, range: 950, r: 17, dmg: 1, color: 0x3c2a1c, splat: 26, over: true } },
   rabbit:  { name: 'Rabbit',  ai: 'flock', r: 20, size: [78, 86],   hits: 1, speed: 290, see: 380, leash: 650, daze: 10, corn: 2, tuft: 'tuft.rabbit', tuftChance: 0.35, swims: false,
              trail: { r: 34, secs: 4, slow: 0.55, color: 0x4a3018 }, squirt: { sprite: 'shot.drop', every: 2.6, wind: 0.5, speed: 340, range: 420, r: 10, dmg: 1, color: 0x4a3018, splat: 14 } },
+  // round four, on the Moon. raptor: a flock of three that also `bite`s as it runs through you, and kicks dust back. bronto ('drop'): walks about, does not care, and lets one fall from high up. tough: nothing dazes it
+  raptor:  { name: 'Raptor',  ai: 'flock', r: 26, size: [130, 110], hits: 2, speed: 270, see: 400, leash: 520, daze: 14, corn: 5, tuft: 'tuft.raptor', tuftChance: 0.6, swims: false, shuns: 'light',
+             bite: { dmg: 1, every: 1.5 }, trail: { r: 30, secs: 3, slow: 0.6, color: 0x9a96a4 }, squirt: { sprite: 'shot.blob', every: 3, wind: 0.6, speed: 300, range: 380, r: 13, dmg: 1, color: 0x9a96a4, splat: 20 } },
+  bronto:  { name: 'Bronto',  ai: 'drop',  r: 110, size: [400, 340], hits: 99, speed: 40, see: 420, leash: 300, daze: 1, corn: 0, tuft: null, tuftChance: 0, swims: false, tough: true,
+             lob: { sprite: 'shot.pat', every: 5, wind: 1.0, flight: 1.3, high: 260, blast: 105, dmg: 1, color: 0x5c4a34, splat: 120 } },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
 
@@ -196,7 +239,7 @@ export const BEAST_IDS = Object.keys(BEASTS);
 // shake: a tree: run into it (or land a poop on it) while it is ready and `n` of that FRUIT drop out; it has fruit again after `regrow` real seconds.
 export const THINGS = {
   house:    { s: 'prop.house',    size: [640, 520], box: [600, 230] },
-  bus:      { s: 'prop.bus',      size: [460, 300], box: [400, 120], prompt: 'bus' },      // the crashed bus: `use` beside it shows the crew
+  bus:      { s: 'prop.bus',      size: [460, 300], box: [400, 120], prompt: 'bus' },      // the bus: `use` beside it shows the crew, the tank and where it can go
   henhouse: { s: 'prop.henhouse', size: [260, 230], box: [240, 110] },
   shed:     { s: 'prop.shed',     size: [440, 320], box: [420, 150] },
   tree:     { s: 'prop.tree',     s2: 'prop.tree.fruit', size: [240, 340], r: 34, shake: { fruit: 'apple', n: 3, regrow: 150 } },      // s: no fruit on it; s2: apples
@@ -223,6 +266,14 @@ export const THINGS = {
   stump:    { s: 'prop.stump',    s2: 'prop.stump.cheese', size: [90, 70], gives: 'cheese', regrow: 180 },
   stash:    { s: 'prop.stash',    s2: 'prop.stash.full', size: [90, 80],  gives: 'corn', n: 30, regrow: 6 * 3600 },      // somebody's secret corn
   spring:   { s: 'prop.spring',   s2: 'prop.spring.full', size: [130, 70], gives: 'heart', regrow: 60 },                 // a drink gives a heart back (only if you miss one)
+  // round four, on the Moon: plain placeholders. The witches are teachers with something to give: `prompt` opens a card, `heals` fills your hearts (once a visit). pit: [rx, ry], a hole you fall into on foot and jump over
+  potwitch: { s: 'prop.witch.pot',  size: [110, 160], r: 24 },
+  seamstress: { s: 'prop.witch.sew', size: [110, 160], r: 24, prompt: 'seamstress' },
+  healer:   { s: 'prop.witch.heal', size: [110, 160], r: 24, heals: true },
+  cauldron: { s: 'prop.cauldron', size: [140, 130], r: 50, prompt: 'cauldron' },
+  moontree: { s: 'prop.moontree', s2: 'prop.moontree.fruit', size: [200, 280], r: 30, shake: { fruit: 'starfruit', n: 3, regrow: 120 } },
+  mooncheese: { s: 'prop.mooncheese', s2: 'prop.mooncheese.ripe', size: [80, 60], gives: 'mooncheese', regrow: 150 },
+  pit:      { s: 'prop.pit', size: [240, 140], flat: true, pit: [104, 56] },
   // in the kitchen (the ovens are placed from KITCHEN.ovenSpots; their picture is prop.oven, or prop.oven.hot while baking)
   oven:     { s: 'prop.oven',     s2: 'prop.oven.hot', size: [160, 180], box: [150, 70] },
   fridge:   { s: 'prop.fridge',   size: [130, 240], box: [120, 70] },
@@ -316,12 +367,26 @@ export const AREAS = {
     patches: [['patch.dirt', 700, 2170, 420, 90], ['patch.dirt', 1500, 1840, 520, 90], ['patch.dirt', 2300, 1740, 280, 110], ['patch.dirt', 2490, 1500, 90, 220], ['patch.dirt', 1700, 1330, 700, 80], ['patch.dirt', 600, 1130, 560, 80], ['patch.dirt', 100, 850, 90, 260], ['patch.dirt', 700, 620, 520, 90],
       ['patch.dirt', 1300, 380, 330, 120], ['patch.grass', 1650, 2080, 340, 180], ['patch.grass', 2050, 560, 330, 200], ['patch.grass', 330, 1350, 260, 160]],
     herds: [{ kind: 'goat', n: 2, x: 1250, y: 1350, r: 380 }, { kind: 'goat', n: 1, x: 2200, y: 1200, r: 160 }, { kind: 'goat', n: 2, x: 800, y: 560, r: 300 }, { kind: 'rabbit', n: 7, x: 1600, y: 2000, r: 200 }, { kind: 'rabbit', n: 6, x: 1500, y: 480, r: 220 }], water: [], islands: [] },
+  // Round four: only the bus gets you here (and, once you have used its outhouse, the outhouses). gravity: times the pull at home; the rules read it (jumps, lobs, being thrown). dark: from this x to the right it is dark. over: where a
+  // bronto throws you: into the ring of rocks, whose only way out on foot opens on the dark.
+  moon: { name: 'The Moon', w: 3200, h: 2400, floor: 'moon', tune: 'pasture', start: [720, 1400], wants: 'Fondue, for the dark', gravity: 0.4, dark: 2130, over: [1920, 480],
+    exits: [],
+    things: [['bus', 420, 1330], ['outhouse', 200, 900], ['worm', 800, 1270, { tip: 'moon' }],
+      ['potwitch', 960, 900, { tip: 'potwitch' }], ['cauldron', 1100, 930], ['seamstress', 660, 620, { tip: 'seamstress' }], ['healer', 940, 1880, { tip: 'healer' }], ['worm', 1130, 640, { tip: 'bronto' }], ['worm', 1990, 1340, { tip: 'dark' }],
+      ['moontree', 1330, 1020], ['moontree', 560, 1760], ['moontree', 960, 330], ['moontree', 1840, 420],
+      ['mooncheese', 420, 460], ['mooncheese', 1230, 1330], ['mooncheese', 1760, 1240], ['mooncheese', 760, 2130], ['mooncheese', 1560, 2050], ['mooncheese', 2000, 590], ['stash', 1960, 350],
+      ...Array.from({ length: 11 }, (_, i) => { const a = (35 + i * 29) * Math.PI / 180; return ['crag', Math.round(1920 + Math.cos(a) * 290), Math.round(480 + Math.sin(a) * 290)]; }),
+      ['pit', 1010, 1540], ['pit', 1640, 1500], ['pit', 1290, 2220], ['pit', 480, 2230], ['pit', 330, 300],
+      ['pit', 2400, 1310], ['pit', 2620, 1130], ['pit', 2640, 1450], ['pit', 2850, 1290], ['pit', 2330, 1580], ['pit', 2460, 930], ['pit', 2880, 960], ['pit', 2960, 1640], ['pit', 2680, 1800], ['pit', 2420, 2020], ['pit', 2900, 2080], ['pit', 2520, 500], ['pit', 2820, 640], ['pit', 2380, 240],
+      ['crag', 2060, 980], ['crag', 2080, 1760], ['crag', 1760, 2240], ['crag', 130, 1700], ['crag', 2740, 260], ['crag', 3080, 1900], ['crag', 2250, 2280],
+      ['rock', 1420, 180], ['rock', 700, 1000], ['rock', 1500, 1300], ['rock', 300, 1980], ['rock', 1180, 1720], ['rock', 2560, 1660], ['rock', 3060, 760], ['rock', 2260, 1130]],
+    herds: [{ kind: 'bronto', n: 1, x: 1300, y: 640, r: 40 }, { kind: 'raptor', n: 3, x: 1500, y: 1780, r: 160 }, { kind: 'raptor', n: 3, x: 2820, y: 1820, r: 160 }, { kind: 'raptor', n: 3, x: 2660, y: 760, r: 160 }], water: [], islands: [] },
 };
 export const AREA_IDS = Object.keys(AREAS);
 // What a patch of ground looks like: the renderer shows the area's own ground there in another colour (tint: times its brightness, linear
 // r g b; strength 0..1), with a ragged edge. They are part of the ground: the mess goes over them. 16 an area at most.
 export const PATCHES = { 'patch.dirt': { tint: [1.02, 0.76, 0.52], strength: 0.8 }, 'patch.grass': { tint: [0.66, 1.12, 0.42], strength: 0.85 } };
-export const HOME = 'kitchen', FIRST = 'yard';      // where you wake up after being knocked out; where a new game starts (by the crashed bus, starving)
+export const HOME = 'kitchen', FIRST = 'yard';      // where you wake up after being knocked out; where a new game starts (by the bus, starving)
 
 /* ------------------------------------------------------------------ keys (KeyboardEvent.code) */
 export const KEYS = {
@@ -343,6 +408,7 @@ export const ANIMALS = {
   hippo:    { name: 'Propeller', animal: 'Hippo',    size: 1, poo: { color: [86, 58, 34] } },
   bird:     { name: 'Splat',     animal: 'Pigeon',   size: 1, poo: { color: [236, 232, 220] } },
   elephant: { name: 'Dumpy',     animal: 'Elephant', size: 1, poo: { color: [100, 78, 40] } },
+  dino:     { name: 'Rex',       animal: 'Dinosaur', size: 1, poo: { color: [104, 96, 60] } },      // (a plain placeholder, round four)
 };
 export const ANIMAL_IDS = Object.keys(ANIMALS);
 export const PLAYER_COLORS = [[240, 34, 122], [40, 154, 156]];
@@ -355,7 +421,7 @@ export const POSES = ['idle', 'waddle', 'squat', 'push', 'relief', 'hurt', 'down
 // Each animal three times: going about; `.b` in the act (the cow has turned her rear to us with her tail up; the goose has her neck
 // out, honking; the chicken flaps in a panic); `.z` dazed (sitting down, eyes spinning, covered in it).
 export const SPRITES = [
-  ...BEAST_IDS.flatMap((b) => [`a.${b}`, `a.${b}.b`, `a.${b}.z`]),
+  ...BEAST_IDS.flatMap((b) => [`a.${b}`, `a.${b}.b`, `a.${b}.z`].slice(0, BEASTS[b].tough ? 2 : 3)),
   ...[...new Set(THING_IDS.flatMap((t) => [THINGS[t].s, THINGS[t].s1, THINGS[t].s2].filter(Boolean)))],
   ...CROP_IDS.flatMap((c) => [CROPS[c].s, CROPS[c].s2]),      // a crop growing (leaves, no fruit) and ripe; anchored at the middle of its feet
   'drop.apple',                                    // an apple, 34 across
@@ -370,7 +436,7 @@ export const SPRITES = [
   'shot.pat',                                      // a pie in flight, 56 x 30, pale so it tints
   'drop.corn1', 'drop.corn5',                      // a kernel 20 across; a cob 34 long
   'drop.egg', 'drop.milk',                         // an egg 30 tall; a little bottle of milk 40 tall
-  'drop.tuft.cow', 'drop.tuft.goose', 'drop.tuft.wombat', 'drop.tuft.rabbit',              // a tuft of black and white hair, 36 across; a white feather, 44 long
+  'drop.tuft.cow', 'drop.tuft.goose', 'drop.tuft.wombat', 'drop.tuft.rabbit', 'drop.tuft.raptor', 'drop.starfruit',              // a tuft of black and white hair, 36 across; a white feather, 44 long
   'mark.arrow',                                    // a fat little arrow, 40 long, white: points the way out of an area
   'shadow',                                        // a soft dark oval for under everything, 160 x 60
   'splat.0', 'splat.1', 'splat.2', 'splat.3',      // smears, white (flying bits; the ground itself is painted by the renderer)
@@ -381,7 +447,7 @@ export const SPRITES = [
 ];
 // How big a standing picture is, for the renderer and the art: name -> [w, h]
 export const SIZES = Object.fromEntries([
-  ...BEAST_IDS.flatMap((b) => [`a.${b}`, `a.${b}.b`, `a.${b}.z`].map((n) => [n, BEASTS[b].size])),
+  ...BEAST_IDS.flatMap((b) => [`a.${b}`, `a.${b}.b`, `a.${b}.z`].slice(0, BEASTS[b].tough ? 2 : 3).map((n) => [n, BEASTS[b].size])),
   ...THING_IDS.filter((t) => !THINGS[t].flat).flatMap((t) => [THINGS[t].s, THINGS[t].s1, THINGS[t].s2].filter(Boolean).map((n) => [n, THINGS[t].size])),
   ...CROP_IDS.flatMap((c) => [[CROPS[c].s, CROPS[c].size], [CROPS[c].s2, CROPS[c].size]]),
 ]);

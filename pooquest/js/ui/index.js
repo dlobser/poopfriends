@@ -2,7 +2,7 @@
 //   title -> play <-> pause -> title;  'how' and 'settings' open from title or pause and go back there. Over play: the kitchen panel, a card, the ~ menu.
 // Buttons say what they do:  data-act="..."  is a step in this file (act);  data-game="eat bun 1"  is app.act('eat', 'bun', 1) when released;
 // data-do="tap 0"  the same, but the moment it is touched (to mash);  data-dev is dev.js's own.
-import { HOME, CREW, KEYS, POOP_IDS } from '../core/catalog.js';
+import { HOME, CREW, KEYS, POOP_IDS, SUITS, BUS } from '../core/catalog.js';
 import { el, num, safely, coarse, onCoarse, padOn, padTwo, setPad, setHidden } from './dom.js';
 import { useApp, stalePics, fillPics } from './pics.js';
 import { createInput } from './input.js';
@@ -17,7 +17,8 @@ import { createOverlay } from './overlay.js';
 import { createLoading, createTitle, createPause, createHow, createSettings } from './screens.js';
 
 const SIDE = ['how', 'settings'];
-const NOPE = { corn: 'Not enough corn.', room: 'No room.', tufts: 'Not enough hair or feathers.', load: 'Nothing in your gut.', kitchen: 'Only at home.', food: 'None left.', travel: 'Your gut is too empty for that. Eat something.' };
+const NOPE = { corn: 'Not enough corn.', room: 'No room.', tufts: 'Not enough hair or feathers.', load: 'Nothing in your gut.', kitchen: 'Only at home.', food: 'None left.', travel: 'Your gut is too empty for that. Eat something.', gas: 'No gas in you. Bean chili makes gas.', tank: 'The bus cannot fly yet.', swap: 'Not enough tufts.' };
+const CARDS = ['bus', 'travel', 'cauldron', 'seamstress', 'end'], WAY = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 // --u, the unit of ui.css, in CSS px. Lying down the screen is 1250 x 703 of them (a phone on its side: 1067 x 600), upright about 580 wide.
 const SMALL = 0.625, ROOM = 1.5, WIDE = 1.28;
 
@@ -73,7 +74,7 @@ export function createUI(app) {
     if (!screens[name] && name !== 'play') { console.warn('ui: no screen', name); name = 'title'; }
     const pics = `${Object.keys((app.art && app.art.icons) || {}).length} ${!!app.figures}`; if (pics !== drawnWith) { drawnWith = pics; ui.refresh(); }          // the art and the figures are ready after the first screen is up
     if (SIDE.includes(name) && !SIDE.includes(screen)) from = screen === 'pause' ? 'pause' : 'title';
-    if (cards.kind === 'bus' || cards.kind === 'travel' || (name === 'title' && cards.kind === 'away')) cards.close(); if (name === 'title') { hints.clear(); kitchen.reset(); }
+    if (CARDS.includes(cards.kind) || (name === 'title' && cards.kind === 'away')) cards.close(); if (name === 'title') { hints.clear(); kitchen.reset(); }
     screen = name; root.dataset.screen = name; for (const k in screens) screens[k].node.hidden = k !== name;
     for (const k of SIDE) { screens[k].node.classList.add('pf-table'); screens[k].node.classList.toggle('veil', from === 'pause'); }
     hud.node.hidden = name !== 'play'; if (name !== 'play') { kitchen.node.hidden = true; nav.off(); } insetKey = ''; live();
@@ -85,6 +86,7 @@ export function createUI(app) {
 
   function act(what) {
     if (what.startsWith('travel ')) { cards.close(); live(); send(what); return; }
+    if (what.startsWith('go ')) { cards.close(); live(); send(what.slice(3)); return; }
     switch (what) {
       case 'carry': start(app.carryOn); break;
       case 'new': if (app.hasSave && app.hasSave()) { cards.ask('Start a new game? The one you have will be gone.', 'New game', newGame); live(); } else newGame(); break;
@@ -147,15 +149,22 @@ export function createUI(app) {
       if (game !== lastGame) { lastGame = game; away = null; hints.clear(); kitchen.reset(); }
       if ((look -= dt) <= 0) { look = 0.3; kitchen.remember(game); }
       if (game.area !== HOME || padTwo() || !padOn()) roam = false; bag.step(game.player, dt);
-      dock(game, stage); if (game.area === HOME) kitchen.update(game, dt, roam); if (game.area === HOME && !roam && padOn() && !cards.kind && dev.node.hidden) nav.frame(input.dir, performance.now()); else nav.off(); hud.update(game, dt, cards.kind ? '' : hints.line(game, dt), bag, input.chord);
-      const a = game.kitchen.away; if (a && a !== away && !cards.kind) { cards.away(a, () => { away = a; send('seenAway'); }); live(); }
+      dock(game, stage); if (game.area === HOME) kitchen.update(game, dt, roam); if (game.area === HOME && !roam && padOn() && !cards.kind && dev.node.hidden) nav.frame(input.dir, performance.now()); else nav.off(); hud.update(game, dt, cards.kind || game.scene ? '' : hints.line(game, dt), bag, input.chord);
+      cards.paint(game);
+      const a = game.kitchen.away; if (a && a !== away && !cards.kind && !game.scene) { cards.away(a, () => { away = a; send('seenAway'); }); live(); }
     },
-    overlay(ctx, game, stage, view) { if (game && screen === 'play') draw(ctx, game, stage, view); },
+    overlay(ctx, game, stage, view) { if (game) { draw.dark(ctx, game, stage); if (screen === 'play') draw(ctx, game, stage, view); } },
     progress(f, label) { screens.loading.progress(f, label); },
     handle(events) {
       for (const e of events || []) switch (e.type) {
         case 'bus': cards.bus(app.game); live(); break;
         case 'outhouse': cards.travel(app.game, e.fresh); live(); break;
+        case 'cauldron': cards.cauldron(app.game, e.put); live(); break;
+        case 'seamstress': cards.seamstress(app.game); live(); break;
+        case 'end': cards.end(app.game); live(); break;
+        case 'fuel': if (cards.kind === 'bus') cards.bus(app.game); else hints.say(e.tank >= BUS.tank ? 'The tank is full. The bus can fly!' : `Into the tank: ${e.tank} of ${BUS.tank}.`, 3); break;
+        case 'sew': if (cards.kind === 'seamstress') { cards.seamstress(app.game); hints.say(`${SUITS[e.suit].name}: ${e.packed ? 'in your backpack.' : 'your backpack is full, so it is at home.'}`, 4); } break;
+        case 'pit': hints.say(e.dark ? 'You fell in a hole. Glow poop would show them.' : 'You fell in a hole.', 3); break;
         case 'smash': hints.say(e.thing === 'logs' ? 'The logs are gone. That way is open now.' : 'The rocks are gone. That way is open now.', 3); break;
         case 'tap': kitchen.knock(e.oven); break;
         case 'bake': kitchen.baked(e.oven, e.recipe); break;
@@ -163,14 +172,14 @@ export function createUI(app) {
         case 'nope': hints.say(NOPE[e.why] || 'Not now.', 1.6); break;
         case 'home': hints.say('Knocked out. You woke up at home, without your basket.', 5); break;
         case 'blown': hints.say('They saw through your suit!', 3); break;
-        case 'friend': { const c = CREW[e.id], f = progress(app.game); if (c) hints.say(`You found ${c.name}! ${c.text} ${f.n} of ${f.of} found.`, 6); break; }
+        case 'friend': { const c = CREW[e.id], f = progress(app.game); if (c) hints.say(`You found ${c.name.replace("The", "the")}! ${c.text} ${f.n} of ${f.of} found.`, 6); break; }
         default: break;
       }
     },
     /** main asks here first, for every keydown and keyup; true = used. */
     key(e) {
       const c = e.code; if (e.type === 'keyup') return input.key(e); if (e.isTrusted) setPad(false); if (KEYS.dev.includes(c) && !e.ctrlKey && !e.metaKey) { if (!e.repeat) act('dev'); return true; }
-      if (cards.kind) { input.key(e); if (c === 'Escape') act('uncard'); else if ((c === 'Enter' || c === 'Space') && !e.repeat) act('card'); return true; }
+      if (cards.kind) { input.key(e); if (c === 'Escape') act('uncard'); else if (WAY[c]) cards.step(...WAY[c]); else if ((c === 'Enter' || c === 'Space' || c === 'KeyE') && !e.repeat && !cards.press() && c !== 'KeyE') act('card'); return true; }
       if (c === 'Escape' && !dev.node.hidden) { dev.toggle(false); return true; }
       if (input.key(e)) return true; const s = screens[screen]; if (!s || e.ctrlKey || e.metaKey || e.altKey) return false;
       if (c === 'Escape' || (c === 'KeyP' && screen === 'pause')) { if (!e.repeat && s.back) act(s.back); return true; }

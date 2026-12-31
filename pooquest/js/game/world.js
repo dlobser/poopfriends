@@ -4,7 +4,7 @@ import { T } from './tune.js';
 import { placeHerds } from './beasts.js';
 import { spill } from './shots.js';
 
-export const HOME_AT = { cook: KITCHEN.cookAt, navigator: KITCHEN.navAt, mechanic: KITCHEN.mechAt, doctor: KITCHEN.docAt };
+export const HOME_AT = { cook: KITCHEN.cookAt, navigator: KITCHEN.navAt, mechanic: KITCHEN.mechAt, doctor: KITCHEN.docAt, driver: KITCHEN.driveAt };
 
 /* ---- water: ellipses [x, y, rx, ry], with islands in them */
 const inside = (E, x, y, m) => { const dx = (x - E[0]) / (E[2] + m), dy = (y - E[1]) / (E[3] + m); return dx * dx + dy * dy < 1; };
@@ -86,6 +86,7 @@ export function stepThings(g) {
     g.emit('give', t.x, t.y, { thing: t.kind, kind: K.gives, uid: t.uid });
     g.gain(K.gives, K.n || 1, t.x, t.y);
   }
+  if (near && THINGS[near.kind].heals && !g.healed && p.hp < p.hpMax) { p.hp = p.hpMax; g.healed = true; g.emit('heal', p.x, p.y); }
   if (!near) p.tip = null;
   else if (!p.tip || p.tip.uid !== near.uid) {      // a teacher starts talking
     p.tip = { uid: near.uid, id: near.tip, text: near.text }; game.heard[near.tip] = near.heard = true;
@@ -142,6 +143,7 @@ export function stepFriends(g, dt) {
 /* ---- going somewhere */
 export function enter(g, id, at, from) {
   const { game } = g, A = AREAS[id], p = game.player;
+  g.gravity = A.gravity || 1; g.light = g.gravity ** -T.far; g.healed = false; g.hop = 1; game.scene = null; p.jumpT = -1; p.z = 0;
   game.area = id; game.arena = { w: A.w, h: A.h }; game.exits = A.exits; game.water = A.water; game.islands = A.islands;
   for (const list of [game.things, game.shots, game.zones, game.drops, game.animals]) list.length = 0;
   game.mess.stampN = game.mess.stamps.length = 0;
@@ -167,5 +169,5 @@ export function placeRow(g) {
     for (let i = L.length - 1; i >= 0; i--) if (L[i].kind === kind && L[i][kind] >= n) L.splice(i, 1);
     for (let i = L.filter((t) => t.kind === kind).length; i < n; i++) addThing(g, kind, ...spots[i], { [kind]: i });
   }
-  g.solids = L.map(solidOf).filter(Boolean);
+  g.solids = L.map(solidOf).filter(Boolean); g.pits = L.filter((t) => THINGS[t.kind].pit);
 }

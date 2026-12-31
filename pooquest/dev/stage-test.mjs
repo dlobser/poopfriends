@@ -1,5 +1,5 @@
 // node dev/stage-test.mjs     the stage under a made-up game (stage-fake.mjs) and, once js/game is there, the real one: a walk through every area; names, numbers, order, camera, time.
-import { VIEW, AREAS, AREA_IDS, SPRITES, POSES, PLAYER, GARDEN, CROPS, CROP_IDS, THINGS, TIPS } from '../js/core/catalog.js';
+import { VIEW, AREAS, AREA_IDS, SPRITES, POSES, PLAYER, GARDEN, CROPS, CROP_IDS, THINGS, TIPS, CREW } from '../js/core/catalog.js';
 import { createStage } from '../js/stage/index.js';
 import { fakeGame } from './stage-fake.mjs';
 
@@ -12,7 +12,7 @@ function check(S, g, tag) {
     ok(o.layer >= L, `${tag} layers`); L = o.layer; if (L === 1) { ok(o.sy >= y, `${tag} unsorted`); y = o.sy; }
   }
   for (let i = 0; i < S.fx.partN; i++) { const o = S.fx.parts[i]; pics.add(o.s); ok(NAMES.has(o.s) && !bad(o.x, o.y, o.k, o.al, o.a) && o.k > 0, `${tag} particle ${o.s}`); }
-  for (const f of S.figures) { ok(!bad(f.x, f.y, f.scale, f.poseT, f.turn, f.strain, f.fat, f.al, f.squash, f.lean, f.clip) && Math.abs(f.turn) <= 1 && P.has(f.pose), `${tag} figure ${f.pose}`); ok(Math.abs(f.scale - PLAYER.tall / 150) < 1e-9, 'scale'); poses.add(f.pose); }
+  for (const f of S.figures) { ok(!bad(f.x, f.y, f.scale, f.poseT, f.turn, f.strain, f.fat, f.al, f.squash, f.lean, f.clip) && Math.abs(f.turn) <= 1 && P.has(f.pose), `${tag} figure ${f.pose}`); ok(g.scene ? f.scale > 0 : Math.abs(f.scale - PLAYER.tall / 150) < 1e-9, 'scale'); poses.add(f.pose); }
   for (const l of [...S.layout.labels, ...S.layout.off]) ok(!bad(l.x, l.y) && l.text, `${tag} label ${l.kind}`); for (const o of S.layout.off) ok(o.x >= 0 && o.y >= 0 && o.x <= VIEW.w && o.y <= VIEW.h, `${tag} arrow ${o.x} ${o.y}`);
   const [px, py] = S.toSheet(g.player.x, g.player.y); ok(px > 0 && px < VIEW.w && py > 0 && py < VIEW.h, `${tag} you are out of the picture ${px} ${py}`); ok(!bad(S.cam.x, S.cam.y, S.cam.zoom, S.shake.x, S.shake.y), `${tag} camera`);
 }
@@ -21,7 +21,7 @@ for (const [w, h] of [[1600, 900], [900, 1950], [900, 1035]]) {
   const run = (n) => { for (let i = 0; i < n; i++) { const a = g.area; g.step(1 / 60); if (g.area === a) given += g.mess.stampN; S.step(1 / 60); check(S, g, `${tag} ${g.area}`); if (S.paint.reset) { resets++; S.paint.reset = false; } painted += S.paint.stampN; S.paint.stampN = 0; been.add(g.area); for (const e of [...S.events, ...g.events]) had[e.type] = 1; for (const l of S.layout.labels) had[l.kind] = 1; } };
   const walk = (...to) => { for (const [x, y] of to) { const a = g.area; g.go(x, y); for (let i = 0; i < 1500 && !g.there && g.area === a; i++) { if (i % 90 === 30) g.fire(); if (i % 200 === 100) g.player.jumpT = 0; run(1); } } };
   walk([800, 1160], [660, 1180]); g.use(); had[g.events.at(-1).type] = 1; for (const [x, y] of GARDEN.spots.slice(0, 3)) { walk([x, y], [x, y + 300]); g.fire(); run(40); } run(320); walk([1190, 570], [1190, 430], [1010, 430], [1010, 570], [1350, 960]); run(200); walk([1350, 1060]); run(300); walk([900, 640], [560, 640]);
-  walk([560, 560]); ok(g.area === 'kitchen', 'into the kitchen'); S.setInset(w > h ? { right: 640 } : { bottom: h * 0.45 }); g.events.push({ type: 'eat', food: 'bun', n: 1 }); S.step(1 / 60); run(120); walk([630, 980]); S.setInset({ right: 0, bottom: 0 }); walk([1300, 1300], [2100, 1000], [2180, 1000]); ok(g.area === 'pasture', 'into the pasture'); walk([1300, 1000], [2560, 1160]); run(240); ok(g.crew.cook, 'the cook'); walk([20, 1000], [1100, 1480]); ok(g.area === 'pond', 'into the pond'); walk([1400, 1230]); run(200); walk([500, 2100]); for (const id of ['woods', 'hill']) { g.goto(id); const [x, y] = AREAS[id].start; walk([x + 250, y - 60], [x + 500, y - 160]); run(300); } g.goto('pond', [1400, 200]); walk([1400, 20], [560, 640], [560, 560]); run(500); ok(g.area === 'kitchen' && g.crew.navigator, 'home');
+  walk([560, 560]); ok(g.area === 'kitchen', 'into the kitchen'); S.setInset(w > h ? { right: 640 } : { bottom: h * 0.45 }); g.events.push({ type: 'eat', food: 'bun', n: 1 }); S.step(1 / 60); run(120); walk([630, 980]); S.setInset({ right: 0, bottom: 0 }); walk([1300, 1300], [2100, 1000], [2180, 1000]); ok(g.area === 'pasture', 'into the pasture'); walk([1300, 1000], [2560, 1160]); run(240); ok(g.crew.cook, 'the cook'); walk([20, 1000], [1100, 1480]); ok(g.area === 'pond', 'into the pond'); walk([1400, 1230]); run(200); walk([500, 2100]); for (const id of ['woods', 'hill', 'moon']) { g.goto(id); const [x, y] = AREAS[id].start; walk([x + 250, y - 60], [x + 500, y - 160]); run(300); } g.goto('pond', [1400, 200]); walk([1400, 20], [560, 640], [560, 560]); run(500); ok(g.area === 'kitchen' && g.crew.navigator, 'home');
   g.player.out = 2; run(60); ok(S.state.scene === 'out' && S.state.busy && S.figures[0].pose === 'down', 'knocked out'); S.resize(); ok(been.size === AREA_IDS.length, 'every area'); ok(painted === given, `painted ${painted} of ${given}`); for (const k of ['step', 'exit', 'name', 'need', 'ask', 'say', 'bus', 'plant', 'ripe', 'give', 'shake', 'tip', 'eat']) ok(had[k], `no ${k}`); console.log(`${tag}: ${[...been].join(', ')}; ${painted} stamps, ${resets} clean grounds`);
 }
 [VIEW.w, VIEW.h] = [1600, 900];
@@ -44,8 +44,13 @@ function timed(S, step, n, tag, after) { const T = []; for (let i = 0; i < n; i+
 let G = null; try { G = await import('../js/game/index.js'); } catch (e) { console.log('no real rules yet:', String(e.message).split('\n')[0]); }
 if (G && G.createGame) {
   let now = 1.8e12; const g = G.createGame({ now }), S = createStage({ game: g }), D = g.debug; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (const id of AREA_IDS) for (const suit of [null, 'cow', 'goose', 'wombat', 'rabbit']) {
+  for (const id of AREA_IDS) for (const suit of [null, 'cow', 'goose', 'wombat', 'rabbit', 'dino']) {
     D.goto(id); D.fill(); g.player.suit = suit; if (id === 'pond' && suit === 'goose') { g.player.x = 1000; g.player.y = 1250; }
-    timed(S, (i) => { if (i % 40 === 0) { const a = rnd() * 6.28; g.move(Math.cos(a), Math.sin(a)); } if (i % 25 === 0) { g.select(['plop', 'pellet', 'pie', 'gas', 'brick'][i / 25 % 5]); g.poop(); } if (i % 130 === 60) g.jump(); if (i % 100 === 99) { D.fill(); const p = g.player; for (const k in p.gut) p.gut[k] = 1; } if (i === 300) D.goto(id); if (i === 1100) D.daze(); now += 1000 / 60; g.step(1 / 60, now); }, 1500, `real ${id}, ${suit || 'no'} suit`, () => check(S, g, `real ${id}`)); }
+    timed(S, (i) => { if (i % 40 === 0) { const a = rnd() * 6.28; g.move(Math.cos(a), Math.sin(a)); } if (i % 25 === 0) { g.select(['plop', 'pellet', 'pie', 'gas', 'brick', 'glow'][i / 25 % 6]); g.poop(); } if (i % 130 === 60) g.jump(); if (i % 100 === 99) { D.fill(); const p = g.player; for (const k in p.gut) p.gut[k] = 1; } if (i === 300) D.goto(id); if (i === 1100) D.daze(); now += 1000 / 60; g.step(1 / 60, now); }, 1500, `real ${id}, ${suit || 'no'} suit`, () => check(S, g, `real ${id}`)); }
+}
+if (G && G.createGame) {      // the two flights: lift-off (nobody in sight), and home (all six in their seats)
+  let now = 1.8e12; const g = G.createGame({ now }), S = createStage({ game: g }), D = g.debug, go = (tag, n) => { let most = 0; for (let i = 0; i < n && g.scene; i++) { now += 1000 / 60; g.step(1 / 60, now); S.step(1 / 60); check(S, g, tag); if (g.scene) most = Math.max(most, S.items.slice(0, S.itemN).filter((o) => o.s === 'fig').length); } return most; };
+  const bus = () => { D.goto('yard'); [g.player.x, g.player.y] = [420, 1240]; g.step(1 / 60, now); S.step(1 / 60); }; D.rescue('mechanic'); D.tank(4); bus(); g.fly(); ok(g.scene && g.scene.kind === 'fly', 'lift-off starts'); ok(go('lift-off', 400) === 0, 'nobody stands about in the lift-off'); ok(g.area === 'moon', 'and it lands');
+  for (const id of Object.keys(CREW)) D.rescue(id); bus(); g.driveHome(); ok(g.scene && g.scene.kind === 'home', 'the drive home starts'); const n = go('home', 900); ok(n === 6, 'all six aboard: ' + n);
 }
 console.log('poses', [...poses].join(' ')); console.log('names never shown:', SPRITES.filter((s) => !pics.has(s)).join(' ')); console.log(fails ? `${fails} of ${checks} FAILED` : `all ${checks} checks passed`); process.exit(fails ? 1 : 0);

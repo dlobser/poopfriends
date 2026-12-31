@@ -12,12 +12,12 @@ export function createLoading() {
 
 export function createTitle(app) {
   const node = el(`<section class="pq-screen pq-title pf-table"><h1 class="pf-title yel">${NAME}</h1><div class="pq-title-pic">${pic('')}</div>
-    <div class="pq-title-go">${btn('carry', 'Carry on', 'pink lg')}${btn('new', 'New game', 'pink lg')}<div class="pf-row">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>${FULL}</section>`);
+    <p class="pq-seen" hidden>You got everybody home.</p><div class="pq-title-go">${btn('carry', 'Carry on', 'pink lg')}${btn('new', 'New game', 'pink lg')}<div class="pf-row">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>${FULL}</section>`);
   if (window.pfClay && window.pfClay.home) node.prepend(window.pfClay.home());          // the way back to the main page: the kit's own, here and nowhere else
   const carry = node.querySelector('[data-act=carry]'), fresh = node.querySelector('[data-act=new]'), face = node.querySelector('.pq-pic');
   return {
     node, get primary() { return carry.hidden ? 'new' : 'carry'; },
-    enter() { const s = !!(app.hasSave && app.hasSave()); carry.hidden = !s; fresh.classList.toggle('pink', !s); fresh.classList.toggle('lg', !s); setPic(face, 'face.' + HERO.figure); },
+    enter() { const s = !!(app.hasSave && app.hasSave()); carry.hidden = !s; fresh.classList.toggle('pink', !s); fresh.classList.toggle('lg', !s); node.querySelector('.pq-seen').hidden = !(s && app.save && app.save.game && app.save.game.done); setPic(face, 'face.' + HERO.figure); },
   };
 }
 
@@ -38,7 +38,7 @@ const HOW = () => [
   ['apple', 'Shake a tree', 'Run into a tree and apples fall out. Walk over them to eat them.'],
   ['f.eggroll', 'Bring things home', 'Eggs and milk make better food. Corn buys better ovens. Get knocked out and your basket is lost.'],
   ['tuft.cow', 'Dress up', `Hair and feathers make a suit. Dressed as a cow, cows leave you alone. ${by('Tap it in your pack', padTwo() ? `On the d-pad, left and right choose in your backpack and ${cap('\u25B2')}` : `${b('select')} opens your backpack, and again goes to the next thing. ${b('a')}`, `${cap(1)} to ${cap(KEYS.pack.length)}`)} ${padOn() && !coarse() ? 'uses it: a suit goes on, a snack is eaten.' : 'to put it on. Snacks work the same way.'}`],
-  ['bus', 'Find your friends', `Your road trip crashed into a farm. The bus needs all ${CREW_IDS.length} of your friends back. They are out there, dressed as animals.${by('', ` ${b('b')} jumps, ${b('x')} uses the bus and outhouses, ${b('start')} pauses.`, ` ${k('jump')} to jump.`)}`],
+  ['bus', 'Find your friends', `Your road trip came to rest on a farm. All ${CREW_IDS.length} of your friends are out there, dressed as animals. The bus always knows what to do next, and with enough gas it flies.${by('', ` ${b('b')} jumps, ${b('x')} uses the bus and outhouses, ${b('start')} pauses.`, ` ${k('jump')} to jump.`)}`],
 ];
 export function createHow() {
   const node = el(`<section class="pq-screen pq-how"><h1 class="pf-plate big">How to play</h1><div class="pq-pads"></div>${btn('back', 'Got it', 'pink')}</section>`), pads = node.querySelector('.pq-pads');

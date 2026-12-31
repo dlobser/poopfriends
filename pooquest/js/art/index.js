@@ -17,14 +17,14 @@ const WIDE = 4096, GAP = 8, FLOORS = [...new Set(AREA_IDS.map((a) => AREAS[a].fl
 const PITCH = 22;
 // three sheets, by how sharp they need to be (the camera comes as near as 1.3 px a unit, more on a big screen). px: atlas px to a unit; ss: samples to a px each way
 const SHEETS = [{ px: 1.05, ss: 2 }, { px: 1.6, ss: 2 }, { px: 2.6, ss: 2 }];
-const sheetOf = (n) => (/^(zone\.mark|ring$|shadow$|patch\.)/.test(n) ? 0 : /^(prop\.|crop\.|a\.(cow|wombat|squirrel|goat|rabbit)|zone\.pat|mat$)/.test(n) ? 1 : 2);
+const sheetOf = (n) => (/^(zone\.mark|ring$|shadow$|patch\.|prop\.pit|prop\.(moontree|witch|cauldron|mooncheese)|a\.raptor|a\.bronto)/.test(n) ? 0 : /^(prop\.|crop\.|a\.(cow|wombat|squirrel|goat|rabbit|raptor)|zone\.pat|mat$)/.test(n) ? 1 : 2);
 /** made by arithmetic, not from clay: their edges fade away */
-const PAINTED = new Set(['shadow', 'water', 'island', 'patch.dirt', 'patch.grass']);
+const PAINTED = new Set(['prop.pit', 'shadow', 'water', 'island', 'patch.dirt', 'patch.grass']);
 
 /** how far a sprite reaches from its anchor: [left, up, right, down], units. By the longest name that fits; what stands, from its size in the catalog */
 const REACH = {
   'shot.drop': [15, 10, 15, 10], 'shot.pat': [31, 21, 31, 19], 'shot.blob': [19, 21, 19, 19], 'shot.cube': [25, 25, 25, 25], 'zone.mark': [63, 63, 63, 63], 'zone.pat': [116, 114, 116, 116], ring: [103, 103, 103, 103], mat: [102, 36, 102, 36],
-  'prop.bed': [84, 54, 84, 54], patch: [202, 122, 202, 122], 'drop.apple': [19, 23, 19, 19],
+  'prop.bed': [84, 54, 84, 54], 'prop.pit': [122, 72, 122, 72], patch: [202, 122, 202, 122], 'drop.apple': [19, 23, 19, 19],
   water: [202, 122, 202, 122], island: [202, 122, 202, 122], 'drop.corn1': [13, 14, 13, 14], 'drop.corn5': [20, 20, 20, 20], 'drop.egg': [15, 18, 15, 18], 'drop.milk': [14, 24, 14, 24], 'drop.tuft': [25, 23, 25, 23], feather: [25, 13, 25, 13],
   'mark.arrow': [24, 20, 24, 20], shadow: [80, 30, 80, 30], splat: [54, 54, 54, 54], drop: [10, 14, 10, 12], puff: [36, 32, 36, 32], 'spark.0': [22, 22, 22, 22], 'spark.1': [32, 32, 32, 32], star: [24, 24, 24, 24],
   heart: [24, 22, 24, 22], sweat: [24, 24, 24, 24], stink: [26, 27, 26, 27], tear: [16, 23, 16, 21], zzz: [26, 28, 30, 24],
@@ -80,6 +80,8 @@ const PAINT = {
   water: (x, y) => { const e = Math.hypot(x / 200, y / 120), d = (1 - e) * 120 + 2.2 * (vn(x * 0.09, y * 0.09, 5) - 0.5), deep = step(2, 34, d), w = x * 0.05 + 3 * vn(x * 0.03, y * 0.05, 1), r = Math.sin(y * 0.62 + 2.4 * Math.sin(w) + 5 * vn(x * 0.045, y * 0.1, 2)), li = step(0.72, 0.98, r) * step(0.45, 0.7, vn(x * 0.06, y * 0.12, 3)), mud = 1 - step(1, 4.2, d), foam = step(3.6, 5, d) * (1 - step(5.4, 7, d));
     const c = [[126, 192, 196], [74, 152, 168]].reduce((a, b) => a.map((v, i) => v + (b[i] - v) * deep)).map((v, i) => v + ([206, 236, 232][i] - v) * Math.min(1, li * 0.6 + foam * 0.42)).map((v, i) => v + ([146, 122, 90][i] - v) * mud); return [...c, step(0, 1.1, d), 0.32 * r * step(3, 9, d) - 1.6 * step(1, 5, d), mud > 0.5 ? 0.3 : 0.95]; },
   island: (x, y) => { const e = Math.hypot(x / 200, y / 120), d = (1 - e) * 120 + 9 * (vn(x * 0.05, y * 0.05, 7) - 0.5) - 3, g = step(9, 14, d + 5 * (vn(x * 0.16, y * 0.16, 8) - 0.5)), n = vn(x * 0.07, y * 0.07, 9), m = vn(x * 0.3, y * 0.12, 4), c = [[166, 138, 102], [186 - 14 * n - 12 * m, 204 - 12 * n - 9 * m, 146 - 16 * n - 12 * m]]; return [...c[0].map((v, i) => v + (c[1][i] - v) * g), step(0, 1.6, d), 5 * step(0, 9, d) + 2.5 * g + 1.2 * m * g + 1.4 * vn(x * 0.12, y * 0.12, 6), 0.25 * (1 - g)]; },
+  // a hole in the Moon: a pale ragged rim, and black
+  'prop.pit': (x, y) => { const e = Math.hypot(x / 118, y / 68) + 0.05 * (vn(x * 0.06, y * 0.06, 31) - 0.5), a = step(1, 0.95, e), d = step(0.86, 0.74, e), n = vn(x * 0.1, y * 0.1, 32), low = step(-60, 60, y); return [...[196 - 26 * n, 192 - 26 * n, 206 - 26 * n].map((v, i) => v + ([20 + 26 * low, 16 + 22 * low, 30 + 30 * low][i] - v) * d), a, 5 * step(1, 0.88, e) * (1 - d) - 8 * d, 0]; },
   // laid over the yard's ground: a soft ragged edge, pale enough that mess shows on them
   'patch.dirt': (x, y) => { const d = ragged(x, y, 11), n = vn(x * 0.06, y * 0.06, 12), m = vn(x * 0.25, y * 0.25, 13); return [204 - 12 * n - 8 * m, 172 - 12 * n - 8 * m, 130 - 12 * n - 8 * m, 0.95 * step(0, 20, d), 1.2 * m, 0]; },
   'patch.grass': (x, y) => { const d = ragged(x, y, 14), n = vn(x * 0.06, y * 0.06, 15), m = vn(x * 0.4, y * 0.14, 16), i = Math.floor(x / 30), j = Math.floor(y / 30), fx = x - (i + 0.3 + 0.4 * rnd(i, j, 17)) * 30, fy = y - (j + 0.3 + 0.4 * rnd(i, j, 18)) * 30, r = Math.hypot(fx, fy), f = d > 20 && rnd(i, j, 19) > 0.78 ? step(4.8, 3.6, r) : 0;

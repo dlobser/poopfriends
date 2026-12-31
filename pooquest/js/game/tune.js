@@ -22,4 +22,8 @@ export const T = Object.freeze({
   gasEdge: 30,            // animals keep this much outside a cloud
   flockCall: 520,         // a rabbit that has seen you tells its flock this far
   flockPast: 260,         // and they run to this far beyond you
+  hang: 0.8,              // a jump lasts and rises gravity ** -hang times as long and high: about twice, on the Moon
+  far: 0.4,               // what is lobbed or shot goes gravity ** -far times as far, and as long
+  flingSecs: 1.5, flingHigh: 280,      // off a bronto's tail
+  inRing: 330,            // this near to where it would throw you, it does not
 });

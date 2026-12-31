@@ -47,6 +47,12 @@ export function createStage({ game, point = null } = {}) {
       case 'smash': camera.jolt(0.6); fx.burst(PUFF, x, y - 30, 14, 230, 0.8, 0.7, 1.7, 50, { drag: 2, al: 0.8, tint: 0xcdbba6 }); fx.burst(SPLAT, x, y - 30, 12, 330, 0.8, 0.4, 0.3, 260, { tint: e.thing === 'logs' ? 0x96643f : 0xa89896, g: 900, floor: y + 30 }); break;
       case 'heal': fx.burst(['heart'], x || you.x, (y || you.y) - 60, 3, 70, 0.9, 0.4, 0.3, 50, { g: -50, drag: 1.5, still: true, layer: 3 }); break;
       case 'travel': you.puff(12); break;
+      case 'liftoff': camera.jolt(0.8); break;
+      case 'pit': camera.jolt(0.7); fx.burst(PUFF, x, y - 10, 8, 130, 0.6, 0.5, 1.1, 20, { drag: 2, al: 0.7, tint: 0xb8b4c4 }); break;
+      case 'fuel': fx.burst(PUFF, x - 150, y - 110, 6, 90, 0.7, 0.5, 1.1, 30, { drag: 2, al: 0.7, tint: 0x8ea63c }); break;
+      case 'light': fx.burst(['star'], x, y - 16, 6, 150, 0.6, 0.4, 0.2, 60, { drag: 2, tint: 0xd8ffa0, still: true }); break;
+      case 'fling': camera.jolt(0.5); you.puff(10); break;
+      case 'brew': fx.burst(['star'], x, y - 100, 5, 100, 0.8, 0.45, 0.25, 70, { drag: 1.5, still: true, layer: 3 }); break;
       case 'land': you.give.kick(-5); break;
       case 'wear': case 'strip': you.puff(); break;
       case 'eat': you.eatT = 0; break;

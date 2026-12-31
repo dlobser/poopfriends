@@ -5,6 +5,7 @@ import { wet, blocked, clampTo, pushOut, shakeNear, smash, solidOf } from './wor
 import { bedAt, sow } from './garden.js';
 import { strike } from './beasts.js';
 import { hurt, room, swallow } from './you.js';
+import { pump, pumpAt } from './trip.js';
 
 function shoot(g, s) {
   s = { uid: ++g.uid, z: T.shotZ, vx: 0, vy: 0, a: 0, t: 0, tx: 0, ty: 0, vis: null, lob: false, ...s };
@@ -15,34 +16,36 @@ const zone = (g, z) => g.game.zones.push({ uid: ++g.uid, t: 0, slow: 1, vis: nul
 
 /** Out of your back. Goes for the animal nearest that line; with none there, for the nearest empty garden bed. */
 export function firePoop(g, id) {
-  const p = g.game.player, P = POOPS[id], back = Math.atan2(-p.dirY, -p.dirX), lob = P.kind === 'lob';
-  const reach = lob ? Math.min(AIM.range, P.range + P.blast) : AIM.range, secs = (d) => (lob ? P.flight : d / P.speed);
+  const p = g.game.player, P = POOPS[id], back = Math.atan2(-p.dirY, -p.dirX), lob = P.kind === 'lob', far = P.range * g.light, flight = P.flight * g.light;
+  const reach = lob ? Math.min(AIM.range, far + P.blast) : AIM.range, secs = (d) => (lob ? flight : d / P.speed);
   let best = null, bs = Infinity;
   const consider = (o, vx, vy, bed) => {
-    const d0 = Math.hypot(o.x - p.x, o.y - p.y); if (d0 > (bed && lob ? P.range + GARDEN.r : reach)) return;
+    const d0 = Math.hypot(o.x - p.x, o.y - p.y); if (d0 > (bed && lob ? far + GARDEN.r : reach)) return;
     const x = o.x + vx * secs(d0), y = o.y + vy * secs(d0), a = Math.atan2(y - p.y, x - p.x), off = Math.abs(Math.atan2(Math.sin(a - back), Math.cos(a - back)));
     const score = bed ? d0 : off + d0 / reach * 0.4;
     if (off <= AIM.cone && score < bs) { bs = score; best = { a, d: Math.hypot(x - p.x, y - p.y) }; }
   };
   for (const a of g.game.animals) if (a.state !== 'dazed') consider(a, a.vx, a.vy);
   if (P.breaks && (!best || bs > 0.5)) for (const t of g.game.things) if (THINGS[t.kind].breaks) { const s = solidOf(t); consider({ x: Math.max(s.x0, Math.min(s.x1, p.x)), y: (s.y0 + s.y1) / 2 }, 0, 0); }
+  if (P.cloud && pumpAt(g)) { const s = solidOf(pumpAt(g)); consider({ x: Math.max(s.x0, Math.min(s.x1, p.x)), y: Math.max(s.y0, Math.min(s.y1, p.y)) }, 0, 0); }      // the tank
   if (!best) for (const t of g.game.things) if (t.kind === 'bed' && t.state === 0) consider(t, 0, 0, true);
-  const a = best ? best.a : back, d = best ? Math.min(P.range, best.d) : P.range;
+  const a = best ? best.a : back, d = best ? Math.min(far, best.d) : far;
   const s = { kind: id, sprite: P.sprite, mine: true, x: p.x + Math.cos(back) * 14, y: p.y + Math.sin(back) * 8, r: P.r, color: P.color };
-  if (lob) shoot(g, { ...s, lob: true, life: P.flight, tx: p.x + Math.cos(a) * d, ty: p.y + Math.sin(a) * d });
-  else for (let i = 0; i < P.n; i++) { const q = a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * P.spread; shoot(g, { ...s, a: q, vx: Math.cos(q) * P.speed, vy: Math.sin(q) * P.speed, life: P.range / P.speed }); }
+  if (lob) shoot(g, { ...s, lob: true, life: flight, tx: p.x + Math.cos(a) * d, ty: p.y + Math.sin(a) * d });
+  else for (let i = 0; i < P.n; i++) { const q = a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * P.spread; shoot(g, { ...s, a: q, vx: Math.cos(q) * P.speed, vy: Math.sin(q) * P.speed, life: far / P.speed }); }
   g.emit('fire', p.x, p.y, { poop: id });
 }
-export function throwPie(g, a, L) {
-  const p = g.game.player;
-  shoot(g, { kind: 'cowpie', sprite: L.sprite, mine: false, lob: true, x: a.x + Math.cos(a.aim) * a.r * 0.8, y: a.y + Math.sin(a.aim) * a.r * 0.5, tx: p.x, ty: p.y, z: (a.up || 0) + T.shotZ, from0: a.up || 0, r: L.sprite === 'shot.pat' ? 26 : 13, life: L.flight, color: L.color, from: a, by: L });
-  zone(g, { kind: 'mark', mine: false, x: p.x, y: p.y, r: L.blast, life: L.flight, color: L.color });
+/** at you, or at (tx, ty). L.high: it comes from that high up */
+export function throwPie(g, a, L, tx = g.game.player.x, ty = g.game.player.y) {
+  const up = (a.up || 0) + (L.high || 0), life = L.flight * g.light; const to = { x: tx, y: ty }; clampTo(g, to, 10); tx = to.x; ty = to.y;
+  shoot(g, { kind: 'cowpie', sprite: L.sprite, mine: false, lob: true, x: a.x + Math.cos(a.aim) * a.r * 0.8, y: a.y + Math.sin(a.aim) * a.r * 0.5, tx, ty, z: up + T.shotZ, from0: up, r: L.high ? 44 : L.sprite === 'shot.pat' ? 26 : 13, life, color: L.color, from: a, by: L });
+  zone(g, { kind: 'mark', mine: false, x: tx, y: ty, r: L.blast, life, color: L.color });
 }
 export function squirt(g, a, Q) {
   const n = Q.n || 1;
   for (let i = 0; i < n; i++) {
     const q = a.aim + (n > 1 ? i / (n - 1) - 0.5 : 0) * (Q.spread || 0);
-    shoot(g, { kind: 'squirt', sprite: Q.sprite, mine: false, x: a.x + Math.cos(q) * a.r, y: a.y + Math.sin(q) * a.r, a: q, vx: Math.cos(q) * Q.speed, vy: Math.sin(q) * Q.speed, r: Q.r, life: Q.range / Q.speed, color: Q.color, by: Q });
+    shoot(g, { kind: 'squirt', sprite: Q.sprite, mine: false, x: a.x + Math.cos(q) * a.r, y: a.y + Math.sin(q) * a.r, a: q, vx: Math.cos(q) * Q.speed, vy: Math.sin(q) * Q.speed, r: Q.r, life: Q.range / Q.speed * g.light, color: Q.color, by: Q });
   }
 }
 /** something sticky dropped where an animal runs */
@@ -57,7 +60,9 @@ function land(g, s) {
   }
   if (P.breaks && s.mine) smash(g, s.x, s.y, P.blast, 'brick');
   if (s.mine) { shakeNear(g, s.x, s.y); if (sow(g, s.kind, s.x, s.y)) return; }      // what is planted is gone: no mess, no patch
+  if (P.cloud && pump(g, s.x, s.y)) return;
   if (P.cloud) { zone(g, { kind: 'gas', mine: true, x: s.x, y: s.y, r: P.cloud.r, life: P.cloud.secs, color: s.color }); g.emit('gas', s.x, s.y, { r: P.cloud.r }); return; }
+  if (P.light) { zone(g, { kind: 'glow', mine: true, x: s.x, y: s.y, r: P.light.r, life: P.light.secs, color: s.color }); g.emit('light', s.x, s.y, { r: P.light.r }); }
   if (wet(g, s.x, s.y)) { g.emit('plunk', s.x, s.y); return; }
   const m = game.mess;
   if (bedAt(g, s.x, s.y) < 0) m.stamps[m.stampN++] = { kind: P.splat < 18 ? 'drip' : 'splat', x: s.x, y: s.y, r: P.splat, a: g.rng() * 6.283, len: 0, amount: 0.9, color: s.color, p: s.mine ? 0 : -1 };

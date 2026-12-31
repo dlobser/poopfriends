@@ -61,6 +61,11 @@ const cube = (k, col, s = 1) => k.on([0, 0, 0], [22, 34, 8], s).box([0, 0, 0], [
 const fluff = (k, s, a, b) => { for (let i = 0; i < 9; i++) { const q = (i - 4) / 4, h = 15 - 5 * q * q + 2 * (i & 1); k.coil([q * 3 * s, -12 * s, 0], [q * 9 * s, 0, (i & 1) * 3 * s], [q * 15 * s, h * s, 0], 4.4 * s, 1.4 * s, i % 2 ? a : b, { k: 0.7 * s }); } k.ring([0, -9 * s, 0], 4.6 * s, 2.4 * s, C.pink, en({ rot: UP })); };
 const WOMB = [[150, 112, 84], [112, 80, 62]], RABB = [[246, 236, 224], [214, 192, 172]];
 
+/** round four: a plain witch, all hat. col: her dress */
+const witch = (k, col) => { k.coil([0, 0, 0], [0, 40, 0], [0, 82, 0], 34, 17, col, {}).box([0, -40, 0], [60, 40, 60], 1, col, { cut: 1, k: 2 }).ball([0, 98, 2], [20, 19, 18], [170, 206, 128], EN).coil([0, 97, 18], [4, 95, 30], [1, 89, 36], 5, 3, [150, 190, 110], EN); for (const s of [-1, 1]) k.ball([s * 8, 102, 18], [4, 4.6, 3], EYE, EN).coil([s * 18, 74, 4], [s * 34, 58, 12], [s * 26, 46, 22], 7, 6, col, { k: 2 }); k.disc([0, 112, 0], 36, 4, 3, INKH, en({ rot: UP })).coil([0, 112, 0], [2, 136, 0], [14, 158, 0], 22, 3, INKH, {}).ring([0, 118, 0], 20, 3, C.gold, en({ rot: UP })); }, INKH = [58, 44, 76];
+/** star fruit, about 34 across */
+const starOf = (k, s = 1) => { const c = [255, 226, 96]; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + TAU / 4; k.coil([0, 0, 0], [K(a) * 9 * s, S(a) * 9 * s, 2 * s], [K(a) * 17 * s, S(a) * 17 * s, 0], 9 * s, 4 * s, c, en({ k: 3 * s })); } };
+const RAPT = [[150, 206, 156], [84, 134, 104]];
 const PROP = {
   house(k) { const W = [240, 226, 196], R = C.teal, P = C.pink; k.box([0, 10, -104], [298, 13, 98], 5, [150, 120, 122], {}).box([0, 146, -112], [286, 132, 92], 5, W, {}); for (let i = 0; i < 10; i++) k.box([0, 36 + i * 25, -17], [289, 11.6, 5], 4, i % 2 ? W : mix(W, C.snow, 0.18), { k: 1, rot: [-5, 0, 0] }); for (const s of [-1, 1]) k.box([s * 286, 146, -16], [10, 132, 10], 4, C.white, EN);
     // the way in: the door stands open and there is light inside
@@ -122,6 +127,13 @@ const PROP = {
   'stash.full': (k) => PROP.stash(k, 1),
   spring(k, full) { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; k.ball([K(a) * 48, 10, S(a) * 30], [15, 12, 13], [172, 160, 164], { k: 2 }); } k.disc([0, 9, 0], 42, 4, 3, full ? [110, 190, 206] : [122, 96, 78], en({ rot: UP })); if (full) k.coil([0, 10, -6], [0, 40, -6], [7, 52, -4], 7, 4, [176, 226, 232], EN).ball([-14, 14, 14], [7, 3, 5], C.snow, EN); },
   'spring.full': (k) => PROP.spring(k, 1),
+  // round four (CONTRACT.md 14), on the Moon: placeholders
+  'witch.pot': (k) => witch(k, C.plum), 'witch.sew': (k) => witch(k, C.pink), 'witch.heal': (k) => witch(k, C.teal),
+  cauldron(k) { k.ball([0, 48, 0], [54, 46, 48], [62, 54, 74], EN).box([0, 116, 0], [80, 40, 80], 1, [62, 54, 74], { cut: 1, k: 1, mat: 3 }).ring([0, 76, 0], 46, 6, [84, 74, 98], en({ rot: UP })).disc([0, 74, 0], 43, 3, 2, [255, 214, 110], en({ rot: UP })); for (const [x, z, r] of [[-16, 6, 9], [12, -8, 7], [16, 16, 6]]) k.ball([x, 78, z], [r, r * 0.7, r], [255, 232, 160], EN); for (const x of [-30, 0, 30]) k.rod([x, 0, 14], [x * 0.9, 16, 10], 8, 8, [62, 54, 74], EN); k.rod([24, 76, -10], [50, 122, -20], 4, 4, C.wal, WOOD); },
+  moontree(k, fruit) { const T = [176, 168, 190], L = [168, 146, 206]; k.coil([0, 0, 0], [-16, 70, 0], [6, 160, 0], 18, 10, T, WOOD).coil([-6, 96, 0], [30, 120, 6], [52, 158, 8], 8, 6, T, WOOD); for (const [x, y, z, r] of [[4, 206, -10, 50], [-46, 176, -4, 34], [58, 186, 0, 36], [10, 246, -14, 30]]) k.ball([x, y, z], [r, r * 0.8, r * 0.8], L, { k: 6 }); if (fruit) for (const [x, y] of [[-44, 170], [6, 196], [60, 180], [22, 238]]) starOf(lift(k, x, y, 0.8, 36)); },
+  'moontree.fruit': (k) => PROP.moontree(k, 1),
+  mooncheese(k, full) { const G = [150, 148, 162]; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; k.ball([K(a) * 32, 5, S(a) * 20], [10, 8, 9], G, { k: 2 }); } if (full) { const c = [244, 236, 170]; k.ball([0, 20, 0], [26, 24, 22], c, EN); for (const [x, y, z, r] of [[-8, 26, 20, 6], [10, 16, 20, 5], [6, 34, 16, 4]]) k.ball([x, y, z], [r, r, 5], c, { cut: 1, k: 1, mat: 3 }); } else k.disc([0, 4, 0], 24, 2, 1, dim(G), { rot: UP }); },
+  'mooncheese.ripe': (k) => PROP.mooncheese(k, 1),
   // these three only stand at the kitchen's far wall (walls.js)
   bin(k) { const c = C.orange; pots(k, 20, 25, 62, c, {}); k.disc([0, 66, 0], 27, 5, 4, C.white, en({ rot: UP })).ball([0, 68, 0], [24, 12, 24], C.white, en({ k: 4 })).rod([-8, 80, 0], [8, 80, 0], 3.4, 3.4, C.gold, EN).box([0, 4, 27], [9, 3.4, 6], 3, C.ink, EN); for (const y of [22, 40]) k.ring([0, y, 0], 20.6 + y * 0.075, 1.4, dim(c, 0.2), en({ rot: UP })); },
   plant(k) { pots(k, 19, 28, 46, C.plum, { inside: C.choc }); k.disc([0, 41, 0], 23, 3, 1, C.choc, { rot: UP }); leafy(k, 44, 9, 44, C.leaf, [104, 178, 92]); leafy(k, 46, 5, 60, [104, 178, 92], [140, 200, 96]); },
@@ -180,7 +192,7 @@ const plume = (k, s) => { k.ball([4 * s, 0, 0], [15 * s, 7 * s, 2.6 * s], [252, 
 const SMALL = {
   'shot.drop': (k) => k.ball([4.6, 0, 0], [7.2, 6.8, 6.4], N, EN).coil([3, 0, 0], [-4, 0.4, 0], [-11.4, 0, 0], 6, 0.7, N, en({ k: 2.4 })),
   'shot.pat': pat, 'shot.blob': (k) => { k.ball([0, -2.4, 0], [15, 13.6, 13], N, EN).coil([0, 4, 0], [2, 11, 0], [-1, 16, 0], 9, 1.6, N, en({ k: 5 })).ball([-8, 5, 4], [6, 6, 6], N, en({ k: 4 })); },
-  'shot.cube': (k) => cube(k, N, 1.15), 'drop.tuft.wombat': (k) => fluff(k, 1.05, ...WOMB), 'drop.tuft.rabbit': (k) => fluff(k, 1.05, ...RABB),
+  'shot.cube': (k) => cube(k, N, 1.15), 'drop.tuft.wombat': (k) => fluff(k, 1.05, ...WOMB), 'drop.tuft.rabbit': (k) => fluff(k, 1.05, ...RABB), 'drop.tuft.raptor': (k) => fluff(k, 1.05, ...RAPT), 'drop.starfruit': (k) => starOf(k, 1.05),
   'zone.mark': (k) => { k.ring([0, 0, 0], 55, 3.4, N, EN); for (const a of [45, 135]) k.rod([K(a * D) * 21, S(a * D) * 21, 0], [-K(a * D) * 21, -S(a * D) * 21, 0], 4.6, 4.6, N, EN); for (let i = 0; i < 4; i++) k.rod([K(i * 90 * D) * 36, S(i * 90 * D) * 36, 0], [K(i * 90 * D) * 46, S(i * 90 * D) * 46, 0], 3, 4, N, EN); },
   ring: (k) => k.ring([0, 0, 0], 96, 3, N, EN),
   'mark.arrow': (k) => { k.rod([-14, 0, 0], [2, 0, 0], 5.4, 5.4, N, EN).coil([3, 11, 0], [9, 6, 0], [15, 0, 0], 4.8, 4.8, N, en({ k: 1 })).coil([3, -11, 0], [9, -6, 0], [15, 0, 0], 4.8, 4.8, N, en({ k: 1 })).ball([7, 0, 0], [6.6, 7, 4.6], N, en({ k: 2 })); },
@@ -236,6 +248,10 @@ const ICO = {
   'f.chili': (k) => { k.ball([0, 0, 0], [28, 26, 26], C.plum, EN).box([0, 34, 0], [40, 30, 40], 1, C.plum, { cut: 1, k: 1, mat: 3 }).disc([0, 4, 0], 25, 3, 2, [178, 62, 38], en({ rot: UP })); for (const [x, z] of [[-10, 2], [8, -6], [6, 11], [-4, -12]]) k.ball([x, 8, z], [6, 4, 4], C.bean, EN); },
   'f.toastie': (k) => { const c = [226, 166, 92]; k.on([0, 0, 0], [20, -20, 0]); k.box([0, -7, 0], [24, 5, 20], 4, c, EN).box([0, 1, 0], [26, 3, 22], 2, [252, 206, 84], EN).box([0, 8, 0], [24, 5, 20], 4, c, EN).coil([12, 0, 22], [13, -8, 23], [12, -14, 23], 4, 3, [252, 206, 84], EN); k.on(); },
   'p.gas': (k) => { for (const [x, y, r] of [[-14, -6, 15], [13, -7, 16], [0, 9, 17], [-19, 8, 9], [20, 9, 9]]) k.ball([x, y, 0], [r, r * 0.9, r * 0.8], [168, 192, 84], { k: 4 }); }, 'p.brick': (k) => cube(k, PR, 1.7),
+  'f.fondue': (k) => { k.ball([0, 0, 0], [28, 26, 26], [62, 54, 74], EN).box([0, 34, 0], [40, 30, 40], 1, [62, 54, 74], { cut: 1, k: 1, mat: 3 }).disc([0, 4, 0], 25, 3, 2, [255, 226, 120], en({ rot: UP })).rod([8, 4, 8], [22, 30, 10], 2.4, 2.4, C.wal, EN).ball([6, 9, 8], [7, 6, 7], [220, 150, 78], EN); },
+  'f.jelly': (k) => { k.disc([0, -20, 0], 28, 3, 2, C.white, en({ rot: UP })).coil([0, -16, 0], [0, -4, 0], [0, 10, 0], 22, 15, [255, 206, 110], EN); starOf(lift(k, 0, 2, 0.8, 20)); },
+  'p.glow': (k) => { pileOf(k, 0, -28, 0.94, [150, 226, 92]); for (const [x, y] of [[-25, 16], [25, 18], [-28, -8], [29, -6]]) k.rod([x, y, 4], [x * 1.18, y * 1.25, 4], 2.4, 2, [226, 255, 170], EN); },
+  mooncheese: (k) => PROP.mooncheese(lift(k, 0, -24, 1.15), 1), starfruit: (k) => starOf(k, 1.6), 'tuft.raptor': (k) => fluff(k, 1.6, ...RAPT),
   bean: (k) => beanOf(k, 1.1), cheese: (k) => cheeseOf(k), 'tuft.wombat': (k) => fluff(k, 1.6, ...WOMB), 'tuft.rabbit': (k) => fluff(k, 1.6, ...RABB),
   'u.boots': more((k) => { for (const [x, z] of [[-13, -4], [10, 6]]) k.rod([x, 18, z], [x, -10, z], 9, 10, C.orange, {}).coil([x, -14, z], [x + 9, -16, z + 2], [x + 16, -17, z + 4], 10, 8, C.orange, { k: 3 }).box([x + 6, -26, z + 2], [17, 3, 9], 2, C.choc, {}); }),
   'u.sauce': more((k) => { k.rod([0, -20, 0], [0, 4, 0], 14, 14, C.red, EN).coil([0, 4, 0], [0, 12, 0], [0, 20, 0], 12, 5, C.red, en({ k: 3 })).rod([0, 22, 0], [0, 28, 0], 6, 5, C.gold, EN).box([0, -9, 14], [10, 9, 2], 2, C.paper, EN); }),

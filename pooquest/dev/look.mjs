@@ -1,4 +1,4 @@
-// node dev/look.mjs [name ...] : pictures of round three into dev/shots/ (a headless Edge; the dev server on 8377 must run). Without names: all of them.
+// node dev/look.mjs [name ...] : pictures of rounds three and four into dev/shots/ (a headless Edge; the dev server on 8377 must run). Without names: all of them.
 import { open } from './browser.mjs';
 import { fileURLToPath } from 'node:url';
 const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url)), want = process.argv.slice(2), b = await open();
@@ -26,10 +26,24 @@ const PICS = {
   pause: `D('goto','woods'); app.step(5); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); app.step(5);`,
   menu: `dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote', key: '~' })); app.step(5);`,
   bus: `D('goto','yard'); D('calm',true); D('rescue','cook'); put(420, 1240, 0, 1); app.step(2); app.act('use'); app.step(2);`,
+  // round four
+  moon: `D('goto','moon'); D('god',true); put(1040, 830, 0, 1); app.step(100);`,
+  witch: `D('goto','moon'); D('calm',true); const w = G.things.find((t) => t.kind === 'potwitch'); put(w.x - 60, w.y + 20, 1, 0); app.step(60);`,
+  cauldron: `D('goto','moon'); D('calm',true); D('find','mooncheese',3); D('find','starfruit',4); const c = G.things.find((t) => t.kind === 'cauldron'); put(c.x, c.y + 90, 0, -1); app.step(3); app.act('use'); app.step(3); app.act('brew','fondue'); for (let i = 0; i < 100; i++) app.act('stir'); app.step(20);`,
+  seamstress: `D('goto','moon'); D('calm',true); D('give','stock','tuft.cow',5); const c = G.things.find((t) => t.kind === 'seamstress'); put(c.x, c.y + 70, 0, -1); app.step(3); app.act('use'); app.step(3);`,
+  dark: `D('goto','moon'); D('god',true); q.gut.glow = 4; app.act('select','glow'); put(2500, 1240, -1, 0); app.step(3); app.act('poop'); app.step(45); put(2500, 1240, 0, 1); app.act('poop'); app.step(60);`,
+  'dark-none': `D('goto','moon'); D('god',true); put(2500, 1240, -1, 0); app.step(60);`,
+  raptors: `D('goto','moon'); D('god',true); D('fill'); keep('raptor', 3, 1500, 1500); put(1600, 1750, 0, 1); ${until(`near('raptor').state === 'chase' && near('raptor').stateT > 0.35`)}`,
+  bronto: `D('goto','moon'); D('calm',true); D('give','suit','dino',1); q.suit = 'dino'; const a = near('bronto'); put(a.x + 60, a.y + 180, 0, 1); app.step(40);`,
+  driver: `D('goto','moon'); D('calm',true); q.gut.glow = 2; app.act('select','glow'); put(2790, 1140, -1, 0); app.step(3); app.act('poop'); app.step(50);`,
+  'bus-tank': `D('goto','yard'); D('calm',true); for (const id of ['cook','navigator','mechanic','doctor']) D('rescue', id); D('tank', 2); q.gut.gas = 2; put(420, 1240, 0, 1); app.step(2); app.act('use'); app.step(2);`,
+  'lift-off': `D('goto','yard'); D('calm',true); D('rescue','mechanic'); D('tank', 4); put(420, 1240, 0, 1); app.step(2); app.act('fly'); app.step(62);`,
+  'drive-home': `D('goto','yard'); D('calm',true); for (const id of ['cook','navigator','mechanic','doctor','driver']) D('rescue', id); put(420, 1240, 0, 1); app.step(2); app.act('driveHome'); app.step(120);`,
+  end: `D('goto','yard'); D('fill'); for (const id of ['cook','navigator','mechanic','doctor','driver']) D('rescue', id); D('ending'); app.step(6); if (app.game.scene) { app.act('use'); app.step(4); }`,
   beds: `D('goto','yard'); D('calm',true); D('up','garden',2); D('plant','bean'); D('ripen'); put(900, 700, 1, 0); app.step(60);`,
 };
 try {
-  for (const [w, h, tag, only] of [[1280, 720, '', null], [412, 915, '-upright', ['woods', 'hill', 'outhouse', 'home', 'bus']]]) {
+  for (const [w, h, tag, only] of [[1280, 720, '', null], [412, 915, '-upright', ['woods', 'hill', 'outhouse', 'home', 'bus', 'moon', 'cauldron', 'dark', 'bus-tank', 'end']]]) {
     const todo = Object.keys(PICS).filter((n) => (!only || only.includes(n)) && (!want.length || want.includes(n))); if (!todo.length) continue; await b.size(w, h, w < h); const t0 = Date.now(); console.log('up', await b.go('&manual&start'), Date.now() - t0, 'ms');
     for (const n of todo) { await b.go('&manual&start'); await b.run(CALM + PICS[n]); await b.run('await new Promise((r) => setTimeout(r, 1500)); if (!app.ui.open) app.step(2);'); await b.shot(SHOTS + n + tag + '.jpg'); if (b.errors.length) console.log(n, b.errors.slice(0, 3)); }
   }

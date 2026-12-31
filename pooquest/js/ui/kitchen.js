@@ -1,6 +1,6 @@
 // The kitchen panel: the idle half of the game. Everything shown is read from game.kitchen and game.player every frame; nothing is kept here but which tab is
 // open, which oven is choosing, and where each bar was drawn last (a tap's bright chunk is the gap between that and the truth).
-import { RECIPES, RECIPE_IDS, INGREDIENTS, INGREDIENT_IDS, POOPS, UPGRADES, UPGRADE_IDS, SUITS, SUIT_IDS, KITCHEN } from '../core/catalog.js';
+import { RECIPES, RECIPE_IDS, OVEN_IDS, INGREDIENTS, INGREDIENT_IDS, POOPS, UPGRADES, UPGRADE_IDS, SUITS, SUIT_IDS, KITCHEN } from '../core/catalog.js';
 import { el, cap, padName, padTwo, num, clamp01, many, setText, setHTML, setOn, setOff, setHidden } from './dom.js';
 import { pic, setPic, fillPics } from './pics.js';
 import { gutHTML, paintGut, packPic, packName } from './hud.js';
@@ -46,7 +46,7 @@ export function createKitchen(app) {
     slide(o.now, f); slide(o.was, o.shown); setPic(o.pic, 'f.' + s.recipe); setText(o.name, (RECIPES[s.recipe] || {}).name || s.recipe); setText(o.left, waits ? '' : `${Math.max(1, Math.ceil(num(s.need) - num(s.t)))} s`);
     setOn(o.n, 'is-full', s.state === 'full'); setOn(o.n, 'is-need', s.state === 'need'); setHidden(o.stop, !waits); if (waits) setText(o.stop, s.state === 'full' ? 'Pantry full' : missing(s.recipe));
     const pick = choosing === i; setHidden(o.tap, pick); setHidden(o.choice, !pick); setOn(o.change, 'on', pick); setOn(o.n, 'is-choosing', pick);
-    if (pick && setHTML(o.choice, RECIPE_IDS.filter((id) => known(id) || id === s.recipe).map((id) => `<button type="button" tabindex="-1" class="pf-btn ${id === s.recipe ? 'yel' : ''}" data-game="recipe ${i} ${id}">${pic('f.' + id)}<span>${RECIPES[id].name}</span></button>`).join(''))) fillPics(o.choice);
+    if (pick && setHTML(o.choice, OVEN_IDS.filter((id) => known(id) || id === s.recipe).map((id) => `<button type="button" tabindex="-1" class="pf-btn ${id === s.recipe ? 'yel' : ''}" data-game="recipe ${i} ${id}">${pic('f.' + id)}<span>${RECIPES[id].name}</span></button>`).join(''))) fillPics(o.choice);
   }
   /** A tap was felt: the lump jolts and the seconds it saved fly off. at: where the finger is (or none: the middle) */
   function knock(i, at) {
@@ -80,7 +80,7 @@ export function createKitchen(app) {
       if (tab === 'bake') {
         k.ovens.forEach((s, i) => paintOven(ovens[i], s, i, dt)); const full = k.pantryN >= k.cap; setText(count, `${num(k.pantryN)} / ${num(k.cap)}${full ? '  Full!' : ''}`); setOn(count, 'is-full', full); paintGut(bar, p, true);
         for (const n of foods) {
-          const id = n.dataset.food, c = num(k.pantry[id]), [, words, eat, fill, stow] = n.children; setHidden(n, !c && !known(id)); setText(words.firstElementChild, `${c} ${RECIPES[id].name}`);
+          const id = n.dataset.food, c = num(k.pantry[id]), [, words, eat, fill, stow] = n.children; setHidden(n, !c && (!!RECIPES[id].at || !known(id))); setText(words.firstElementChild, `${c} ${RECIPES[id].name}`);
           setOff(eat, !c || room < RECIPES[id].loads); setOff(fill, !c || room < RECIPES[id].loads); setOff(stow, !c || !free);
         }
       } else if (tab === 'suits') {

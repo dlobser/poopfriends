@@ -156,6 +156,11 @@ const HOODS = {
     beak(k, L.horn, 0, 0.62, 0.60, 0.98, 0.27, gape(r));
     k.ball([0, 0.72, 0.62], [0.24, 0.2, 0.2], L.horn, { k: 0.05, mat: MAT.matte });
   },
+  /* a snout for a brim with two teeth, and a row of spikes over the top */
+  dino(k, L, r) {
+    k.ball([0, 0.66, 0.62], [0.46, 0.24, 0.46], L.suit, { k: 0.12 }); for (const s of [-1, 1]) k.ball([s * 0.18, 0.80, 0.98], [0.06, 0.05, 0.06], C.ink, { cut: 1, k: 0.02 }).coil([s * 0.26, 0.52, 0.92], [s * 0.26, 0.45, 0.96], [s * 0.26, 0.36, 0.96], 0.08, 0.02, C.white, { k: 0.02 }).ball([s * 0.50, 0.84, 0.30], [0.17, 0.17, 0.15], L.suit, { k: 0.06 });
+    for (const [y, z, q] of [[1.0, 0.1, 0.17], [0.90, -0.36, 0.19], [0.58, -0.74, 0.17]]) k.coil([0, y - 0.1, z], [-r.ear * 0.04, y + 0.12, z - 0.06], [-r.ear * 0.10, y + 0.32, z - 0.14], q, 0.03, L.horn, { k: 0.05 });
+  },
   elephant(k, L, r, T, o) {
     const e = r.ear, flap = 0.10 * S(T * 2.2) + r.lagX * 0.02;
     for (const s of [-1, 1]) {

@@ -5,7 +5,7 @@ const K = Math.cos, S = Math.sin, TAU = Math.PI * 2, INK = [34, 22, 32], MAW = [
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** degrees each picture is turned about its upright: - brings the head toward us, + the rear */
 export const YAW = { cow: -24, 'cow.b': 58, 'cow.z': -30, goose: -20, 'goose.b': -20, 'goose.z': -26, chicken: -22, 'chicken.b': -22, 'chicken.z': -26,
-  wombat: -24, 'wombat.b': -16, 'wombat.z': -28, squirrel: -22, 'squirrel.b': -22, 'squirrel.z': -26, goat: -24, 'goat.b': 56, 'goat.z': -28, rabbit: -22, 'rabbit.b': 40, 'rabbit.z': -26 };
+  wombat: -24, 'wombat.b': -16, 'wombat.z': -28, squirrel: -22, 'squirrel.b': -22, 'squirrel.z': -26, goat: -24, 'goat.b': 56, 'goat.z': -28, rabbit: -22, 'rabbit.b': 40, 'rabbit.z': -26, raptor: -20, 'raptor.b': 36, 'raptor.z': -26, bronto: -18, 'bronto.b': -18 };
 
 /** a small eye looking toward +z (or the way the frame is turned). lid: a heavy eyelid of that colour */
 const eye = (k, x, y, z, u, lid, dx = 0) => { k.ball([x, y, z], [u, u, u * 0.62], C.snow, EN).ball([x + dx * u, y - u * 0.12, z + u * 0.4], [u * 0.52, u * 0.58, u * 0.32], INK, { mat: 1 }); if (lid) k.ball([x, y + u * 0.62, z + u * 0.06], [u * 1.2, u * 0.62, u * 0.84], lid, { k: 0.4 }); };
@@ -126,6 +126,20 @@ function rabbit(k, m) {
   const z = m === 'z', y = z ? 20 : 26; k.ball([-8, y, 0], [27, 23, 21], RA, { k: 2 }).ball([-34, y + 2, 0], [11, 11, 11], RL, {}).ball([17, y + 21, 0], [17, 15, 15], RA, { k: 5 }).ball([30, y + 16, 0], [8, 7, 9], RL, { k: 3 }).ball([37, y + 19, 0], [3, 2.6, 3.6], [240, 120, 140], EN);
   for (const s of [-1, 1]) { const t = z ? [-6, y + 40, s * 26] : m === 'b' ? [-4, y + 62, s * 13] : [8, y + 64, s * 11]; k.coil([12, y + 32, s * 7], [10, y + 46, s * 9], t, 7, 5.4, RA, { k: 2 }).ball([-14, 9, s * 16], [19, 9, 8], RA, { k: 3 }).ball([16, 6, s * 10], [11, 6, 6], RL, { k: 2 }); } looks(k, 24, y + 26, 11, 4.6, z); if (m === 'b') k.ball([-44, y - 6, 0], [5, 5, 5], POO, EN); if (z) muck(k, [[4, y + 32, 6, 9, 10], [-18, y + 18, 10, 8]]);
 }
-const ALL = { cow, goose, chicken: hen, wombat, squirrel, goat, rabbit };
+/* ------------------------------------------------------------------ round four: the Moon. Placeholders again */
+const RP = [122, 176, 128], RD = [84, 134, 104];
+function raptor(k, m) {      // two legs, a tail for balance, tiny arms
+  const z = m === 'z', b = m === 'b', y = z ? 30 : 54; k.coil([-20, y, 0], [-50, y + 6, 0], [-76, y + (b ? 24 : 12), 0], 16, 4, RP, { k: 6 }).ball([-4, y, 0], [30, 23, 21], RP, { k: 4 }).coil([14, y + 8, 0], [28, y + 20, 0], [34, y + 34, 0], 15, 12, RP, { k: 6 }).ball([40, y + 40, 0], [18, 14, 14], RP, { k: 5 }).ball([57, y + 35, 0], [15, 8, 10], RP, { k: 5 });
+  for (let i = 0; i < 5; i++) k.ball([-34 + i * 14, y + 20 + (i > 3 ? 14 : 3 * i), 0], [6, 9, 4], RD, { k: 2 });
+  for (const s of [-1, 1]) { const f = z ? 26 : b ? s * 18 : s * 6; k.rod([-4, y - 6, s * 14], [-10 + f, 22, s * 16], 11, 7, RP, { k: 4 }).rod([-10 + f, 20, s * 16], [2 + f, 6, s * 16], 6, 6, RD, { k: 2 }).ball([8 + f, 5, s * 16], [12, 5, 7], RD, { k: 2 }).coil([18, y + 6, s * 13], [28, y, s * 16], [32, y + 6, s * 15], 4, 3, RD, { k: 1 }); }
+  looks(k, 46, y + 46, 11, 5, z); if (z) muck(k, [[36, y + 55, 4, 10, 8], [-10, y + 24, 10, 10]]);
+}
+const BB = [148, 156, 190], BD = [112, 118, 156];
+function bronto(k, m) {      // .b: its tail is up and something is on the way
+  const b = m === 'b'; k.coil([-60, 120, 0], [0, 138, 0], [62, 122, 0], 60, 52, BB, { k: 14 }).coil([80, 134, 0], [128, 160, 0], [138, 250, 6], 38, 20, BB, { k: 12 }).ball([152, 272, 8], [32, 23, 24], BB, { k: 8 }).ball([174, 264, 9], [18, 14, 17], BB, { k: 6 });
+  k.coil([-100, 122, 0], [-150, b ? 150 : 96, 0], [-178, b ? 214 : 60, 4], 34, 7, BB, { k: 12 }); if (b) k.ball([-116, 112, 0], [14, 18, 20], [242, 164, 176], EN);
+  for (const s of [-1, 1]) for (const x of [-66, 60]) k.rod([x, 96, s * 36], [x, 18, s * 40], 27, 23, BD, { k: 8 }); for (const [x, y, z, r] of [[-20, 160, 34, 13], [24, 150, 38, 10], [-60, 146, 36, 9]]) k.ball([x, y, z], [r, r * 0.8, 9], BD, { k: 2 }); looks(k, 156, 282, 20, 7, 0);
+}
+const ALL = { raptor, bronto, cow, goose, chicken: hen, wombat, squirrel, goat, rabbit };
 /** 'a.cow', 'a.goose.b' -> a function of the clay, or null */
 export function beastOf(name) { const [, b, m] = name.split('.'); return ALL[b] ? (k) => ALL[b](k, m || '') : null; }

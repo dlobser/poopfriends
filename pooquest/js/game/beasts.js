@@ -16,7 +16,7 @@ export function placeHerds(g) {
     }
     game.animals.push({ uid: ++g.uid, kind: H.kind, x: at.x, y: at.y, vx: 0, vy: 0, r: B.r, face: g.rng() < 0.5 ? -1 : 1, state: 'calm', stateT: 0, aim: 0,
       up: B.up || 0, hits: B.hits, hitT: 99, mad: 0, slowed: false, swim: wet(g, at.x, at.y), vis: null,
-      home: at, herd: H, to: null, wait: g.rng() * 4, rest: 0, biteT: 0, wx: 0, wy: 0 });      // the rules' own: where it grazes, its timers, where it wants to go
+      home: at, herd: H, to: null, wait: g.rng() * 4, dropT: 2, rest: 0, biteT: 0, wx: 0, wy: 0 });      // the rules' own: where it grazes, its timers, where it wants to go
   }
 }
 
@@ -119,15 +119,22 @@ const AI = {
       const q = h > B.leash ? Math.atan2(hy, hx) : Math.atan2(dy, dx); a.to = { x: p.x + Math.cos(q) * T.flockPast + (g.rng() - 0.5) * 160, y: p.y + Math.sin(q) * T.flockPast + (g.rng() - 0.5) * 160 }; clampTo(g, a.to, 60); a.wait = 0.3 + g.rng() * 0.5; set(a, 'chase'); return;      // through you and past; far from home, back that way
     }
     if (a.state === 'chase') {
+      if (B.bite && d < a.r + p.r + 10 && a.biteT <= 0 && p.z < T.duck && mind && hurt(g, B.bite.dmg, a.x, a.y)) { a.biteT = B.bite.every; tell(g, a, 'bite'); }
       const x = a.to.x - a.x, y = a.to.y - a.y, was = a.wait; a.wait -= dt; if (was > 0 && a.wait <= 0) trail(g, a, B.trail);
       if (Math.hypot(x, y) < 30 || a.stateT > 2.4) { set(a, 'wind'); a.to = null; if (mind) tell(g, a, 'wind'); } else go(a, x, y, B.speed); return;
     }
     if (a.state === 'wind') { a.aim = Math.atan2(dy, dx); a.face = dx < 0 ? 1 : -1; if (a.stateT >= B.squirt.wind) { set(a, 'act'); if (mind) { squirt(g, a, B.squirt); tell(g, a, 'squirt'); } } return; }
     if (a.stateT >= T.act) { set(a, 'calm'); a.rest = B.squirt.every; a.to = null; a.wait = 0.5; }
   },
+  /** walks about and does not care. Now and then one falls: on you if you are close, unless you are dressed as somebody it likes; else behind it */
+  drop(g, a, B, d, dx, dy, mind, dt) {
+    if (a.state === 'calm') { graze(g, a, B, dt); if (mind && (a.dropT -= dt) <= 0) { set(a, 'wind'); tell(g, a, 'wind'); } return; }
+    if (a.state === 'wind') { if (a.stateT < B.lob.wind) return; const p = g.game.player, you = d < a.r + 200 && !(p.suit && SUITS[p.suit].rides === a.kind); set(a, 'act'); a.aim = a.face < 0 ? 0 : Math.PI; throwPie(g, a, B.lob, you ? p.x : a.x - a.face * (a.r + 110), you ? p.y : a.y + 30); tell(g, a, 'lob'); return; }
+    if (a.stateT >= T.act) { set(a, 'calm'); a.to = null; a.wait = 1; a.dropT = B.lob.every; }
+  },
 };
-/** the cloud of gas an animal stands in (or is about to) */
-const smells = (g, a) => g.game.zones.find((z) => z.kind === 'gas' && Math.hypot(z.x - a.x, z.y - a.y) < z.r + a.r * 0.5 + (a.state === 'flee' ? T.gasEdge : 0));
+/** the cloud of gas an animal stands in (or is about to), or for one that shuns it a light */
+const smells = (g, a, B) => !B.tough && g.game.zones.find((z) => (z.kind === 'gas' || (z.kind === 'glow' && B.shuns === 'light')) && Math.hypot(z.x - a.x, z.y - a.y) < z.r + a.r * 0.5 + (a.state === 'flee' ? T.gasEdge : 0));
 
 export function stepBeasts(g, dt) {
   const { game } = g, p = game.player, L = game.animals;
@@ -136,7 +143,7 @@ export function stepBeasts(g, dt) {
     a.stateT += dt; a.hitT += dt; a.mad = Math.max(0, a.mad - dt); a.rest = Math.max(0, a.rest - dt); a.biteT = Math.max(0, a.biteT - dt);
     a.wx = a.wy = 0;
     if (a.state === 'dazed') { if (a.stateT >= B.daze) { set(a, 'calm'); a.hits = B.hits; a.to = null; a.wait = 1; if (B.up) { a.up = B.up; a.x = a.home.x; a.y = a.home.y; } tell(g, a, 'wake'); } }
-    else if ((stink = smells(g, a))) {      // nobody stands in that
+    else if ((stink = smells(g, a, B))) {      // nobody stands in that
       if (a.up) daze(g, a); else { if (a.state !== 'flee') { set(a, 'flee'); tell(g, a, 'flee'); } a.gassed = true; go(a, a.x - stink.x, a.y - stink.y, Math.max(B.speed, 170)); }
     } else if (a.gassed && B.ai !== 'shy') { a.gassed = false; set(a, 'calm'); a.to = null; a.wait = 1; a.rest = 1; }
     else { a.gassed = false; const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy); AI[B.ai](g, a, B, d, dx, dy, minds(g, a, B, d), dt); }
@@ -163,7 +170,7 @@ export function stepBeasts(g, dt) {
 export function strike(g, a, dmg, kind, yours) {
   if (a.state === 'dazed') return;
   const p = g.game.player;
-  a.hits -= dmg; a.hitT = 0;
+  if (!BEASTS[a.kind].tough) a.hits -= dmg; a.hitT = 0;
   g.emit('hit', a.x, a.y, { animal: a.kind, uid: a.uid, kind, dmg });
   if (yours && p.suit && SUITS[p.suit].calm.includes(a.kind)) {
     if (p.blown <= 0) g.emit('blown', p.x, p.y);
@@ -173,7 +180,7 @@ export function strike(g, a, dmg, kind, yours) {
   if (a.hits <= 0) daze(g, a);
 }
 export function daze(g, a) {
-  if (a.state === 'dazed') return;
+  if (a.state === 'dazed' || BEASTS[a.kind].tough) return;
   set(a, 'dazed'); if (a.up) { a.up = 0; a.y += 62; } a.hits = 0; a.mad = 0; a.vx = a.vy = 0;
   g.count('dazed'); tell(g, a, 'daze'); dropLoot(g, a, BEASTS[a.kind]);
 }

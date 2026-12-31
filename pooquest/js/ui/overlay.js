@@ -41,17 +41,29 @@ export function createOverlay(app, input, solid = () => []) {
     g.fillStyle = PAPER; g.beginPath(); g.moveTo(bx - t, by); g.lineTo(x, up ? y + WORM : y); g.lineTo(bx + t, by); g.fill();
   }
 
-  return function draw(g, game, stage, view) {
+  /* The dark side of the Moon: a black sheet over the picture, a quarter of its size, with holes where there is light */
+  const veil = document.createElement('canvas'), Q = 4;
+  function dark(g, game, stage) {
+    const at = (AREAS[game.area] || {}).dark; if (!at || !stage || !stage.toSheet) return; const xy = (x, y) => { const p = stage.toSheet(x, y); return Array.isArray(p) ? p : [p.x, p.y]; }, p = game.player, x0 = xy(at - 150, 0)[0], x1 = xy(at + 170, 0)[0]; if (x0 >= VIEW.w) return;
+    const w = Math.ceil(VIEW.w / Q), h = Math.ceil(VIEW.h / Q), z = (x1 - x0) / 320; if (veil.width !== w || veil.height !== h) { veil.width = w; veil.height = h; } const c = veil.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); c.scale(1 / Q, 1 / Q);
+    const night = c.createLinearGradient(x0, 0, x1, 0); night.addColorStop(0, 'rgba(12,9,28,0)'); night.addColorStop(1, 'rgba(12,9,28,.96)'); c.fillStyle = night; c.fillRect(Math.max(0, x0), 0, VIEW.w, VIEW.h); c.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r, a = 1) => { const [X, Y] = xy(x, y), R = r * z; if (X < -R || Y < -R || X > VIEW.w + R || Y > VIEW.h + R) return; const q = c.createRadialGradient(X, Y, 0, X, Y, R); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.6, `rgba(0,0,0,${a * 0.8})`); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(X - R, Y - R, R * 2, R * 2); };
+    hole(p.x, p.y - 40, 150, 0.8); for (const o of game.zones || []) if (o.kind === 'glow') hole(o.x, o.y, num(o.r, 190) * 1.5, clamp((num(o.life) - num(o.t)) / 6, 0, 1)); for (const s of game.shots || []) if (s.kind === 'glow') hole(s.x, s.y - num(s.z), 130);
+    g.drawImage(veil, 0, 0, w * Q, h * Q);
+  }
+
+  return Object.assign(draw, { dark });
+  function draw(g, game, stage, view) {
     const v = view || app.view || {}, k = num(v.scale, 1), q = Math.min(3, k * num(v.dpr, 1)), big = k < 0.6 ? 1.45 : 1, L = (stage && stage.layout) || {}; if (Math.abs(q - px) > 0.001) { px = q; kept.clear(); }
     g.lineJoin = g.lineCap = 'round';
 
-    if (stage && stage.toSheet && !(AREAS[game.area] || {}).indoors) for (const t of game.things || []) {
+    if (stage && stage.toSheet && !game.scene && !(AREAS[game.area] || {}).indoors) for (const t of game.things || []) {
       if (t.state !== 2) continue; const p = stage.toSheet(t.x, t.y), x = Array.isArray(p) ? p[0] : p.x, y = Array.isArray(p) ? p[1] : p.y; if (!(x > -60 && x < VIEW.w + 60 && y > -60 && y < VIEW.h + 60)) continue;
       const r = 40 + 4 * Math.sin(num(game.time) * 4 + num(t.uid)); g.globalAlpha = 0.75; g.strokeStyle = GOLD; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y - 12, r, r * 0.55, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     }
 
-    let nameY = null, nameH = 0, talk = null;
-    for (const l of L.labels || []) {
+    let nameY = null, nameH = 0, talk = null; const quiet = !!game.scene;          // (nothing is said while the bus is in the air)
+    for (const l of quiet ? [] : L.labels || []) {
       if (!l || !l.text) continue; if (l.kind === 'say') { talk = l; continue; }
       if (l.kind === 'ask') {
         const r = 20 * big, x = num(l.x), y = num(l.y) - r - 4 + 5 * Math.sin(num(game.time) * 4 + x * 0.01); g.fillStyle = INK; g.beginPath(); g.arc(x, y + 3, r + 3, 0, 7); g.fill(); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
@@ -61,7 +73,7 @@ export function createOverlay(app, input, solid = () => []) {
       g.globalAlpha = l.al == null ? 1 : clamp(num(l.al, 1), 0, 1); const h = put(g, String(l.text), num(l.x), y, Math.round(size * big), fill); g.globalAlpha = 1; if (l.kind === 'name') { nameY = y; nameH = h; }
     }
 
-    for (const a of L.off || []) {
+    for (const a of quiet ? [] : L.off || []) {
       if (!a) continue; const m = 46 * big, x = clamp(num(a.x), m, VIEW.w - m), y = clamp(num(a.y), m, VIEW.h - 130 * big), r = 16 * big;
       g.save(); g.translate(x, y); g.rotate(num(a.a)); g.beginPath(); g.moveTo(r * 1.3, 0); g.lineTo(-r * 0.7, -r); g.lineTo(-r * 0.7, r); g.closePath(); g.lineWidth = 9 * big; g.strokeStyle = INK; g.stroke(); g.fillStyle = a.kind === 'friend' ? PINK : GOLD; g.fill(); g.restore();
       if (a.text) put(g, String(a.text), x, y + (y > VIEW.h / 2 ? -34 : 34) * big, Math.round(20 * big), BONE);

@@ -5,7 +5,7 @@ import { el, num, clamp01, btn, cap, keyName, coarse, padOn, padTwo, padName, se
 import { pic, setPic, fillPics } from './pics.js';
 import { progress } from './cards.js';
 
-const PROMPT = { bus: 'the bus', outhouse: 'the outhouse' };
+const PROMPT = { bus: 'the bus', outhouse: 'the outhouse', cauldron: 'the pot', seamstress: 'the Seamstress', ride: 'ask for a lift', skip: 'skip' };
 /** what each kind looks like in the belly: the poops' own colours are all brown, so one in three is lighter and one darker */
 const shade = (id, i) => { const c = num(POOPS[id].color), k = [1.25, 0.85, 1.75][i % 3]; return `rgb(${[c >> 16, c >> 8 & 255, c & 255].map((v) => Math.min(255, Math.round(v * k))).join(',')})`; };
 /** A gut drawn as loads by kind: used as the belly here (up) and as a bar in the kitchen (across). */
@@ -33,8 +33,8 @@ export function createHud() {
     update(game, dt, line, bag, chord) {
       const p = game.player || {}, k = game.kitchen || {}, home = game.area === HOME;
       const hp = Math.max(0, num(p.hp)), max = Math.max(1, num(p.hpMax, 3)); if (setHTML(hearts, Array.from({ length: Math.min(12, max) }, (_, i) => pic(i < hp ? 'heart' : 'heart.empty')).join(''))) fillPics(hearts);
-      paintGut(gut, p, false); kinds.forEach((b, i) => { const id = POOP_IDS[i], n = num((p.gut || {})[id]); setText(b.lastElementChild, n); setOn(b, 'is-sel', p.sel === id); setOn(b, 'is-none', !n); });
-      setHidden(gut.closest('.pq-belly'), home); setHidden(shelf, home);      /* the kitchen panel shows both, and here they would cover the ovens */
+      paintGut(gut, p, false); kinds.forEach((b, i) => { const id = POOP_IDS[i], n = num((p.gut || {})[id]); setText(b.lastElementChild, n); setOn(b, 'is-sel', p.sel === id); setOn(b, 'is-none', !n); if (POOPS[id].late) setHidden(b, !n && !num((game.stats || {})['ate.fondue'])); });
+      setHidden(gut.closest('.pq-belly'), home || !!game.scene); setHidden(shelf, home);      /* the kitchen panel shows both, and here they would cover the ovens */
       const f = progress(game); setText(found, `${f.n} / ${f.of}`); setText(corn, num(p.corn)); setText(shelf.lastElementChild, `${num(k.pantryN)} / ${num(k.cap)}`); setOn(shelf, 'is-full', k.pantryN >= k.cap);
       const beds = (game.garden || []).filter((b) => b && b.state === 2).length; setHidden(ripe, !beds); setText(ripe.lastElementChild, beds);
       const things = INGREDIENT_IDS.filter((id) => num((p.basket || {})[id]) > 0); setHidden(basket, !things.length); if (setHTML(basket, things.map((id) => `<span aria-label="${INGREDIENTS[id].name}">${pic(id)}<b>${p.basket[id]}</b></span>`).join(''))) fillPics(basket);

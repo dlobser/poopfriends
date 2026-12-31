@@ -1,0 +1,76 @@
+// node dev/play-test.mjs [keys|pad|touch] : round four played from the tank to the end card on the real page (headless Edge, the dev server on 8377 must run), stepped by hand,
+// three times: with the keyboard, with a made-up controller, and with fingers at 412 x 915. Only the four earlier friends and the chili come from the ~ menu.
+import { open } from './browser.mjs';
+const want = process.argv.slice(2), b = await open(); let good = 0, bad = 0;
+const ok = (what, yes, more = '') => { if (yes) good++; else { bad++; console.log('FAIL', what, typeof more === 'string' ? more : JSON.stringify(more)); } };
+const PAGE = (mode) => `
+  const { THINGS } = await import('/pooquest/js/core/catalog.js'), MODE = '${mode}', G = () => app.game, P = () => G().player, held = new Set();
+  const key = (code, down) => { if (down === held.has(code)) return; down ? held.add(code) : held.delete(code); dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true, cancelable: true })); };
+  let pad = null; if (MODE === 'pad') { pad = { id: 'made up', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; __pads[0] = pad; app.step(2); }
+  const btn = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; let clock = performance.now(), finger = false; const poll = () => pfPad.poll(clock += 400);
+  const at = (type, x, y) => document.querySelector('canvas').dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+  const T = window.T = {
+    dir(x, y) {
+      if (MODE === 'keys') { key('KeyA', x < -0.38); key('KeyD', x > 0.38); key('KeyW', y < -0.38); key('KeyS', y > 0.38); }
+      else if (MODE === 'pad') { pad.axes[0] = x; pad.axes[1] = y; } else if (x || y) { if (!finger) { at('pointerdown', 150, 600); finger = true; } at('pointermove', 150 + x * 60, 600 + y * 60); } else if (finger) { at('pointerup', 150, 600); finger = false; }
+    },
+    press(what) {          // poop, jump, use, next, slot 0
+      if (MODE === 'keys') { const c = { poop: 'Space', jump: 'ShiftLeft', use: 'KeyE', next: 'KeyQ', slot: 'Digit1' }[what]; key(c, true); app.step(1); key(c, false); app.step(1); }
+      else if (MODE === 'pad') { if (what === 'slot') { btn(6, true); app.step(1); } const i = { poop: 0, jump: 1, use: 2, next: 5, slot: 0 }[what]; btn(i, true); app.step(1); btn(i, false); app.step(1); if (what === 'slot') { btn(6, false); app.step(1); } }
+      else { const q = { poop: '.pq-poop', jump: '[data-do=jump]', use: '.pq-prompt', slot: '.pq-hud .pq-slot', next: '.pq-kinds [data-game="select glow"]' }[what], n = document.querySelector(q); if (!n || !n.getClientRects().length) throw new Error('no button: ' + what); const r = n.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) n.dispatchEvent(new PointerEvent(t, { pointerId: 9, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true })); app.step(1); }
+    },
+    /** in a card: get to the button and press it, the way this hand does it */
+    card(sel) {
+      const n = document.querySelector('.pq-cards .pq-card ' + sel); if (!n) throw new Error('no such button: ' + sel + ' in ' + T.words()); const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r]; };
+      if (MODE === 'touch') { const [x, y] = mid(n), top = document.elementFromPoint(x, y); if (!top || !n.contains(top)) throw new Error('covered: ' + sel); for (const t of ['pointerdown', 'pointerup']) n.dispatchEvent(new PointerEvent(t, { pointerId: 9, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })); app.step(1); return; }
+      const mark = () => (MODE === 'keys' ? document.activeElement : document.querySelector('.pq-cards .pf-padmark')), D = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, B = { left: 14, right: 15, up: 12, down: 13 };
+      const move = (d) => { if (MODE === 'keys') { key(D[d], true); key(D[d], false); } else { btn(B[d], true); poll(); btn(B[d], false); poll(); } }; if (MODE === 'pad') poll(); if (!mark() || mark() === document.body) move('down');
+      for (let i = 0; i < 14 && mark() !== n; i++) { const m = mark(); if (!m || m === document.body) throw new Error('no mark'); const [a, c, r] = mid(m), [x, y, q] = mid(n); const row = Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top); move(row ? (x > a ? 'right' : 'left') : y > c ? 'down' : 'up'); }
+      if (mark() !== n) throw new Error('cannot get to ' + sel + ' from ' + (mark() && mark().innerText)); if (MODE === 'keys') { key('Enter', true); key('Enter', false); } else { btn(0, true); poll(); btn(0, false); poll(); } app.step(2);
+    },
+    words: (s = '.pq-cards .pq-card') => { const n = document.querySelector(s); return n && n.getClientRects().length ? n.innerText.replace(/\\s+/g, ' ').trim() : ''; },
+    /** walk there round everything that stands about and every hole. until: stop when this is true */
+    walk(tx, ty, near = 26, until = () => false) {
+      const C = 30, W = Math.ceil(G().arena.w / C), H = Math.ceil(G().arena.h / C), shut = new Uint8Array(W * H), p = P();
+      for (const t of G().things) { const K = THINGS[t.kind]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + .5) * C, y = (j + .5) * C; let hit = false; if (K.pit) hit = ((x - t.x) / (K.pit[0] + 34)) ** 2 + ((y - t.y) / (K.pit[1] + 30)) ** 2 < 1; else if (K.box) hit = Math.abs(x - t.x) < K.box[0] / 2 + 34 && y > t.y - K.box[1] - 34 && y < t.y + 34; else if (K.r) hit = Math.hypot(x - t.x, y - t.y) < K.r + 34; if (hit && !K.pit && Math.hypot(x - tx, y - ty) < 75) hit = false; if (hit) shut[j * W + i] = 1; } }
+      const cell = (x, y) => Math.min(H - 2, Math.max(1, Math.floor(y / C))) * W + Math.min(W - 2, Math.max(1, Math.floor(x / C))), end = cell(tx, ty), d = new Int32Array(W * H).fill(-1); shut[end] = 0; const q = [end]; d[end] = 0;
+      for (let n = 0; n < q.length; n++) { const c = q[n]; for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = c % W + a, j = (c / W | 0) + e, k = j * W + i; if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || shut[k] || d[k] >= 0) continue; d[k] = d[c] + 1; q.push(k); } }
+      const room = G().area; let n = 0; for (; n < 5000; n++) {
+        if (G().area !== room || p.out > 0 || until()) break; if (Math.hypot(tx - p.x, ty - p.y) < near) break; let c = cell(p.x, p.y), best = c, bd = d[c] < 0 ? 1e9 : d[c]; for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = c + e * W + a; if (d[k] < 0 || d[k] >= bd) continue; if (a && e && (d[c + a] < 0 || d[c + e * W] < 0)) continue; bd = d[k]; best = k; }
+        let x = (best % W + .5) * C, y = ((best / W | 0) + .5) * C; if (best === c || bd === 0) { x = tx; y = ty; } const l = Math.hypot(x - p.x, y - p.y) || 1; T.dir((x - p.x) / l, (y - p.y) / l); app.step(1);
+      }
+      T.dir(0, 0); app.step(2); return { n, x: Math.round(p.x), y: Math.round(p.y), left: Math.round(Math.hypot(tx - p.x, ty - p.y)), hp: p.hp, area: G().area, out: p.out > 0 };
+    },
+    thing: (kind, i = 0) => G().things.filter((t) => t.kind === kind)[i],
+    face(x, y) { T.dir(x, y); app.step(2); T.dir(0, 0); app.step(1); },
+  };`;
+try {
+  for (const mode of ['keys', 'pad', 'touch']) {
+    if (want.length && !want.includes(mode)) continue; const touch = mode === 'touch', t = (what, yes, more) => ok(`${mode}: ${what}`, yes, more), L = []; await b.size(touch ? 412 : 1280, touch ? 915 : 720, touch);
+    const run = async (what, code) => { try { return await b.run(code); } catch (e) { t(what, false, String(e.message || e).split('\n')[0]); return {}; } };
+    for (let i = 0; i < 3; i++) { if (await b.go('&manual&start') && !b.errors.some((e) => /did not load/.test(e))) break; console.log(mode, 'the page did not load, again:', b.errors.slice(0, 2)); await new Promise((r) => setTimeout(r, 5000)); } await b.run(PAGE(mode)); if (touch) await b.touch('touchStart', [[150, 600]]).then(() => b.touch('touchEnd', []));
+    await b.run(`const D = (n, ...a) => app.act('debug.' + n, ...a); for (const id of ['cook', 'navigator', 'mechanic', 'doctor']) D('rescue', id); D('up', 'belly', 2); D('up', 'pack', 1); D('give', 'food', 'bun', 2); D('give', 'food', 'chili', 2); D('goto', 'kitchen'); app.step(2); app.act('eat', 'bun', 1); app.act('eat', 'chili', 1); app.act('stow', 'food', 'chili'); D('goto', 'yard'); G = app.game; app.game.stats.baked = 5; app.step(2)`.replace('G = app.game; ', ''));
+    // the bus: the card says what to do; two loads by the card, then more from the backpack, let go beside the bus
+    let r = await run('to the bus', `const w = T.walk(420, 1225, 14); const gas = app.game.player.gut.gas; T.press('use'); const card = T.words(); return { w, gas, card }`); t('the bus card tells of the tank', /Fill the tank/.test(r.card) && /Bean chili/.test(r.card), r);
+    r = await run('fill', `T.card('[data-game=fuel]'); return { tank: app.game.tank, card: T.words() }`); t('the tank takes gas from the card', r.tank > 0, r); L.push('tank ' + r.tank);
+    r = await run('fill more', `if (T.words()) T.card('[data-act=card]'); const q = app.game.player; T.press('slot'); let n = 0; while (app.game.tank < 4 && n++ < 6) { if (!q.gut.gas) { app.act('debug.give', 'load', 'gas', 2); } app.act('select', 'gas'); T.face(0, 1); T.press('poop'); app.step(70); } return { tank: app.game.tank, gut: q.gut, hint: T.words('.pq-hint') }`); t('gas let go beside the bus goes in the tank', r.tank === 4, r);
+    r = await run('fly', `T.walk(420, 1225, 14); T.press('use'); const card = T.words(); T.card('[data-act="go fly"]'); const s = app.game.scene && app.game.scene.kind; app.step(130); return { card, s, area: app.game.area, tank: app.game.tank }`); t('lift-off and landing', r.s === 'fly' && r.area === 'moon', r);
+    // the Moon: a jump, compared with the yard's; the witches
+    r = await run('jump', `const q = app.game.player; T.press('jump'); let hi = 0, n = 0; while (q.jumpT >= 0 && n++ < 200) { hi = Math.max(hi, q.z); app.step(1); } return { hi: Math.round(hi), n }`); t('a long high jump', r.n > 45, r); L.push(`jump ${r.hi} high, ${r.n} frames`);
+    for (const w of ['potwitch', 'seamstress', 'healer']) { r = await run(w, `const w = T.thing('${w}'), go = T.walk(w.x, w.y + 58, 12); app.step(5); return { go, tip: app.game.player.tip && app.game.player.tip.id, hp: app.game.player.hp }`); t(`${w} talks`, r.tip === w, r); }
+    r = await run('gather', `const g = app.game, B = g.player.basket, out = []; for (const [k, i] of [['mooncheese', 1], ['moontree', 0], ['mooncheese', 2]]) { const w = T.thing(k, i); out.push(T.walk(w.x, w.y + (k === 'moontree' ? 40 : 10), k === 'moontree' ? 3 : 20, () => k === 'moontree' && T.thing(k, i).state !== 2)); app.step(20); if (k === 'moontree') for (let n = 0; n < 6; n++) { const f = g.drops.find((d) => d.kind === 'starfruit'); if (!f) break; T.walk(f.x, f.y, 20, () => !g.drops.includes(f)); app.step(20); } } return { B, out, hp: g.player.hp, area: g.area }`); t('moon cheese and star fruit in the basket', r.B && r.B.mooncheese > 0 && r.B.starfruit > 0, r);
+    r = await run('pot', `const w = T.thing('cauldron'); T.walk(w.x, w.y + 80, 30); T.press('use'); const card = T.words(); T.card('[data-pot=fondue]'); for (let i = 0; i < 6; i++) T.card('.pq-stir'); const t0 = app.game.pot.ovens[0].t; return { card, now: app.game.pot.ovens[0].now, t0, prompt: app.game.player.prompt }`); t('the pot cooks fondue, and stirring helps', r.now === 'fondue' && r.t0 > 5, r);
+    // away by the clock: the game is closed and opened again
+    r = await run('away', `T.card('[data-act=card]'); app.act('debug.away', 300); app.step(3); const card = T.words(); if (card) T.card('[data-act=card]'); return { card, pantry: app.game.pot.pantry, area: app.game.area }`); t('it cooked on while you were away', r.pantry && r.pantry.fondue > 0, r); L.push('away: ' + JSON.stringify(r.pantry));
+    r = await run('eat', `const w = T.thing('cauldron'); T.walk(w.x, w.y + 80, 30); for (const k in app.game.player.gut) app.game.player.gut[k] = 0; T.press('use'); T.card('[data-game="ladle fondue eat"]'); T.card('[data-act=card]'); return { gut: app.game.player.gut }`); t('fondue makes glow poop', r.gut && r.gut.glow === 4, r);
+    // the dark, by its light
+    r = await run('glow', `const q = app.game.player; const go = T.walk(2150, 1220, 26); if (q.sel !== 'glow') for (let i = 0; i < 6 && q.sel !== 'glow'; i++) T.press('next'); T.face(-1, 0); T.press('poop'); app.step(60); return { go, sel: q.sel, lit: app.game.zones.filter((z) => z.kind === 'glow').length, left: q.gut.glow }`); t('glow poop lights the dark', r.sel === 'glow' && r.lit === 1, r);
+    r = await run('driver', `const q = app.game.player, a = T.walk(2520, 1230); T.face(-1, 0); T.press('poop'); app.step(60); const lit = app.game.zones.filter((z) => z.kind === 'glow').length, c = T.walk(3010, 1240, 20, () => app.game.crew.driver); app.step(10); return { a, c, lit, found: !!app.game.crew.driver, hint: T.words('.pq-hint'), falls: app.game.stats.fallen || 0, hp: q.hp }`); t('across the dark to the Driver', r.found, r); L.push(`falls ${r.falls}, hearts ${r.hp}`); L.push(r.hint || '');
+    r = await run('home', `app.step(200); T.walk(420, 1385, 12); T.press('use'); const card = T.words(); T.card('[data-act="go fly"]'); app.step(130); return { card, area: app.game.area }`); t('flies home', r.area === 'yard', r);
+    r = await run('the end', `T.walk(420, 1225, 14); T.press('use'); const card = T.words(); T.card('[data-act="go driveHome"]'); const s = app.game.scene && app.game.scene.kind; app.step(490); return { card, s, end: T.words(), done: app.game.done }`); t('drives home, and the end card', r.s === 'home' && r.done && /goes home/.test(r.end), r); L.push(r.end || '');
+    r = await run('keep playing', `T.card('[data-act=card]'); const shut = !T.words(), q = app.game.player, x = q.x; T.dir(1, 0); for (let i = 0; i < 20; i++) app.step(1); T.dir(0, 0); app.step(1); app.menu(); const title = T.words('.pq-seen'); await app.carryOn(); app.step(2); return { shut, moved: q.x - x, title, done: app.game.done }`); t('Keep playing plays on, and the title knows', r.shut && r.moved > 40 && /home/.test(r.title) && r.done, r);
+    r = await run('start again', `T.walk(420, 1225, 14); T.press('use'); T.card('[data-act="go driveHome"]'); app.step(5); T.press('jump'); app.step(4); const end = T.words(); T.card('[data-act=new]'); const ask = T.words(); T.card('[data-act=card]'); await new Promise((r) => setTimeout(r, 400)); app.step(3); return { end, ask, done: app.game.done, crew: Object.keys(app.game.crew).length, screen: app.ui.screen, card: T.words() }`); t('the ride can be skipped; Start again asks, and starts', /goes home/.test(r.end) && /new game/i.test(r.ask) && !r.done && r.crew === 0 && r.screen === 'play' && !r.card, r);
+    t('no errors', !b.errors.length, b.errors.slice(0, 3).join(' // ')); console.log(mode, '|', L.join(' | '));
+  }
+} finally { await b.close(); }
+console.log(`${good} checks passed, ${bad} failed`); process.exitCode = bad ? 1 : 0;

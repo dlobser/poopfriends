@@ -23,9 +23,9 @@ const KIND = {
 };
 const VOICE = ['voice', .5, 2], LOUDEST = 4.5;       // from this many little sounds a second on, each of them gets quieter, so that together they stay as loud
 /** what each animal says (BEASTS); one that is not here says nothing */
-const CRY = { chicken: 'cluck', cow: 'moo', goose: 'honk', wombat: 'moo', squirrel: 'cluck', goat: 'moo', rabbit: 'cluck' };
+const CRY = { chicken: 'cluck', cow: 'moo', goose: 'honk', wombat: 'moo', squirrel: 'cluck', goat: 'moo', rabbit: 'cluck', raptor: 'honk', bronto: 'moo' };
 /** those that borrow a voice say it higher */
-const PITCH = { wombat: .8, squirrel: 1.35, goat: 1.4, rabbit: 1.15 };
+const PITCH = { wombat: .8, squirrel: 1.35, goat: 1.4, rabbit: 1.15, raptor: 1.3, bronto: .6 };
 
 export function createAudio({ context = null, music: withMusic = !context } = {}) {
   const volumes = { music: .7, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context }), band = withMusic && typeof AudioBuffer !== 'undefined' ? createMusic() : null;
@@ -79,13 +79,17 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     },
     pickup: (e, at) => { if (!/^corn/.test(e.kind || '')) make('cob', at, tuned()); }, give: (e, at) => ON.pickup(e, at),      // (corn has an event of its own)
     plant: (e, at) => make('swirl', at, { rate: 1.2, gain: .7 }), shake: (e, at) => make('whoosh', at, { rate: 1.3 }), tip: (e, at) => make('click', at, { rate: 1.5 }), ripe: (e, at) => make('cob', at, tuned({ step: 1, lane: 'ripe', gain: .7, gap: .5 })),
+    // ---- round four, all from what is there: the bus runs on what you would think it runs on
+    fuel: (e, at) => { make('fart', at, { step: 1, rate: .7 + .1 * num(e.tank) }); make('cob', at, tuned({ step: 1, lane: 'fuel', delay: .15 })); }, liftoff: (e) => { for (let i = 0; i < 4; i++) make('fart', {}, { step: i & 1, rate: .6 + .1 * i, delay: i * .28, gap: 0, lane: 'lift' + i }); make('whoosh', {}, { rate: .6, delay: .3 }); if (e.kind === 'home') make('honk', {}, { rate: .6 }); makeRoom(.5, .5, 1.6); },
+    cauldron: (e, at) => make('swirl', at, { rate: .8 }), seamstress: (e, at) => make('snip', at), stir: (e, at) => make('swirl', at, { rate: 1.3, gain: .5, gap: .12 }), brew: (e, at) => make('ding', at, tuned({ step: 0, lane: 'brew' })),
+    fling: (e, at) => { make('whoosh', at, { rate: .7 }); cry({ animal: 'bronto' }, at, { gain: .8 }); }, pit: (e, at) => make('down', at, { rate: 1.3 }), light: (e, at) => make('cob', at, tuned({ step: 1, lane: 'light', gain: .6 })), end: () => { make('friend', {}); makeRoom(.3, .3, 1.9); },
     outhouse: () => make('door', {}), travel: () => make('swirl', {}), heal: (e, at) => make('cob', at, tuned({ step: 1, lane: 'heal' })),
     // ---- the kitchen
     tap: (e, at) => { const s = (tapped + 1 + Math.floor(R(0, TAPS.length - 1.01))) % TAPS.length; if (make('tap', at, tuned({ step: s, gain: R(.75, 1) }))) tapped = s; },       // never the same pitch twice running
     bake: (e, at) => make('ding', at, tuned({ step: num(e.oven) % SOUNDS.ding[2], lane: e.oven })), deliver: (e, at) => make('buy', at), buy: (e, at) => make('buy', at, { step: 1 }), sew: (e, at) => make('snip', at), nope: () => make('back', {}, { rate: .8, gap: .2 }),
     // ---- the world
     area: (e) => { if (!e.from) return; if (indoors(e.id) || indoors(e.from)) make('door', {}); else make('whoosh', {}, { rate: .8 }); }, bus: (e, at) => make('honk', at, { rate: .6 }),      // the bus: its horn still works (the goose's honk, lower)
-    friend: (e, at) => { make('friend', {}); const c = Object.hasOwn(CREW, e.id || '') && CREW[e.id]; voice('yay', at, { delay: .9 }, (c && c.figure) || HERO.figure); makeRoom(.3, .3, 1.9); },
+    friend: (e, at) => { make('friend', {}); const c = Object.hasOwn(CREW, e.id || '') && CREW[e.id]; voice('yay', at, { delay: .9 }, c && known(c.figure) >= 0 ? c.figure : HERO.figure); makeRoom(.3, .3, 1.9); },
   };
 
   /** in and out of the water */
