@@ -143,23 +143,31 @@ The dev server must be up on 8377 for the page test.
 
 ## What the computers' matches look like
 
-60 whole matches of 3 minutes for each line, from `game-test.mjs`. In the uneven ones the sides swap ends every other match.
+120 whole matches of 3 minutes for each line, from `node dev/game-test.mjs 120`, after the work on own goals (below). In the uneven ones the sides swap ends every other match.
 
-| pairing | goals a match | points | wins | goals worth 1/2/3/4/5/6, % | own goals | touches apart: middle, 95 of 100, longest (s) | burps a match |
+| pairing | goals a match | points | wins | goals worth 1/2/3/4/5/6, % | own goals (before) | touches apart: middle, 95 of 100, longest (s) | burps a match |
 |---|---|---|---|---|---|---|---|
-| Easy, Easy | 8.7 | 10.2-11.3 | 26-34 | 37/28/13/7/5/10 | 12% | 1.2, 2.5, 6.0 | 0.18 |
-| Regular, Regular | 15.2 | 15.4-15.7 | 27-33 | 50/22/14/6/3/4 | 7% | 0.9, 2.2, 3.7 | 0 |
-| Nasty, Nasty | 18.5 | 18.6-18.2 | 32-28 | 48/27/13/7/3/3 | 7% | 0.8, 2.0, 3.1 | 0.02 |
-| Easy, 2 against 2 | 6.2 | 9.1-10.1 | 29-31 | 24/26/12/11/6/20 | 31% | 0.9, 2.0, 4.7 | 0.08 |
-| Regular, 2 against 2 | 4.6 | 8.0-7.7 | 30-30 | 27/19/11/7/6/31 | 33% | 0.6, 1.4, 2.4 | 0.35 |
-| Nasty, 2 against 2 | 5.3 | 9.1-8.4 | 30-30 | 27/20/12/7/6/28 | 19% | 0.6, 1.3, 2.4 | 0.45 |
-| Regular, Easy | 13.5 | 21.1-6.7 | 58-2 | | 11% | | |
-| Nasty, Regular | 20.1 | 28.9-9.2 | 59-1 | | 6% | | |
-| Nasty, Easy | 19.8 | 33.1-3.2 | 60-0 | | 7% | | |
-| Regular, Easy, 2 against 2 | 8.6 | 19.9-2.9 | 59-1 | | 20% | | |
-| Nasty, Regular, 2 against 2 | 6.8 | 17.1-3.7 | 56-4 | | 22% | | |
+| Easy, Easy | 7.2 | 9.5-8.8 | 63-57 | 35/26/15/7/6/11 | 4% (12%) | 1.2, 2.8, 11.7 | 0.20 |
+| Regular, Regular | 14.2 | 16.4-14.5 | 66-54 | 49/22/12/7/3/8 | 3% (7%) | 0.8, 2.0, 3.7 | 0.04 |
+| Nasty, Nasty | 19.6 | 18.3-19.5 | 56-64 | 55/22/11/6/3/4 | 2% (7%) | 0.7, 1.8, 3.3 | 0.03 |
+| Easy, 2 against 2 | 4.2 | 7.2-7.5 | 62-58 | 24/18/12/8/6/31 | 10% (31%) | 0.9, 2.2, 7.2 | 0.33 |
+| Regular, 2 against 2 | 5.3 | 8.2-9.1 | 57-63 | 27/20/12/8/6/27 | 9% (33%) | 0.6, 1.4, 3.0 | 0.12 |
+| Nasty, 2 against 2 | 6.4 | 10.7-9.9 | 60-60 | 30/18/11/8/6/27 | 7% (19%) | 0.6, 1.3, 2.7 | 0.13 |
+| Regular, Easy | 13.7 | 23.7-4.9 | 119-1 | 47/25/14/6/3/5 | 3% (11%) | | |
+| Nasty, Regular | 19.9 | 29.5-8.8 | 119-1 | 54/22/11/5/3/4 | 2% (6%) | | |
+| Nasty, Easy | 21.3 | 34.8-2.0 | 120-0 | 56/27/10/4/2/1 | 3% (7%) | | |
+| Regular, Easy, 2 against 2 | 7.5 | 18.1-2.1 | 117-3 | 33/27/13/7/4/15 | 12% (20%) | | |
+| Nasty, Regular, 2 against 2 | 6.5 | 15.6-4.4 | 111-9 | 32/19/11/7/5/25 | 6% (22%) | | |
 
-Left and right: 174 to 186 over the even pairings. Because the right was ahead in several small runs, it was tried again on more: Easy 416 to 384 over 800, Nasty 240 to 240 over 480. No side is better.
+Left and right win equally: 364 of 720 over the even pairings.
+
+### Own goals
+
+Nearly all came from a driver **upfield of the ball, on its way home past it, clipping it in from less than 200 units**; only about a third of those in 2 against 2 had a team mate's touch just before. Behind it: the look-ahead knew no way to go round the ball and stay off it; the one that holds back never stood nearer than 95 to its line, so with the ball deeper than that it stood on the wrong side of it; and with the ball on the line there was no room "behind" it.
+
+Now: `round` is one of the ways the look-ahead weighs up; a touch from upfield in front of the own bowl counts against a way; the one that holds back goes right into the mouth; a mate on the wrong side of the ball is slower to be the one that goes. And at every level `look.mind()` asks many times a second whether the next half second (`mind` in the levels' table) would knock the ball towards the own bowl, with the other karts rolling on as they go now, and steers aside if so. It only moves the same stick and buttons.
+
+In 90 matches each of 2 against 2, own goals with no opponent on the ball, no bump and no spin in the last half second were 6 of 465 goals at Regular and 6 of 573 at Nasty. The rest are deflections in a crowd.
 
 ## Left plain for the next two
 
@@ -172,7 +180,7 @@ Left and right: 174 to 186 over the even pairings. Because the right was ahead i
 
 - **Nobody has played it.** The feel numbers are measured on the real code, but whether it is *satisfying* needs hands on it, first of all on a controller.
 - How hard the three levels are for a person is a guess; only their order against each other is measured. Each step up is large (about three times the points).
-- In 2 against 2 between computers about a third of the goals are own goals at Easy and Regular (a fifth at Nasty), and most kick-offs end in a scrum.
+- In 2 against 2 between computers 7 to 10% of the goals are still own goals, nearly all deflections with an opponent on the ball, and most kick-offs end in a scrum.
 - Only made-up controllers were tried, two at the most. Three or four people at once were never tried on the page; nor was a real controller, a real phone, or any browser but Edge.
 - With a controller, the title, setup, a match, pause and quitting were walked through; changing seats, teams and settings with one was not.
 - One person with thumbs only. On a phone lying down the buttons lie over the pitch; that was never looked at.
