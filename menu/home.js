@@ -84,7 +84,7 @@
     // the mark starts on the game last opened, so that coming back is coming back to it
     var first = function () {
       var last = ''; try { last = sessionStorage.getItem(LAST) || ''; } catch (e) { /* no storage */ }
-      var all = Array.prototype.slice.call(doc.querySelectorAll('#sheet a')); return all.filter(function (a) { return last && a.getAttribute('href') === last; })[0] || all[0] || null;
+      var all = Array.prototype.slice.call(doc.querySelectorAll('#sheet .sec.open a')); if (!all.length) all = Array.prototype.slice.call(doc.querySelectorAll('#sheet a'));  return all.filter(function (a) { return last && a.getAttribute('href') === last; })[0] || all[0] || null;
     };
     // On an upright phone the page is taller than the window, and the helper only steps to what can be seen: keep the marked tile in the
     // middle, and its neighbours always can be.

@@ -13,6 +13,7 @@ const APPS = {
     start: 'index.html', folders: [''],
     out: [
       'android',
+      'radio',            // the main page's radio songs (150 MB): the apps have no radio (menu/arcade.js, window.IN_APP)
       'mp3',              // 75 MB, nothing on the site links to it, and its pages need the internet (p5.js from a CDN)
       'characters',       // 11 MB of clayCraft model sheets: no game loads them and nothing on the site links to them
       'poofighter-v1',    // the version before; nothing links to it
