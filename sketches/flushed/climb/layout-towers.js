@@ -9,11 +9,11 @@
 import { upright } from './layouts.js';
 
 const deep = new WeakMap();
-export function towers(X) {
-  const { no, G, GH, GW, C, pads, gates, pools, stamps, quiet, zones, M, looks, PIECES, g, R, J, pick, shuffle, rnd, padOf, starts, joins, on, plug, pondOf, keep, back, over, TOP, LEFT, RIGHT, FLOOR } = X;
-  const open = [], treats = [], vents = [], hot = [], forks = [], doors = [], closed = [], guards = [], held = [], count = { chimneys: 0, pegs: 0, poles: 0, tops: 0, wide: 0, treats: 0, legs: '' }, lists = [open, treats, guards, held, doors];
+/** what every layout that puts single pieces down needs (columns and rows are cells): put a piece, make a pad of it, prove it and keep the way to it open. held: rectangles [x0, x1, y0, y1] where nothing may stand */
+export function tools(X, held) {
+  const { G, GH, GW, C, pads, pools, stamps, looks, padOf, starts, joins, LEFT, RIGHT } = X;
   const last = () => pads[pads.length - 1], cell = v => Math.round(v / 4), wide = p => p.x1 - p.x0, thick = p => { let t = deep.get(p); if (t) return t; let b = p.h - 1; while (b > p.line && !p.mask.subarray(b * p.w, (b + 1) * p.w).some(v => v)) b--; deep.set(p, t = b + 1 - p.line); return t; };
-  const IN = (LEFT >> 2) + 3, OUT = (RIGHT >> 2) - 3, SLIM = 10, PEG = 12;      // cells: the first and last column clear of the walls; how wide a pole is; how far a peg sticks out
+  const IN = (LEFT >> 2) + 3, OUT = (RIGHT >> 2) - 3, SLIM = 10, PEG = 12;      // the first and last column clear of the walls; how wide a pole is; how far a peg sticks out
   const put = (p, gx, gy, flip, clip) => { const m = looks[p.look], x0 = Math.max(0, clip ? clip.x0 : 0), x1 = Math.min(GW, clip ? clip.x1 : GW), y0 = Math.max(0, clip ? clip.y0 : 0), y1 = Math.min(GH, clip ? clip.y1 : GH); for (let j = 0; j < p.h; j++) { const y = gy + j; if (y < y0 || y >= y1) continue; for (let i = 0; i < p.w; i++) { const x = gx + i; if (x >= x0 && x < x1 && p.mask[j * p.w + (flip ? p.w - 1 - i : i)] && !G[y * GW + x]) G[y * GW + x] = m; } } stamps.push({ p, gx, gy, flip: !!flip, ...(clip && { clip: { ...clip } }) }); };
   const topAt = (x, from) => { let y = Math.max(0, from); while (y < GH && !G[y * GW + x]) y++; return y; }, low = p => { p.low = Math.max(...p.top) * 4; return p; };
   const flat = (a, b, y, more) => low(padOf(a * 4, b * 4, x => { const t = topAt(x, y - 4); return t <= y + 5 ? t : -1; }, { side: 0, dir: 0, ...more }));
@@ -21,6 +21,12 @@ export function towers(X) {
   const kept = (x0, x1, y0, y1) => held.some(h => x1 > h[0] && x0 < h[1] && y1 > h[2] && y0 < h[3]);      // where his way goes: nothing may stand there
   const hold = (a, b) => { if (a.kind === 'floor' || a.kind === 'mass') { held.push([(b.x0 >> 2) - 14, (b.x1 >> 2) + 14, (b.y >> 2) - 33, b.y >> 2]); return; } const p = [a.x0 >> 2, a.x1 >> 2, a.y >> 2], q = [b.x0 >> 2, b.x1 >> 2, b.y >> 2], m = p[0] + p[1] < q[0] + q[1] ? [Math.max(p[1] - 12, p[0]), Math.min(q[0] + 12, q[1])] : [Math.max(q[1] - 12, q[0]), Math.min(p[0] + 12, p[1])]; held.push([q[0] - 2, q[1] + 2, q[2] - 33, q[2]], [m[0], m[1], Math.min(p[2], q[2]) - 30, Math.min(p[2], q[2])]); };
   const push = p => { const a = last(); if (!joins(a, p)) return false; C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = starts(p).length; if (p.room < 4) return false; hold(a, p); pads.push(p); return true; };
+  return { last, cell, wide, thick, IN, OUT, SLIM, PEG, put, topAt, low, flat, empty, kept, hold, push };
+}
+export function towers(X) {
+  const { no, G, GH, GW, C, pads, gates, pools, stamps, quiet, zones, M, looks, PIECES, g, R, J, pick, shuffle, rnd, padOf, starts, joins, on, plug, pondOf, keep, back, over, TOP, LEFT, RIGHT, FLOOR } = X;
+  const open = [], treats = [], vents = [], hot = [], forks = [], doors = [], closed = [], guards = [], held = [], count = { chimneys: 0, pegs: 0, poles: 0, tops: 0, wide: 0, treats: 0, legs: '' }, lists = [open, treats, guards, held, doors];
+  const { last, cell, wide, thick, IN, OUT, SLIM, PEG, put, topAt, low, flat, empty, kept, hold, push } = tools(X, held);
 
   // ---- the pieces. A column is a pole (one of the kit's ledges stood on its end) or a pile of blocks
   const poles = PIECES.ledge.map(upright), pileOf = [...new Set(PIECES.block.filter(p => thick(p) > 30).map(p => p.look))].map(k => PIECES.block.filter(p => p.look === k && thick(p) > 30)[0]);

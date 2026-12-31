@@ -157,6 +157,7 @@ export const STAGES = [
     },
     foes: { count: 84, mix: { roll: 0.35, plunger: 0.3, spray: 0.35 }, armoured: 0.45, proof: 0.26, throwers: 0.42, toss: 'tab' },
     falls: { rate: 1.2, mix: { paste: 0.35, comb: 0.3, duck: 0.35 } },
+    layout: { kind: 'bubbles', gen: { food: 38 } },      // its own layout since round 11 (R11.5): open air, few things to stand on, bubbles that carry him from a pan to a landing far over it; food: so many tries, about as many scraps as before
     boss: { kind: 'hand', name: 'The Hand', health: 1 },
     friend: 'wombat',
     last: true,                          // beating this one ends the game: main shows the ending instead of "On to ..."

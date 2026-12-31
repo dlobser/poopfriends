@@ -27,7 +27,7 @@ like, stuff like that - maybe plan first, come up with a lot of ideas and go for
 couple levels - the changes don't have to be huge - it's more about platform size and spacing."
 
 **What this round is.** Stages 1 and 2 (sump, wall) stay exactly as they are. Stages 3 to 6 keep their place, pieces, creatures, tricks,
-boss and boss room; each gets a layout of its own: boiler `maze` (R11.2) and laundry `towers` (R11.4) are done; bath `bubbles`, drain `goo` are not begun.
+boss and boss room; each gets a layout of its own: boiler `maze` (R11.2), laundry `towers` (R11.4) and bath `bubbles` (R11.5) are done; drain `goo` is not begun.
 
 ### R11.0 Set aside, not lost: the classic switch
 
@@ -90,11 +90,17 @@ into the rooms, the dead ends and under the catwalks, clear of the hops (beside 
 Creatures 51 -> 55, falling things at the old rate: how many there are is not what makes it hard, where they stand is. Jumps on the way 37 -> 33, of them
 over 80 % of his reach 10 -> 18; landings 176 -> 144 px wide, the narrowest 60 -> 36; dangers by the clock on the way 4 -> 8; creatures near it 20 -> 17.
 Firm 22 -> 23 %, soft 23 -> 21 %, air 56 -> 56 %. Made in 1139 -> 1742 ms (slowest 1822 -> 7313: one seed in twenty takes over 5 s).
-Bot, 80 seeds: classic 76 at the first try, 79 within three, 791.5 hearts, 84 deaths; maze 74, 78, 675.5 hearts, 54 deaths.
+Bot (as it is since R11.5), 160 seeds: classic 148 at the first try, 157 within three, 1548 hearts, 147 deaths; maze 155, 159, 1481 hearts, 90 deaths
+(1303 before the drips below). The spread of such a sum is about 100 hearts: the two cost him the same. Tried and thrown out, as fresh seeds showed no
+effect: creatures nearer the landings, creatures along his walk instead of in the side rooms, throwers beside the gaps, more stubs and a fourth ride.
+
+**What falls** starts from the top of the view, and with a floor every 180 px nearly all of it used to land on a storey over him. `level.drips` are the gaps
+and the rides: when he is within 300 px of one, three in four of the things that are due come from the ceiling right there, with the mark where they
+will come from (`dripDrop()` in world.js). No more things than before, at the same times.
 
 ### R11.3 Tests
 
-- `node dev/level-test.mjs 200 --stage=boiler|laundry [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
+- `node dev/level-test.mjs 200 --stage=boiler|laundry|bath [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
 - `STAGE=boiler node dev/level-play.mjs 40 --again=2` (`CLASSIC=1`: the old layout): the bot climbs whole levels in the real world.js.
   Changed this round: it swims out of a pool toward the next platform, not the last; held up at a tank's shoulder a second time it jumps
   properly; it steers off steam that a valve left on; it rides steam where there
@@ -137,6 +143,42 @@ them over 80 % of his reach 4 -> 21; landings 192 -> 48 px wide, the narrowest 6
 filling 130 -> 153 loads, scraps of food 29 -> 28, pick-ups 12, creatures 58 -> 56 (more moths, as there is little ground to walk on). Firm 30 -> 20 %,
 soft 13 -> 17 %, air 56 -> 62 %. Washing lines about 4, doors 1, belts 2. Made in 1298 -> 1876 ms (slowest 3081 -> 4621). Drawing: no difference (about 10 ms).
 Bot, 80 seeds: classic 69 at the first try, 77 within three, 625 hearts, 39 deaths; towers 72, 79, 621.5 hearts, 35 deaths.
+
+Moths, 40 seeds, 174 hearts by where he was when one hit him: on the peg runs 61, of them 23 knocked him down more than 60 px; elsewhere 113. Being knocked off a
+peg is not the usual case, so they stay where they are. What the bot used to report without a name is what falls: pegs, bleach, powder.
+
+### R11.5 The Bathroom is bubbles (`layout-bubbles.js`, `bubbles`)
+
+**What it is.** Open air with few things to stand on. Pans of water or blue blow big bubbles, and each carries him 300 to 650 px up to a small landing no
+jump reaches. He steps in as it leaves, steers it round a bar of soap or a roll that hangs in the way, and gets off at the top.
+
+**The way up is made of legs**: `hop` (one or two small things, a gap of .62 to .98 of what he can clear), `nook` (an alcove in the side wall beside a small
+thing: where he waits for the flush), `ride`, and the gates as before (`plug`, `lid`, `build`). Three or four rides a level.
+
+**The rule that makes it climbable.** Everything that is not a ride or a gate is proven by `joins()` with plain jumps as it is put down. A ride is a course
+(`pool.way`, a point every 24 px, `pool.lifts` px high from `pool.liftX`): clear air for a bubble with him in it all the way, never further to the side
+than he can steer, ending level with the landing and within reach of it. The room is kept free (`plot.still`): no filling, creatures or lamps in it.
+
+**What the world does for it**, only where `pool.lifts > 1`, so the small bubbles of other stages are as they were: a new bubble once the last is 230 px up;
+none when a flush would catch it on the way; the flush pops those that are not under cover; soft stuff in the mouth, the way or at the landing is
+fizzed away; such a pan never runs dry. The first hit in a bubble costs the heart but not the ride. Pans and landings are `iron`: he cannot eat them.
+
+**Shelter.** At least four alcoves; no place above the ground floor is more than three places from one. Along the way the furthest he ever is from cover is about
+2700 px (classic: 4400), on average 550 (1430). A flag hangs in an alcove, and is his from the ledge before it (`flag.reach`, 300 px); hearts
+are refilled only at the flag itself. Small tops carry no food: a scrap there is a stumbling block in front of a near-limit jump.
+
+**Not in it:** stepping stones over long pools. With the alcoves and the rides there is no room for them in 1200 px.
+
+**What must not be forgotten when it is changed.** A hop has to work with half of him still on the ledge (`sure()` in layout-bubbles.js), not only from the last
+pixel of a round lip, where he slides off first. Before that rule two listed layouts made most of the bot's failures. After any change to the kit or the
+generator make the list `PROVEN.bubbles` again: `dev/level-proven.html?stage=bath&n=60` (`&check` tests it). Without it the slowest seed took 33 s.
+
+**The numbers** (medians over 20 seeds, classic -> bubbles). Firm 27 -> 15 %, soft 21 -> 22 %, air 53 -> 62 %. Filling 211 -> 211 loads, scraps of food 34 -> 33,
+pick-ups 15 -> 15, creatures 75 -> 72, what falls as before. Jumps on the way 36 -> 24, of them over 80 % of his reach 8 -> 3; landings 196 -> 136 px wide, the
+narrowest 96 -> 68; dangers by the clock 1 -> 4; creatures near the way 33 -> 16. In the browser, 60 seeds: median 3.1 -> 3.2 s, slowest 4.4 -> 4.4 s;
+40 of the 60 came from the list (classic: 47). Drawing: no difference (about 12 ms).
+Bot, 160 seeds: classic 144 at the first try, 160 within three, 2895 hearts, 338 deaths; bubbles 136, 156, 2756 hearts, 381 deaths.
+
 
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 
