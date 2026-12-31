@@ -79,7 +79,7 @@ export const STAGES = [
       down: 'The Stoker is out cold! The way out is open', upstairs: 'Somebody is shovelling up there', kills: 'Cinders stamped out',
     },
     // ROUND 11: the layout it has now (layouts.js; the table LAID in level.js has the rest of its numbers). What is here comes over gen, foes and falls above, which are the first layout's: tune.gen.classic, ?classic
-    layout: { kind: 'maze', gen: { steam: 6, lamps: 11, hot: 11 }, foes: { count: 88, mix: { cinder: 0.38, ember: 0.28, wisp: 0.34 }, armoured: 0.42, proof: 0.2, throwers: 0.55 }, falls: { rate: 2.1 } },
+    layout: { kind: 'maze', gen: { steam: 6, lamps: 11, hot: 11 }, foes: { count: 63, mix: { cinder: 0.38, ember: 0.28, wisp: 0.34 }, armoured: 0.42, proof: 0.2, throwers: 0.55 }, falls: { rate: 1.1 } },
   },
   {
     id: 'laundry', name: 'The Laundry', n: 4,
@@ -100,6 +100,7 @@ export const STAGES = [
     },
     foes: { count: 66, mix: { sock: 0.4, iron: 0.3, moth: 0.3 }, armoured: 0.38, proof: 0.2, throwers: 0.38, toss: 'button' },
     falls: { rate: 1.05, mix: { peg: 0.4, bleach: 0.3, powder: 0.3 } },
+    layout: { kind: 'towers', gen: { belts: 3, food: 32 }, foes: { mix: { sock: 0.27, iron: 0.18, moth: 0.55 } } },      // its own layout since round 11 (R11.4): thin columns with pegs up their sides; food: so many tries, about as many scraps as before; more moths, as there is little ground to walk on
     boss: { kind: 'washer', name: 'The Washer', health: 1 },
     friend: 'rabbit',
     music: { climb: 'climb-laundry', boss: 'boss-washer', victory: 'victory' },

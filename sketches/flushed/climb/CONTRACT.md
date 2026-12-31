@@ -27,7 +27,7 @@ like, stuff like that - maybe plan first, come up with a lot of ideas and go for
 couple levels - the changes don't have to be huge - it's more about platform size and spacing."
 
 **What this round is.** Stages 1 and 2 (sump, wall) stay exactly as they are. Stages 3 to 6 keep their place, pieces, creatures, tricks,
-boss and boss room; each gets a layout of its own: boiler `maze` (done), laundry `towers`, bath `bubbles`, drain `goo` (not begun).
+boss and boss room; each gets a layout of its own: boiler `maze` (R11.2) and laundry `towers` (R11.4) are done; bath `bubbles`, drain `goo` are not begun.
 
 ### R11.0 Set aside, not lost: the classic switch
 
@@ -85,15 +85,16 @@ with less; if 120 tries give nothing the seed gets its classic level (never seen
 two; a hot pipe keeps 200 px off the water of a trough, and out of the hops to dead ends and second ways. The shaft has room for three rides and
 one trough, or two and two, not for three and two: then every try fails and every seed is quietly a classic one (`info.count` is missing).
 
-**The numbers** (`dev/level-numbers.mjs`, medians over 20 seeds, classic -> maze). Jumps on the way 37 -> 35, of them over 80 % of his reach 10 -> 15;
-landings 176 -> 136 px wide, the narrowest 60 -> 36; dangers by the clock on the way 4 -> 8; creatures near it 20 -> 22; vents 5 -> 6. Firm 22 -> 24 %,
-soft 23 -> 12 %, air 56 -> 64 %. Food 33, pick-ups 12, hearts 4 in both. Made in 1124 -> 744 ms (slowest 1756 -> 1948). Drawing 10.2 -> 11.9 ms a frame.
-Bot, 80 seeds: classic 76 at the first try, 79 within three, 791.5 hearts, 84 deaths; maze 74, 80, 794 hearts, 67 deaths. So it costs as many
-hearts in less time, but fewer deaths.
+**The numbers** (`dev/level-numbers.mjs`, medians over 20 seeds, classic -> maze). Soft filling 213 -> 200 loads (a gut holds 8): `LAID.maze.fill`, stuffed
+into the rooms, the dead ends and under the catwalks, clear of the hops (beside a hop it serves as a step). Food 33, pick-ups 12, hearts 4 in both.
+Creatures 51 -> 55, falling things at the old rate: how many there are is not what makes it hard, where they stand is. Jumps on the way 37 -> 33, of them
+over 80 % of his reach 10 -> 18; landings 176 -> 144 px wide, the narrowest 60 -> 36; dangers by the clock on the way 4 -> 8; creatures near it 20 -> 17.
+Firm 22 -> 23 %, soft 23 -> 21 %, air 56 -> 56 %. Made in 1139 -> 1742 ms (slowest 1822 -> 7313: one seed in twenty takes over 5 s).
+Bot, 80 seeds: classic 76 at the first try, 79 within three, 791.5 hearts, 84 deaths; maze 74, 78, 675.5 hearts, 54 deaths.
 
 ### R11.3 Tests
 
-- `node dev/level-test.mjs 200 --stage=boiler [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
+- `node dev/level-test.mjs 200 --stage=boiler|laundry [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
 - `STAGE=boiler node dev/level-play.mjs 40 --again=2` (`CLASSIC=1`: the old layout): the bot climbs whole levels in the real world.js.
   Changed this round: it swims out of a pool toward the next platform, not the last; held up at a tank's shoulder a second time it jumps
   properly; it steers off steam that a valve left on; it rides steam where there
@@ -103,6 +104,39 @@ hearts in less time, but fewer deaths.
   their numbers under them. `dev/level-view.html?stage=boiler&seed=1[&classic]`: one level.
 - `[CLASSIC=1] node dev/world-boiler-real.mjs 1,2,3`: vents, pipes, valves and the Stoker in generated levels.
 - Every script takes `NEXT=1`, the pages `&next`, the game `?level=next`: the generator's side copy `level.next.js`, while there is one.
+
+### R11.4 The Laundry is towers (`layout-towers.js`, `towers`)
+
+**What it is.** Tall thin columns, 40 px wide or a stack of washing machines or folded cloth, hung in the open with air between them. Up their
+sides stick small ledges (pegs, 48 px); he hops up from peg to peg between two columns that face each other, comes out on a skinny top, and
+goes on by jump, washing line or washer door to the next. The columns are the kit's own ledges turned a quarter (`upright()`) and its blocks
+stacked; the pegs are the ends of its ledges, cut off square: no new kit piece. The sheets and the rows of machines of the first layout are not used.
+
+**The way up is made of legs**: `chimney` (two columns face to face, three to five hops, 84 to 91 px each, the pegs now on one, now on the other;
+the last hop goes over the gap and a peg's length onto the top, so it rises less, 36 to 58 px), `hop` (from skinny top to skinny top, 84 to
+118 px of air), `tub` (a tub of water, or of bleach with stones in it, hung in the middle of the room), and the three gates as before (`plug`, `lid`,
+`build`). Tops that have to carry a gate are wide ones (`cap`): the foam of a plug hangs down onto about 100 px of what is under it. Up to nine more
+columns are put where they can be reached and are not needed (`extras()`): what lies on them is `info.treats`.
+
+**The rule that makes it climbable.** Every leg is proven by `joins()` as it is put down, with plain jumps from the place before it, no line, belt,
+washer door or filling to help; a leg that does not fit is taken back and another tried, and a stretch that fails is begun again. Skinny
+places have `few: 2`: three different places to land are enough there, where a broad one must have five. A column is kept about 112 px over what is
+under it, so nothing is closed in by one. When the clay is in, everything is walked once more (`everywhere()`, `shut()`), and what stands to
+the side and cannot be reached is struck off `treats`. Washing lines, belts and doors come after that and are never needed.
+
+**What must not be forgotten when it is changed.** A hop of 88 px wants 46 to 66 px between the tips of the pegs, and a wall behind the peg; a peg
+is no shorter than 12 cells or there is no walking on it. The room for the gates is counted in `cost`: with too little the last leg ends under the
+plug. The last top has to be right of 888 px, or between 640 and 1064, or the ledge under the rest cannot be reached. A seed that finds nothing in
+120 tries is quietly a classic one (`info.count` is missing): the test looks for it.
+
+A washing line may not cross the way up (`cut > 1` in `washday()`): every hop is a near thing there, and a line in the middle of one catches him. Before
+that rule the bot failed at the first try in 23 of 80 levels, with it in 8.
+
+**The numbers** (medians over 20 seeds, classic -> towers). Median place to stand 168 -> 48 px, firm piece 152 x 76 -> 48 x 108 px. Jumps on the way 44 -> 39, of
+them over 80 % of his reach 4 -> 21; landings 192 -> 48 px wide, the narrowest 64 -> 40; dangers by the clock 1 -> 1; creatures near the way 24 -> 18. Soft
+filling 130 -> 153 loads, scraps of food 29 -> 28, pick-ups 12, creatures 58 -> 56 (more moths, as there is little ground to walk on). Firm 30 -> 20 %,
+soft 13 -> 17 %, air 56 -> 62 %. Washing lines about 4, doors 1, belts 2. Made in 1298 -> 1876 ms (slowest 3081 -> 4621). Drawing: no difference (about 10 ms).
+Bot, 80 seeds: classic 69 at the first try, 77 within three, 625 hearts, 39 deaths; towers 72, 79, 621.5 hearts, 35 deaths.
 
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 
