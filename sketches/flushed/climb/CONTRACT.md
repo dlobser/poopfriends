@@ -17,6 +17,65 @@ clayCraft is in `claycraft/` (read `claycraft/CONTRACT.md`): import from it, nev
 edit them. If the contract is wrong or lacks something you need, say so in your report and work to the
 contract as written; do not work around it by changing a shared file or another agent's module.
 
+## ROUND 11 (2026-12-30): four layouts. This section overrides everything below it.
+
+**The user's words.** "i like flushed - it's pretty good - but the level layouts all feel very similar. Maybe set the current levels aside
+and try some tweaks - in one level, the platforms are more vertical with very small ledges on the side so you have to hop up the sides to
+get onto skinny tops. Another level can be more open with fewer platforms but you can use rising bubbles to get yourself up. Another level
+has much more gooey stuff to eat and fewer platforms - maybe one level has longer more connected platforms so it becomes a little maze
+like, stuff like that - maybe plan first, come up with a lot of ideas and go for the best ones - the current design can stay for the first
+couple levels - the changes don't have to be huge - it's more about platform size and spacing."
+
+**What this round is.** Stages 1 and 2 (sump, wall) stay exactly as they are. Stages 3 to 6 keep their place, pieces, creatures, tricks,
+boss and boss room; each gets a layout of its own: boiler `maze` (done), laundry `towers`, bath `bubbles`, drain `goo` (not begun).
+
+### R11.0 Set aside, not lost: the classic switch
+
+- A stage's record may have `layout: { kind, gen, foes, falls }` (stages.js). `gen`, `foes`, `falls` in it come over the record's own, which
+  are the first layout's and stay as they were. `staged(stage, tune)` in level.js makes the merged record (`laid: kind`, `plain`: the
+  record itself); the level carries it as `level.stage`. Nobody writes `stage.id === '...'`; what is the new layout's own asks `stage.laid`
+  or `plot`.
+- `tune.gen.classic` (anything true) leaves `layout` out altogether: the very same levels as before the round for the same seed. In the
+  game: `?classic`, or the tick box "The old layouts (stages 3 to 6)" in the developer panel (it digs the same shaft number again at once;
+  it holds for this visit and is not saved in `flushed.dev`).
+- `dev/level-golden.json` holds the classic levels of all six stages (seeds 1 to 40, ten playgrounds) and, under the layout's name (`maze`),
+  the new ones. `node dev/level-golden.mjs` checks both; a layout is recorded again with `node dev/level-golden.mjs maze --write`, a stage's
+  name never is. `dev/world-golden.mjs` plays the Boiler Room's classic levels.
+
+### R11.1 The Boiler Room is a maze (`layouts.js`, `maze`)
+
+**What it is.** Storeys, about 169 px apart, of catwalks from wall to wall, each with one way up, and the ways up lie far from each other:
+he walks 450 px or more between two of them (650 on average), to and fro. Where a side of a floor is not needed for the way it becomes a
+room: a dead end behind an upright with a doorway (68 px high), a closed chamber whose doorway is stopped with soft ash (`vault`), or a room
+with a hot pipe across its doorway (`hot`: cool it with poop, or turn its valve). In them lie the hearts, the power-ups and food
+(`info.treats`). Uprights are the kit's own catwalks turned a quarter (`upright()`); no new kit piece was made. Two storeys have a trough of
+water let into the floor. Three gates as before: a filling to be eaten through (`plug`), a floor 168 to 186 px up with nothing under it
+to be built up to (`build`, with two or three heaps of ash beside it to eat), and a coal door or a coal lid. Steam comes up through a gap in
+the floor over it and saves him a walk; some of it blows in the side rooms. `info.forks` are the second ways up.
+
+**The rule that makes it climbable.** Every step of the way (floor, tank or crate, floor over it) is proven when it is put down by
+`joins()`, with plain jumps only, no steam, no pools' help and no filling; every floor is one piece from the step he comes up by to the
+step he goes up by, or has gaps a plain jump crosses. A second way up is proven the same way. When all the clay is in, everything is walked
+once more (`everywhere()`), dead ends and second ways that cannot be reached are struck off the lists, and with fewer than three dead ends or
+rooms, two choices of way (a second stair, or steam in a side room, at least one of them a stair) and two vents the try is thrown away. After 80 tries it may do with
+one choice, after 105 with none; if 120 tries give nothing the seed gets its classic level (never seen).
+
+**What must not be forgotten when it is changed.** A step may not reach in under the trough (17 cells clear) or his head sticks between the
+two; a hot pipe keeps 200 px off the water of a trough, and out of the hops to dead ends and second ways.
+
+**The numbers** (`dev/level-numbers.mjs`, medians over 20 seeds, 2026-12-30). Boiler classic: firm 22 %, soft 23 %, air 56 %; 25.0 standing places per 1000 px; firm place 160 px wide; firm piece 176 x 36; longest walk 796 px; 256 px eaten through; 5 vents. Boiler maze: firm 27 %, soft 12 %, air 61 %; 25.6 places; firm place 136 px; firm piece 152 x 36; longest walk 768 px; 168 px eaten through; 3 vents, 5 dead ends and rooms, 2 choices of way, 648 px from one way up to the next. The shares, places and longest walk hardly tell the two apart; the floors, the uprights, the dead ends and the distance between ways up do. Made in 1261 ms against 1115 (slowest 2532 against 1788). Bot, 40 seeds: 34 at the first try and 40 within three (classic 36 and 39).
+
+### R11.2 Tests
+
+- `node dev/level-test.mjs 200 --stage=boiler [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
+- `STAGE=boiler node dev/level-play.mjs 40 --again=2` (`CLASSIC=1`: the old layout): the bot climbs whole levels in the real world.js.
+  Changed this round: it swims out of a pool toward the next platform, not the last; held up at a tank's shoulder a second time it jumps
+  properly; and it steers off steam that a valve left on.
+- `node dev/level-numbers.mjs 20 boiler`: the numbers above. `dev/level-shapes.html?seed=5[&classic][&stages=boiler]`: all stages as plain shapes, with
+  their numbers under them. `dev/level-view.html?stage=boiler&seed=1[&classic]`: one level.
+- `[CLASSIC=1] node dev/world-boiler-real.mjs 1,2,3`: vents, pipes, valves and the Stoker in generated levels.
+- Every script takes `NEXT=1`, the pages `&next`, the game `?level=next`: the generator's side copy `level.next.js`, while there is one.
+
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 
 **The user's words.** "you can make the next level of flushed when you're ready"; "make sure that with each level, the designs and shapes

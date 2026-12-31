@@ -112,7 +112,7 @@
 <!-- One address per version of every file (dev/stamp.mjs writes the line below; run it before every push). Off on a developer's own
      machine, where files change by the minute: there main.js asks for everything afresh, as it always has. ?stamp forces it on there. -->
 <script>
-window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"20c78e4824","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","level.js":"506e02b117","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"cc2fbb7b52","mocklevel.js":"daab467a24","music.js":"9e0853945a","padnav.js":"58ac035db3","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"b0d8b05ec4","stubworld.js":"9cf48fdba5","touch.css":"5928e64602","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
+window.__stamp = /*stamp*/{"audio.js":"57cf6fb164","boss-hand.js":"a9a637c711","boss-monkey.js":"4c47b0eb32","boss-mushroom.js":"b120007b3e","boss-shark.js":"4cda34cf59","boss-stoker.js":"cac6db4ef9","boss-washer.js":"20c78e4824","consts.js":"0f20d46dbe","kitdoc-bath.js":"758e27f079","kitdoc-boiler.js":"7c91a8830d","kitdoc-drain.js":"d35745306d","kitdoc-laundry.js":"f70ffa4794","kitdoc-sump.js":"94acfd6f00","kitdoc.js":"35c564b4f0","layouts.js":"4d21862a83","level.js":"b5659233f2","leveldoc.js":"d5dc471982","live.js":"a5a887e9b1","main.js":"e090cd3ff5","mocklevel.js":"daab467a24","music.js":"9e0853945a","padnav.js":"58ac035db3","render.js":"f416866f73","sprites.js":"7832c0317d","stages.js":"e75aa1e753","stubworld.js":"9cf48fdba5","touch.css":"5928e64602","touch.js":"56c05991b4","world.js":"baf8430cd8"}/*stamp*/;
 if (!Object.keys(__stamp).length || /[?&]fresh\b/.test(location.search) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]stamp\b/.test(location.search))) window.__stamp = null;
 if (__stamp) { const imports = {}; for (const f in __stamp) if (f.endsWith('.js')) imports['./' + f] = './' + f + '?v=' + __stamp[f];
   const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports }); document.currentScript.after(m); }
@@ -178,6 +178,7 @@ document.write('<link rel="stylesheet" href="touch.css' + (__stamp ? '?v=' + __s
   <div>Shaft <input type="number" id="seed"> <button id="devnew" class="pf-btn sm">Build it</button> <button id="devrandom" class="pf-btn sm">Random</button></div>
   <div><button id="devrestart" class="pf-btn sm">Restart</button> <button id="devall" class="pf-btn sm">Give every power-up</button> <button id="devfill" class="pf-btn sm">Fill the gut</button> <button id="devboss" class="pf-btn sm">Go to the boss</button> <button id="devreset" class="pf-btn sm">Reset numbers</button></div>
   <div><label><input type="checkbox" id="devgod" class="pf-toggle"> Cannot be hurt</label></div>
+  <div><label><input type="checkbox" id="devclassic" class="pf-toggle"> The old layouts (stages 3 to 6)</label></div>
   <h4>Sound</h4>
   <div id="devsound"></div>
   </div>

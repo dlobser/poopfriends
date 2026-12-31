@@ -1,4 +1,4 @@
-// The Stoker in real generated Boiler Rooms, by the scripted player of world-boiler-test.mjs; and what is in such a level. NEXT=1: level.next.js. node dev/world-boiler-real.mjs [seeds, e.g. 1,2,3]
+// The Stoker in real generated Boiler Rooms, by the scripted player of world-boiler-test.mjs; and what is in such a level. NEXT=1: level.next.js. CLASSIC=1: the layout before round 11. node dev/world-boiler-real.mjs [seeds, e.g. 1,2,3]
 import { readFileSync } from 'node:fs';
 import { parse } from '../../../../claycraft/js/io/project.js';
 import { itemPolygons, itemCanvasBounds, pointInPolys } from '../../../../claycraft/js/geom/path.js';
@@ -8,7 +8,7 @@ const { doc } = parse(readFileSync(new URL('../kit-boiler.claycraft', import.met
 export const kit = { ...K, name: doc.name, panels: [], far: [], front: [], pieces: K.boxes.filter(b => b.kind !== 'wall' && b.kind !== 'far').map(b => { const own = items.filter(q => q.b.x1 > b.x0 && q.b.x0 < b.x1 && q.b.y1 > b.y0 && q.b.y0 < b.y1); return pieceOf(b, (x, y) => own.some(q => pointInPolys(q.g, ...toLocal(q.i, b.x0 + x, b.y0 + y))) ? 1 : 0); }) };
 let bad = 0;
 for (const seed of (process.argv[2] || '1,2,3,4').split(',').map(Number)) {
-  const l = generate(kit, { seed, stage, look: false }); if (process.env.HARD) { const S = l.arena.floor, iron = l.materials.findIndex(m => m && m.name === 'Iron'); for (const q of l.arena.ledges) if (S - q.y > 140 && S - q.y < 164) for (let y = q.y - 8 >> 2; y < q.y + 40 >> 2; y++) for (let x = q.x0 - 8 >> 2; x < q.x1 + 8 >> 2; x++) if (l.cells[y * 320 + x]) l.cells[y * 320 + x] = iron; }      // HARD=1: the two link ledges cannot be eaten
+  const l = generate(kit, { seed, stage, tune: process.env.CLASSIC ? { gen: { classic: true } } : null, look: false }); if (process.env.HARD) { const S = l.arena.floor, iron = l.materials.findIndex(m => m && m.name === 'Iron'); for (const q of l.arena.ledges) if (S - q.y > 140 && S - q.y < 164) for (let y = q.y - 8 >> 2; y < q.y + 40 >> 2; y++) for (let x = q.x0 - 8 >> 2; x < q.x1 + 8 >> 2; x++) if (l.cells[y * 320 + x]) l.cells[y * 320 + x] = iron; }      // HARD=1: the two link ledges cannot be eaten
   const w = createWorld({ ...l, sprites: null, exit: { ...l.exit } }), D = w.debug, kinds = {}; for (const f of D.foes) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
   { // the shaft: every vent lifts him, every hot pipe hurts, cools and heats again, every wheel can be turned by poop from somewhere near
     const v = createWorld({ ...l, sprites: null, exit: { ...l.exit } }), V = v.debug, step = (n, inp = {}, each) => { let e = []; for (let i = 0; i < n; i++) { v.step(1 / 60, typeof inp === 'function' ? inp(i) : inp); e.push(...v.events.map(q => q.type)); v.events.length = 0; if (each && each(i) === false) break; } return e; }; v.tune.drops = 0; const lift = [], bad1 = []; v.tune.enemyCount = 0; v.restart(); V.god = true;

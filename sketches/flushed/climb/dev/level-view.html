@@ -8,7 +8,7 @@
 <script type="module">
 
 import { CELL, GW, HERO } from '../consts.js'; import { stageOf } from '../stages.js';
-const q = new URLSearchParams(location.search), { loadKit, generate, playground } = await import(q.has('next') ? '../level.next.js' : '../level.js'), stage = stageOf(q.get('stage') || 'wall'), make = o => q.has('playground') ? playground(kit, { ...o, stage }) : generate(kit, { ...o, stage }), TALL = q.has('playground') ? 1440 : stage.gen.shaft + 1200, cv = document.getElementById('c'), g = cv.getContext('2d'), say = s => { document.getElementById('t').textContent = s; };
+const q = new URLSearchParams(location.search), { loadKit, generate, playground } = await import(q.has('next') ? '../level.next.js' : '../level.js'), stage = stageOf(q.get('stage') || 'wall'), tune = q.has('classic') ? { gen: { classic: true } } : null, make = o => q.has('playground') ? playground(kit, { ...o, stage }) : generate(kit, { ...o, stage, tune }), TALL = q.has('playground') ? 1440 : stage.gen.shaft + 1200, cv = document.getElementById('c'), g = cv.getContext('2d'), say = s => { document.getElementById('t').textContent = s; };
 const opt = { seed: +(q.get('seed') || 1), n: +(q.get('n') || 1), step: +(q.get('step') || (q.has('y') ? 1 : 4)), y: q.has('y') ? +q.get('y') : null, marks: q.get('marks') !== '0' };
 window.gaps = []; window.levels = {};
 window.ready = (async () => { const t = performance.now(); let last = t; const id = setInterval(() => { const n = performance.now(); gaps.push(Math.round(n - last)); last = n; }, 0);

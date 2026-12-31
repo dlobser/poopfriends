@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- The six stages side by side as plain shapes, no art: to see at a glance whether their layouts differ.
+     White: platforms and other firm things (art). Grey: hard things nobody eats. Brown: filling to eat (darker = tougher). Blue: pools. Black: air.
+     ?seed=5 the seed for all; &step=5 px of level per px of picture; &stages=boiler,laundry only those; &classic the old layouts (gen.classic);
+     &next the generator's side copy. In the page: await ready; window.stats holds numbers per stage. -->
+<html lang="en"><meta charset="utf-8"><title>shapes</title>
+<style>body{margin:0;background:#111;color:#ddd;font:12px/1.4 system-ui}#t{padding:4px 8px}canvas{display:block}</style>
+<div id="t">Baking kits</div><canvas id="c"></canvas><div id="n" style="padding:6px 8px"></div>
+<script type="module">
+import { GW } from '../consts.js'; import { STAGES } from '../stages.js'; import { numbers, line } from './level-shape-numbers.mjs';
+const q = new URLSearchParams(location.search), { loadKit, generate } = await import(q.has('next') ? '../level.next.js' : '../level.js');
+const seed = +(q.get('seed') || 5), step = +(q.get('step') || 5), only = q.get('stages')?.split(','), list = STAGES.filter(s => !only || only.includes(s.id));
+const cv = document.getElementById('c'), g = cv.getContext('2d'), say = s => { document.getElementById('t').textContent = s; };
+window.stats = {};
+window.ready = (async () => {
+  const colW = 1280 / step | 0, pad = 6; cv.width = list.length * (colW + pad); cv.height = (3600 + 1200) / step + 16 | 0; g.fillStyle = '#111'; g.fillRect(0, 0, cv.width, cv.height);
+  let i = 0;
+  for (const stage of list) {
+    say(`${stage.id}: kit`); const kit = await loadKit({ stage, progress: () => {} });
+    say(`${stage.id}: level`); const tune = q.has('classic') ? { gen: { classic: true } } : null, l = generate(kit, { seed, stage, look: false, tune });
+    const GH = l.H / 4, w = colW, h = l.H / step | 0, im = g.createImageData(w, h), o = im.data; let firm = 0, soft = 0, air = 0;
+    const climbTop = l.arena ? (l.arena.y1 ?? l.arena.y0 ?? 1200) : 1200;
+    for (let j = 0; j < h; j++) for (let x = 0; x < w; x++) {
+      const cx = Math.min(GW - 1, (x * step + step / 2) / 4 | 0), cy = Math.min(GH - 1, (j * step + step / 2) / 4 | 0), m = l.materials[l.cells[cy * GW + cx]], k = (j * w + x) * 4; let c;
+      if (!m) { c = [14, 12, 18]; if (cy * 4 > 1200) air++; } else if (m.art) { c = m.inedible ? [150, 160, 175] : [240, 236, 226]; if (cy * 4 > 1200) firm++; } else if (m.inedible || m.fixed) { c = [120, 120, 130]; if (cy * 4 > 1200) firm++; } else { const t = Math.min(1, (m.tough || 1) / 4); c = [150 - 70 * t, 96 - 46 * t, 52 - 22 * t]; if (cy * 4 > 1200) soft++; }
+      o[k] = c[0]; o[k + 1] = c[1]; o[k + 2] = c[2]; o[k + 3] = 255;
+    }
+    for (const p of l.pools) for (let y = p.y0 / step | 0; y < p.y1 / step; y++) for (let x = p.x0 / step | 0; x < p.x1 / step; x++) { const k = (y * w + x) * 4; if (o[k] < 20) { o[k] = 40; o[k + 1] = 110; o[k + 2] = 190; } }
+    const X = i * (colW + pad); g.putImageData(im, X, 16); g.fillStyle = '#ffd'; g.fillText(`${stage.n} ${stage.id}`, X + 4, 12);
+    g.fillStyle = '#ff4'; g.beginPath(); g.arc(X + l.spawn.x / step, 16 + l.spawn.y / step, 3, 0, 7); g.fill();
+    window.stats[stage.id] = numbers(l); document.getElementById('n').append(Object.assign(document.createElement('div'), { textContent: `${stage.n} ${stage.id}${stage.layout ? q.has('classic') ? ' (classic)' : ` (${stage.layout.kind})` : ''}: ${line(window.stats[stage.id])}` }));
+    i++;
+  }
+  say(`seed ${seed}${q.has('classic') ? ', classic layouts' : ''}`); document.title = 'ready';
+})();
+window.ready.catch(e => { document.title = 'ERROR'; say(e.message); console.error(e); });
+</script>

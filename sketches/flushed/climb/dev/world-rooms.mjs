@@ -1,5 +1,5 @@
 // Boss fights in REAL generated rooms, by the scripted players of the boss tests: what world-laundry-real.mjs and world-drain-real.mjs share.
-// SECS=900: when a fight is given up. WORLD=../world.next.js: a side copy. LEVEL=../level.next.js: another generator. ROOMS=<folder>: keeps the generated levels there and reads them again (before and after are then the very same rooms, whatever level.js does)
+// SECS=900: when a fight is given up. CLASSIC=1: the layouts before round 11. WORLD=../world.next.js: a side copy. LEVEL=../level.next.js: another generator. ROOMS=<folder>: keeps the generated levels there and reads them again (before and after are then the very same rooms, whatever level.js does)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { serialize, deserialize } from 'node:v8';
 import { parse } from '../../../../claycraft/js/io/project.js';
@@ -13,7 +13,7 @@ const kits = new Map(), kitOf = (stage) => { if (!kits.has(stage.id)) {
 /** the level of this stage and seed as the game makes it, as a world without pictures */
 export function room(id, seed) {
   const stage = stageOf(id), file = ENV.ROOMS && `${ENV.ROOMS}/${id}-${seed}.bin`; let l;
-  if (file && existsSync(file)) l = { ...deserialize(readFileSync(file)), stage }; else { l = generate(kitOf(stage), { seed, stage, look: false }); if (file) writeFileSync(file, serialize(JSON.parse(JSON.stringify(l, (k, v) => k === 'stage' ? undefined : ArrayBuffer.isView(v) ? { $: v.constructor.name, a: [...v] } : v), (k, v) => v && v.$ ? new globalThis[v.$](v.a) : v))); }
+  if (file && existsSync(file)) l = { ...deserialize(readFileSync(file)), stage }; else { l = generate(kitOf(stage), { seed, stage, tune: ENV.CLASSIC ? { gen: { classic: true } } : null, look: false }); if (file) writeFileSync(file, serialize(JSON.parse(JSON.stringify(l, (k, v) => k === 'stage' ? undefined : ArrayBuffer.isView(v) ? { $: v.constructor.name, a: [...v] } : v), (k, v) => v && v.$ ? new globalThis[v.$](v.a) : v))); }
   return createWorld({ ...l, stage, sprites: null, exit: { ...l.exit } });
 }
 const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];

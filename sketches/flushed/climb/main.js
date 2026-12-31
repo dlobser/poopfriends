@@ -5,6 +5,7 @@
 //   ?world=stub    canned motion instead of the game   ?render=debug   2D debug view (world.debugDraw)
 //   ?manual        no loop: drive with app.step(n) / app.bench(n)      ?start[=hard]   skip the title
 //   ?touch         thumbs, whatever the device          ?upright  stand up even if the world or the picture cannot yet (for tests; best with ?render=debug)
+//   ?classic       stages 3 to 6 with the layouts they had before round 11      ?level=next   the generator's side copy level.next.js
 //   ?seed=N        the first level's seed              ?debug   show the numbers        ?dev   open the developer panel
 // A real module that fails to load falls back to its stand-in, with a console warning.
 import { VW, VH, VIEW, STREAM, POWERUPS, TUNE } from './consts.js';
@@ -99,7 +100,7 @@ const clock = s => { const m = s / 60 | 0, r = s - m * 60; return m + ':' + (r <
 const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
 
 (async function start() {
-  const levelMod = await pick('./level.js', q.get('level'), 'level');
+  const levelMod = await pick(q.get('level') === 'next' ? './level.next.js' : './level.js', q.get('level'), 'level')      /* ?level=next: the generator's side copy, while there is one */;
   const spriteMod = await pick('./sprites.js', q.get('sprites'), 'sprites');
   const worldMod = await pick('./world.js', q.get('world'), 'world');
   const renderMod = q.get('render') === 'debug' ? null : await import('./render.js' + bust).catch(e => { console.warn('render: render.js did not load, using the debug view', e); return null; });
@@ -109,6 +110,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const tune = { ...TUNE }, stream = { ...STREAM };
   try { const s = JSON.parse(localStorage.getItem('flushed.dev') || 'null'); if (s) { if (s.v !== 2 && s.tune) delete s.tune.gutBlocks;      /* saved before a full gut stopped blocking by default: that 1 was the old default, not a choice */ for (const k in TUNE) if (isFinite(s.tune && s.tune[k])) tune[k] = +s.tune[k]; for (const k in STREAM) if (isFinite(s.stream && s.stream[k])) stream[k] = +s.stream[k]; } } catch { /* private mode */ }
   const saveDev = () => { try { localStorage.setItem('flushed.dev', JSON.stringify({ v: 2, tune, stream })); } catch { /* private mode */ } };
+
+  let classic = q.has('classic');                               // ROUND 11: the layouts stages 3 to 6 had before (?classic, or the tick box in the developer panel; for this visit only)
+  const digTune = () => classic ? { ...tune, gen: { classic: true } } : tune;
 
   // ---- bake once: the kit and the sprites ----
   const t0 = performance.now();
@@ -120,7 +124,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   let stage = stageOf(q.get('stage') || progress.at || FIRST_STAGE);
   const loaded = new Map();                                     // stage id -> a promise of { kit, sprites }: each stage's clay and cast are baked once a visit
   try {
-    if (levelMod.loadKit) { kit = await levelMod.loadKit({ url: stage.kit, stage, progress: (f, s) => note(f * .8, s || 'Shaping the clay') }); { const st = stage; makeLevel = seed => levelMod.generate(kit, { seed, tune, stage: st }); } }
+    if (levelMod.loadKit) { kit = await levelMod.loadKit({ url: stage.kit, stage, progress: (f, s) => note(f * .8, s || 'Shaping the clay') }); { const st = stage; makeLevel = seed => levelMod.generate(kit, { seed, tune: digTune(), stage: st }); } }
     else makeLevel = () => levelMod.loadLevel({});
   } catch (e) { console.warn('level: the kit did not bake, using the stand-in', e); const m = await mockMod(); makeLevel = () => m.loadLevel({}); }
   try { sprites = await spriteMod.bakeSprites({ stage, progress: (f, s) => note(.8 + f * .2, s || 'Waking the cast') }); }
@@ -130,7 +134,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** bake another stage's kit and cast (in the background if nobody waits for it); rejects if it cannot be made */
   const fetchStage = st => { if (!loaded.has(st.id)) { const p = (async () => ({ kit: await levelMod.loadKit({ url: st.kit, stage: st }), sprites: await spriteMod.bakeSprites({ stage: st }) }))(); p.catch(() => loaded.delete(st.id)); loaded.set(st.id, p); } return loaded.get(st.id); };
   /** make another stage the one that is played; the next newLevel() builds a shaft of it */
-  async function useStage(st) { const got = await fetchStage(st); stage = st; kit = got.kit; sprites = got.sprites; makeLevel = seed => levelMod.generate(kit, { seed, tune, stage: st }); }
+  async function useStage(st) { const got = await fetchStage(st); stage = st; kit = got.kit; sprites = got.sprites; makeLevel = seed => levelMod.generate(kit, { seed, tune: digTune(), stage: st }); }
 
   const canvas = $('c'); canvas.width = VIEW.w; canvas.height = VIEW.h;     // from here on the renderer owns its pixels; this file only its size on the page
   canvas.addEventListener('webglcontextlost', () => { document.title = 'ERROR'; sorry('The picture went away', 'The graphics chip took it back, which phones do when they run short of memory or the game was left for a while.', ''); });
@@ -400,6 +404,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   $('devrestart').onclick = () => start(world.hard ? 'hard' : 'easy');
   $('devall').onclick = () => { if (world.debug && world.debug.giveAll) world.debug.giveAll(); else if (world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id); toast('Every power-up is in your library', 1.6); if (state === 'cannons') drawPanel(); };
   $('devgod').onchange = e => { if (world.debug) world.debug.god = e.target.checked; };
+  $('devclassic').checked = classic; $('devclassic').onchange = e => { classic = e.target.checked; if (kindNow()) return; another(true, seed); };
   $('devfill').onclick = () => { if (world.debug && world.debug.fill) world.debug.fill(8); };
   $('devboss').onclick = () => { if (world.debug && world.debug.toBoss) { if (kindNow()) { toast('Leave the playground first', 1.6); return; } if (state !== 'play') go(world.hard ? 'hard' : 'easy'); world.debug.toBoss(); toast('The rest, under the boss room', 1.6); } else toast('This world has no boss yet', 1.6); };
   $('devreset').onclick = () => { Object.assign(tune, TUNE); Object.assign(stream, STREAM); Object.assign(world.tune, tune); Object.assign(world.stream, stream); saveDev(); buildDev(); };
