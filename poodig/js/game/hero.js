@@ -1,0 +1,45 @@
+// A hero: walking, eating, the gut, and pushing it out again.
+import { FIELD as F, MAT, HERO as H, GUT, POOP, POINTS, tintOf } from '../core/catalog.js';
+import { START } from './cake.js';
+const T90 = Math.PI / 2, STRAIGHT = H.straight * Math.PI / 180, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const createHand = () => ({ x: 0, y: 0, poop: false });
+export function createHero(k, friend) {
+  return { k, friend, r: H.r, x: START[k][0], y: START[k][1], px: 0, py: 0, a: k ? Math.PI : 0, vx: 0, vy: 0, lives: H.lives, score: 0, state: 'up', t: 0, safe: 0, gut: [], moving: false, eating: 0, pooping: false, load: 0, chew: 0, taste: 0, idle: 9, fireT: 0, strainT: 0, digest: 0, wasFull: false, spares: 0, part: 0,
+    stats: { bites: 0, poops: 0, set: 0, flat: 0, nuggets: 0, treats: 0, hurt: { touch: 0, fizz: 0, sweet: 0 }, walked: 0 } };
+}
+export function fillGut(h, tint) { h.gut.length = 0; for (let i = 0; i < GUT.start; i++) h.gut.push(tint); h.wasFull = false; }
+/** the stick's direction with the help: near a straight line it is one */
+export function straighten(a) { const q = Math.round(a / T90) * T90, o = wrap(a - q), s = Math.abs(o), m = T90 / 2; return s <= STRAIGHT ? q : q + Math.sign(o) * m * (s - STRAIGHT) / (m - STRAIGHT); }
+/** how far to the side (units, + is right of the way he goes) the middle of a tunnel ahead lies, if there is one he nearly fits: 0 if there is none */
+function laneOff(g, x, y, dx, dy) {
+  const X = x + dx * (H.r + 9), Y = y + dy * (H.r + 9), free = (o) => !g.at(X - dy * o, Y + dx * o); let s = 0; while (s <= 21 && !free(s) && !free(-s)) s += 3; if (s > 21) return 0; const o = free(s) ? s : -s; let a = o, b = o; while (a > -70 && free(a - 3)) a -= 3; while (b < 70 && free(b + 3)) b += 3;
+  if (b - a < 33 || b - a > 66) return 0; const mid = (a + b) / 2; return Math.abs(mid) > H.lane || Math.abs(mid) < 1.5 ? 0 : mid;
+}
+export function stepHero(w, h, hand) {
+  const g = w.grid, dt = w.dt; h.px = h.x; h.py = h.y; if (h.safe > 0) h.safe -= dt; let ux = hand.x || 0, uy = hand.y || 0; const push = Math.min(1, Math.hypot(ux, uy)); let tx = 0, ty = 0, dx = 0, dy = 0; h.moving = push > H.dead;
+  if (h.moving) {
+    h.a = straighten(Math.atan2(uy, ux)); dx = Math.cos(h.a); dy = Math.sin(h.a); const f = g.ahead(h.x, h.y, dx, dy, H.eat); h.load += (f - h.load) * 0.5; const v = Math.min(h.pooping ? H.hose : 999, g.pace(H.speed)) * Math.min(1, 0.35 + push * 0.8), off = laneOff(g, h.x, h.y, dx, dy), side = Math.max(-90, Math.min(90, off * 9)); tx = dx * v - dy * side; ty = dy * v + dx * side;
+  } else h.load = 0;
+  h.vx += (tx - h.vx) * H.quick; h.vy += (ty - h.vy) * H.quick; let sx = 0, sy = 0; if (h.moving) for (const o of w.heroes) if (o !== h && o.state === 'up') { const X = h.x - o.x, Y = h.y - o.y, q = Math.hypot(X, Y); if (q < H.apart) { const s = 90 * (1 - q / H.apart) + 20; sx += (q > 0.5 ? X / q : h.k ? 1 : -1) * s; sy += (q > 0.5 ? Y / q : 0) * s; } }      // two heroes do not stand inside each other for long
+  h.x = Math.max(h.r, Math.min(F.W - h.r, h.x + (h.vx + sx) * dt)); h.y = Math.max(F.air - h.r, Math.min(F.H - h.r, h.y + (h.vy + sy) * dt)); h.stats.walked += Math.hypot(h.x - h.px, h.y - h.py);
+
+  /* what he has walked into is eaten */
+  let n = 0, food = 0, hard = 0, tint = 0, cake = 0; const nug = new Set();
+  if (h.moving) g.disc(h.x, h.y, H.eat, (i, x, y, m) => { if (!m) return; n++; food += GUT.gives[m]; hard = m; tint = g.tint[i]; if (m <= MAT.FUDGE) cake++; if (m === MAT.NUGGET || m === MAT.SWEET) nug.add(g.own[i]); g.set(i, 0); });
+  h.eating = n; h.idle = n ? 0 : h.idle + dt; h.part += cake * POINTS.cell; if (h.part >= 1) { const p = Math.floor(h.part); h.part -= p; w.earn(h, p); }
+  if (n) { h.chew += n; h.digest += food; h.taste = hard; const first = h.rested !== false; if (h.chew >= GUT.bite || first) { h.chew = first ? 0 : h.chew - GUT.bite; h.rested = false; h.stats.bites++; w.say({ type: 'bite', k: h.k, x: h.x + Math.cos(h.a) * h.r, y: h.y + Math.sin(h.a) * h.r, a: h.a, mat: hard, tint, first, power: Math.min(1, [0, 0.35, 0.45, 0.6, 0.8, 0.4, 0.9, 1, 0.3][hard]) }); } }
+  else if (h.idle > 0.25) { h.rested = true; h.chew = 0; }
+  while (h.digest >= GUT.bite) { h.digest -= GUT.bite; h.gut.push(tint || h.gut[h.gut.length - 1] || tintOf(w.cake.flavour, 1)); if (h.gut.length > GUT.holds) { h.gut.shift(); if (!h.wasFull) { h.wasFull = true; w.say({ type: 'full', k: h.k, x: h.x, y: h.y }); } } }
+  if (h.gut.length < GUT.holds - 4) h.wasFull = false; for (const id of nug) w.nibbled(id, h);
+
+  /* and out again */
+  h.pooping = false; if (h.fireT > 0) h.fireT -= dt; if (h.strainT > 0) h.strainT -= dt;
+  if (hand.poop) {
+    if (!h.moving) { const c = w.nearestSeen(h.x, h.y, POOP.turn); if (c) h.a = Math.atan2(h.y - c.y, h.x - c.x); }
+    if (h.fireT <= 0) {
+      if (!h.gut.length) { if (h.strainT <= 0) { h.strainT = POOP.strain; w.say({ type: 'strain', k: h.k, x: h.x, y: h.y, a: h.a, why: 'empty' }); } }
+      else if (w.fire(h)) { h.fireT = Math.max(0, h.fireT) + 1 / POOP.rate; h.pooping = true; h.stats.poops++; }
+      else if (h.strainT <= 0) { h.strainT = POOP.strain; w.say({ type: 'strain', k: h.k, x: h.x, y: h.y, a: h.a, why: 'blocked' }); }
+    } else h.pooping = h.gut.length > 0;
+  }
+}
