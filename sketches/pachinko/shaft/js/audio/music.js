@@ -82,7 +82,7 @@ export function createMusic({ fade = 1.1 } = {}) {
       if (want && !t && !TUNES[want].once) return;
       const tc = want && TUNES[want].once ? .07 : fade / 4, old = on; on = null; old.g.gain.cancelScheduledValues(now); old.g.gain.setTargetAtTime(0, now, tc); try { old.s.stop(now + tc * 9); } catch { /* it is over */ }
     }
-    if (on || !t) return; const once = TUNES[want].once, s = ctx.createBufferSource(), g = ctx.createGain(), at = now + (once ? .12 : .02), me = { name: want, s, g };
+    if (on || !t) return; const once = TUNES[want].once, s = ctx.createBufferSource(), g = ctx.createGain(), at = now + (once ? .12 : .02), me = { name: want, s, g, at };
     s.buffer = t.buffer; s.loop = !once; s.connect(g); g.connect(out); g.gain.value = 0; g.gain.setValueAtTime(0, at); g.gain.setTargetAtTime(t.gain, at, once ? .006 : fade / 5); s.start(at); on = me;
     s.onended = () => { try { s.disconnect(); g.disconnect(); } catch { /* gone */ } };
   }
@@ -90,6 +90,8 @@ export function createMusic({ fade = 1.1 } = {}) {
     load, info, attach(c, o) { ctx = c; out = o; start(); },
     play(name) { if (name === want && (!name || on)) return; want = TUNES[name] ? name : null; if (want) load(want); start(); },
     ready: (name) => !!(tunes[name] && tunes[name].made),
+    /** which tune is playing and how many seconds into it (jazz.js plays along); null: none */
+    get place() { return on && ctx && !TUNES[on.name].once ? { name: on.name, t: Math.max(0, ctx.currentTime - on.at) % on.s.buffer.duration } : null; },
     get key() { return on ? TUNES[on.name].key : 0; }, get state() { return { want, playing: on ? on.name : null, failed: said, kept: Object.keys(tunes) }; },
   };
 }

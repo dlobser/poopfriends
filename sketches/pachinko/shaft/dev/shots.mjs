@@ -1,5 +1,5 @@
-// Pictures of the tables: node dev/shots.mjs [phone|wide|both] [what ...] [level=2]      what: 1..5 a table, 1x..5x with ?exits, aim, title, how, settings, pause, result. They go to dev/shots/r7-*.jpg (level 2: r7-l2-*)
-import { mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { open } from './browser.mjs'; import { NO, ARGS } from './level.mjs'; const LV = `&level=${NO}`, PRE = NO > 1 ? `r7-l${NO}-` : 'r7-';
+// Pictures of the tables: node dev/shots.mjs [phone|wide|both] [what ...] [level=1..5 | lab=<name>]      what: 1..5 a table, 1x..5x with ?exits, aim, title, how, settings, pause, result. They go to dev/shots/r8-<level or lab>-*.jpg
+import { mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { open } from './browser.mjs'; import { ARGS, QUERY as LV, NAME } from './level.mjs'; const PRE = `r8-${NAME}-`;
 const out = fileURLToPath(new URL('./shots/', import.meta.url)); mkdirSync(out, { recursive: true }); const [which = 'both', ...what] = ARGS, list = what.length ? what : ['aim', '1', '2', '3', '4', '5', '1x', '2x', '3x', '4x', '5x', 'title', 'how', 'settings', 'pause'];
 const b = await open(); try {
   for (const [name, w, h, phone] of [['phone', 412, 915, true], ['wide', 1280, 720, false], ['short', 375, 667, true]]) if (which === 'both' && name !== 'short' || which === name) { await b.size(w, h, phone);

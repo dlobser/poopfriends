@@ -1,7 +1,8 @@
 // Poochinko: the long drop. Boot, the app object, the frame loop, input. Grown from Angry Poop 2's main.js.
 //   ?manual   no animation loop: call app.step(n) yourself (tests; a hidden tab throttles rAF)      ?start   straight into a game
 //   ?speed=0.6..1.4   how fast the game runs (1 = the usual; without it, what the settings say)
-//   ?level=1|2   with ?start: which level      ?table=1..5   every poo starts above that table, in its pins      ?exits   every way out drawn: its number, its pipe, where it comes out      ?fresh   nothing saved is read
+//   ?level=1..5   with ?start: which level      ?table=1..5   every poo starts above that table, in its pins      ?exits   every way out drawn: its number, its pipe, where it comes out      ?fresh   nothing saved is read
+//   ?lab=<name>   with ?start: the try-out table js/shaft/lab/<name>.js in place of a level (add &table=1)
 //   ?mute     no sound          ?seed=<n>          ?q=0|1|2   picture quality          ?debug   a stats line in the corner
 import * as catalog from './core/catalog.js';
 
@@ -109,7 +110,8 @@ async function boot() {
 
   app.start = async (opts = {}) => {
     const my = ++gen, seed = opts.seed != null ? opts.seed : (Number(params.get('seed')) || ((Math.random() * 1e9) | 0) || 1);
-    let world; save.level = opts.level || Number(params.get('level')) || save.level || 1; try { world = gameM.createWorld({ seed, level: save.level, found: save.found, table: clamp(Number(params.get('table')) | 0, 0, 5) }); } catch (err) { console.error('[poochinko] the game did not start', err); fatal('The game would not start. Reload to try again.'); return null; }
+    let world, lab = null; save.level = opts.level || Number(params.get('level')) || save.level || 1; if (params.get('lab')) { try { lab = (await import(`./shaft/lab/${params.get('lab').replace(/[^a-z0-9-]/gi, '')}.js`)).default; } catch (err) { console.error('[poochinko] no such lab', err); } }      /* ?lab=<name>: a table for trying things (js/shaft/lab/) */
+    try { world = gameM.createWorld({ seed, level: lab || save.level, found: save.found, table: clamp(Number(params.get('table')) | 0, 0, 5) }); } catch (err) { console.error('[poochinko] the game did not start', err); fatal('The game would not start. Reload to try again.'); return null; }
     const backdrop = null;      // the rooms are the renderer's (js/render/rooms.js)
     if (my !== gen) return null;
     app.world = world; app.play = { seed, theme: world.theme }; app.paused = false; ended = 0; endT = 0;
@@ -123,7 +125,7 @@ async function boot() {
   app.pause = (on = !app.paused) => { if (!app.world || app.screen !== 'play' && app.screen !== 'pause') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; ui('show', on ? 'pause' : 'play', app.play); if (on) letGo(); else if (!MANUAL) play(); };
   function finish() {
     const w = app.world, score = w.state.score[0], no = w.L.no, was = save.bests[no] || 0, isBest = score > was; save.bests[no] = Math.max(was, score); save.games++; Object.assign(save.found, w.found); app.saveNow();
-    app.result = { score, level: no, best: save.bests[no], was, isBest, drops: w.state.drops, fresh: w.fresh, found: save.found, broken: w.sim.toppled || 0, cups: w.cups, chutes: w.chutes }; app.screen = 'result'; ui('show', 'result', app.result); music(isBest ? 'won' : 'lost', w.theme);
+    app.result = { score, level: no, best: save.bests[no], was, isBest, drops: w.state.drops, fresh: w.fresh, found: save.found, broken: w.sim.toppled || 0, cups: w.cups, chutes: w.chutes, runs: !!w.L.runs, run: w.bestRun || 0, splits: w.splits || 0 }; app.screen = 'result'; ui('show', 'result', app.result); music(isBest ? 'won' : 'lost', w.theme);
   }
 
   /* ---- one tick of the game, and one picture ---- */

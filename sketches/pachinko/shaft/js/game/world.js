@@ -6,10 +6,13 @@ import { levelNo } from '../shaft/levels.js';
 import { onMap } from '../shaft/map.js';
 import { Fx, PUFF, DROP, WATER } from './fx.js';
 import { Muck } from './muck.js';
+import { HEAR } from '../shaft/toys/index.js';
+import { Lights } from './lights.js';
+import * as bling from './bling.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, u) => a + (b - a) * u, rgb = (c, k = 1) => (clamp(c[0] * k, 0, 255) << 16) | (clamp(c[1] * k, 0, 255) << 8) | clamp(c[2] * k, 0, 255);
 export const INK = { press: 0xf0227a, press2: 0xff6fae, rest: 0x8d7f8c, wall: 0xefe3cc, side: 0x5c2666, pin: 0xfffaf0, gold: 0xfabc34, bone: 0xf3ead6, teal: 0x2fb5b2, dark: 0x2a1826, wood: 0xb07a4a };
-export const NORMAL = 0.8;      // the pace the settings call 100%
+export const NORMAL = 1;      // the pace the settings call 100% (0.8 until 2026-12-31, when the owner asked for "maybe 25% faster")
 const FEET = LEDGE.y + 4, c0 = (q) => rgb(ANIMALS[q.animal].poo.color), ease = (u) => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
 const MOVE = 1.5;      // seconds: the quickest the camera goes from one table to the next
 
@@ -20,7 +23,7 @@ class World {
     this.L = typeof level === 'object' ? level : levelNo(level);
     this.W = W; this.H = H; this.pace = 1; this.theme = 'bathroom'; this.mode = 'solo'; this.level = { id: 'shaft', gadgets: [], toilets: this.L.slots.map((s) => ({ t: s.bowl })) }; this.terrain = null; this.only = table;
     this.sim = new Sim({ seed, level: this.L }); this.fxs = new Fx(); this.fx = this.fxs.out; this.items = []; this.itemN = 0; this.figures = []; this.events = []; this.time = 0;
-    this.cam = { x: 450, y: 700, zoom: 1 }; this.slide = null; this.look = 0; this.found = { ...found }; this.fresh = []; this.pull = null; this.held = new Map(); this.drag = null; this.pouch = { x: HAND.x, y: HAND.y, vx: 0, vy: 0 }; this.muck = new Muck(this.fxs, this.L); this.caps = this.sim.props.filter((p) => p.kind === 'cap');
+    this.cam = { x: 450, y: 700, zoom: 1 }; this.slide = null; this.look = 0; this.found = { ...found }; this.fresh = []; this.pull = null; this.held = new Map(); this.drag = null; this.pouch = { x: HAND.x, y: HAND.y, vx: 0, vy: 0 }; this.muck = new Muck(this.fxs, this.L); this.lights = new Lights(this.L); this.caps = this.sim.props.filter((p) => p.kind === 'cap');
     this.mouths = {}; this.dots = true; this.aimed = null; this.aimXY = []; this.cups = 0; this.chutes = 0; this.hot = {};
     this.state = { phase: 'aim', shot: 0, queue: queue.slice(), shooter: null, score: [0, 0], drops: [], done: false, table: -1, t: 0 }; this.phaseT = 0; this.fig = null;
     this.resize(); this.deal(true); this.cam.y = this.camGoal(); this.draw();
@@ -43,21 +46,21 @@ class World {
     const own = dt * 0.9; dt *= this.pace; setPace(this.pace);
     this.events.length = 0; this.time += dt; this.phaseT += own; const st = this.state, sim = this.sim; st.t = this.time;
     for (let i = 0; i < 2; i++) sim.step(); this.hear();
-    const q = sim.poo, on = q && q.alive; st.table = on && q.mode !== 'bowl' ? q.table : -1; if (on) this.trail(q, dt); this.travel(own);
+    const q = sim.poo, on = q && q.alive; st.table = on && q.mode !== 'bowl' ? q.table : -1; if (on) this.trail(q, dt); if (sim.twin) this.trail(sim.twin, dt); this.travel(own);
     if (st.phase === 'walk') { this.fig.x = Math.min(HAND.x - 74, this.fig.x + 220 * own); if (this.fig.x >= HAND.x - 74 && this.phaseT > 1) { this.setPose('idle'); this.go('aim'); this.emit('load', HAND.x, HAND.y); } }
     if (st.phase === 'land' && this.phaseT > (st.drops.at(-1).points >= 5000 ? 2.4 : 1.7)) this.deal(false);
-    this.muck.step(dt, sim.poo, this.cam.y - this.vh * 0.6, this.cam.y + this.vh * 0.6, this.caps); this.sling(own); this.camera(st.phase === 'fall' ? dt : own); this.sight(); this.fxs.step(dt); this.draw();
+    this.muck.step(dt, sim.poo, this.cam.y - this.vh * 0.6, this.cam.y + this.vh * 0.6, this.caps); this.lights.step(dt); bling.step(this, dt); this.sling(own); this.camera(st.phase === 'fall' ? dt : own); this.sight(); this.fxs.step(dt); this.draw();
   }
-  /** The poo rolls along a flipper that is down: where would a flip send it, this very moment? */
+  /** A poo rolls along a flipper that is down: where would a flip send it, this very moment? Of two, the one that lies on a flipper */
   sight() {
-    const S = this.sim, p = S.under(), q = S.poo; this.aimed = null; if (p && p.on && Math.hypot(q.b.vx, q.b.vy) < 30) this.lay = p.id; else if (!p) this.lay = null;
-    if (p && !p.on) this.aimed = S.shot(p, this.aimXY);
+    const S = this.sim; let lies = false; this.aimed = null; for (const q of S.balls) { const p = S.under(q); if (!p) continue; lies = true; if (p.on && Math.hypot(q.b.vx, q.b.vy) < 30) this.lay = p.id; if (!p.on && !this.aimed) this.aimed = S.shot(p, this.aimXY, undefined, q); } if (!lies) this.lay = null;
   }
   /** What the tables say happened -> words, bits, and events the sound knows. */
   hear() {
-    const E = this.sim.events, X = this.fxs, q = this.sim.poo, st = this.state;
+    const E = this.sim.events, X = this.fxs, st = this.state; let flips = 0;
     for (const e of E) {
-      const { x, y } = e;
+      const { x, y } = e, q = e.twin && this.sim.twin || this.sim.poo;      /* whose it is: of two, the second one's are marked */ bling.hear(this, e, q);      /* the lamps and the music that answers hear everything */
+      if (HEAR[e.type]) { HEAR[e.type](this, e, q); continue; }      /* a toy's own event: its file says what becomes of it (js/shaft/toys/) */
       if (e.type === 'pin' && e.nail) { this.emit('bounce', x, y, { speed: Math.max(260, e.speed), material: 'wood' }); if (e.gold) { this.emit('chain', x, y, { n: 6 }); X.burst(['star'], x, y, 6, 260, 0.6, 0.35, 0.1, 0, 500, 1); } }
       else if (e.type === 'tulip') { this.emit('food', x, y); X.burst(['star'], x, y, 8, 300, 0.7, 0.4, 0.1, 0, 500, 1); }
       else if (e.type === 'target') { this.emit('bounce', x, y, { speed: 500, material: 'wood' }); this.emit('chain', x, y, { n: 3 }); X.burst(PUFF, x, y, 3, 140, 0.4, 0.3, 0.8, 0xffffff, 0, 3, 0.5); }
@@ -75,7 +78,7 @@ class World {
       else if (e.type === 'crumble') { this.emit('crumble', x, y); X.burst(DROP, x, y, 8, 240, 0.6, 1, 0.3, rgb(ANIMALS[q.animal].poo.color), 900, 0.4); }
       else if (e.type === 'food') { this.emit('food', x, y); X.burst(['star'], x, y, 7, 320, 0.7, 0.4, 0.1, 0, 500, 1); }
       else if (e.type === 'cup') { this.cups++; this.emit('pipe', x, y, { out: false }); this.emit('plop', x, y, { toilet: 'potty', points: 0, bounces: 0 }); X.text(x, y - 74, e.name, 'trick', 1.1); X.burst(DROP, x, y, 5, 200, 0.5, 0.8, 0.2, c0(q), 900, 0.4); }
-      else if (e.type === 'tick') { this.emit('chain', x, y, { n: e.n * 2 }); X.text(x + (e.n - 2) * 34, y - 40, `+${e.points}`, 'small', 0.7); }
+      else if (e.type === 'tick') { this.emit('chain', x, y, { n: e.n * 2 }); if (e.points) X.text(x + (e.n - 2) * 34, y - 40, `+${e.points}`, 'small', 0.7); }
       else if (e.type === 'spat') { this.emit('spring', x, y); this.emit('squat', x, y, { animal: q.animal }); this.muck.string(x, y, c0(q), 15); { const s = this.sim.spots.find((s) => s.id === e.id); s.dirt = (s.dirt || 0) + 1; for (let i = 0; i < 3; i++) this.muck.run(x + (i - 1) * 20, y + 34, 4 + 3 * Math.random(), 60 + 110 * Math.random(), 60, c0(q)); this.muck.bead(x, y + 46, 7, c0(q), 4); } const l = Math.hypot(e.vx, e.vy) || 1; for (let i = 0; i < 12; i++) { const v = 160 + Math.random() * 380, s = (Math.random() - 0.5) * 0.7; X.part(i % 3 ? DROP[i & 1] : PUFF[i % 3], x, y, (e.vx / l - e.vy / l * s) * v, (e.vy / l + e.vx / l * s) * v, 0.5, 0.7, 0.25, i % 3 ? c0(q) : 0xffffff, 700, 0.6, i % 3 ? 1 : 0.5); } }
       else if (e.type === 'topple') { X.text(x, y - 70, e.name, 'trick', 1); this.emit(e.kind === 'web' ? 'fan' : e.glass ? 'crumble' : 'crater', x, y, { radius: 24 }); if (e.kind !== 'web') { X.shake = Math.max(X.shake, 3); X.burst(PUFF, x, y, 4, 170, 0.45, 0.35, 0.9, 0xffffff, 0, 3, 0.55); } if (e.glass) X.burst(DROP, x, y, 14, 380, 0.7, 0.55, 0.2, 0xd8f4ff, 1100, 0.3); }
       else if (e.type === 'nudge') { this.emit('crater', x, y, { radius: 40 }); X.shake = 7; X.text(x, y - 60, 'Tilt!', 'small'); X.burst(PUFF, x, y, 6, 200, 0.5, 0.4, 1, 0xffffff, 0, 3, 0.7); }
@@ -83,9 +86,11 @@ class World {
       else if (e.type === 'fire') this.emit('fire', x, y, { power: e.power, animal: e.animal });
       else if (e.type === 'land') this.landed(e);
       else if (e.type === 'drop') { if (e.what) continue; this.emit('pipe', x, y, { out: true }); X.burst(DROP, x, y, 12, 260, 0.5, 0.7, 0.2, 0x9fe6f2, 900, 0.5); }
-      else if (e.type === 'flip') this.emit('spring', x, y);
+      else if (e.type === 'flip') { if (!this.L.runs || flips++ < 2) { this.emit('spring', x, y); const p = this.sim.by[e.id]; if (p && p.seg) this.emit('whip', x, y); } }      /* four on one hand are not four times as loud */
+      else if (e.type === 'split') { const c = c0(q);      /* its sound: js/game/bling.js */ X.shake = Math.max(X.shake, 3); X.text(x, y - 130, 'Two of them!', 'trick', 1.2); for (let i = 0; i < 22; i++) { const s = i & 1 ? 1 : -1; X.part(i % 4 ? DROP[i & 1] : 'star', x, y, s * (90 + Math.random() * 330), -60 - Math.random() * 300, 0.6, 0.9, 0.25, i % 4 ? c : 0, 900, 0.5); } X.burst(PUFF, x, y, 6, 220, 0.45, 0.4, 1, 0xffffff, 0, 3, 0.7); this.fxs.mark(0, x, y, q.r * 2.2, q.r * 1.7, 0, c); }
+      else if (e.type === 'split-gone') { X.burst(PUFF, x, y, 9, 210, 0.55, 0.45, 1.2, 0xffffff, 0, 3, 0.8); X.burst(DROP, x, y, 8, 260, 0.5, 0.7, 0.2, c0(q), 900, 0.4); if (e.how === 'slot') { const s = this.L.slots[this.L.exits.find((r) => r.id === e.id).slot]; this.emit('plop', x, y, { toilet: s.bowl, points: e.points, bounces: 0 }); this.emit('flush', x, y, { toilet: s.bowl }); } const r = this.sim.poo; if (r && r.alive) X.part('star', r.b.x, r.b.y - 20, 0, -90, 0.6, 0.8, 0.2, 0, 0, 0); }
       else if (e.type === 'shot') { const p = this.sim.by[e.id]; if (this.lay === e.id) this.find('catch'); this.lay = null; X.burst(PUFF, x, y + q.r, 4, 180, 0.35, 0.3, 0.8, 0xffffff, 0, 3, 0.5); const m = p.muck || (p.muck = []); if (m.length < 7) m.push([e.u * p.len, 0, 5 + 4 * Math.random(), c0(q)]); }
-      else if (e.type === 'score') { if (e.what !== 'chute') X.text(x, y - 44, `+${e.points}`, /bumper|out|gold|target|tulip/.test(e.what) ? 'small' : 'score', e.what === 'bumper' ? 0.7 : 1.1); }
+      else if (e.type === 'score') { if (e.what !== 'chute') X.text(x, y - 44, `+${e.points}`, /bumper|out|gold|target|tulip|peg|tile|gunk|hair/.test(e.what) ? 'small' : 'score', e.what === 'bumper' ? 0.7 : 1.1); }
       else if (e.type === 'ride') { this.emit('pipe', x, y, { out: e.out }); if (e.out) this.muck.string(x, y, c0(q), 13); X.burst(PUFF, x, y, 5, 160, 0.5, 0.4, 1, 0xffffff, 0, 3, 0.6); }
       else if (e.type === 'chute') { const k = 'chute.' + e.id, fresh = !this.found[k], r = this.sim.exit[e.id]; this.found[k] = 1; this.mouths[e.id] = 1; this.chutes++; this.emit('sweep', x, y); X.text(CX, y - 96, e.name, fresh ? 'big' : 'trick', 1.5); X.text(CX, y - 20, e.n > 1 ? `+${r.pay * e.n}  (${e.n} in a row)` : `+${r.pay}`, 'score', 1.5); X.burst(['star'], x, y, fresh ? 18 : 10, 420, 0.8, 0.45, 0.1, 0, 500, 1);
         if (e.n >= 3) this.find('row'); if (e.skip) this.find('skip'); if (this.L.finds[e.id]) this.find(this.L.finds[e.id]); if (q.chutes >= 5) this.find('five'); }
@@ -93,7 +98,7 @@ class World {
     E.length = 0;
   }
   landed(e) {
-    const q = this.sim.poo, s = this.L.slots[e.slot], X = this.fxs, st = this.state; st.score[0] += q.total; st.drops.push({ animal: q.animal, slot: e.slot, name: s.name, points: q.points, extra: q.extra, total: q.total, mult: q.mult, time: q.fall, path: q.path }); this.go('land'); this.dropT = 0; const c = rgb(ANIMALS[q.animal].poo.color);
+    const q = this.sim.poo, s = this.L.slots[e.slot], X = this.fxs, st = this.state; st.score[0] += q.total; this.bestRun = Math.max(this.bestRun || 0, q.best || 0); this.splits = (this.splits || 0) + (q.splits || 0); st.drops.push({ animal: q.animal, slot: e.slot, name: s.name, points: q.points, extra: q.extra, total: q.total, mult: q.mult, time: q.fall, path: q.path }); this.go('land'); this.dropT = 0; const c = rgb(ANIMALS[q.animal].poo.color);
     { this.emit('plop', e.x, e.y, { toilet: s.bowl, points: q.points, bounces: 0 }); this.emit('flush', e.x, e.y, { toilet: s.bowl }); X.text((s.x0 + s.x1) / 2, this.L.slotY - 60, `${s.name}  +${q.points}`, e.points >= 5000 ? 'big' : 'toilet', 2); const n = e.points >= 5000 ? 34 : 16; for (let i = 0; i < n; i++) X.part(DROP[i & 1], e.x + (Math.random() - 0.5) * 40, this.L.bowlY - 60, (Math.random() - 0.5) * 420, -260 - Math.random() * 620, 0.9, 1.2, 0.5, i % 3 ? 0x8fdcec : c, 1300, 0.2); if (s.points >= 5000) { X.shake = 8; this.emit('cheer', e.x, e.y, { animal: q.animal }); } }
   }  /* ------------------------------------------------------------ poop that stays */
   splat(e, q) {
@@ -113,7 +118,7 @@ class World {
       if (d > 90) { l.x = a.x; l.y = a.y; l.n = 0; l.s = Math.random() * 9; } else if (d > 9) { l.n++; if (Math.sin(l.n * 0.31 + l.s) + 0.5 * Math.sin(l.n * 0.13) > -0.25) this.fxs.mark(1, (a.x + l.x) / 2, (a.y + l.y) / 2 + q.r * 0.45 * a.k, d * 0.95, q.r * (0.17 + 0.07 * Math.sin(l.n * 0.5)) * a.k, Math.atan2(dy, dx), rgb(ANIMALS[q.animal].poo.color)); l.x = a.x; l.y = a.y; }
       if (Math.random() < 0.10) this.fxs.part(WATER[0], a.x, a.y + 14, (Math.random() - 0.5) * 60, -40 * Math.random(), 0.3, 0.25, 0.1, 0, 500); } return; }
     const v = Math.hypot(q.b.vx, q.b.vy); if (q.mode !== 'air' || v < 240) return;
-    this.wet = (this.wet || 0) + dt * v; if (this.wet > 46 && v > 330) { this.wet = 0; const c = rgb(ANIMALS[q.animal].poo.color, 0.9), a = Math.atan2(q.b.vy, q.b.vx); if (Math.random() < 0.62) this.fxs.mark(1, q.b.x + (Math.random() - 0.5) * q.r, q.b.y - q.b.vy * 0.02, 16 + v * 0.03, q.r * (0.10 + 0.14 * Math.random()), a, c); else this.fxs.mark(2, q.b.x + (Math.random() - 0.5) * q.r * 2.4, q.b.y, 2.5 + 4 * Math.random(), 3 + 5 * Math.random(), 0, c); } this.tr = (this.tr || 0) + dt * v / 34; while (this.tr > 1) { this.tr--; this.fxs.part(DROP[(this.time * 60 | 0) & 1], q.b.x + (Math.random() - 0.5) * q.r, q.b.y, 0, 0, 0.4, 0.7 * q.r / 24, 0.2, rgb(ANIMALS[q.animal].poo.color), 160, 1, 0.55, q.layer ? 1 : 0); } }
+    q.wet = (q.wet || 0) + dt * v; if (q.wet > 46 && v > 330) { q.wet = 0; const c = rgb(ANIMALS[q.animal].poo.color, 0.9), a = Math.atan2(q.b.vy, q.b.vx); if (Math.random() < 0.62) this.fxs.mark(1, q.b.x + (Math.random() - 0.5) * q.r, q.b.y - q.b.vy * 0.02, 16 + v * 0.03, q.r * (0.10 + 0.14 * Math.random()), a, c); else this.fxs.mark(2, q.b.x + (Math.random() - 0.5) * q.r * 2.4, q.b.y, 2.5 + 4 * Math.random(), 3 + 5 * Math.random(), 0, c); } q.tr = (q.tr || 0) + dt * v / 34; while (q.tr > 1) { q.tr--; this.fxs.part(DROP[(this.time * 60 | 0) & 1], q.b.x + (Math.random() - 0.5) * q.r, q.b.y, 0, 0, 0.4, 0.7 * q.r / 24, 0.2, rgb(ANIMALS[q.animal].poo.color), 160, 1, 0.55, q.layer ? 1 : 0); } }
 
   /* ------------------------------------------------------------ the throw: drag back, let go. How hard is how far to the right it lands */
   sling(dt) {
@@ -176,26 +181,28 @@ class World {
   item(s, x, y, a = 0, k = 1, layer = 1, al = 1, tint = 0, fx = 1, glow = 0) { const i = this.items[this.itemN] || (this.items[this.itemN] = { dmg: 0 }); i.s = s; i.x = x; i.y = y; i.a = a; i.k = k; i.layer = layer; i.al = al; i.tint = tint; i.fx = fx; i.glow = glow; this.itemN++; }
   line(p, w, color, layer, al) { for (let i = 1; i < p.length; i++) this.fxs.band(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], w, color, layer, al); }  draw() {
     const X = this.fxs, S = this.sim, c = this.cam, y0 = c.y - this.vh * 0.6, y1 = c.y + this.vh * 0.6, st = this.state, t = this.time, seen = (y, m = 200) => y > y0 - m && y < y1 + m; this.itemN = 0; X.start();
-    const poo = S.poo, inn = poo && poo.alive, ride = inn && poo.mode === 'ride' ? poo.ride : null;
+    const poo = S.poo, two = S.twin, inn = poo && poo.alive, ride = inn && poo.mode === 'ride' ? poo.ride : null, cupped = (s) => (inn && poo.cup === s ? poo : two && two.cup === s ? two : null);
     /* behind. What never moves (the rooms, the walls, the pins, the pipes) is js/render/rooms.js */
     for (const l of S.lumps) if (seen(l.y, 30)) { const c = ANIMALS[l.c].poo.color; X.pip(l.x, l.y, l.r + 1.5, rgb(c, 0.75), 1); X.pip(l.x - l.r * 0.2, l.y - l.r * 0.25, l.r * 0.72, rgb(c, 1.15), 1); }
     for (const e of S.exits) if (e.path) { if (seen((e.zone ? e.zone[2] : e.from[1]), 90)) e.kind === 'chute' ? this.drawMouth(X, e) : this.drawDrain(X, e, ride === e); if (seen(e.lands[1], 60)) this.drawEnd(X, e, ride === e); }
     this.muck.draw(X, t, y0, y1, poo);
     /* things to hit */
-    for (let n = 0; n < 5; n++) if (seen(topOf(n), 40)) this.drawFlaps(X, topOf(n), inn && !ride && poo.table === n ? poo : null, t);
+    for (let n = 0; n < 5; n++) if (seen(topOf(n), 40)) this.drawFlaps(X, topOf(n), inn && !ride && poo.table === n ? (two && Math.abs(two.b.y - topOf(n)) < Math.abs(poo.b.y - topOf(n)) ? two : poo) : null, t);
     for (const u of S.nails) if (u.lit > 0 && seen(u.y, 20)) { const k = clamp(u.lit, 0, 1); X.pip(u.x, u.y, u.r + 9 * k, u.gold ? 0xfabc34 : 0xfff0a0, 0, 0.55 * k); X.pip(u.x, u.y, u.r * 0.95, 0xfffbe0, 1, k); }
     for (const w of this.L.walls) if (w.kind === 'belt' && seen(w.p[0][1], 60)) this.drawBelt(X, w, t);
     for (const s of S.spots) if (seen(s.y)) {
       if (s.kind === 'target') { this.drawTarget(X, s); continue; } if (s.kind === 'tulip') { this.drawTulip(X, s, t); continue; } if (s.slide) X.band(s.slide[0], s.y, s.slide[1], s.y, 9, INK.dark, 0, 0.55);
       if (s.kind === 'bumper') { const k = s.r * (1 + 0.16 * Math.max(0, s.lit) * Math.sin(t * 40)), on = s.lit > 0.2; X.pip(s.x, s.y, k, on ? 0xfff0a0 : INK.pin, 1); X.pip(s.x, s.y, k * 0.76, on ? 0xffffff : INK.teal, 1); X.pip(s.x, s.y, k * 0.42, on ? 0xfff0a0 : 0xd9a552, 1); if (s.muck) for (const [u, v, r, c] of s.muck) { X.pip(s.x + u, s.y + v, r, c, 1); X.pip(s.x + u * 0.94 + 2, s.y + v + r * 0.9, r * 0.55, c, 1); } }
-      else this.drawCup(X, s, t, inn && poo.cup === s ? poo : null); }
+      else this.drawCup(X, s, t, cupped(s)); }
     for (const p of S.props) if (seen(p.y, 200)) this.drawProp(X, p, t);
+    this.lights.draw(X, t, seen); for (const o of S.toys) if (o.K.draw && o.box[3] > y0 - 60 && o.box[1] < y1 + 60) o.K.draw(X, o, t, this);
     S.snacks.forEach((s, i) => { if (!s.gone && inn && seen(s.y)) this.item(i & 1 ? 'food.marshmallow' : 'food.gum', s.x, s.y + Math.sin(t * 3 + i) * 5, 0, 1.05, 2, 1, 0, 1, 0.35); });
     for (const p of S.parts) if (seen(p.y, 260)) this.drawPart(X, p, t);
     /* the bowls */
     if (seen(this.L.bowlY, 300)) for (const s of this.L.slots) { const d = TOILETS[s.bowl], x = (s.x0 + s.x1) / 2, off = s.bowl === 'throne' ? -9 : s.bowl === 'toilet' ? -11 : 0, y = (this.L.slotY + 330) - d.h * s.k / 2, g = s.points >= 5000 ? 0.12 + 0.1 * Math.sin(t * 3) : 0; this.item('toilet.' + s.bowl, x + off * s.k, y, 0, s.k, 1, 1, 0, 1, g); this.item(`toilet.${s.bowl}.front`, x + off * s.k, y, 0, s.k, 3); }
     /* the poo */
-    if (inn && poo.mode !== 'bowl' && poo.k > 0.4) { const r = poo.r * poo.vis * poo.k, l = poo.layer ? 1 : 0; X.u = !l; X.pip(poo.b.x, poo.b.y, r + 15, 0xfff3d6, l, 0.3); X.pip(poo.b.x, poo.b.y, r + 7, 0xfff3d6, l, 0.75); X.u = false; }      // a pale spot behind it, so the eye never loses it
+    for (const q of two ? [two, poo] : [poo]) if (inn && q.mode !== 'bowl' && q.k > 0.4) { const r = q.r * q.vis * q.k, l = q.layer ? 1 : 0, u = q.born == null ? 1 : (S.t - q.born) / 0.5; X.u = !l; if (u < 1) X.pip(q.b.x, q.b.y, r + 15 + 46 * u, 0xfff0a0, l, 0.5 * (1 - u)); X.pip(q.b.x, q.b.y, r + 15, 0xfff3d6, l, 0.3); X.pip(q.b.x, q.b.y, r + 7, 0xfff3d6, l, 0.75); X.u = false; }      // a pale spot behind it, so the eye never loses it; just after a split it swells for a moment
+    if (two) this.drawPoo(two.animal, two.b.x, two.b.y, two.b.a, two.vis, two.layer === 0 ? 0 : 2, 1, true);
     if (inn) this.drawPoo(poo.animal, poo.b.x, poo.b.y, poo.b.a, poo.vis * poo.k, poo.layer === 0 ? 0 : 2, 1, true);
     else if (poo && st.phase === 'land') { this.dropT += 1 / 60 * this.pace; const u = this.dropT, s = this.L.slots[poo.slot], tx = (s.x0 + s.x1) / 2 + (s.bowl === 'throne' ? 10 : s.bowl === 'toilet' ? 12 : 0), yy = poo.y + poo.vyEnd * u + 700 * u * u, stop = this.L.bowlY + 70; if (yy < stop) this.drawPoo(poo.animal, lerp(poo.x, tx, clamp(u * 5, 0, 1)), yy, poo.a, 1, 2, 1); }
     /* the launch */
@@ -203,11 +210,16 @@ class World {
     if (seen(HAND.y, 400) && !this.only) { const q = this.pouch; if (st.phase === 'aim' || st.phase === 'pull') this.drawPoo(st.shooter, q.x, q.y, this.pull ? this.pull.angle : 0.2, 1, 2, 1); if (this.fig) this.figures.push(this.fig); }
     /* dots: the start of the throw, or where a flip would send it */
     const D = this.fx.dots, a = this.dots && this.aimed; D.n = 0; if (this.pull && this.pull.len > 22) { const p = this.pull, s = toss(POOS[st.shooter], p.angle, p.power), end = s.fly; for (let i = 0; i < 34; i++) { const a = s.at(end * (i + 1) / 34); D.xy[i * 2] = a.x; D.xy[i * 2 + 1] = a.y; D.n = i + 1; } }       // as far as where it lands
-    else if (a) { const m = Math.min(D.xy.length, a.exit ? a.n : Math.min(a.n, 64)); for (let i = 0; i < m; i++) D.xy[i] = a.xy[i]; D.n = m >> 1; }
+    else if (a) { let far = 64; if (this.L.runs) { let top = 1; while (top + 2 < a.n && a.xy[top + 2] <= a.xy[top]) top += 2; far = top + 1; while (far < a.n && a.xy[far + 1] < a.xy[top] + 90) far += 2; }      // on the newer levels: over the top of the lob and a little down again
+      const m = Math.min(D.xy.length, a.exit ? a.n : Math.min(a.n, far)); for (let i = 0; i < m; i++) D.xy[i] = a.xy[i]; D.n = m >> 1; }
     X.end();
   }
   drawPoo(id, x, y, a, vis, layer, al, plain) { const d = POOS[id], c = ANIMALS[id].poo, k = d.w ? d.w / c.w : d.r / c.r; if (al > 0) this.item('poo.' + id, x, y, a, k * vis, layer, al, layer || plain ? 0 : 0xb8a8b4); }  drawPart(X, p, t) {
     const bar = (q, w, k) => { const c = Math.cos(q.a) * q.w / 2, s = Math.sin(q.a) * q.w / 2; X.band(q.x - c, q.y - s, q.x + c, q.y + s, w, k, 1); };
+    if (p.seg) {      // a whip: each piece thinner than the one before, a white pin at the hinge, and a coil where each further piece hangs on its spring
+      const col = p.on ? INK.press2 : INK.press, n = p.pose.length; p.pose.forEach((j, i) => { const c = Math.cos(j.a), s = Math.sin(j.a), l = i === n - 1 ? j.len - 9 : j.len; X.band(j.x, j.y, j.x + c * l, j.y + s * l, [33, 25, 20][i], col, 1); });
+      p.pose.forEach((j, i) => { if (!i) { X.pip(j.x, j.y, 15, 0xfffaf0, 1); return; } const a = (j.a + p.pose[i - 1].a) / 2, c = Math.cos(a), s = Math.sin(a), w = 21 - 3 * i; for (const d of [-7, 0, 7]) X.band(j.x + c * d - s * w * 0.66, j.y + s * d + c * w * 0.66, j.x + c * d + s * w * 0.66, j.y + s * d - c * w * 0.66, 4.5, 0xfffaf0, 1); });
+      if (p.muck) for (const [u, , r, k] of p.muck) { let i = n - 1; while (i > 0 && u < p.pose[i].at) i--; const j = p.pose[i], l = clamp(u - j.at, 0, j.len - 8); X.pip(j.x + Math.cos(j.a) * l, j.y + Math.sin(j.a) * l - 5, r, k, 1); } return; }
     if (p.kind === 'flipper') { const c = Math.cos(p.ang), s = Math.sin(p.ang), col = p.on ? INK.press2 : INK.press, L = p.len - 12; X.band(p.x, p.y, p.x + c * L * 0.55, p.y + s * L * 0.55, 34, col, 1); X.band(p.x, p.y, p.x + c * L, p.y + s * L, 25, col, 1); X.pip(p.x, p.y, 15, 0xfffaf0, 1); if (p.muck) for (const [u, , r, k] of p.muck) if (r > 1) X.pip(p.x + c * Math.min(u, L), p.y + s * Math.min(u, L) - 6, r, k, 1); return; }
     if (p.kind === 'gate') { const u = p.open, k = 1 - u * 0.86, x = lerp(p.a[0], p.b[0], k), y = lerp(p.a[1], p.b[1], k); X.band(p.a[0], p.a[1], x, y, 17, 0xe8663a, 1); const n = Math.max(1, Math.floor(p.len * k / 30)); for (let i = 0; i <= n; i++) X.pip(lerp(p.a[0], x, i / n), lerp(p.a[1], y, i / n), 5, 0xfffaf0, 1); X.pip(p.a[0], p.a[1], 12, INK.dark, 1); X.pip(p.a[0], p.a[1], 8, INK.gold, 1); return; }
     if (p.kind === 'tip') { bar(p.bodies[0], 20, INK.wood); X.band(p.x, p.y + 6, p.x, p.y + 36, 18, INK.teal, 1); X.pip(p.x, p.y, 14, 0xfffaf0, 1); }
@@ -259,6 +271,9 @@ class World {
     const [x, y, k] = e.from, o = this.mouths[e.id] = Math.max(0, (this.mouths[e.id] || 0) - 0.025), on = this.aimed && this.aimed.exit && this.aimed.exit.id === e.id, R = Math.min(44, k), a = e.dir[0] * 0.5, full = e.used && !o; X.u = true;
     X.pip(x, y, R + 12 + (on ? 6 + 4 * Math.sin(this.time * 30) : 0), on ? 0xfff6c0 : full ? 0x9a8258 : INK.gold, 0); X.pip(x, y, R, INK.dark, 0); if (o > 0) X.pip(x, y, R * o, 0xfff0a0, 0);
     const [ax, ay] = e.plate || (e.plate = [Math.abs(e.dir[0]) > 0.35 ? x - Math.sign(e.dir[0]) * (R + 36) : x + R + 38, y + 8]); X.pip(ax, ay, 27, INK.dark, 0); X.pip(ax, ay, 23, full ? 0x9a8258 : INK.gold, 0);
-    X.band(x - R * 0.7 * Math.cos(a), y - R * 0.45 - a * 20, x + R * 0.7 * Math.cos(a), y - R * 0.45 + a * 20, 10, INK.teal, 0); X.u = false;
+    X.band(x - R * 0.7 * Math.cos(a), y - R * 0.45 - a * 20, x + R * 0.7 * Math.cos(a), y - R * 0.45 + a * 20, 10, INK.teal, 0);
+    if (e.hood && !full) for (let i = 0; i < 3; i++) {      // three arrows of lamps: this is the way in, and there is no other
+      const d = R + 112 - i * 24, px = x - e.dir[0] * d, py = y - e.dir[1] * d, g = on ? 1 : clamp(1.5 - Math.abs(((this.time * 2.4) % 4.5) - i) * 1.5, 0, 1); for (const s of [-1, 1]) { const qx = px - e.dir[0] * 11 - e.dir[1] * 15 * s, qy = py - e.dir[1] * 11 + e.dir[0] * 15 * s; X.band(px, py, qx, qy, 11, INK.dark, 0, 0.8); X.band(px, py, qx, qy, 6, g > 0.05 ? (g > 0.6 ? 0xfffbe0 : INK.gold) : 0xc79a3c, 0, 0.8 + 0.2 * g); } }
+    X.u = false;
   }
 }

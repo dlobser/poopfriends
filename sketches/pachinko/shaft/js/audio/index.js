@@ -5,6 +5,8 @@ import { clamp } from './dsp.js';
 import { createBank } from './bank.js';
 import { createEngine } from './engine.js';
 import { createMusic, tuneOf, TUNES } from './music.js';
+import { createJazz } from './jazz.js';
+import { TOYSOUNDS } from './toysounds.js';
 import { ANIMALS, CRITTER_IDS, SOUNDS, TRICK_IDS } from './sounds.js';
 
 const num = (v, d) => (Number.isFinite(v) ? v : d), clamp01 = (v) => clamp(num(v, 0), 0, 1), R = (a, b) => a + Math.random() * (b - a);
@@ -12,15 +14,18 @@ const num = (v, d) => (Number.isFinite(v) ? v : d), clamp01 = (v) => clamp(num(v
 const STUFF = { ground: 'dirt', crust: 'dirt', terrain: 'dirt', clay: 'dirt', porcelain: 'tile', toilet: 'tile', throne: 'tile', static: 'wood', shelf: 'wood', crate: 'wood', post: 'wood', ramp: 'wood', mover: 'wood', seesaw: 'wood', lever: 'wood', cardboard: 'card', metal: 'iron', gate: 'iron', spinner: 'iron', pipe: 'iron', fan: 'iron', beans: 'iron', bouncer: 'bouncer', pad: 'bouncer', balloon: 'balloon', critter: 'poo', poop: 'poo' };
 const stuff = (m) => { m = String(m ?? 'dirt').split('.')[0]; return Object.hasOwn(SOUNDS, 'knock.' + m) || m === 'bouncer' || m === 'balloon' ? m : STUFF[m] || 'dirt'; };
 /** seconds that must pass before the same sound may start again, and who gives way when there are too many (higher stays) */
-const GAP = { walk: .2, splat: .035, score: .09, combo: .05, critter: .03, flush: .9, lid: .15, wind: .8, cheer: .5, groan: .6, hurt: .2, explode: .06, crater: .08, crumble: .08, bouncer: .07, pipe: .2, food: .06, click: .04, beans: .1, fall: .5, newround: .5, clunk: .06, snip: .05, trigger: .08, open: .1, switch: .1, spring: .07, pulley: .25, domino: .05, flatten: .6, sweep: 1, gone: .3, chatter: .3 };
-const PRIO = { walk: 1, score: 0, crumble: 2, splat: 3, critter: 4, bouncer: 4, combo: 5, domino: 2, chain: 7, clunk: 8, phone: 9, ting: 9, chatter: 8, snip: 6, trigger: 6, open: 6, switch: 5, spring: 6, pulley: 4, flatten: 8, sweep: 9, gone: 5, trick: 6, fire: 6, explode: 7, plop: 9, flush: 9, won: 9, over: 9, lost: 9, star: 8, levelup: 8, fall: 8, roundover: 8, newround: 8 };
+const GAP = { walk: .2, splat: .035, score: .09, combo: .05, critter: .03, flush: .9, lid: .15, wind: .8, cheer: .5, groan: .6, hurt: .2, explode: .06, crater: .08, crumble: .08, bouncer: .07, pipe: .2, food: .06, click: .04, beans: .1, fall: .5, newround: .5, clunk: .06, snip: .05, trigger: .08, open: .1, switch: .1, spring: .07, pulley: .25, domino: .05, flatten: .6, sweep: 1, gone: .3, chatter: .3,
+  /* round 8 */ pegdown: .05, pegkick: .07, pegsoft: .08, gunkoff: .07, brickoff: .06, unblock: .4, hairtear: .07, trampin: .1, tramp: .1, ropehit: .1, ropebell: .15, jelly: .1, cupcatch: .08, cupdrop: .08, wheeldone: .8, pocketin: .1, hood: .1, beetlegrab: .15, beetleroll: .48, beetletoss: .15, spidergrab: .2, spiderthrow: .15, flyhit: .06, pillhit: .08, split: .3, splitgone: .3, whip: .07 };
+const PRIO = { walk: 1, score: 0, crumble: 2, splat: 3, critter: 4, bouncer: 4, combo: 5, domino: 2, chain: 7, clunk: 8, phone: 9, ting: 9, chatter: 8, snip: 6, trigger: 6, open: 6, switch: 5, spring: 6, pulley: 4, flatten: 8, sweep: 9, gone: 5, trick: 6, fire: 6, explode: 7, plop: 9, flush: 9, won: 9, over: 9, lost: 9, star: 8, levelup: 8, fall: 8, roundover: 8, newround: 8,
+  /* round 8: the line goes before what it answers, and what it answers before the knocks */ vibe: 8, bass: 7, stab: 7, brush: 3, pegdown: 3, gunkoff: 4, brickoff: 3, hairtear: 4, trampin: 3, hood: 4, beetleroll: 1, unblock: 7, wheeldone: 7, ropebell: 7, split: 7 };
+const INKEY = new Set(['ropebell', 'wheeldone']), MOST = { vibe: 8, bass: 3, stab: 2, brush: 3 };      // toys' sounds that are played in the key of the tune; how many notes of an instrument at once
 const TOILET = { potty: 0, urinal: 0, portaloo: 2 };
 /** V2: how a thing that is not poo knocks on the bowl (clunk 0..2), and what it has to say on the way down: [sound, seconds after, in the key of the tune?] */
 const HEFT = { ring: 0, keys: 0, specs: 0, brush: 0, marble: 0, bowling: 2 }, LAST = { phone: ['phone', .14, true], ring: ['ting', .16, true], teeth: ['chatter', .12, false], keys: ['ting', .14, true] };
 
 export function createAudio({ context = null, music: withMusic = !context } = {}) {
   const volumes = { music: .6, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context }), band = withMusic && typeof AudioBuffer !== 'undefined' ? createMusic() : null;
-  const last = {}, cast = new Set(); let tune = null, pull = 0, tug = 0, tugAt = 0, breeze = 0, heap = 0, oops = 0, climb = -9, steps = 0, rollAt = 0, spares = 0, frameT = 0; const stats = { events: 0, handleMs: 0 };
+  const last = {}, cast = new Set(); const jazz = createJazz(() => (band && band.place) || { name: tune || 'bathroom', key: 0, t: desk.ctx ? desk.ctx.currentTime : 0 }); let tune = null, pull = 0, tug = 0, tugAt = 0, breeze = 0, heap = 0, oops = 0, climb = -9, steps = 0, rollAt = 0, spares = 0, frameT = 0; const stats = { events: 0, handleMs: 0 };
   const creak = desk.held((c) => bank.loop(c, 'creak')), fan = desk.held((c) => bank.loop(c, 'fan')), roll = desk.held((c) => bank.loop(c, 'roll'));
   if (!context) setTimeout(() => bank.stock(), 200);
 
@@ -72,6 +77,9 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     switch: (e, w, at) => make('switch', at, { step: e.on ? 1 : 0, gain: .8 }), spring: (e, w, at) => make('spring', at), pulley: (e, w, at) => make('pulley', at),
     domino: (e, w, at) => make('domino', at, { rate: 1 + .018 * Math.min(12, num(e.n, 1)), gain: .85, spread: .05, most: 5 }),
     flatten: (e, w, at) => { make('flatten', { pan: at.pan * .6, near: Math.max(at.near, .6) }); make('cheer', {}, { step: who(w, e), delay: .75, gain: .8 }); desk.duck(.6, 1.2); },
+    /* round 8 (js/game/bling.js asks for these): the next note of the run; the run is over; something is finished */
+    lick: (e, w, at) => { const t = desk.ctx.currentTime, n = num(e.n, 1); jazz.lick(t, n, at.pan * .5); if (e.fill) jazz.fill(t, e.fill); }, runend: (e) => jazz.end(desk.ctx.currentTime, num(e.n, 1)), turnaround: () => jazz.turn(desk.ctx.currentTime),
+    ...Object.fromEntries(Object.keys(TOYSOUNDS).filter((n) => !(n in MOST)).map((n) => [n, (e, w, at) => make(n, at, { step: num(e.step, 0), gain: e.gain ?? (e.speed > 0 ? .5 + .5 * clamp01(e.speed / 600) : 1), ...(INKEY.has(n) ? { rate: tuned(), spread: 0 } : {}) })])),
     sweep: (e, w, at) => make('sweep', { pan: at.pan * .5 }, { rate: tuned(), spread: 0, delay: .5 }),
     score: (e, w, at, busy) => { if (!busy) make('score', at, { rate: tuned(), spread: 0 }); },
     shooterOut: (e, w, at) => { const t = desk.ctx.currentTime; spares = t - (last.spare ?? -9) < 3 ? spares + 1 : 0; make('spare', at, { rate: tuned() * Math.pow(2, [0, 2, 4, 5, 7][Math.min(4, spares)] / 12), spread: 0 }); },
@@ -88,16 +96,21 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
     cheer: (e, w, at) => make('cheer', at, { step: who(w, e) }), groan: (e, w, at) => make('groan', at, { step: who(w, e) }),
     wind: (e, w) => { const v = num(e.wind ?? (w.state && w.state.wind), 120); make('wind', { pan: v < 0 ? .5 : -.5 }, { gain: .35 + .65 * clamp01(Math.abs(v) / 260) }); },
   };
-  const LOUD = new Set(['chain', 'domino', 'flatten', 'plop', 'critter', 'break', 'food', 'combo', 'shooterOut', 'explode']), worst = new Map();
+  const LOUD = new Set(['chain', 'domino', 'flatten', 'plop', 'critter', 'break', 'food', 'combo', 'shooterOut', 'explode', 'lick']), worst = new Map();
 
+  let wanted = null; const begin = (scene, theme) => { tune = tuneOf(scene, theme); if (!band) return; band.play(tune); if (scene === 'level') { band.load('won'); band.load('lost'); } else if (scene === 'wars') band.load('won'); };
   const api = {
     unlock() { if (desk.dead) return; const first = !desk.ctx; desk.unlock(); if (first && desk.ctx && band) band.attach(desk.ctx, desk.nodes.mus); },
     handle(events, world) {
+      if (wanted && world) { begin('level', world.L && world.L.tune || wanted); wanted = null; }
       if (!desk.live || !world) return; const t0 = performance.now(), now = desk.ctx.currentTime, dt = clamp(now - frameT, 0, 1); frameT = now; cam = world.cam;
       try {
-        if (world.theme) desk.place(world.theme.id || world.theme);
+        if (world.theme) desk.place(world.L && world.L.tune || world.theme.id || world.theme);
         for (const f of world.figures || []) { const i = ANIMALS.indexOf(f.id); if (i >= 0 && !cast.has(i)) { cast.add(i); if (!context) bank.cast(i); } if (f.pose === 'walk' && now - (last.walk ?? -9) > .27) make('walk', view(f), { spread: .1 }); }
         // knocks: of all that touched the same stuff in this frame only the hardest is heard, and not at all if something of that stuff broke
+        // round 8: a level names its tune (`tune` in its head). A note of the run takes the place of the old chimes, a turnaround that of the old broom, and a toy's own sound (`mutes`) that of its stand-ins at the same place
+        let sung = false, turned = false, mutes = null; for (const e of events || []) if (e) { if (e.type === 'lick') sung = true; else if (e.type === 'turnaround') turned = true; else if (e.mutes) (mutes ||= []).push(e); }
+        if (sung || turned || mutes) events = events.filter((e) => e && !(sung && e.type === 'chain' || turned && e.type === 'sweep' || mutes && mutes.some((m) => m !== e && m.x === e.x && m.y === e.y && m.mutes.split(' ').includes(e.type))));
         worst.clear(); let n = 0, breaks = 0, busy = false, stretched = false; for (const e of events || []) if (e) { if (LOUD.has(e.type)) busy = true; if (e.type === 'hit' || e.type === 'bounce') { const m = stuff(e.material), was = worst.get(m); if (!was || num(e.speed, 0) > num(was.speed, 0)) worst.set(m, e); } }
         for (const e of events || []) {
           if (!e) continue; n++;
@@ -109,6 +122,7 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
         // many at once are more than knocks: the floor feels it
         heap *= Math.exp(-dt / .3); let at = null; for (const e of events || []) if (e && e.type === 'hit') { heap += force(e.speed); at = e; }
         if (at && heap > 2) make('crater', view(at), { gain: clamp(.2 + heap * .06, 0, .6), rate: .85, gap: .28, lane: 'heap', spread: .1 });
+        jazz.due(now, (name, q, delay) => make(name, { pan: q.pan, near: 1 }, { step: q.step, rate: q.rate, gain: q.gain * (q.tag === 'lick' ? 1 : .85), delay, spread: 0, gap: 0, most: q.tag === 'lick' ? 20 : MOST[name], prio: q.tag === 'lick' ? 9 : PRIO[name] }));
         // held: the band while it is being pulled, fans while they are in sight
         tug *= Math.exp(-dt / (stretched ? .16 : .07)); creak.set(tug > .01 ? 1.3 * Math.pow(Math.min(1, tug), .6) * (.45 + .55 * pull) : 0, .8 + 1.35 * pull, tugAt);
         breeze *= Math.exp(-dt / .35); let air = 0, where = 0; for (const g of world.level && world.level.gadgets || []) if (g && g.t === 'fan') { const v = view(g), k = v.near * v.near; if (k > air) { air = k; where = v.pan; } } fan.set(air * .3 + breeze * .9, 1 + .35 * breeze, where);
@@ -119,13 +133,14 @@ export function createAudio({ context = null, music: withMusic = !context } = {}
       } catch (err) { if (!oops++) console.warn('sound:', err); }
       stats.handleMs += (performance.now() - t0 - stats.handleMs) * .05;
     },
-    music(scene, theme) { tune = tuneOf(scene, theme && theme.id || theme); if (!band) return; band.play(tune); if (scene === 'level') { band.load('won'); band.load('lost'); } else if (scene === 'wars') band.load('won'); },
+    /** A level's tune begins with its first frame: the level itself says which (handle) */
+    music(scene, theme) { jazz.clear(); theme = theme && theme.id || theme; if (scene === 'level') { wanted = theme || 'bathroom'; return; } wanted = null; begin(scene, theme); },
     setVolume(k, v) { if (!(k in volumes) || !Number.isFinite(+v)) return; volumes[k] = clamp(+v, 0, 1); desk.volume(k); },
     volumes,
     /** not in the contract: any sound by name (`audio.play('click')` for buttons). o: { step, gain, rate, pan, delay } */
     play(name, o = {}) { if (desk.live && Object.hasOwn(SOUNDS, name)) make(name, { pan: o.pan || 0 }, { spread: 0, gap: 0, ...o }); },
     get stats() { return { ...stats, ...desk.stats, voices: desk.voices.length, level: desk.level, context: desk.ctx ? desk.ctx.state : 'none', bank: bank.stats, music: band ? { ...band.state, tunes: band.info } : null }; },
-    names: Object.keys(SOUNDS), events: ['stretch', 'bounce', 'hit', 'break', ...Object.keys(ON)], tunes: Object.keys(TUNES), desk, bank, band,
+    names: Object.keys(SOUNDS), events: ['stretch', 'bounce', 'hit', 'break', ...Object.keys(ON)], tunes: Object.keys(TUNES), desk, bank, band, jazz,
   };
   if (band && !context) setTimeout(() => { if (!tune) band.load('title'); }, 900);
   return api;

@@ -11,7 +11,12 @@ export class Fx {
     p.s = s; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.a = Math.random() * TAU; p.av = Math.random() * 8 - 4; p.life = life; p.t = 0; p.k = p.k0 = k0; p.k1 = k1; p.tint = tint; p.g = g; p.drag = drag; p.al = p.al0 = al; p.layer = layer;
   }
   burst(names, x, y, n, sp, life, k0, k1, tint, g = 0, drag = 0, al = 1, layer = 4) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.25 + 0.75 * Math.random()); this.part(names[i % names.length], x, y, Math.cos(a) * v, Math.sin(a) * v, life * (0.7 + 0.6 * Math.random()), k0, k1, tint, g, drag, al, layer); } }
-  text(x, y, text, kind = 'score', life = 1.1) { if (this.out.texts.length > 14) this.out.texts.shift(); this.out.texts.push({ x, y, text, kind, t: 0, life }); }
+  text(x, y, text, kind = 'score', life = 1.1) {
+    if (kind === 'trick' || kind === 'big') {      // a word, not a number: keep it on the table (the strip of tables is at the right) and off any word that is still up
+      x = Math.max(190, Math.min(650, x)); for (let k = 0; k < 4; k++) { const o = this.out.texts.find((q) => (q.kind === 'trick' || q.kind === 'big') && q.t < 0.8 && Math.abs(q.y - y) < 52 && Math.abs(q.x - x) < 330); if (!o) break; y = o.y - 56; }
+    }
+    if (this.out.texts.length > 14) this.out.texts.shift(); this.out.texts.push({ x, y, text, kind, t: 0, life });
+  }
   step(h) {
     const o = this.out, P = o.parts; let i = 0;
     while (i < o.partN) { const p = P[i]; p.t += h; if (p.t >= p.life) { const l = P[--o.partN]; P[o.partN] = p; P[i] = l; continue; } const d = 1 - Math.min(1, p.drag * h), u = p.t / p.life; p.vx *= d; p.vy = p.vy * d + p.g * h; p.x += p.vx * h; p.y += p.vy * h; p.a += p.av * h; p.k = p.k0 + (p.k1 - p.k0) * u; p.al = p.al0 * (1 - u * u); i++; }

@@ -4,12 +4,13 @@ import { el, fmt, setText, setHidden, coarse, ICON } from './dom.js';
 import { setPic } from './art.js';
 import { POOS, XL, XR, DECK, BAND, topOf, pinsOf } from '../shaft/layout.js';
 import { mapBox, toMap } from '../shaft/map.js';
+import { createRun } from './overlay.js';
 
 const FONT = '"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif', css = (c, k = 1) => `rgb(${c.map((v) => Math.round(Math.min(255, v * k))).join(',')})`, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export function createHud(app, act) {
   const node = el(`<div class="ap-hud ps-hud"><div class="ps-top"><div class="ps-score pf-toast"><small>Score</small><b>0</b></div><div class="ps-who pf-toast"><i class="ap-pic"></i><span><b></b><small></small></span></div><div class="ps-next"></div></div>
     <button type="button" class="pf-btn icon ps-pause" data-act="pause" aria-label="Pause">${ICON.pause}</button><p class="ps-hint pf-toast"></p><p class="ps-floor"><b class="pf-plate"></b></p></div>`);
-  const score = node.querySelector('.ps-score b'), who = node.querySelector('.ps-who'), next = node.querySelector('.ps-next'), hint = node.querySelector('.ps-hint'), floor = node.querySelector('.ps-floor b');
+  const run = createRun(app, FONT), score = node.querySelector('.ps-score b'), who = node.querySelector('.ps-who'), next = node.querySelector('.ps-next'), hint = node.querySelector('.ps-hint'), floor = node.querySelector('.ps-floor b');
   node.querySelector('button').addEventListener('click', () => act('pause')); let shown = 0, key = '', fl = -1, chart = null, chartKey = '';
   function update(w, dt) {
     const st = w.state, id = st.shooter; shown += (st.score[0] - shown) * Math.min(1, dt * 9); if (Math.abs(st.score[0] - shown) < 1) shown = st.score[0]; setText(score, fmt(shown));
@@ -32,7 +33,7 @@ export function createHud(app, act) {
     }
     for (const s of w.L.slots) { const [x, y] = P((s.x0 + s.x1) / 2, w.L.slotY + 34); if (vis(y)) text(c, fmt(s.points), x, y, (s.points >= 5000 ? 38 : 26) * z, s.points >= 5000 ? '#fabc34' : '#fffaf0'); }
     for (const q of w.fx.texts) { const [x, y] = P(q.x, q.y - 60 * q.t), k = Math.min(1, q.t * 9), big = q.kind === 'big'; const sz = (big ? 74 : q.kind === 'toilet' ? 50 : q.kind === 'small' ? 32 : 42) * (0.6 + 0.4 * k) * Math.max(z, 0.7), hw = 4 * sz * Math.min(1, q.text.length / 15); text(c, q.text, clamp(x, P(XL, 0)[0] + hw, P(XR, 0)[0] - hw), Math.max(y, 90), sz, big ? '#fabc34' : q.kind === 'trick' ? '#9fe6f2' : '#fffaf0', q.t > 0.7 ? (1 - q.t) / 0.3 : 1); }
-    if (st.phase === 'aim' || st.phase === 'pull' || st.phase === 'fall') map(c, w);
+    run.draw(c, w); if (st.phase === 'aim' || st.phase === 'pull' || st.phase === 'fall') map(c, w);
   }
   /* ---- five small tables, one above the other: the one the poo is in lights up, and those behind it say which way it went. Their walls are drawn once */
   function chartOf(L, n, b, k) {
@@ -46,5 +47,5 @@ export function createHud(app, act) {
       const l = live && q.log.find((l) => l.table === n), e = l && w.sim.exit[l.exit]; if (e && n < at) { const x = b.x0 + b.w / 2, y = b.y0 + b.h / 2; c.fillStyle = e.kind === 'chute' ? '#fabc34' : '#f3ead6'; c.beginPath(); c.arc(x, y, 17, 0, 7); c.fill(); c.fillStyle = '#3a1430'; c.font = `900 22px ${FONT}`; c.textAlign = 'center'; c.fillText(e.no, x, y + 8); } }
     if (live && at >= 0) { const b = mapBox(at), [x, y] = toMap(b, at, clamp(q.b.x, XL, XR), q.b.y); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, clamp(y, b.y0, b.y0 + b.h), 7.5, 0, 7); c.fill(); c.fillStyle = '#7a4524'; c.beginPath(); c.arc(x, clamp(y, b.y0, b.y0 + b.h), 5, 0, 7); c.fill(); }
   }
-  return { node, update, overlay, reset() { shown = 0; key = ''; fl = -1; } };
+  return { node, update, overlay, run, reset() { run.reset(); shown = 0; key = ''; fl = -1; } };
 }
