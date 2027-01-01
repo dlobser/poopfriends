@@ -82,6 +82,14 @@ export function createRadio() {
   audio.addEventListener('ended', () => go(1, true));
   // a song that will not load: try the next ones, and after three say so and stop (the songs may not be on this copy of the site)
   audio.addEventListener('error', () => { if (!want) return; if (++bad < 3) { go(1, true); return; } want = false; loaded = -1; el.classList.add('off'); show('Off air. Try again later.'); state(); });
+  // The radio is the main page's, not a game's: it goes quiet when a game opens, and it does not start again by itself on the way back
+  // (the owner, 2026-12-31: "needs to stop playing when i enter a game, doesn't need to auto restart when i return to the main page").
+  // A game opens in one of three ways: its tile is followed (the page leaves: pagehide, also when the browser keeps the page for the
+  // Back button), in full screen it opens in a frame over this page (menu/home.js puts "pf-playing" on <html>), or in a new tab.
+  const hush = () => { want = false; if (!audio.paused) audio.pause(); };
+  addEventListener('pagehide', hush);
+  new MutationObserver(() => { if (document.documentElement.classList.contains('pf-playing')) hush(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('click', (e) => { const a = e.target && e.target.closest ? e.target.closest('#sheet a[href], #plain a[href]') : null; if (a && !el.contains(a)) hush(); }, true);
   if ('mediaSession' in navigator) for (const [name, fn] of [['play', () => start()], ['pause', () => { want = false; audio.pause(); }], ['previoustrack', () => prev.onclick()], ['nexttrack', () => next.onclick()]]) { try { navigator.mediaSession.setActionHandler(name, fn); } catch { /* not this one */ } }
 
   /** put the parts over the clay: l is the link arcade.js made (x, y, w, h and inside it btns [[cx, cy, r] x 3], disp [x, y, w, h], led [cx, cy, r] or none) */
