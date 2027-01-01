@@ -53,9 +53,18 @@ export function goo(X) {
       if (t) { G.set(was, up0 * GW); pools.length = np; for (const [q, l] of tops) q.top.set(l); blades.length = nb; stamps.length = ns; Object.assign(count, c0); } if (over()) return false;
       let x = IN - 2, row = rnd() * rows | 0, knife = 0, bad = false, want = wet ? R(30, 100) : 1e9; C.look(y0 - 60, y1, pools); const rowY = r => y1 - 22 + (lo + 2 - y1 + 22 + 2) * r / (rows - 1);      // the top of a piece in row r, from the lowest up
       while (x < OUT - 5) { if (x > want && row === rows - 1) { want = 1e9; const b = pick(BOWLS), w = wide(b); let y = 0; for (let q = x; q < x + w; q++) y += p.top[q]; if (x + w > OUT - 50 || !dish(b, x, Math.round(y / w), wet, [p, last()])) { bad = true; break; } x += w - 4; row = rows === 2 ? 0 : rnd() * 2 | 0; continue; } const room = OUT + 4 - x; let l = LONG.filter(q => wide(q) <= room && (room - wide(q) > 40 || room - wide(q) < 9)); const k = knife < g.knives && x > 60 && x < 220 && rnd() < .4 ? KNIVES.filter(q => wide(q) <= room - 44) : []; if (k.length) l = k; if (!l.length) { bad = true; break; } const q = pick(l), h = thick(q), y = Math.max(lo, Math.min(y1 - 8 - h, rowY(row) - (h > 14 ? (h - 14) / 2 : 0) + J(3))); sink(q, x, y, rnd() < .5); if (q.part) knife++; x += wide(q) - 2 - (rnd() * 4 | 0); row = rows === 2 ? 1 - row : (row + 1 + (rnd() * 2 | 0)) % 3; }
-      if (bad || wet && want < 1e9 || (C.look(y0 - 60, y1, pools), starts(last()).length < 12) || shafts(y0 - 2, y1 + 10)) continue; const way = dig(a, p, y0, a.low >> 2, y1 - 6); if (!way) continue; p.dig = way; { const [x, y] = way[way.length - 1]; held.push([(x >> 2) - 9, (x >> 2) + 9, (y >> 2) - 20, y >> 2]); } clogs.push({ y0: y0 * 4, y1: y1 * 4, rows }); level(y1); count.clogs++; count.legs += 'C' + rows; return true;
+      if (bad || wet && want < 1e9 || (C.look(y0 - 60, y1, pools), starts(last()).length < 12) || shafts(y0 - 2, y1 + 10)) continue; const way = dig(a, p, y0, a.low >> 2, y1 - 6); if (!way) continue; p.dig = way; { const [x, y] = way[way.length - 1]; held.push([(x >> 2) - 9, (x >> 2) + 9, (y >> 2) - 20, y >> 2]); } nests(way, y0, y1, g.nests); clogs.push({ y0: y0 * 4, y1: y1 * 4, rows }); level(y1); count.clogs++; count.legs += 'C' + rows; return true;
     }
     return false;
+  }
+
+  /** hollows on the way he eats, and somebody sits in them: he breaks in from below or from the side, in a tunnel no wider than he is. Each is round a place of the proven tunnel, with a flat floor; nothing nobody can eat is touched */
+  function nests(way, y0, y1, n) {
+    const at = []; for (let k = 1; k < way.length; k++) { const [a, b] = [way[k - 1], way[k]].map(q => q.map(v => v >> 2)), d = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); for (let t = 0; t < d; t += 3) at.push([Math.round(a[0] + (b[0] - a[0]) * t / d), Math.round(a[1] + (b[1] - a[1]) * t / d)]); }
+    const made = []; for (const [x, y] of shuffle(at)) { if (made.length >= n) break; const w = Math.round(R(13, 20)), c = Math.max(IN + w, Math.min(OUT - w, Math.round(x + J(8)))), up = Math.round(R(19, 24)); if (y - up < y0 + 9 || y > y1 - 16 || made.some(q => Math.abs(q[1] - y) < 34)) continue;
+      let good = true; for (let j = y - up - 2; j < y + 5 && good; j++) for (let q = c - w - 1; q <= c + w; q++) if (no0(j * GW + q) || j > y && !G[j * GW + q]) { good = false; break; } if (!good) continue;
+      for (let j = y - up; j < y; j++) for (let q = c - w; q < c + w; q++) { const u = Math.abs(q + .5 - c) / w, v = (y - j) / up; if (u < Math.sqrt(1 - v * v * .8) - (v < .12 ? .06 : 0)) G[j * GW + q] = 0; }
+      made.push([c, y]); guards.push({ x: c * 4, y: y * 4, nest: true }); count.nests = (count.nests || 0) + 1; }
   }
 
   /** its underside is made level in a few places: water comes out there, and lamps hang there */
@@ -99,7 +108,7 @@ export function goo(X) {
 
   // ---- the plan, from the bottom up
   let y0 = last().y; const zone = (name, air) => { zones.push({ y0: last().y, y1: y0, air: air * R(.85, 1.15), name }); y0 = last().y; }, air = g.sections.goo.air, END = (TOP >> 2) - 1;
-  const caverns = shuffle(['bridge', 'heap', 'shelves']), rows = shuffle([2, 3, 2, pick([2, 2, 3])]), kinds = shuffle([...new Set(g.pools)]), dishes = shuffle([0, 1, 2]).slice(0, 2);
+  const caverns = shuffle(['bridge', 'heap', 'shelves']), rows = shuffle([2, 3, 3, pick([2, 2, 3])]), kinds = shuffle([...new Set(g.pools)]), dishes = shuffle([0, 1, 2]).slice(0, 2);
   const T = r => (r > 2 ? 480 : 360) + 122, room = (last().y - TOP) - rows.reduce((s, r) => s + T(r), 0) - 70 - 170, share = [1, 1, 1, 1].map(v => v * R(.9, 1.1)), sum = share.reduce((a, b) => a + b, 0) , tallOf = i => room * share[i] / sum;
   /** cavern i: from the floor or the top of a mass up to where the next mass begins */
   function cavern(i) {

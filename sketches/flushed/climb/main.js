@@ -98,6 +98,13 @@ function readInput(forced, world, now) {
 const NONE = { x: 0, y: 0, jump: false, eat: false, fire1: false, fire2: false, aim: null };
 const clock = s => { const m = s / 60 | 0, r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
 const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
+// THE WALK (seeds.js): hundreds of seeds per layout that give a level at one go. Each browser starts at a place of its own in the list and takes one after the other, so a new shaft is there sooner, and none
+// comes twice before all of them have been played. After that (or with no list: numbers tried out in the developer panel): any seed
+const WALK = 'flushed.walk'; let walk = {}; try { walk = JSON.parse(localStorage.getItem(WALK) || '{}') || {}; } catch (e) { /* private mode */ }
+function nextSeed(key, list) {
+  const p = walk[key] ||= { at: Math.random() * list.length | 0, n: 0 }; if (!(p.n < list.length)) return null;
+  const q = list[(p.at + p.n++) % list.length]; try { localStorage.setItem(WALK, JSON.stringify(walk)); } catch (e) { /* private mode */ } return { seed: q[0], no: q[1] };
+}
 
 (async function start() {
   const levelMod = await pick(q.get('level') === 'next' ? './level.next.js' : './level.js', q.get('level'), 'level')      /* ?level=next: the generator's side copy, while there is one */;
@@ -178,12 +185,13 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
     }
   }
   let tune_ = null; const music = name => { if (tune_ === name) return; tune_ = name; try { if (audio.music) audio.music(name); } catch (e) { console.warn('music:', e); } };
-  let state = 'boot', level, world, renderer, seed = +q.get('seed') || newSeed(), genMs = 0;
+  let state = 'boot', level, world, renderer, seed = +q.get('seed') || 0, genMs = 0;
   const WALL = stageOf('wall'), say = k => { const s = (level && level.stage) || WALL; return (s.text && s.text[k]) || WALL.text[k]; }, bossName = () => ((level && level.stage) || WALL).boss.name;
   /** a fresh level and a fresh world for it; `carry` keeps the power-ups he has collected */
-  async function newLevel(s = newSeed(), carry = false, kind = '') {
+  async function newLevel(s = 0, carry = false, kind = '') {      // no seed: the next one of his walk
     const a = performance.now(), old = world;
-    seed = s; try { level = kind === 'playground' ? await levelMod.playground(kit, { seed, tune }) : await makeLevel(seed); } catch (e) { console.warn('level: generate failed, using the stand-in', e); level = await (await mockMod()).loadLevel({}); }
+    const key = !s && !kind && kit && levelMod.one ? levelMod.keyOf(levelMod.staged(stage, digTune())) : '', way = key ? nextSeed(key, levelMod.knownOf(key)) : null; seed = s || (way ? way.seed : newSeed());
+    try { level = kind === 'playground' ? await levelMod.playground(kit, { seed, tune }) : way && levelMod.one(kit, { ...way, tune: digTune(), stage }) || await makeLevel(seed); } catch (e) { console.warn('level: generate failed, using the stand-in', e); level = await (await mockMod()).loadLevel({}); }
     level.sprites = sprites;
     world = worldMod.createWorld(level);
     if (!world.level) world.level = level;                      // the sound module reads the materials around the hero from here
@@ -248,7 +256,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   const another = (carry, s) => veiled(kindNow() ? 'Rearranging the playground' : 'Digging a new shaft', async () => { const mode = world.hard ? 'hard' : 'easy'; await newLevel(s, carry, kindNow()); world.hard = mode === 'hard'; wonT = 0; fresh = 0; setState('play'); drawHud(); music('climb'); });
   /** another stage: from the title's picker (a fresh start), or after a win (he keeps what he found) */
   const toStage = (st, carry, then = 'play') => veiled(carry ? `Up the pipe to ${st.name}` : `Opening ${st.name}`, async () => {
-    const mode = world.hard ? 'hard' : 'easy'; await useStage(st); await newLevel(newSeed(), carry); world.hard = mode === 'hard'; wonT = 0; fresh = 0;
+    const mode = world.hard ? 'hard' : 'easy'; await useStage(st); await newLevel(0, carry); world.hard = mode === 'hard'; wonT = 0; fresh = 0;
     if (then === 'play') { progress.at = st.id; saveProgress(); setState('play'); canvas.focus(); drawHud(); music('climb'); } else { music('none'); setState('title'); drawHud(); }
     drawStages();
   });
@@ -260,9 +268,9 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   /** the playground: a simple room, endless food, every power-up, enemies that keep coming */
   function playground() {
     if (!levelMod.playground || !kit) { toast('The playground is not built yet', 2.2); return; }
-    veiled('Setting up the playground', async () => { started = true; audio.resume(); await newLevel(newSeed(), false, 'playground'); world.hard = false; wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); });
+    veiled('Setting up the playground', async () => { started = true; audio.resume(); await newLevel(0, false, 'playground'); world.hard = false; wonT = 0; fresh = 0; setState('play'); canvas.focus(); drawHud(); music('climb'); });
   }
-  const toTitle = () => veiled('Back to the shaft', async () => { await newLevel(newSeed(), false); wonT = 0; fresh = 0; music('none'); setState('title'); drawHud(); });
+  const toTitle = () => veiled('Back to the shaft', async () => { await newLevel(0, false); wonT = 0; fresh = 0; music('none'); setState('title'); drawHud(); });
   function toast(text, secs = 1.8) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = secs; }
   function onEvent(e) {
     if (e.type === 'flag') toast('Flag! Hearts refilled');
@@ -400,7 +408,7 @@ const newSeed = () => (Math.random() * 0x7fffffff) | 0 || 1;
   }
   for (const id of ['titlesound', 'pausesound', 'devsound']) { soundRows($(id)); themeRows($(id)); }
   buildDev();
-  $('devnew').onclick = () => another(true, +$('seed').value || newSeed()); $('devrandom').onclick = () => another(true);
+  $('devnew').onclick = () => another(true, +$('seed').value || 0); $('devrandom').onclick = () => another(true);
   $('devrestart').onclick = () => start(world.hard ? 'hard' : 'easy');
   $('devall').onclick = () => { if (world.debug && world.debug.giveAll) world.debug.giveAll(); else if (world.library) for (const id in POWERUPS) if (!world.library.includes(id)) world.library.push(id); toast('Every power-up is in your library', 1.6); if (state === 'cannons') drawPanel(); };
   $('devgod').onchange = e => { if (world.debug) world.debug.god = e.target.checked; };

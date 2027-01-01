@@ -177,7 +177,7 @@ are refilled only at the flag itself. Small tops carry no food: a scrap there is
 
 **What must not be forgotten when it is changed.** A hop has to work with half of him still on the ledge (`sure()` in layout-bubbles.js), not only from the last
 pixel of a round lip, where he slides off first. Before that rule two listed layouts made most of the bot's failures. After any change to the kit or the
-generator make the list `PROVEN.bubbles` again: `dev/level-proven.html?stage=bath&n=60` (`&check` tests it). Without it the slowest seed took 33 s.
+generator make the list again: `node dev/level-seeds.mjs seeds bubbles` (R11.7). Without it the slowest seed took 33 s.
 
 **The numbers** (medians over 20 seeds, classic -> bubbles). Firm 27 -> 15 %, soft 21 -> 22 %, air 53 -> 62 %. Filling 211 -> 211 loads, scraps of food 34 -> 33,
 pick-ups 15 -> 15, creatures 75 -> 72, what falls as before. Jumps on the way 36 -> 24, of them over 80 % of his reach 8 -> 3; landings 196 -> 136 px wide, the
@@ -206,8 +206,8 @@ through the one and must leave the other, gate `door`), `heap` (a firm place 168
 **What falls** never got to him under a mass, so `level.drips` (R11.2) has it come from the ceiling over the gap of a hop and on both sides of the pile he builds.
 Surges run on the clay as it is: a tunnel dug up under one gets wet.
 
-**What must not be forgotten when it is changed.** After any change to the kit or the generator make `PROVEN.goo` again: `dev/level-proven.html?stage=drain&n=60` (`&check` tests
-it). One try in twenty-five gives a level; after `bound` flights a seed gets a listed one. Goo that touches nothing fixed would hang in the air: shelves grow from the wall or round a core.
+**What must not be forgotten when it is changed.** After any change to the kit or the generator make the list again: `node dev/level-seeds.mjs seeds goo` (R11.7).
+One try in twenty-five gives a level; after `bound` flights a seed gets a listed one. Goo that touches nothing fixed would hang in the air: shelves grow from the wall or round a core.
 The bot of dev/level-play.mjs finds its way through goo with `burrow()` too, on the clay as it is at the time.
 
 **The numbers** (medians over 20 seeds, classic -> goo). Soft 23 -> 49 %, firm 29 -> 16 %, air 49 -> 34 %. Filling 219 -> 490 loads, eaten through on the way 356 -> 1360 px.
@@ -217,6 +217,55 @@ Scraps of food 31 -> 29, pick-ups 12, creatures 65 -> 69, things that fall a lit
 too (`bound` 1.2e6), for their slowest seeds.
 Bot, 160 seeds: classic 146 at the first try, 159 within three, 1979.5 hearts, 224 deaths, 403 s; goo 135, 158, 1418 hearts, 134 deaths, 279 s: nearly as many hearts a minute (1.65 -> 1.58),
 fewer in all, as the climb takes him less time. He fails at the first try more often, mostly when he has lost his way inside a clog.
+
+**Made harder (2026-12-31).** The goo cost the bot 1418 hearts over 160 seeds against the classic drain's 1979.5. The rule is that a new layout may be harder, by what the hands must do, and never
+easier. Now a clog has two or three rows of cutlery (more often three), and up to four `nests`: hollows 26 to 40 cells wide on the very tunnel that leads through it, with somebody living in each, so
+he bites through a wall and has to fight where he cannot back away. What sits in a nest is there on every setting of the crowd (`rank` below 1/3), and so is somebody at the hops between
+the clogs; those who were always there somewhere aside come with the crowd instead. The number of creatures, the filling (490 -> 510 loads) and the food (29 -> 30) are as they were.
+Bot, 160 seeds: 1418 hearts, 134 deaths -> 1963 hearts, 255 deaths (classic 1979.5 and 224; an earlier run with another list in `seeds.js` gave 2000 and 270: call it level with classic),
+hearts a minute 1.58 -> 1.76 (classic 1.65), 128 climbs at the first try, 156 within three (before: 135, 158).
+
+### R11.7 The list of known seeds, and no level twice (`seeds.js`)
+
+**The owner's words.** "the levels take a long time to load - why?" and "if there's a ready proven list - make sure the player doesn't run out of levels - otherwise yes, speed it up when ready."
+Then: "loading time is important but it can also be done later - i feel like more things are going to change and final optimizing is kind of a last thing to do".
+
+- `seeds.js` has 400 seeds for every layout (the six first ones and the four of this round) that give a level within their first three tries; each of them is that seed's own level.
+- `main.js` (`nextSeed`, THE WALK) gives a player one after the other, from a place in the list of his own, kept in `localStorage['flushed.walk']`. So no level comes twice before 400 of that
+  stage have been played; after that it is fresh seeds. `level.js`, `one()`, makes such a level in one try, 0.3 to 0.6 s, where a seed out of the blue took 1.4 to 2.7 s (and 8 at worst).
+- `generate()` takes a level from the same list when a typed seed has used up its `bound`, as before, only that the lists were 24 to 60 long.
+- **After a change to the generator or a kit** run `node dev/level-seeds.mjs seeds [layout]` (half an hour for all ten), then `check`. An old list does no harm: a seed of it that
+  does not come out is made by `generate()`, only slower.
+
+**For later: loading.** What a player waits for (this machine, headless Edge, other work going on at the same time; seconds, median over 4 openings or 12 levels, before this section; `now`: with the list; the openings
+were not measured again; `node dev/load-times.mjs`):
+
+| stage | open to playing, first visit | the same, warm cache | one level to the next (slowest) |
+|---|---|---|---|
+| sump | 34 | 2.7 | 1.8 (3.3), now 0.6 (1.2) |
+| wall | 41 | 2.8 | 1.9 (2.0), now 0.6 (1.0) |
+| boiler | 42 | 7.4 | 2.9 (8.5), now 0.8 (0.9) |
+| laundry | 35 | 3.1 | 2.8 (5.1), now 0.6 (1.0) |
+| drain | 31 | 4.3 | 3.1 (3.7), now 0.8 (1.4) |
+| bath | 38 | 3.7 | 3.1 (3.4), now 0.7 (1.0) |
+
+Nearly all of a first visit is the baking of the kit (12 to 26 s, in a worker) and then the cast (4 s and more, in the page), and every new stage has that wait once, behind "On to ...". Making the level is
+what is left on a warm visit; its pictures take 0.1 to 0.2 s. In the order of what they would bring:
+1. **Ready-baked clay.** The kits and sheets as files instead of baking them on the player's machine. Tried: the pieces and panels packed on one sheet 1280 wide, cut into strips of 2048 rows, every channel of relief and
+   material as a grey webp of its own (q .9; in colour a webp halves the sharpness of the normals), albedo in colour at .92, its alpha without loss, the cast without loss. 5 to 7.5 MB a stage, 41.5 MB for everything; off by
+   1 to 1.5 of 255 on average, no cell different; unpacked in 1 to 1.2 s in a worker. A boiler room opened with kit and cast in 3.0 s with the machine busy, instead of about 30. Not taken: it makes the repository and both apps
+   40 MB bigger and has to be redone with every change to a kit or a figure. Each file must carry the key of what it was made from (`hashOf` of the kit, `version()` of a sheet), so that a stale one is left alone.
+   Half the price: only the first stage, or only the kits.
+2. **Kit and cast at the same time** instead of one after the other: 15.6 s instead of 23.4 (one run, boiler). Not taken because two graphics contexts at their largest at once were not tried on a phone.
+3. **Levels in a worker, early.** One worker that keeps the kits (the page needs them for nothing else) lays out the next level while he plays and the next stage's first one while he fights the boss; only the pictures are
+   made when asked for, because a level with pictures is 150 MB. Tried, and it worked with a new level in 0.7 s on a machine under full load; not tested enough to go live. Everything a worker hands over must be plain data: give `level.stage` back in the page,
+   `main.js` and `world.js` compare it. Keep two kits, not six. Between two tries the generator has to let other questions in; it keeps its sizes in module variables (`sizeOf`, `work`), so they are set anew before each try.
+4. **The stamp and workers.** A worker does not see the page's import map: what it imports comes without `?v=`, so from the browser's cache, up to four hours old. The worker that bakes the kits has that hole today. The way: the
+   page hands the worker the stamp, and the worker fetches every module by its stamped address, puts the addresses of the finished ones into its import lines (and its own address for `import.meta.url`) and imports the result as a blob.
+   Written, not tested. The test to write: a server that lets everything be kept for hours, two visits, only `consts.js` changed between them.
+5. **The list on other machines.** The pieces' cells are cut from baked pictures. Two bakes here gave the same cells; another graphics chip may round an edge differently, and one cell is enough for another level: then the
+   seeds of the list fail there and the level comes from `generate()`. Nobody has looked at a phone. Ready-baked kits would end it; otherwise keep the cells in a file of their own.
+6. **Dressing a listed level from the player's own seed** (clay, food, creatures, pick-ups; not the way up) would make each seed of the list many levels. The place for it is in `attempt()` where the way is finished, before the filling. Not needed while there are 400.
 
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 
@@ -2400,5 +2449,5 @@ A server is already running. Never start or stop one, and never stop a program y
 - `wip` is off `boiler`, `laundry`, `drain` and `bath` in `stages.js`: the title lists six stages and a win leads on to the next, to the ending after the Hand.
 - Checked by main in the page at 1280x720: each stage won in turn (boss forced `out`, hero put on the exit), every hand-off, the ending card ("Flushed no more!", five friends named, "Play it all again"). Nobody has climbed stages 3 to 6 by hand with real controls, or fought their bosses by hand: that rests on the bots (Stoker 36 of 36, Washer 24 of 24 at 6.2 hearts, Disposal 72 of 72 at 7.3, Hand 72 of 72 at 6.4).
 - `main.js`: `?mute` starts silent. The hearts and gut step aside for the Bathroom's lever (`hudDodge`): lying down they shrink to 0.6 and sit between the lever and the boss's bar; upright they move below it. `renderer.hud` gained `y0`, `s0`, `up` (main's own notes on the object; render.js reads only `x`, `y`, `s`).
-- Proven layouts: Drain and Bathroom take a layout from a list after about 2 s of failed tries (`dev/level-proven.html?stage=bath|drain` rebuilds the list in the browser, `&check` tests it). Changing a kit or the generator for those stages makes the list stale: slow seeds come back, nothing breaks.
+- Proven layouts: Drain and Bathroom take a layout from a list after about 2 s of failed tries (since R11.7: `dev/level-seeds.mjs`). Changing a kit or the generator for those stages makes the list stale: slow seeds come back, nothing breaks.
 - Open: the kit's dip piece touches the edge of its box (2 level-test failures on the Bathroom); the Drain's boss room has a rim at 228 px overhanging the lowest rim (a standing jump to the 152 ledge only works from the last 20 px); worst single fights still cost 14 to 24 hearts; nobody has listened to anything.

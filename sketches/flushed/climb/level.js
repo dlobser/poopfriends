@@ -12,6 +12,7 @@
 // last ledge is the rest; over it raise() builds the boss's arena and moves the climb down below it.
 import { VW, VH, CELL, GW, RELIEF, POO, MOVE, POOLS, POWERUPS, BOSS_FOODS, FEASTS } from './consts.js';
 import { stageOf } from './stages.js';
+import { KNOWN, KNOWN_FROM } from './seeds.js';
 import { maze, surely } from './layouts.js';
 import { towers } from './layout-towers.js';
 import { bubbles } from './layout-bubbles.js';
@@ -524,7 +525,7 @@ const LAID = {
     hints: { peg: 'Small steps: land, stop, then jump. A run-up takes you further' },
   },
   goo: {      // clogged: great masses of leftovers with cutlery in them, and the way up is eaten
-    sections: { goo: { mix: { ledge: 1 }, w: [112, 220], rise: [66, 84], air: 60 } }, tilt: true, pipe: 0, hill: .5, build: [168, 186], plug: [280, 320], mould: 1, fill: .5, most: 9, knives: 1, bound: 4e5, near: 330, deep: 214, enough: 9e9, firmly: .25, lastShare: .5,
+    sections: { goo: { mix: { ledge: 1 }, w: [112, 220], rise: [66, 84], air: 60 } }, tilt: true, pipe: 0, hill: .5, build: [168, 186], plug: [280, 320], mould: 1, fill: .5, most: 9, knives: 1, nests: 4, bound: 4e5, near: 330, deep: 214, enough: 9e9, firmly: .25, lastShare: .5,
     hints: { plug: 'All of this is soft. Hold E and walk up into it, toward the cursor. Cutlery nobody can eat: go round it', plug2: 'Eat to the side as well as up, and use what you ate: poop under your feet lifts you', bridge: 'The bridge is food too. Eat straight ahead, not down' },
   },
 };
@@ -1151,9 +1152,14 @@ function furnish(o) { const simple = o.simple;
       let f = null; for (const q of [kind, ...shuffle(low ? g.instead.low : g.instead.any), ...(g.instead.last && enemies.filter(e => e.kind === g.instead.last[0]).length < count * (g.lastShare || .34) ? g.instead.last : [])]) { const B = berth(q); for (const d of g.near ? [130, 92, 66, 50] : g.footing && B !== 'air' ? g.tilt ? [130, 92, 66, 50] : [130, 92, 66] : o.plot?.still ? [130, 92, 68] : [130, 92]) { f = best(P[B].filter(f => Math.abs(f.y - y) < (g.near || (g.footing && B !== 'air' ? 260 : 150)) && !(low && B === 'walk' && f.here && !broad(f)) && f.y < FLOOR - 220 && !guard(f.x, B === 'roof' ? f.y + 36 : B === 'air' ? f.y : f.y - 24) && far(f.x, B === 'roof' ? f.y + 36 : f.y, d) && !(B === 'roof' && (washed(f.x, f.y + 40, 40) || checkpoints.some(c => Math.abs(c.x - f.x) < 60 && c.y > f.y && c.y < f.y + f.drop + 30)))), f => Math.abs(f.y - y) * .8 + rnd() * 70 - (posts && posts.some(p => Math.abs(p.x - f.x) < (B === 'air' ? 150 : 80) && (B === 'air' ? f.y < p.y - 40 && f.y > p.y - 120 : Math.abs(p.y - f.y) < 14)) ? 260 : 0)); if (f) { kind = q; break; } } if (f) break; }
       if (f) enemies.push({ kind, x: f.x, y: berth(kind) === 'roof' ? f.y + 36 : f.y });
     }
+    for (const n of o.plot?.guards || []) if (n.nest) { const own = enemies.filter(e => Math.abs(e.x - n.x) < 90 && e.y < n.y + 10 && e.y > n.y - 110).length; if (own) continue; const k = pick(n.small ? ['roach'] : Object.keys(kinds).filter(k => berth(k) !== 'hop')), y = berth(k) === 'air' ? n.y - 44 : n.y; if (near(n.x, n.y - 24, 20) || checkpoints.some(c => Math.hypot(c.x - n.x, (c.y - n.y) * 1.4) < 150)) continue; enemies.push({ kind: k, x: n.x, y }); }      // nobody finds a nest empty
     if (enemies.length < count - (g.tilt ? 12 : simple ? 8 : 4)) return null; enemies.sort((a, b) => b.y - a.y);
     if (g.fewer) { const top = high(.67), n = {}; for (let i = 0; i < enemies.length; i++) { const e = enemies[i], f = g.fewer[e.kind]; if (!f || e.y > top) continue; n[e.kind] = (n[e.kind] || 0) + f; if (n[e.kind] >= 1) { n[e.kind]--; enemies.splice(i--, 1); } } }
-    const s = enemies.map((_, i) => (i * .6180339887 + .31) % 1), r = s.map((v, i) => i).sort((a, b) => s[a] - s[b]); r.forEach((i, k) => { enemies[i].rank = (k + .5) / enemies.length; }); }
+    const s = enemies.map((_, i) => (i * .6180339887 + .31) % 1), r = s.map((v, i) => i).sort((a, b) => s[a] - s[b]); r.forEach((i, k) => { enemies[i].rank = (k + .5) / enemies.length; });
+    const nests = (o.plot?.guards || []).filter(n => n.nest); if (nests.length) {      // the lowest ranks are there on every setting: those sit in the nests, and what was to be there always somewhere aside comes with the crowd
+      const at = n => enemies.filter(e => Math.abs(e.x - n.x) < 90 && e.y < n.y + 10 && e.y > n.y - 110), homes = new Set(nests.flatMap(at)), aside = enemies.filter(e => e.rank < 1 / 3 && !homes.has(e) && !o.plot.guards.some(n => Math.hypot(e.x - n.x, (e.y + 40 - n.y) * 1.2) < 170)).map(e => [e, Math.min(...o.plot.guards.map(p => Math.hypot(p.x - e.x, (p.y - e.y) * 1.4)))]).sort((a, b) => b[1] - a[1]).map(q => q[0]);
+      for (const n of nests) { const l = at(n); if (!l.length || l.some(e => e.rank < 1 / 3) || !aside.length) continue; const e = l[0], q = aside.shift(); [e.rank, q.rank] = [q.rank, e.rank]; }
+      for (const n of shuffle(o.plot.guards.filter(n => !n.nest))) { const l = enemies.filter(e => Math.hypot(e.x - n.x, (e.y + 40 - n.y) * 1.2) < 170); if (!l.length || l.some(e => e.rank < 1 / 3) || aside.length < 2) continue; const e = pick(l), q = aside.shift(); [e.rank, q.rank] = [q.rank, e.rank]; } } }      // and so at the hops between the clogs
 
   // food: low things where he runs, tall ones in corners and caves; more of it lower down and before a gate
   const perch = o.plot?.still ? pads.filter(p => p.x1 - p.x0 < 190 && p.kind !== 'alcove') : [];      // small tops stay bare in the open layout: whoever comes down on one needs all of it
@@ -1397,27 +1403,27 @@ export function playground(kit, { seed = 1, stage = null, look = true } = {}) {
 /** the pictures, the light, the times */
 function finish(kit, L, look, t0) { const t1 = performance.now(), p = look ? pictures(kit, L) : {}, { stamps, rnd, ...level } = L; Object.assign(level, p, { ambient: kit.light.ambient, sun: kit.light.sun, sprites: null }); level.info.ms = { layout: Math.round(t1 - t0), pictures: Math.round(performance.now() - t1) }; return level; }
 
-// [seed, try] of layouts that are known to come out at once, for the stages where one seed in ten would take a quarter of a minute: after `bound` flights a seed gets one of these. When the kit or the generator of a stage changes they are
-// worth nothing (they are then tries like any other): dev/level-proven.html?stage=drain finds new ones (in the browser: see there)
-export const PROVEN = {
-  drain: [[1000,2], [1002,1], [1003,2], [1007,0], [1014,1], [1025,0], [1033,2], [1038,0], [1039,0], [1040,2], [1042,2], [1049,1], [1053,1], [1060,0], [1067,1], [1071,0], [1080,0], [1084,0], [1088,1], [1097,1], [1104,0], [1110,1], [1121,2], [1129,0], [1136,0], [1144,1], [1155,0], [1158,1], [1163,0], [1165,0], [1198,1], [1216,0], [1223,1], [1229,1], [1231,0], [1236,1], [1240,0], [1244,0], [1247,2], [1248,2]],
-  bath: [[1003,1], [1009,0], [1013,1], [1017,1], [1024,2], [1028,1], [1031,1], [1034,0], [1036,1], [1037,2], [1041,0], [1057,1], [1058,0], [1060,1], [1070,2], [1071,0], [1083,1], [1084,1], [1088,2], [1094,2], [1113,1], [1117,2], [1121,0], [1126,1]],
-  bubbles: [[1005,0], [1008,1], [1014,0], [1027,0], [1028,2], [1033,2], [1037,2], [1042,1], [1048,1], [1049,2], [1054,2], [1056,0], [1061,1], [1062,1], [1065,2], [1066,2], [1069,0], [1071,0], [1076,0], [1078,2], [1079,0], [1080,1], [1086,0], [1087,1], [1097,1], [1101,1], [1103,1], [1106,0], [1112,0], [1119,0], [1136,0], [1154,2], [1156,1], [1165,0], [1170,2], [1175,1], [1179,2], [1182,1], [1190,2], [1192,0], [1199,0], [1210,0], [1211,2], [1214,2], [1222,1], [1228,1], [1230,1], [1231,0], [1243,2], [1244,0], [1247,1], [1249,2], [1251,1], [1254,2], [1258,0], [1261,1], [1262,2], [1266,2], [1277,1], [1281,0]],
-  maze: [[1004,2], [1017,2], [1020,2], [1023,1], [1032,0], [1073,0], [1078,1], [1080,0], [1104,0], [1111,1], [1116,2], [1191,1], [1193,2], [1206,0], [1216,0], [1248,1], [1269,2], [1274,1], [1280,0], [1285,0], [1288,0], [1289,0], [1296,1], [1305,2], [1306,2], [1310,0], [1314,1], [1321,2], [1337,2], [1339,1], [1340,2], [1345,1], [1632,0], [1639,0], [1644,2], [1656,2], [1658,0], [1662,0], [1666,0], [1679,1]],
-  towers: [[1025,1], [1026,2], [1045,1], [1058,0], [1059,1], [1081,0], [1092,1], [1093,2], [1100,2], [1111,0], [1138,0], [1167,0], [1212,0], [1222,0], [1239,0], [1258,2], [1262,0], [1284,2], [1286,0], [1288,1], [1290,0], [1330,2], [1371,0], [1414,0], [1427,1], [1432,1], [1434,1], [1456,2], [1467,1], [1530,0], [1565,0], [1577,1], [1589,2], [1593,1], [1628,1], [1629,0], [1631,0], [1642,1], [1647,2], [1671,1]],
-  goo: [[1003,1], [1005,0], [1007,0], [1040,0], [1045,1], [1056,1], [1070,0], [1099,0], [1105,2], [1109,0], [1112,2], [1115,0], [1129,1], [1133,1], [1137,2], [1142,1], [1160,2], [1171,1], [1177,2], [1179,0], [1200,0], [1203,1], [1206,0], [1213,2], [1222,1], [1232,2], [1236,2], [1253,2], [1266,2], [1280,2], [1288,0], [1310,2], [1311,1], [1318,1], [1329,0], [1341,0], [1346,0], [1367,1], [1374,0], [1375,2], [1385,2], [1402,0], [1407,0], [1433,2], [1435,2], [1446,1], [1483,0], [1491,0], [1498,2], [1512,2], [1518,2], [1526,1], [1540,2], [1544,1], [1547,0], [1550,2], [1569,1], [1577,2]]
-};
+// KNOWN (seeds.js): seeds that are known to give a level within their first tries, hundreds for every layout, each of them that seed's own level. The game goes through them one after the other (main.js, nextSeed), so that a
+// level is there in the time of one try and none comes twice; and generate() falls back on them when a seed has used up its `bound`. dev/level-seeds.mjs makes them, again whenever a kit or the generator changes
+export const keyOf = stage => stage.laid || stage.id, known = new Map();
+/** the list of a layout (a stage's first one: its id) as [[seed, try], ...] */
+export const knownOf = key => { if (!known.has(key)) { const l = []; let seed = KNOWN_FROM; for (const m of (KNOWN[key] || '').matchAll(/([A-Z]?)([0-9a-z]+)/g)) { seed += parseInt(m[2], 36); l.push([seed, m[1] ? m[1].charCodeAt(0) - 64 : 0]); } known.set(key, l); } return known.get(key); };
 const ENOUGH = 1.7e5;   // after so many flights without a level: the simpler layout (a flight is 1 to 2 microseconds)
 /** A fresh level of a stage (a record of stages.js; none: the wall). The same kit, stage and seed give the same level. tune.gen: numbers of the table GEN to try out; the rest of `tune` is the world's business (it picks from the foes and the power-ups by rank). look: false = without the pictures (tests). Throws when no level comes out. */
-/** does try `no` of a seed give a whole level? (dev/level-proven.html) */
-export function holds(kit, stage, seed, no, tune = null) { stage = staged(stage, tune); const g = genOf(stage, tune); sizeOf(g.shaft); work = 0; const L = attempt(kit, seed, no, 0, g, stage); if (!L) return false; const s = survey(L); return L.checkpoints.every(c => s.been(c.x, c.y)); }
 export function generate(kit, { seed = 1, tune = null, stage = null, look = true } = {}) {
   const t0 = performance.now(); stage = staged(stage || stageOf('wall'), tune); const g = genOf(stage, tune); sizeOf(g.shaft); let L = null; work = 0;
-  const proven = PROVEN[stage.laid || stage.id] || []; let k = 0;
-  for (let i = 0; i < 120 && !L; i++) { const q = g.bound && work > g.bound && k < Math.min(8, proven.length) ? proven[(seed + 7 * k++) % proven.length] : null; L = q ? attempt(kit, q[0], q[1], 0, g, stage) : attempt(kit, seed, i, work > 1.5 * (g.enough || ENOUGH) ? 2 : work > (g.enough || ENOUGH) ? 1 : 0, g, stage); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try
+  const proven = knownOf(keyOf(stage)); let k = 0;
+  for (let i = 0; i < 120 && !L; i++) { const q = g.bound && work > g.bound && k < Math.min(8, proven.length) ? proven[((Math.imul(seed, 2654435761) >>> 0) + 7 * k++) % proven.length] : null; L = q ? attempt(kit, q[0], q[1], 0, g, stage) : attempt(kit, seed, i, work > 1.5 * (g.enough || ENOUGH) ? 2 : work > (g.enough || ENOUGH) ? 1 : 0, g, stage); if (L) { const s = survey(L); if (!L.checkpoints.every(c => s.been(c.x, c.y))) L = null; } }   // once in some hundred a flag can only be reached from beyond a gate: another try
   if (L && k) Object.assign(L, { seed, name: `Shaft ${seed}` }), L.info.proven = k;
   if (!L && stage.laid) return generate(kit, { seed, stage: stage.plain, look, tune: { ...tune, gen: { ...tune?.gen, classic: true } } });      // never seen, but nobody shall stand before a closed door: the layout before round 11
   if (!L) throw new Error(`no level came out of seed ${seed} for ${stage.name}`);
+  return wrapped(kit, L, stage, look, t0);
+}
+function wrapped(kit, L, stage, look, t0) {
   const { grown, ...rest } = L; if (grown.shrooms.length + grown.coats.length + (grown.drips?.length || 0)) rest.info.grown = { shrooms: grown.shrooms.map(q => ({ ...q, y: q.y + ROOM })), coats: grown.coats.map(q => ({ ...q, y: q.y + ROOM })), drips: grown.drips.map(q => ({ ...q, y: q.y + ROOM })) };
   rest.info.work = work; rest.stage = stage; return finish(kit, rest, look, t0);
+}
+/** try `no` of a seed of the list and nothing else: the level generate() gives for that seed, in the time of one try. null: it does not come out on this machine (another graphics chip has cut a piece of the kit a cell differently) */
+export function one(kit, { seed, no = 0, tune = null, stage = null, look = true }) {
+  const t0 = performance.now(); stage = staged(stage || stageOf('wall'), tune); const g = genOf(stage, tune); sizeOf(g.shaft); work = 0; const L = attempt(kit, seed, no, 0, g, stage); if (!L) return null; const s = survey(L); return L.checkpoints.every(c => s.been(c.x, c.y)) ? wrapped(kit, L, stage, look, t0) : null;
 }

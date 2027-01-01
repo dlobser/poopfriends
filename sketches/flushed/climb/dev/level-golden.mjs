@@ -3,9 +3,10 @@
 // What generate() gives for the old stages (or only the ones that are named), seeds 1 to 40, and the playground, as hashes: everything that is
 // data, and (from a stand-in for the baked kit) which picture goes where. The record is dev/level-golden.json: the wall's was written before round 7, the
 // Sump's before round 8. A change meant for another stage must not change it. --write replaces the record of the stages it runs for: only when they are
-// meant to change.
+// meant to change. Every stage runs in a process of its own. Of a seed that is not as it was it says whether its level comes from the list of known seeds (seeds.js) now: a new list changes those and no others.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { fork } from 'node:child_process';
 import { parse } from '../../../../claycraft/js/io/project.js';
 import { itemPolygons, itemCanvasBounds, pointInPolys } from '../../../../claycraft/js/geom/path.js';
 import { toLocal } from '../../../../claycraft/js/core/doc.js';
@@ -24,10 +25,16 @@ const NEWER = ['steam', 'pipes', 'valves', 'furnace', 'door', 'flues', 'rows'], 
 const hashes = (l, id) => { const d = createHash('sha1').update(l.cells), info = { ...l.info, ms: 0 }; for (const k of l.stage.id === 'wall' ? DATA : [...DATA, 'friend', ...(l.stage.id === 'sump' ? [] : NEWER), ...(['wall', 'sump', 'boiler'].includes(id) ? [] : LATER)]) d.update(k + JSON.stringify(l[k] ?? null)); d.update(JSON.stringify(info));
   const p = createHash('sha1'); for (const s of [l.set, l.wall]) for (const k of ['albedo', 'relief', 'mat']) p.update(s[k].data); for (const f of l.far) p.update(f.image.data).update(`${f.parallax} ${f.scale}`); for (const f of l.front) p.update(f.image.data.subarray(0, 64)).update(`${f.x} ${f.y} ${f.parallax}`); return d.digest('hex').slice(0, 16) + ' ' + p.digest('hex').slice(0, 16); };
 const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, of = (rec, id) => id === 'wall' ? rec : rec[id] ||= {}; let bad = 0;      // the wall's hashes lie at the top of the record, as they always did
-for (const id of STAGES) {
-  const sid = LAID[id] || id, tune = LAID[id] ? null : { gen: { classic: true } }, kit = standIn(sid), stage = id === 'wall' ? null : stageOf(sid), now = { levels: {}, playgrounds: {} }; for (let s = 1; s <= seeds; s++) { now.levels[s] = hashes(generate(kit, { seed: s, stage, tune }), id); if (s <= 10 && !LAID[id]) now.playgrounds[s] = hashes(playground(kit, { seed: s, stage }), id); }
+/** everything of one stage: { levels: seed -> hashes, playgrounds, listed: the seeds that took theirs from the list } */
+function record(id) {
+  const sid = LAID[id] || id, tune = LAID[id] ? null : { gen: { classic: true } }, kit = standIn(sid), stage = id === 'wall' ? null : stageOf(sid), now = { levels: {}, playgrounds: {} }, listed = [];
+  for (let s = 1; s <= seeds; s++) { const l = generate(kit, { seed: s, stage, tune }); now.levels[s] = hashes(l, id); if (l.info.proven) listed.push(s); if (s <= 10 && !LAID[id]) now.playgrounds[s] = hashes(playground(kit, { seed: s, stage }), id); } return { now, listed };
+}
+if (process.send && args.includes('--child')) { process.send(record(STAGES[0]), () => process.exit()); await new Promise(() => {}); }
+const done = await Promise.all(STAGES.map(id => new Promise((ok, no) => { const c = fork(new URL(import.meta.url), ['--child', id, '--seeds=' + seeds]); let got = null; c.on('message', m => { got = m; }); c.on('exit', () => got ? ok([id, got]) : no(new Error(id + ' gave nothing'))); })));
+for (const [id, { now, listed }] of done) {
   const was = of(old, id); if (args.includes('--write')) { Object.assign(was, now); console.log(`${id}: written, ${seeds} levels`); continue; }
-  let wrong = 0, n = 0; for (const k of ['levels', 'playgrounds']) for (const s in now[k]) { n++; if (was[k]?.[s] !== now[k][s]) { wrong++; const [a, b] = (was[k]?.[s] || '- -').split(' '), [c, d] = now[k][s].split(' '); console.log(`  ${id} ${k} ${s}: ${a === c ? '' : 'the data differ '}${b === d ? '' : 'the pictures differ'}`); } }
-  console.log(wrong ? `${id}: ${wrong} of ${n} are NOT as they were` : `${id}: all ${n} exactly as they were`); bad += wrong;
+  let wrong = 0, n = 0, list = 0; for (const k of ['levels', 'playgrounds']) for (const s in now[k]) { n++; if (was[k]?.[s] !== now[k][s]) { wrong++; const q = k === 'levels' && listed.includes(+s), [a, b] = (was[k]?.[s] || '- -').split(' '), [c, d] = now[k][s].split(' '); if (q) list++; console.log(`  ${id} ${k} ${s}: ${a === c ? '' : 'the data differ '}${b === d ? '' : 'the pictures differ'}${q ? ' (from the list)' : ''}`); } }
+  console.log(wrong ? `${id}: ${wrong} of ${n} are NOT as they were, ${list} of them from the list of known seeds` : `${id}: all ${n} exactly as they were`); bad += wrong;
 }
 if (args.includes('--write')) writeFileSync(file, JSON.stringify(old, null, 1)); process.exit(bad ? 1 : 0);
