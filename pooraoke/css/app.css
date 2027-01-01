@@ -1,0 +1,53 @@
+/* Pooraoke: the page and the stage's frame, for both windows. The interface around it is in ui.css (js/ui). Owned by the main session. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#131114;color:#f3ece0;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+/* the interface: the whole window. It lays itself out and holds #screen, the place for the picture */
+#ui{position:fixed;inset:0;overflow:hidden}
+/* where the frame waits until the interface has a #screen for it (and where it stays with ?bare, and in the stage window) */
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 120% at 50% 40%,#241a26 0%,#0c0a0d 70%)}
+#stage[hidden]{display:none}
+#screen{position:relative;overflow:hidden}
+#safe{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+/* the theatre sets left, top, width and height (the frame fitted in its place) and --u: one sheet unit in CSS pixels */
+#sheet{position:absolute;overflow:hidden;box-shadow:0 12px 60px rgba(0,0,0,.6);border-radius:6px;background:#1c151d;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+#sheet:fullscreen{border-radius:0;box-shadow:none;background:#000}
+#sheet canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sheet canvas[hidden]{display:none}
+#overlay,#words{pointer-events:none}
+#words{z-index:2}
+
+/* the control window's picture rests while a stage window has it */
+#resting{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:calc(var(--u,1px) * 14);text-align:center;padding:0 8%;
+  background:rgba(19,12,22,.78);backdrop-filter:blur(6px) saturate(.7);-webkit-backdrop-filter:blur(6px) saturate(.7)}
+#resting[hidden]{display:none}
+#resting b{font:900 calc(var(--u,1px) * 64)/1.1 "Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#f8bc34;text-shadow:0 .06em 0 rgba(30,8,30,.6)}
+#resting span{font-weight:700;font-size:calc(var(--u,1px) * 26);opacity:.85}
+
+/* the first thing on screen, until everything is loaded */
+#veil{position:absolute;inset:0;display:grid;place-items:center;--pf-table:#2f2231;font-size:calc(var(--u,1px) * 24);transition:opacity .35s;z-index:5}
+#veil.gone{opacity:0;pointer-events:none}
+#veil[hidden]{display:none}
+#veilbox{display:grid;gap:calc(var(--u,1px) * 14);justify-items:center;text-align:center;padding:0 6%}
+#veilbox b{font-size:calc(var(--u,1px) * 110)}
+#veilbox span{min-height:1.3em;font-weight:700;font-size:calc(var(--u,1px) * 30)}
+#veilbox i{display:block;width:calc(var(--u,1px) * 520);max-width:80%;height:calc(var(--u,1px) * 30);border-radius:1em .9em 1em .85em;background:rgba(24,8,26,.5);overflow:hidden;box-shadow:inset 2px 3px 4px rgba(24,8,26,.6),inset -1px -1px 1.5px rgba(255,250,232,.3)}
+#veilbox u{display:block;height:100%;width:0;border-radius:inherit;background:var(--pf-m-skin) 0 0/200px 200px var(--pf-yel);box-shadow:inset 1px 2px 2px rgba(255,250,232,.6),inset -2px -3px 3px rgba(62,18,50,.3);transition:width .2s}
+
+/* ---- the stage window ---- */
+body.is-stage{background:#000;cursor:none}
+body.is-stage.stirred{cursor:default}
+body.is-stage #stage{background:#000}
+body.is-stage #sheet{border-radius:0;box-shadow:none}
+#fs{position:fixed;right:18px;top:16px;z-index:20;font-size:17px;opacity:0;pointer-events:none;transition:opacity .25s}
+body.stirred #fs{opacity:1;pointer-events:auto}
+body.full #fs{display:none}
+#hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:20;font-size:16px;max-width:86vw;text-align:center;transition:opacity .4s}
+#hint.seen{opacity:0;pointer-events:none}
+
+/* shown if the page cannot start at all */
+.ap-fatal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
+  font:600 18px/1.4 system-ui,sans-serif;background:#160e09;color:#f6e7d0;z-index:99}
+/* the dev line, ?debug */
+#apstat{position:fixed;left:6px;bottom:4px;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;z-index:50;pointer-events:none;white-space:pre}

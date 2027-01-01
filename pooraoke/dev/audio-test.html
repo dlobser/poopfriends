@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pooraoke: sound test</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; background: #2a1c22; color: #f6e9dc; margin: 24px auto; max-width: 1040px; padding: 0 16px } h1 { font-size: 22px } h2 { font-size: 16px; margin: 22px 0 8px }
+  button { font: inherit; background: #1f6d70; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; margin: 0 5px 6px 0; cursor: pointer } button:hover, button:focus-visible { background: #28a0a2 } .ev button { background: #8a2f5c } .ev button:hover { background: #c33a80 }
+  label { display: inline-flex; gap: 8px; align-items: center; margin: 0 22px 8px 0 } input[type=range] { width: 150px } #seek { width: 100% } select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 0; background: #f6e9dc; color: #2a1c22 } pre { background: #17101a; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px }
+  .bar { height: 14px; background: #17101a; border-radius: 7px; overflow: hidden; margin: 6px 0 } .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #28a0a2 60%, #fabc34 85%, #f0227a) } #beat { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: #f0227a; opacity: .15; vertical-align: middle }
+</style>
+<h1>Pooraoke: sound test</h1><p>The first button you press switches the sound on (browsers insist).</p>
+<div><label>Song <input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01"></label><label>friend <select id="friend"></select></label><label>where <input id="x" type="range" min="0" max="1" step=".01" value=".5"></label><label>set <select id="theme"></select></label></div>
+<div class="bar"><i id="out"></i></div><pre id="stat">-</pre>
+<h2>A made-up song: a click on every beat at 120, a high one on every fourth. The dot should light with the click.</h2>
+<div><button id="load">Load</button><button id="play">Play</button><button id="pause">Pause</button><button id="stop">Stop</button> <span id="beat"></span> <span id="time"></span></div><input id="seek" type="range" min="0" max="60" step=".01" value="0">
+<h2>The microphone (never played back, never kept). Play the song, then sing over it: only the singing should move the bar.</h2><button id="mic">Microphone on / off</button><div class="bar"><i id="level"></i></div>
+<h2>What the show does, by the friend chosen above</h2><div id="events" class="ev"></div>
+<h2>A chorus: eight bars of what four dancers might do, over the song</h2><div id="scene" class="ev"></div>
+<h2>By name: <code>audio.sound(name)</code></h2><div id="names"></div>
+<h2>Every sound, bare</h2><div id="sounds"></div>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { SOUNDS, ANIMALS, VOICED } from '../js/audio/sounds.js';
+import { clicks, loudest } from '../js/audio/dsp.js';
+import { loadRecordings } from '../js/audio/recordings.js';
+import { ANIMALS as CAST, POOPS, THEMES } from '../js/core/catalog.js';
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), audio = createAudio({ route: q.has('route') });
+export const EVENTS = { step: {}, land: {}, 'land small': { size: .5 }, 'enter top': { from: 'top' }, whoosh: {}, boing: {}, slip: {}, strain: {}, fart: {}, 'fart small': { size: .5 }, bigfart: {}, ...Object.fromEntries(Object.keys(POOPS).map((k) => ['poop ' + k, { kind: k, size: 1 }])), 'poop squirt long': { kind: 'squirt', dur: 1.5 }, squirt: {}, 'plop out': { n: 1 }, 'plop pellet': { size: .3 }, 'plop small': { size: .7 }, plop: { size: 1 }, 'plop mountain': { size: 4 }, 'plop cube': { kind: 'cube' }, 'splat drop': { size: .3 }, splat: { size: 1 }, 'splat big': { size: 1.6 }, splash: {}, mop: { dur: 3.6 }, cheer: {}, 'cheer room': { who: null }, confetti: {}, bow: {} };
+const event = (k, who = $('friend').value, x = +$('x').value) => ({ type: k.split(' ')[0], who, x, ...EVENTS[k] });
+/** a song of clicks at 120: 5 ms bursts whose first sample is exactly on the beat, with a soft chord under them */
+export function clickSong(secs = 60, sr = 48000) {
+  const n = secs * sr, b = new DataView(new ArrayBuffer(44 + n * 2)), str = (at, s) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0))); str(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, 'data'); b.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr, k = Math.floor(t * 2), s = t - k / 2, f = k % 4 ? 1000 : 2000, chord = [196, 220, 175, 262][(k >> 2) % 4]; let v = .04 * Math.sin(2 * Math.PI * chord * t) * Math.min(1, t * 4); if (s < .005) v += .6 * Math.cos(2 * Math.PI * f * s); b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32000, true); } return new Blob([b.buffer], { type: 'audio/wav' });
+}
+const btn = (host, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio.unlock(); fn(); }; $(host).append(b); };
+for (const f of ANIMALS) $('friend').add(new Option(CAST[f].name + ' the ' + CAST[f].animal.toLowerCase(), f)); for (const t in THEMES) $('theme').add(new Option(THEMES[t].name, t)); $('theme').onchange = () => { audio.unlock(); audio.room($('theme').value); };
+for (const k in EVENTS) btn('events', k, () => audio.handle([event(k)])); for (const n of audio.names) btn('names', n, () => audio.sound(n));
+for (const n in SOUNDS) if (!n.startsWith('*')) for (let s = 0; s < SOUNDS[n][2]; s++) { const v = VOICED.includes(n); if (v && s) break; btn('sounds', SOUNDS[n][2] > 1 && !v ? `${n} ${s}` : n, () => audio.raw(n, { step: v ? ANIMALS.indexOf($('friend').value) : s })); }
+/** [[seconds, events]]: four dancers over eight bars at 120 */
+export function chorus() { const D = ['rabbit', 'elephant', 'goose', 'hippo'], X = [.2, .4, .65, .85], l = [], all = (t, k) => l.push([t, D.map((w, i) => event(k, w, X[i]))]); all(0, 'poop squirt'); for (let b = 0; b < 32; b++) { all(b * .5, 'step'); if (b % 4 === 3) l.push([b * .5, [event('splat', D[b % 3], .5), event('splat drop', D[1], .3), event('plop', D[2], .6)]]); if (b % 8 === 4) l.push([b * .5, [event('fart', D[(b >> 3) % 4], X[(b >> 3) % 4])]]); if (b === 15) all(b * .5, 'poop poop'); if (b === 20) all(b * .5, 'poop pellets'); if (b > 20 && b < 26) all(b * .5 + .12, 'plop pellet'); } all(16, 'poop flood'); all(16.1, 'splat big'); all(16.2, 'splat'); l.push([18.5, [event('cheer room', null), event('confetti')]]); return l; }
+btn('scene', 'the chorus', () => { for (const [t, e] of chorus()) setTimeout(() => audio.handle(e), t * 1000); });
+const load = () => audio.load(URL.createObjectURL(clickSong())); $('load').onclick = () => { audio.unlock(); load(); }; $('play').onclick = async () => { audio.unlock(); if (!audio.duration) await load(); audio.play(); }; $('pause').onclick = () => audio.pause(); $('stop').onclick = () => audio.stop(); $('seek').oninput = () => audio.seek(+$('seek').value); $('mic').onclick = async () => { audio.unlock(); $('mic').textContent = await audio.mic(!audio.micOn) ? 'Microphone is on' : 'Microphone is off'; };
+for (const b of ['music', 'fx']) { $(b).value = audio.volumes[b]; $(b).oninput = (e) => audio.setVolume(b, +e.target.value); }
+let hold = 0; (function draw() { requestAnimationFrame(draw); const s = audio.stats, t = audio.time; hold = Math.max(s.level, hold * .93); $('out').style.width = Math.min(100, hold * 100) + '%'; $('level').style.width = audio.micLevel * 100 + '%'; $('time').textContent = `${t.toFixed(2)} / ${audio.duration.toFixed(1)}${audio.ended ? ' (over)' : ''}`; $('beat').style.opacity = audio.playing && (t * 2) % 1 < .2 ? 1 : .15; if (document.activeElement !== $('seek')) $('seek').value = t; $('stat').textContent = `context ${s.context}   sounding ${s.voices} (most ${s.most})   played ${s.played}, held back ${s.dropped}, cut short ${s.stolen}, not made yet ${s.missing}\ntakes ready ${s.bank.takes}, to come ${s.bank.pending}   song ${JSON.stringify(s.song)}   microphone ${JSON.stringify(s.mic)}`; })();
+/** measuring: events through the same desk, in an OfflineAudioContext */
+export async function render(script, { secs = 4, vol = 1, theme = 'club' } = {}) {
+  await loadRecordings(); const lead = .3, sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil((secs + lead) * sr), sr), a = createAudio({ context: ctx }); a.setVolume('fx', vol); a.unlock(); a.room(theme); const at = new Map(); for (const [t, ev] of script) { const k = Math.round((lead + t) * sr / 128); at.set(k, (at.get(k) || []).concat(ev)); }
+  for (const [k, ev] of at) if (k * 128 < ctx.length) ctx.suspend(k * 128 / sr).then(() => { a.handle(ev); ctx.resume(); }); const b = await ctx.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), stats: a.stats, lead: Math.round(lead * sr / 128) * 128 / sr };
+}
+/** clicks, and ms from the asking to the first of it that is 20 dB under its loudest 5 ms */
+export function measure({ L, R, lead }) { const c = clicks([L, R]), e = []; for (let i = 0; i + 240 <= L.length; i += 48) { let s = 0; for (let j = i; j < i + 240; j++) s += L[j] ** 2 + R[j] ** 2; e.push(s); } const top = Math.max(...e); return { ...c, loud: Math.max(loudest(L), loudest(R)), on: e.findIndex((s) => s > top * .01) + 5 - lead * 1000 }; }
+Object.assign(window, { audio, EVENTS, event, render, measure, clickSong, chorus });
+</script></html>

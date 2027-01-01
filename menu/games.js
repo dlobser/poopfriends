@@ -28,6 +28,8 @@ export const GAMES = [
   { id: 'toones', cat: 'make', name: 'PooToones', say: 'The band, but gassier.', href: '/pootoones/', p: '1P' },
   // the owner, 2026-12-31: "Let's make a poop friends greeting card creator"
   { id: 'cards', cat: 'make', name: 'Card Shop', say: 'Say it with poop. Print it or send it.', href: '/poocards/', p: '1P' },
+  // the owner, 2026-12-31: "a cool poop friends version" of the karaoke player, "focused on dancing and pooping"
+  { id: 'karaoke', cat: 'make', name: 'Pooraoke', say: 'Your songs. They dance, one sings, all poop.', href: '/pooraoke/', p: '1P', tag: 'NEW' },
 ];
 GAMES.push(
   { id: 'drain', cat: 'sport', name: 'Round the Bend', say: 'Steer down the drain. First one out wins.', href: '/poodrain/', p: '1-2P' },

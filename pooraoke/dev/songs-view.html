@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Songs: the library and the measuring</title><meta name="viewport" content="width=device-width">
+<style>body{margin:0;padding:16px;font:15px/1.4 system-ui;background:#241d22;color:#efe6da}button,input{font:inherit;padding:6px 12px;border-radius:8px;border:0}button{background:#d9558b;color:#fff;cursor:pointer}#list{max-height:220px;overflow:auto;margin:10px 0;background:#30272d;border-radius:8px}#list div{padding:4px 10px;cursor:pointer}#list div:hover,#list .on{background:#4b3b45}canvas{width:100%;display:block;background:#1a1518;border-radius:8px;margin:8px 0}small{opacity:.75}#dot{display:inline-block;width:18px;height:18px;border-radius:9px;background:#e8b64c;vertical-align:middle}</style>
+<h3>Songs</h3><button id="add">Add a folder</button> <button id="made">Measure a made-up band</button> <input id="find" placeholder="Search"> <span id="groups"></span>
+<div id="list"></div><audio id="au" controls style="width:100%"></audio><div><span id="dot"></span> <span id="say">Pick a song, or drop files here.</span></div>
+<canvas id="all" height="150"></canvas><canvas id="near" height="190"></canvas>
+<small>Above: the whole song, loudness (grey), the size of each part (pink). Below: ten seconds round the playhead: loudness, bass (teal), beats (white), ones (yellow), strong hits (red ticks). Click the upper picture to jump.</small>
+<script type="module">
+import { createSongs } from '../js/songs/index.js'; import { createPulse } from '../js/songs/pulse.js'; import { listen } from '../js/songs/ear.js'; import * as M from './songs-made.mjs';
+const $ = (i) => document.getElementById(i), au = $('au'), out = {}; let d = null, pulse = createPulse(null), opened = null, on = null;
+const show = () => { $('groups').innerHTML = ''; for (const g of songs.groups) { const b = document.createElement('button'); b.textContent = `${g.name}: ${g.count}${g.locked ? ' (click to unlock)' : g.busy ? ' ...' : ''}`; b.style.background = '#5a7f86'; b.style.marginLeft = '6px'; b.onclick = () => g.locked && songs.unlock(g.id); $('groups').append(b); }
+  const L = $('list'); L.innerHTML = ''; for (const id of songs.search($('find').value).slice(0, 400)) { const s = songs.get(id), e = document.createElement('div'); e.textContent = `${s.artist ? s.artist + ' - ' : ''}${s.title}  (${s.kind})`; e.className = id === on ? 'on' : ''; e.onclick = () => pick(id); L.append(e); } };
+const songs = window.songs = createSongs({ onChange: show });
+function say(ms) { $('say').textContent = `${d.bpm.toFixed(2)} a minute, ${d.beats.length} beats, the one is number ${d.bar}, ${d.hits.length} strong hits, sure ${d.sure.toFixed(2)}; ${Math.round(ms)} ms`; draw(); }
+async function pick(id) { on = id; show(); $('say').textContent = 'Measuring ...'; try { opened?.release(); opened = await songs.open(id); au.src = opened.url; const t = performance.now(); d = window.measured = await songs.measure(id); pulse = createPulse(d); say(performance.now() - t); } catch (e) { $('say').textContent = e.message; } }
+function draw() {
+  if (!d) return; const c = $('all'), g = c.getContext('2d'), w = c.width = c.clientWidth, h = c.height; g.fillStyle = '#6d6269'; for (let x = 0; x < w; x++) { const v = d.level[Math.floor(x / w * d.level.length)] / 255 * h * .9; g.fillRect(x, h - v, 1, v); }
+  g.strokeStyle = '#ff6fa6'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x++) g.lineTo(x, h - 4 - d.energy[Math.floor(x / w * d.energy.length)] / 255 * (h - 8)); g.stroke(); g.fillStyle = '#fff'; g.fillRect(au.currentTime / d.duration * w, 0, 2, h);
+}
+function near() {
+  requestAnimationFrame(near); if (!d) return; const t = au.currentTime, c = $('near'), g = c.getContext('2d'), w = c.width = c.clientWidth, h = c.height, X = (s) => (s - t + 5) / 10 * w, at = (a, s) => (a[Math.round(s * d.rate)] || 0) / 255 * (h - 30);
+  for (const [a, col] of [[d.level, '#6d6269'], [d.bass, '#3f8f8f']]) { g.fillStyle = col; for (let s = Math.max(0, t - 5); s < t + 5; s += .05) g.fillRect(X(s), h - at(a, s), col === '#3f8f8f' ? w / 500 : w / 200, at(a, s)); }
+  d.beats.forEach((b, i) => { if (Math.abs(b - t) < 5) { const one = ((i - d.bar) % 4 + 4) % 4 === 0; g.fillStyle = one ? '#ffd23f' : '#fff'; g.fillRect(X(b) - 1, one ? 0 : 14, one ? 3 : 1.5, h); } }); g.fillStyle = '#ff4d3d'; for (const b of d.hits) if (Math.abs(b - t) < 5) g.fillRect(X(b) - 2, 0, 4, 10);
+  g.fillStyle = '#ff6fa6'; g.fillRect(w / 2 - 1, 0, 2, h); pulse.at(t, out); $('dot').style.transform = `scale(${1.5 - (out.beat % 1 + 1) % 1})`; if (!au.paused) draw();
+}
+near(); $('add').onclick = () => songs.addFolder(); $('find').oninput = show; $('all').onclick = (e) => { au.currentTime = e.offsetX / $('all').clientWidth * d.duration; draw(); };
+$('made').onclick = async () => { const c = M.clock(120, (u) => 100 + 30 * u), x = M.band(c, { gain: (i) => (i % 64 < 32 ? .3 : 1) }), t = performance.now(); d = window.measured = await listen(x, M.SR); pulse = createPulse(d); say(performance.now() - t); };
+addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); songs.addFiles(e.dataTransfer); }); songs.restore().then(show); window.ready = true;
+</script></html>

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Pooraoke: renderer</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui;height:100%}canvas{display:block;height:100vh;max-width:100vw;object-fit:contain;margin:auto}#bar{position:fixed;left:6px;bottom:6px;background:#000a;padding:5px 8px;border-radius:6px}select,button,input{font:inherit;vertical-align:middle}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="bar"><select id="theme"></select> <select id="f"></select> <select id="q"><option>0</option><option selected>1</option><option>2</option></select> dim <input id="dim" type="range" min="0" max="1" step="0.05" value="0.8"> <label><input id="party" type="checkbox"> party</label> <button id="run">Run</button> <button id="bench">Bench</button> <span id="s"></span></div>
+<script type="module">
+// The renderer on a made-up stage (render-stage.js). ?theme= &f=square &q= &dim= &run &noart &nofig &nobar. In the console: view.step(n), view.look(x, y, zoom), view.stage(theme, options), view.format(id, [w, h]),
+// view.bench([w, h]), view.nothing() (drawn with no stage)
+import { madeUpStage } from './render-stage.js';
+import { THEME_IDS, VIEW, FORMATS, FORMAT_IDS } from '../js/core/catalog.js';
+import { createRenderer } from '../js/render/index.js';
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search); for (const t of THEME_IDS) $('theme').add(new Option(t)); for (const t of FORMAT_IDS) $('f').add(new Option(t));
+$('theme').value = Q.get('theme') || 'club'; $('f').value = Q.get('f') || 'wide'; $('q').value = Q.get('q') || '1'; $('dim').value = Q.get('dim') || '0.8'; if (Q.has('nobar')) $('bar').hidden = true;
+const art = Q.has('noart') ? null : await (await import('../js/art/index.js')).bakeArt({ progress: (f, l) => { $('s').textContent = `${(f * 100) | 0}% ${l}`; } });
+const figures = Q.has('nofig') ? null : (await import('../js/figure/index.js')).createFigures, r = createRenderer($('c'), { art, figures, quality: +$('q').value });
+let world = null, t = 0, on = Q.has('run'), opt = { dim: +$('dim').value, party: 0 }; const gl = r.gl, px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const view = window.view = { r, art, get world() { return world; },
+  async stage(name = $('theme').value, o = {}) { opt = { ...opt, ...o }; world = madeUpStage(name, { cones: art && art.frames['prop.speaker'].cones.map((c) => [c.x, c.y, c.k]), ...opt }); $('theme').value = name; $('dim').value = world.light.dim; r.setLevel(world, art && await art.backdrop(name, $('f').value)); return view.step(1); },
+  async format(id, size) { const F = FORMATS[id]; $('f').value = id; VIEW.w = F.w; VIEW.h = F.h; const [w, h] = size || F.px; $('c').width = w; $('c').height = h; r.resize && r.resize(); return view.stage(); },
+  step(k = 1) { for (let i = 0; i < k; i++) { t += 1 / 60; world.tick(t); r.draw(world, t, 1 / 60); } $('s').textContent = `cpu ${r.stats.cpu.toFixed(2)} gpu ${r.stats.gpu.toFixed(2)} ms, ${r.stats.draws} draws, ${r.stats.sprites} sprites`; return { ...r.stats, error: gl.getError() }; },
+  look(x, y, zoom) { world.cam = { x, y, zoom }; return view.step(1); }, nothing() { r.draw(null, t, 1 / 60); return gl.getError(); },
+  /** what a frame costs, uploads and all: k frames in a row, then wait for the card once; the middle one of five such runs */
+  bench(k = 30) { const a = []; view.step(3); wait(); for (let j = 0; j < 5; j++) { const s = performance.now(); let c = 0; for (let i = 0; i < k; i++) { t += 1 / 60; for (const f of world.fluids) f.version++; for (const f of world.figures) { f.poseT += 1 / 60; f.beat += 1 / 30; } r.draw(world, t, 1 / 60); c += r.stats.cpu; } wait(); a.push([(performance.now() - s) / k, c / k]); } a.sort((x, y) => x[0] - y[0]); return { canvas: [$('c').width, $('c').height], q: r.quality, ms: +a[2][0].toFixed(2), worst: +a[4][0].toFixed(2), cpu: +a[2][1].toFixed(2), figures: world.figures.length, sprites: r.stats.sprites, draws: r.stats.draws }; } };
+view.nothing(); await view.format($('f').value);
+$('theme').onchange = () => view.stage($('theme').value); $('f').onchange = () => view.format($('f').value); $('q').onchange = () => { r.setQuality(+$('q').value); view.step(1); }; $('dim').oninput = () => { opt.dim = world.light.dim = +$('dim').value; view.step(1); }; $('party').onchange = () => view.stage($('theme').value, { party: $('party').checked }); $('run').onclick = () => { on = !on; }; $('bench').onclick = () => { $('s').textContent = JSON.stringify(view.bench()); };
+(function loop() { requestAnimationFrame(loop); if (on) view.step(1); })();
+view.ready = true;
+</script>

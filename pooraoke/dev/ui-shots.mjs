@@ -1,0 +1,7 @@
+// Pictures of the desk with the stand-in app: node pooraoke/dev/ui-shots.mjs [name ...]   -> dev/shots/ui-*.jpg
+import { open, sleep } from './browser.mjs';
+const V = 'http://127.0.0.1:8377/pooraoke/dev/ui-view.html', dir = new URL('./shots/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
+const L = { '1280': [1280, 720, '?open=2'], '1920': [1920, 1080, '?page=set&more&n=60&menu'], '1920-screen': [1920, 1080, '?page=screen&stage'], first: [1280, 720, '?first'],
+  'phone-songs': [412, 915, '?tab=songs&open=1', 1], 'phone-queue': [412, 915, '?tab=queue', 1], 'phone-fun': [412, 915, '?tab=fun', 1], 'phone-show': [412, 915, '?tab=show', 1], 'phone-360': [360, 640, '?tab=songs', 1], help: [360, 640, '?tab=songs&help', 1], side: [915, 412, '?tab=fun', 1], tablet: [1024, 768, '?tab=songs&first&slow', 1] };
+const want = process.argv.slice(2), b = await open({ hz: 30, prefix: 'ui-' });
+try { for (const [n, [w, h, q, phone]] of Object.entries(L)) { if (want.length && !want.includes(n)) continue; await b.size(w, h, !!phone); if (phone) await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1.5, mobile: true }); b.errors.length = 0; await b.send('Page.navigate', { url: V + q }); await b.until('window.app && app.ui'); await sleep(1800); await b.shot(`${dir}ui-${n}.jpg`); console.log(n, b.errors.length ? b.errors : 'ok'); } } finally { await b.close(); }

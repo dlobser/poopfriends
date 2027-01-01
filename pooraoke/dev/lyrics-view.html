@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Pooraoke: the words</title>
+<style>html{overflow:hidden}body{margin:0;background:#241320;color:#f6ebd6;font:15px system-ui}#bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px}#bar input[type=range]{flex:1;min-width:160px}#sheets{display:flex;gap:10px;padding:0 12px;align-items:flex-start}canvas{display:block}select,button{font:inherit}</style>
+<div id="bar"><select id="song"></select><button id="play">play</button><input type="range" id="t" min="0" max="66" step="0.01" value="2"><span id="now"></span>
+<label>size <input type="range" id="size" min="0.6" max="1.6" step="0.05" value="1"></label><label>place <input type="range" id="pos" min="0" max="1" step="0.01" value="0.06"></label><select id="card"></select><select id="mix"><option value="3">a background each</option><option value="0">bright</option><option value="1">dark</option><option value="2">busy</option></select></div>
+<div id="sheets"></div>
+<script type="module">
+// The look of the words: three shapes of picture, three backgrounds, a time slider, every card. ?w= the wide one's width in px (default fits the window)
+import { createLyrics } from '../js/lyrics/index.js';
+import { WORDS, TIMED, fakeCdg } from './lyrics-fake.mjs';
+const $ = (id) => document.getElementById(id), L = createLyrics(), Q = new URLSearchParams(location.search);
+const SONGS = { lines: { kind: 'lrc', text: WORDS }, words: { kind: 'lrc', text: TIMED }, cdg: { kind: 'cdg', bytes: fakeCdg().bytes } };
+const CARDS = { none: null, title: { kind: 'title', title: 'The Wobbly Mop', artist: 'Nobody At All', by: 'Aunt Gertie' }, long: { kind: 'title', title: 'Everybody Bring a Bucket and a Very Large Spoon (Extended Puddle Version)', artist: 'The Somebodies featuring Someone Else Entirely' }, score: { kind: 'score', score: 87, rating: 'Smooth mover', by: 'Aunt Gertie' }, top: { kind: 'score', score: 100, rating: 'Golden flush' }, idle: { kind: 'idle', next: [] }, queue: { kind: 'idle', next: [{ title: 'The Wobbly Mop', by: 'Aunt Gertie' }, { title: 'Purple Puddle Under a Rather Enormous Moon', by: 'Bob' }, { title: 'Hop' }] }, next: { kind: 'next', title: 'Purple Puddle', by: 'Bob and Aunt Gertie' }, jukebox: { kind: 'jukebox', title: 'The Wobbly Mop', artist: 'Nobody At All' }, lost: { kind: 'lost' }, paused: { kind: 'paused' } };
+for (const [id, list] of [['song', SONGS], ['card', CARDS]]) for (const k in list) $(id).add(new Option(k));
+export function ground(g, W, H, kind) {
+  const f = g.createLinearGradient(0, 0, 0, H), c = [['#8fe0da', '#f6ecd8'], ['#2a1040', '#0d0818'], ['#f8bc34', '#f0307f']][kind]; f.addColorStop(0, c[0]); f.addColorStop(1, c[1]); g.fillStyle = f; g.fillRect(0, 0, W, H);
+  const s = Math.min(W, H) / 9;
+  if (kind === 0) { g.strokeStyle = '#ffffffcc'; g.lineWidth = s / 14; for (let x = 0; x < W; x += s) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += s) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
+  else for (let i = 0; i < 60; i++) { g.fillStyle = kind === 1 ? ['#f0307f55', '#22707a88', '#f8bc3466'][i % 3] : ['#fffdf2', '#22707a', '#8a4a92', '#432536'][i % 4]; g.beginPath(); g.arc((i * 0.618 % 1) * W, (i * 0.414 % 1) * H, s * (0.15 + (i * 0.27 % 1) * 0.5), 0, 7); g.fill(); }
+}
+const w0 = +Q.get('w') || Math.floor((innerWidth - 60) / (1 + 9 / 16 + 81 / 256)), h0 = Math.round(w0 * 9 / 16), sheets = [[w0, h0], [h0, h0], [Math.round(h0 * 9 / 16), h0]].map(([w, h], i) => {
+  const back = document.createElement('canvas'), c = document.createElement('canvas'), box = document.createElement('div'); box.style.position = 'relative'; for (const k of [back, c]) { k.width = w; k.height = h; box.append(k); } c.style.cssText = 'position:absolute;left:0;top:0'; $('sheets').append(box); return { w, h, back, g: c.getContext('2d'), L: createLyrics(), i };
+});
+let t = 2, playing = false, last = 0;
+const load = () => { for (const s of sheets) s.L.load(SONGS[$('song').value]); L.load(SONGS[$('song').value]); }, paper = () => { for (const s of sheets) ground(s.back.getContext('2d'), s.w, s.h, +$('mix').value === 3 ? s.i : +$('mix').value); };
+export function draw() { const card = CARDS[$('card').value]; for (const s of sheets) { s.g.clearRect(0, 0, s.w, s.h); s.L.draw(s.g, s.w, s.h, t, { size: +$('size').value, pos: +$('pos').value }); if (card) s.L.card(s.g, s.w, s.h, { ...card, al: card.al ?? 1 }); } const o = L.at(t, {}); $('now').textContent = `${t.toFixed(2)} line ${o.line} ${o.singing ? 'singing' : ''} mouth ${'#'.repeat(Math.round(o.mouth * 12))}`; }
+const go = (now) => { if (playing) { t += Math.min(0.1, (now - last) / 1000); $('t').value = t; } last = now; draw(); if (playing) requestAnimationFrame(go); };
+$('song').onchange = () => { load(); draw(); }; $('mix').onchange = () => { paper(); draw(); }; $('t').oninput = () => { t = +$('t').value; draw(); }; for (const id of ['size', 'pos', 'card']) $(id).oninput = draw;
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'stop' : 'play'; if (playing) { last = performance.now(); requestAnimationFrame(go); } };
+load(); paper(); draw(); setInterval(() => { if (!playing) draw(); }, 250);      // pictures are pressed in a worker and come a little later
+window.view = { CARDS, SONGS, createLyrics, ground, set(o) { for (const k in o) if (k === 't') t = o.t; else $(k).value = o[k]; if (o.song) load(); if (o.mix != null) paper(); draw(); } };
+</script>

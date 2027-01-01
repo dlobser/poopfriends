@@ -1,0 +1,29 @@
+[
+ {
+  "id": "one-two-plop",
+  "title": "One, Two, Plop",
+  "artist": "The Poop Friends",
+  "file": "one-two-plop.mp3",
+  "lrc": "one-two-plop.lrc",
+  "pulse": "one-two-plop.pulse.json",
+  "seconds": 90.5
+ },
+ {
+  "id": "you-go-first",
+  "title": "You Go First",
+  "artist": "The Poop Friends",
+  "file": "you-go-first.mp3",
+  "lrc": "you-go-first.lrc",
+  "pulse": "you-go-first.pulse.json",
+  "seconds": 98.2
+ },
+ {
+  "id": "turbo-bum",
+  "title": "Turbo Bum",
+  "artist": "The Poop Friends",
+  "file": "turbo-bum.mp3",
+  "lrc": "turbo-bum.lrc",
+  "pulse": "turbo-bum.pulse.json",
+  "seconds": 98
+ }
+]

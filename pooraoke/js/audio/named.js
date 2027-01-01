@@ -1,0 +1,47 @@
+// The sound library: what audio.sound(name) may ask for. NAMED[name] = [function, takes], each (r) -> channels; NAMES lists them, and
+// FROM says which names are made of the other sounds (sounds.js). Bigger ones are in stereo. Notes are in C.
+import { SR, Svf, TAU, bubble, buf, clamp, drop, each, finish, glide, mix, noise, puff, rand, ring, smooth, sweep, wander } from './dsp.js';
+import { bent, boing, brassy, chime, parp, squelch, wah, whoosh } from './parts.js';
+import { arch, crowd, line, speak } from './throat.js';
+
+const both = (dur, f) => { const L = buf(dur), R = buf(dur); f(L, 1); f(R, -1); return [L, R]; };
+const kick = (o, r, t, a = 1) => { drop(o, t, 130, 52, .06, .09, a, .003); puff(o, r, t, a * .4, .002, .01, 600, 300, .7, 'lp'); };
+const tom = (o, r, t, f, a = 1) => { drop(o, t, f * 1.35, f, .05, .11, a, .003); puff(o, r, t, a * .5, .002, .014, f * 5, f * 3, .7, 'lp'); };
+const snare = (o, r, t, a = 1) => { drop(o, t, 260, 185, .03, .035, a * .7, .002); puff(o, r, t, a * .9, .002, .045, 2600, 1700, .6); };
+const PLATE = [1, 1.41, 1.83, 2.27, 2.69, 3.13, 3.9, 4.6];
+const cymbal = (o, r, t, a = 1, d = .5) => { for (const p of PLATE) { const f = 760 * p * rand(r, .97, 1.03); drop(o, t, f, f, 1, d * rand(r, .4, 1) / Math.sqrt(p), a * .1, .003); } puff(o, r, t, a * .55, .003, d * .5, 5200, 3800, .6); puff(o, r, t, a * .25, .003, d * .2, 8000, 6000, .6); };
+/** a note of a plain round pipe, whose pitch is a function of time */
+const pipe = (o, t0, d, f, a = 1, over = .12, att = .02, rel = .06) => { const i0 = Math.round(t0 * SR), n = Math.min(o.length - i0, Math.round(d * SR)); let ph = 0; for (let i = 0; i < n; i++) { const t = i / SR; ph += TAU * f(t) / SR; o[i0 + i] += a * (Math.sin(ph) + over * Math.sin(2 * ph) + over * .6 * Math.sin(3 * ph)) * smooth(t / att) * (1 - smooth((t - d + rel) / rel)); } };
+const rumble = (r, dur, lo, hi, env) => { const x = noise(dur, r), w = wander(r, 9, dur); sweep(x, 'lp', (t) => lo + (hi - lo) * env(t), .8); return each(x, (i, t) => x[i] * env(t) * (.65 + .5 * w(t))); };
+
+export const NAMED = {
+  drumroll: [(r) => finish(both(2.7, (o) => { for (let i = 0; i < 46; i++) { const k = i / 46; snare(o, r, .01 + i * .043 + rand(r, 0, .005), (.28 + .6 * k * k) * (i % 2 ? .85 : 1)); } snare(o, r, 2.06, 1.2); kick(o, r, 2.06, 1.2); cymbal(o, r, 2.06, 1, .28); }), .13, .66, .15), 1],
+  rimshot: [(r) => finish(both(1.5, (o) => { tom(o, r, 0, 178, .9); tom(o, r, .17, 132, 1); snare(o, r, .42, 1); kick(o, r, .42, .8); cymbal(o, r, .425, 1.2, .42); }), .13, .66, .2), 2],
+  'sad trombone': [(r) => { const o = buf(2.9); wah(o, r, 0, 293.66, .42); wah(o, r, .46, 277.18, .42); wah(o, r, .92, 261.63, .42); const x = buf(1.4); brassy(x, r, 0, 246.94, 1.35, 1); sweep(x, 'lp', (t) => 520 + 800 * (.5 + .5 * Math.sin(TAU * 5.2 * t - 1.3)) * (1 - t / 1.6), 1.4); let k = 0; for (const v of x) k = Math.max(k, Math.abs(v)); mix(o, bent(r, x, 1, .9, .012), .85 / k, 1.4); return finish(o, .115, .58, .2); }, 1],
+  fanfare: [(r) => finish(both(2, (o) => { for (const [t, f, d] of [[0, 392, .12], [.15, 392, .12], [.3, 392, .12], [.45, 523.25, .3], [.78, 392, .14], [.95, 523.25, .85]]) { brassy(o, r, t, f, d, .5); brassy(o, r, t, f * 1.26, d, .34); brassy(o, r, t, f / 2, d, .3); } tom(o, r, .95, 98, .8); cymbal(o, r, .95, .5, .35); }), .13, .62, .25), 1],
+  tada: [(r) => finish(both(1.4, (o) => { for (const [t, d] of [[0, .1], [.17, .9]]) for (const f of [261.6, 392, 523.25, 659.26]) brassy(o, r, t, f, d, .3); cymbal(o, r, .17, .8, .4); kick(o, r, .17, .8); chime(o, .2, 1046.5, .2, .4); }), .13, .62, .25), 1],
+  applause: [(r) => { const T = 5.6, c = both(T, (o) => { for (let i = 0; i < 1150; i++) { const t = r() * (T - .3), e = smooth(t / .3) * (1 - smooth((t - 3.2) / 2.1)); if (r() > .12 + .88 * e) continue; const f = rand(r, 750, 1900); puff(o, r, t, rand(r, .2, .8) * (.3 + .7 * e), .002, rand(r, .006, .014), f, f * .75, 1.3); } }), w = crowd(r, 3, 5, 1.8, (r, v) => speak(r, v, { dur: rand(r, .6, 1), f: line([0, 1.4], [.3, 2.1], [1, 1.5]), a: arch(.15, .5), say: [[0, 'u'], [1, 'u']], breath: .2, vib: .02 })); c.forEach((o, i) => mix(o, w[i], .22, .5)); return finish(c, .09, .55, .5); }, 2],
+  'record scratch': [(r) => { const o = buf(.85), x = noise(.85, r), sp = line([0, .1], [.12, 1], [.24, .15], [.36, .85], [.5, .1], [.72, 1.25], [1, .05]), A = new Svf(800, 3), B = new Svf(1800, 4); let ph = 0; for (let i = 0; i < o.length; i++) { const t = i / SR, v = sp(t / .8); if ((i & 7) === 0) { A.set(260 + 1500 * v, 2.5); B.set(600 + 2700 * v, 4); } A.run(x[i]); B.run(x[i]); ph += (120 + 620 * v) / SR; o[i] = (A.bp * 1.2 + B.bp + .3 * Math.sin(TAU * ph)) * smooth(v * 1.4) * (1 - smooth((t - .74) / .1)); } return finish(o, .12, .6, .08); }, 2],
+  ding: [() => { const o = buf(1.6); ring(o, 0, [[1568, .42, 1], [3136 * 1.003, .2, .3], [4704 * 1.01, .09, .16], [1571, .5, .35]], 1, 1, .003); return finish(o, .085, .5, .3); }, 1],
+  boing: [(r) => { const o = buf(1.1); boing(o, 0, rand(r, 150, 172), { up: .7, wob: 9, depth: .34, decay: .2, amp: 1, speed: 6 }); return finish(o, .12, .58, .15); }, 3],
+  'slide whistle': [(r) => { const o = buf(1.5); pipe(o, 0, 1.4, (t) => (t < .6 ? glide(520, 1500, smooth(t / .6)) : glide(1500, 380, smooth((t - .6) / .75))) * (1 + .012 * Math.sin(TAU * 6.5 * t)), 1, .06, .04, .12); mix(o, whoosh(r, 1.3, 900, 2200, 700, 2), .12); return finish(o, .08, .46, .12); }, 1],
+  pop: [(r) => { const o = buf(.22); drop(o, 0, 300, 900, .035, .022, 1, .003); puff(o, r, .004, .5, .002, .008, 1400, 700, .8, 'lp'); return finish(o, .11, .58, .05); }, 2],
+  squeak: [(r) => { const o = buf(.6); for (const [t, a, b, d] of [[0, 760, 1180, .16], [.21, 1120, 700, .24]]) mix(o, parp(r, d, (k) => glide(a, b, smooth(k)), { lo: 1300, hi: 2300, rough: .02, breath: .1 }), .8, t); return finish(o, .085, .5, .08); }, 2],
+  honk: [(r) => { const o = buf(.75); for (const [t, d] of [[0, .2], [.27, .34]]) mix(o, parp(r, d, (k) => 285 * (1 + .1 * Math.sin(Math.PI * k)), { lo: 760, hi: 1500, rough: .02, breath: .04 }), 1, t); return finish(o, .12, .58, .08); }, 2],
+  magic: [(r) => finish(both(1.9, (o, s) => { [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637, 3136].forEach((f, i) => chime(o, i * .065 + (s > 0 ? 0 : .012), f, .5, .34)); mix(o, whoosh(r, .9, 1400, 4200, 5200, 1.2, .7), .16); }), .07, .45, .3), 1],
+  burp: [(r) => { const o = buf(.95), x = parp(r, .78, (k) => 92 * (1 + .3 * Math.sin(Math.PI * k)) * (1 - .25 * k), { lo: 560, hi: 1050, rough: .16, breath: .16 }); sweep(x, 'lp', (t) => 500 + 1500 * Math.sin(Math.PI * clamp(t / .8, 0, 1)), 1); mix(o, x, 1); bubble(o, .02, 170, .5, 1.3, 2.6); return finish(o, .13, .62, .1); }, 3],
+  // ---- a room full of people
+  gasp: [(r) => finish(crowd(r, .95, 14, .1, (r, v) => { const x = buf(.6), n = noise(.45, r); sweep(n, 'bp', (t) => (650 + 1700 * t) * v.k, 1.5); each(n, (i, t) => n[i] * smooth(t / .18) * (1 - smooth((t - .28) / .16))); mix(x, n, 1.4); mix(x, speak(r, v, { dur: .4, f: line([0, 1.3], [1, 2]), a: arch(.5, .3), say: [[0, 'uh'], [1, 'a']], breath: .5 }), .3, .03); return x; }), .1, .55, .15), 1],
+  'laugh track': [(r) => finish(crowd(r, 3.2, 22, .45, (r, v, i) => { const x = buf(2.7), up = rand(r, 1.2, 1.7), gap = rand(r, .15, .21), n = 6 + Math.floor(r() * 6), say = [[[0, 'e'], [1, 'a']], [[0, 'i'], [1, 'e']], [[0, 'uh'], [1, 'a']]][i % 3]; for (let k = 0; k < n; k++) mix(x, speak(r, v, { dur: gap * .92, f: line([0, up * 1.1 * (1 - .03 * k)], [1, up * .85 * (1 - .03 * k)]), a: arch(.14, .6), say, breath: .3 }), Math.pow(.93, k), k * gap); return x; }), .1, .58, .5), 1],
+  aww: [(r) => finish(crowd(r, 1.9, 14, .16, (r, v) => speak(r, v, { dur: rand(r, 1.2, 1.5), f: line([0, 1.25], [.25, 1.42], [1, .95]), a: arch(.2, .5), say: [[0, 'a'], [.5, 'o'], [1, 'o']], breath: .2, vib: .008 })), .1, .55, .3), 1],
+  boo: [(r) => finish(crowd(r, 2.2, 16, .25, (r, v) => speak(r, v, { dur: rand(r, 1.4, 1.75), f: line([0, .95], [.3, 1.08], [1, .85]), a: arch(.12, .4), say: [[0, 'm'], [.12, 'u'], [1, 'u']], breath: .16, vib: .008 })), .1, .55, .3), 1],
+  cheer: [(r) => { const c = crowd(r, 2.7, 20, .3, (r, v) => speak(r, v, { dur: rand(r, 1.4, 2.1), f: line([0, 1.3], [.2, 1.95], [.7, 1.7], [1, 1.2]), a: arch(.05, .5), say: [[0, 'i'], [.15, 'a'], [.6, 'ae'], [1, 'a']], breath: .22, vib: .02 })); for (const o of c) for (let i = 0; i < 170; i++) { const t = .01 + r() * 2.3; puff(o, r, t, rand(r, .1, .5) * (1 - smooth((t - 1.4) / 1)), .002, .01, rand(r, 800, 1800), 700, 1.3); } return finish(c, .11, .6, .5); }, 1],
+};
+/** names answered by the other sounds of the studio: name -> [sound, { step, ... }] */
+export const FROM = {
+  fart: ['fart', { any: [1, 2] }], 'big fart': ['bigfart', {}], 'tiny fart': ['fart', { step: 0 }], splat: ['splat', { step: 2 }], plop: ['plop', { step: 2 }], flush: ['flush', { step: 2 }],
+  whoosh: ['whoosh', { step: 1 }], squelch: ['squish', {}], glug: ['glug', { step: 1 }], confetti: ['confetti', {}], mop: ['mop', {}], click: ['click', {}],
+};
+export const NAMES = [...Object.keys(NAMED), ...Object.keys(FROM)].sort();
+/** other ways of asking for the same thing */
+export const ALSO = { trombone: 'sad trombone', laugh: 'laugh track', laughter: 'laugh track', clapping: 'applause', clap: 'applause', bell: 'ding', scratch: 'record scratch', 'ba dum tss': 'rimshot', 'drum roll': 'drumroll', toilet: 'flush', trumpet: 'fanfare', 'ta da': 'tada', booing: 'boo', cheering: 'cheer', sparkle: 'magic', bigfart: 'big fart' };
