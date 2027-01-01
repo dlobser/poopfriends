@@ -130,6 +130,7 @@ export const STAGES = [
     },
     foes: { count: 76, mix: { roach: 0.4, meatball: 0.3, fly: 0.3 }, armoured: 0.42, proof: 0.24, throwers: 0.4, toss: 'pip' },
     falls: { rate: 1.15, mix: { fork: 0.3, grease: 0.4, peel: 0.3 } },
+    layout: { kind: 'goo', foes: { count: 84 }, falls: { rate: 1.35 } },      // its own layout since round 11 (R11.6): great masses of leftovers with cutlery in them, and the way up is eaten; foes: so many tries, about as many creatures as before
     boss: { kind: 'shark', name: 'The Disposal', health: 1 },
     friend: 'cow',
     music: { climb: 'climb-drain', boss: 'boss-shark', victory: 'victory' },

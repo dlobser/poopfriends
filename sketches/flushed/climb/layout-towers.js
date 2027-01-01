@@ -6,11 +6,11 @@
 //   tub      a tub of water or bleach hung in the air, to swim or to cross by its stones
 //   plug, lid, build   the gates, as everywhere: a mass of foam (or hard soap) right across, and a top too high to jump to
 // All columns hang: their feet end well over what is under them, so whoever falls lands on the ground below and can walk to the first step again. Nothing is closed in.
-import { upright } from './layouts.js';
+import { upright, surely } from './layouts.js';
 
 const deep = new WeakMap();
 /** what every layout that puts single pieces down needs (columns and rows are cells): put a piece, make a pad of it, prove it and keep the way to it open. held: rectangles [x0, x1, y0, y1] where nothing may stand */
-export function tools(X, held) {
+export function tools(X, held, half) {
   const { G, GH, GW, C, pads, pools, stamps, looks, padOf, starts, joins, LEFT, RIGHT } = X;
   const last = () => pads[pads.length - 1], cell = v => Math.round(v / 4), wide = p => p.x1 - p.x0, thick = p => { let t = deep.get(p); if (t) return t; let b = p.h - 1; while (b > p.line && !p.mask.subarray(b * p.w, (b + 1) * p.w).some(v => v)) b--; deep.set(p, t = b + 1 - p.line); return t; };
   const IN = (LEFT >> 2) + 3, OUT = (RIGHT >> 2) - 3, SLIM = 10, PEG = 12;      // the first and last column clear of the walls; how wide a pole is; how far a peg sticks out
@@ -20,13 +20,13 @@ export function tools(X, held) {
   const empty = (x0, x1, y0, y1) => { if (x0 < IN - 2 || x1 > OUT + 2) return false; for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (G[y * GW + x]) return false; return true; };
   const kept = (x0, x1, y0, y1) => held.some(h => x1 > h[0] && x0 < h[1] && y1 > h[2] && y0 < h[3]);      // where his way goes: nothing may stand there
   const hold = (a, b) => { if (a.kind === 'floor' || a.kind === 'mass') { held.push([(b.x0 >> 2) - 14, (b.x1 >> 2) + 14, (b.y >> 2) - 33, b.y >> 2]); return; } const p = [a.x0 >> 2, a.x1 >> 2, a.y >> 2], q = [b.x0 >> 2, b.x1 >> 2, b.y >> 2], m = p[0] + p[1] < q[0] + q[1] ? [Math.max(p[1] - 12, p[0]), Math.min(q[0] + 12, q[1])] : [Math.max(q[1] - 12, q[0]), Math.min(p[0] + 12, p[1])]; held.push([q[0] - 2, q[1] + 2, q[2] - 33, q[2]], [m[0], m[1], Math.min(p[2], q[2]) - 30, Math.min(p[2], q[2])]); };
-  const push = p => { const a = last(); if (!joins(a, p)) return false; C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = starts(p).length; if (p.room < 4) return false; hold(a, p); pads.push(p); return true; };
+  const push = p => { const a = last(); if (!joins(a, p) || half && !surely(X, a, p)) return false; C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = starts(p).length; if (p.room < 4) return false; hold(a, p); pads.push(p); return true; };
   return { last, cell, wide, thick, IN, OUT, SLIM, PEG, put, topAt, low, flat, empty, kept, hold, push };
 }
 export function towers(X) {
   const { no, G, GH, GW, C, pads, gates, pools, stamps, quiet, zones, M, looks, PIECES, g, R, J, pick, shuffle, rnd, padOf, starts, joins, on, plug, pondOf, keep, back, over, TOP, LEFT, RIGHT, FLOOR } = X;
   const open = [], treats = [], vents = [], hot = [], forks = [], doors = [], closed = [], guards = [], held = [], count = { chimneys: 0, pegs: 0, poles: 0, tops: 0, wide: 0, treats: 0, legs: '' }, lists = [open, treats, guards, held, doors];
-  const { last, cell, wide, thick, IN, OUT, SLIM, PEG, put, topAt, low, flat, empty, kept, hold, push } = tools(X, held);
+  const { last, cell, wide, thick, IN, OUT, SLIM, PEG, put, topAt, low, flat, empty, kept, hold, push } = tools(X, held, true);
 
   // ---- the pieces. A column is a pole (one of the kit's ledges stood on its end) or a pile of blocks
   const poles = PIECES.ledge.map(upright), pileOf = [...new Set(PIECES.block.filter(p => thick(p) > 30).map(p => p.look))].map(k => PIECES.block.filter(p => p.look === k && thick(p) > 30)[0]);
@@ -128,7 +128,7 @@ export function towers(X) {
   extras();
   for (let k = 3; k < pads.length; k++) if (!pads[k].gate && !joins(pads[k - 1], pads[k])) { return null; }
   /** the ledge under the rest: one more top */
-  const up = end => { const p = pick(PIECES.ledge.filter(q => wide(q) < 60)), s = { x0: end.x0 >> 2, x1: end.x1 >> 2 }, d = rnd() < .5 ? 1 : -1, gap = cell(R(40, 90)), x = d > 0 ? s.x1 + gap : s.x0 - gap - wide(p), y = R(200, 208) >> 2; if (x < IN || x + wide(p) > OUT || x * 4 < LEFT + X.SOFA + 40 || !empty(x, x + wide(p), y - 20, y + 14)) return null; const was = G.slice(0, 120 * GW), n = stamps.length; put(p, x - p.x0, y - p.line, false); const q = flat(x, x + wide(p), y, { kind: 'cap' }); q.undo = () => { G.set(was); stamps.length = n; pads.pop(); }; if (!joins(end, q)) { G.set(was); stamps.length = n; return null; } C.look((q.y >> 2) - 20, (q.low >> 2) + 8, pools); q.room = starts(q).length; pads.push(q); return q; };
+  const up = end => { const p = pick(PIECES.ledge.filter(q => wide(q) < 60)), s = { x0: end.x0 >> 2, x1: end.x1 >> 2 }, d = rnd() < .5 ? 1 : -1, gap = cell(R(40, 90)), x = d > 0 ? s.x1 + gap : s.x0 - gap - wide(p), y = R(200, 208) >> 2; if (x < IN || x + wide(p) > OUT || x * 4 < LEFT + X.SOFA + 40 || !empty(x, x + wide(p), y - 20, y + 14)) return null; const was = G.slice(0, 120 * GW), n = stamps.length; put(p, x - p.x0, y - p.line, false); const q = flat(x, x + wide(p), y, { kind: 'cap' }); q.undo = () => { G.set(was); stamps.length = n; pads.pop(); }; if (!joins(end, q) || !surely(X, end, q)) { G.set(was); stamps.length = n; return null; } C.look((q.y >> 2) - 20, (q.low >> 2) + 8, pools); q.room = starts(q).length; pads.push(q); return q; };
   for (const h of held) open.push(h);
   const proven = been => { const q = treats.filter(t => been(t.x, t.y, 1)); treats.length = 0; treats.push(...q); count.treats = q.length; return (no >= 90 || gates.every(g => g.real)) && q.length >= (no < 12 ? 2 : no < 60 ? 1 : 0); };
   return { up, proven, guards, doors, closed, open, treats, vents, hot, forks, count };

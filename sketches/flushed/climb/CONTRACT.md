@@ -27,7 +27,8 @@ like, stuff like that - maybe plan first, come up with a lot of ideas and go for
 couple levels - the changes don't have to be huge - it's more about platform size and spacing."
 
 **What this round is.** Stages 1 and 2 (sump, wall) stay exactly as they are. Stages 3 to 6 keep their place, pieces, creatures, tricks,
-boss and boss room; each gets a layout of its own: boiler `maze` (R11.2), laundry `towers` (R11.4) and bath `bubbles` (R11.5) are done; drain `goo` is not begun.
+boss and boss room; each gets a layout of its own: boiler `maze` (R11.2), laundry `towers` (R11.4), bath `bubbles` (R11.5)
+and drain `goo` (R11.6).
 
 ### R11.0 Set aside, not lost: the classic switch
 
@@ -100,7 +101,7 @@ will come from (`dripDrop()` in world.js). No more things than before, at the sa
 
 ### R11.3 Tests
 
-- `node dev/level-test.mjs 200 --stage=boiler|laundry|bath [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
+- `node dev/level-test.mjs 200 --stage=boiler|laundry|drain|bath [--classic]`: the rules, a level at a time. `node dev/level-golden.mjs`: nothing old changed.
 - `STAGE=boiler node dev/level-play.mjs 40 --again=2` (`CLASSIC=1`: the old layout): the bot climbs whole levels in the real world.js.
   Changed this round: it swims out of a pool toward the next platform, not the last; held up at a tank's shoulder a second time it jumps
   properly; it steers off steam that a valve left on; it rides steam where there
@@ -110,6 +111,11 @@ will come from (`dripDrop()` in world.js). No more things than before, at the sa
   their numbers under them. `dev/level-view.html?stage=boiler&seed=1[&classic]`: one level.
 - `[CLASSIC=1] node dev/world-boiler-real.mjs 1,2,3`: vents, pipes, valves and the Stoker in generated levels.
 - Every script takes `NEXT=1`, the pages `&next`, the game `?level=next`: the generator's side copy `level.next.js`, while there is one.
+
+- Half on the ledge: since R11.6 every proven hop of the maze, the towers and the goo also works with half of him still on the ledge he leaves
+  (`surely()` in layouts.js, asked as a hop is laid and once more with all the clay in; the bubbles have their own `sure()`). Before that one hop a level in
+  the maze, and one in three levels of the towers, only worked from the last pixels of a round lip. So every maze and every towers level is another one than
+  before for the same seed. Bot, 160 seeds, as they are now: maze 154 at the first try, 160 within three, 1454 hearts, 95 deaths; towers 149, 156, 1448.5, 97.
 
 ### R11.4 The Laundry is towers (`layout-towers.js`, `towers`)
 
@@ -179,6 +185,38 @@ narrowest 96 -> 68; dangers by the clock 1 -> 4; creatures near the way 33 -> 16
 40 of the 60 came from the list (classic: 47). Drawing: no difference (about 12 ms).
 Bot, 160 seeds: classic 144 at the first try, 160 within three, 2895 hearts, 338 deaths; bubbles 136, 156, 2756 hearts, 381 deaths.
 
+
+### R11.6 The Kitchen Drain is goo (`layout-goo.js`, `goo`)
+
+**What it is.** The drain is clogged. Four masses of leftovers lie right across it, 340 to 500 px thick, and the way up goes through them: he eats it. In each lie two
+or three rows of cutlery and crockery that nobody can eat (the kit's own pieces in an `inedible` copy of their material), now and then a knife whose edge hurts,
+so he has to steer. Between them are caverns with little to stand on, and most of that is goo as well.
+
+**The way up is made of**: `clog` (a mass; two of the four have a dish of water or grease let into the top), `shelves` (hops onto goo grown out of the wall or round a
+small firm thing: bitten away it is gone; one in four is firm), `bridge` (goo between two firm ends, longer than a jump, with a curtain of goo hanging down onto it: he eats
+through the one and must leave the other, gate `door`), `heap` (a firm place 168 to 186 px over the goo: he builds the pile, gate `build`).
+
+**The rules that make it climbable, and not a matter of boring straight up.**
+- A tunnel as wide as his bite leads through every clog, clear of everything he cannot eat and of every edge (`burrow()`, kept as `pad.dig`; nothing hard is put into it later).
+- No upright column as wide as he is goes through a clog without cutlery in it (`shafts()`), so nobody gets up by holding two keys.
+- All room for his body, in air or in what can be eaten, hangs together from the start to the rest. What he cannot eat never moves, so a way he came can be gone back, and from
+  anywhere he can get to there is a way to the top. Not proven: that he has enough in him to build with; half of the place is food, so he can go and get it.
+- The hops between are proven by `joins()` and `surely()` as elsewhere.
+
+**What falls** never got to him under a mass, so `level.drips` (R11.2) has it come from the ceiling over the gap of a hop and on both sides of the pile he builds.
+Surges run on the clay as it is: a tunnel dug up under one gets wet.
+
+**What must not be forgotten when it is changed.** After any change to the kit or the generator make `PROVEN.goo` again: `dev/level-proven.html?stage=drain&n=60` (`&check` tests
+it). One try in twenty-five gives a level; after `bound` flights a seed gets a listed one. Goo that touches nothing fixed would hang in the air: shelves grow from the wall or round a core.
+The bot of dev/level-play.mjs finds its way through goo with `burrow()` too, on the clay as it is at the time.
+
+**The numbers** (medians over 20 seeds, classic -> goo). Soft 23 -> 49 %, firm 29 -> 16 %, air 49 -> 34 %. Filling 219 -> 490 loads, eaten through on the way 356 -> 1360 px.
+Scraps of food 31 -> 29, pick-ups 12, creatures 65 -> 69, things that fall a little more often (`falls.rate` 1.15 -> 1.35). Places 20.7 -> 17.8 per 1000 px, jumps on the way
+35 -> 16, landings 200 -> 148 px wide. Surges 4 -> 3. Made in the browser, 40 seeds: median 3.1 -> 4.0 s, slowest 4.5 -> 6.0 s;
+29 of 40 from the list (classic: 22). `bound` (4e5) is what decides that: at 8e5 fewer come from the list and the median is 5 s. The maze and the towers have lists now
+too (`bound` 1.2e6), for their slowest seeds.
+Bot, 160 seeds: classic 146 at the first try, 159 within three, 1979.5 hearts, 224 deaths, 403 s; goo 135, 158, 1418 hearts, 134 deaths, 279 s: nearly as many hearts a minute (1.65 -> 1.58),
+fewer in all, as the climb takes him less time. He fails at the first try more often, mostly when he has lost his way inside a clog.
 
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 

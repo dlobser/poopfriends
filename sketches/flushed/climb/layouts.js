@@ -15,6 +15,9 @@ export function upright(p) {
   turned.set(p, q); return q;
 }
 
+/** can he do the hop from a to b with half of him still on a? joins() alone also counts those that only the last pixels of a round lip allow */
+export const surely = (X, a, b) => { if (a.kind === 'floor' || a.kind === 'mass') return true; X.C.look((a.y >> 2) - 48, (a.low >> 2) + 14, X.pools); const l = (a.here || X.starts(a)).filter(n => { const x = n % X.GW * 4; return x > a.x0 && x < a.x1; }); return X.joins({ ...a, here: l }, b); };
+
 export function maze(X) {
   const { no, G, GH, GW, C, pads, gates, pools, stamps, quiet, zones, noFill, M, looks, PIECES, g, R, J, pick, shuffle, rnd, padOf, starts, joins, plug, pondOf, keep, back, over, TOP, LEFT, RIGHT, FLOOR } = X;
   const open = [], treats = [], vents = [], hot = [], forks = [], doors = [], closed = [], ways = [], guards = [], count = { dead: 0, vaults: 0, hot: 0, forks: 0, vents: 0, heaps: 0, cracks: 0, stubs: 0, lifts: 0, walks: [] }, lists = [open, treats, vents, hot, forks, doors, closed, ways, guards, count.walks];
@@ -29,7 +32,7 @@ export function maze(X) {
   const box = (x0, x1, y0, y1, m) => { for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (!G[y * GW + x]) G[y * GW + x] = m; }, bare = (x0, x1, y0, y1) => { for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) noFill[y * GW + x] = 1; };
   const topAt = (x, from) => { let y = Math.max(0, from); while (y < GH && !G[y * GW + x]) y++; return y; };
   const floorPad = (a, b, y, more) => padOf(a * 4, b * 4, x => { const t = topAt(x, y - 5); return t <= y + 14 ? t : -1; }, { kind: 'catwalk', side: 0, dir: 0, ...more }), low = p => { p.low = Math.max(...p.top) * 4; return p; };
-  const push = p => { const a = last(); if (!joins(a, p)) return false; C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = p.kind === 'catwalk' || p.kind === 'lip' ? 0 : starts(p).length; pads.push(p); return true; };      // a floor has no room to lose: what stands on it comes later
+  const push = p => { const a = last(); if (!joins(a, p) || !surely(X, a, p)) return false; C.look((p.y >> 2) - 20, (p.low >> 2) + 8, pools); p.room = p.kind === 'catwalk' || p.kind === 'lip' ? 0 : starts(p).length; pads.push(p); return true; };      // a floor has no room to lose: what stands on it comes later
 
   // ---- the plan: which storeys, from the bottom up. Two of them have a trough of water let into their floor and are tall on both sides of it
   const gaps = []; const kinds = shuffle([...new Set(g.pools)].slice(0, g.rides > 2 ? 1 : 2)), third = pick(g.third), high = kinds.map(() => rnd() < .55);
@@ -159,7 +162,7 @@ export function maze(X) {
   for (const p of guards) open.push([Math.max(IN, (p.x >> 2) - 36), Math.min(OUT, (p.x >> 2) + 36), (p.y >> 2) - 34, p.y >> 2]);      // room to jump, and for a pipe, where the hops are
   count.forks = forks.length; count.vents = vents.length; const wants = no < 80 ? 2 : no < 105 ? 1 : 0, blows = no < 60 ? 4 : no < 85 ? 3 : no < 105 ? 2 : 1; if (choices() < wants || vents.length < blows || count.dead + count.vaults + count.hot < (no < 105 ? 3 : 2)) return null;      // it is to be a maze: twice a choice of ways, three dead ends. A seed that gives none of that in so many tries may do with less
   /** the ledge under the rest: over the last floor, with room for the rest on its left */
-  const up = end => { const p = pick(PIECES.ledge.filter(q => wide(q) < 60)), a = Math.max(end.x0, LEFT + X.SOFA + 90) >> 2, b = (Math.min(end.x1, RIGHT) >> 2) - wide(p); if (b < a) return null; const x = Math.round(R(a, b)), y = R(200, 208) >> 2, was = G.slice(0, 90 * GW), n = stamps.length; put(p, x - p.x0, y - p.line, false); const q = low(floorPad(x, x + wide(p), y, { kind: 'ledge' })); q.undo = () => { G.set(was); stamps.length = n; pads.pop(); }; if (!joins(end, q)) { G.set(was); stamps.length = n; return null; } C.look((q.y >> 2) - 20, (q.low >> 2) + 8, pools); q.room = starts(q).length; pads.push(q); return q; };
+  const up = end => { const p = pick(PIECES.ledge.filter(q => wide(q) < 60)), a = Math.max(end.x0, LEFT + X.SOFA + 90) >> 2, b = (Math.min(end.x1, RIGHT) >> 2) - wide(p); if (b < a) return null; const x = Math.round(R(a, b)), y = R(200, 208) >> 2, was = G.slice(0, 90 * GW), n = stamps.length; put(p, x - p.x0, y - p.line, false); const q = low(floorPad(x, x + wide(p), y, { kind: 'ledge' })); q.undo = () => { G.set(was); stamps.length = n; pads.pop(); }; if (!joins(end, q) || !surely(X, end, q)) { G.set(was); stamps.length = n; return null; } C.look((q.y >> 2) - 20, (q.low >> 2) + 8, pools); q.room = starts(q).length; pads.push(q); return q; };
   /** at the end, with all the clay in: what can be walked to? A dead end that cannot is no longer one, nor is a second way up; and there must be enough of both */
   const proven = been => { for (const [l, ok] of [[treats, t => t.how !== 'dead' || been(t.x, t.y)], [forks, f => been(f.x, f.top)]]) { const q = l.filter(ok); l.length = 0; l.push(...q); } count.dead = treats.filter(t => t.how === 'dead').length; count.forks = forks.length; count.choices = choices(); return count.choices >= wants && treats.length > (no < 105 ? 2 : 1) && (count.dead > 0 || no >= 80); };
   const drips = [...gaps, ...vents.filter(v => v.must).map(v => ({ x: v.x, y: v.y - v.h * .4 }))];      // where what falls comes down when he is near: over a gap he has to jump, and into a ride
