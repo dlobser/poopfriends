@@ -24,6 +24,7 @@ const f = (n) => Math.round(n * 100) / 100;
 /* ---------- letters rolled from coils of clay: strokes on a 4 x 6 box ---------- */
 const O = 'M2 0Q0 0 0 3Q0 6 2 6Q4 6 4 3Q4 0 2 0Z', P = 'M0 6L0 0L2.4 0Q4.2 .2 4 1.8Q3.8 3.4 2.2 3.4L0 3.4';
 const GLY = {
+  '(': 'M2 -.4Q.2 3 2 6.4', ')': 'M.2 -.4Q2 3 .2 6.4', "'": 'M.7 0L.5 1.5',
   A: 'M0 6L2 0L4 6M1 3.7L3 3.7', B: 'M0 0L0 6M0 0L2.3 0Q3.9 .2 3.7 1.6Q3.5 3 2 3L0 3M2 3Q4.2 3.2 4 4.6Q3.8 6 2.2 6L0 6', C: 'M4 1.2Q3 -.2 1.8 0Q0 .4 0 3Q0 5.6 1.8 6Q3 6.2 4 4.8',
   D: 'M0 0L0 6L1.6 6Q4 5.6 4 3Q4 .4 1.6 0L0 0', E: 'M3.8 0L0 0L0 6L3.8 6M0 3L3 3', F: 'M3.8 0L0 0L0 6M0 3L3 3', G: 'M4 1.2Q3 -.2 1.8 0Q0 .4 0 3Q0 5.6 1.8 6Q3.6 6.2 4 4.6L4 3.3L2.4 3.3',
   H: 'M0 0L0 6M4 0L4 6M0 3L4 3', I: 'M.5 0L.5 6', J: 'M3.4 0L3.4 4.4Q3.2 6 1.7 6Q.4 6 0 4.6', K: 'M0 0L0 6M3.8 0L0 3.5M1.4 2.5L4 6', L: 'M0 0L0 6L3.6 6', M: 'M0 6L0 0L2.5 3.6L5 0L5 6',
@@ -31,7 +32,7 @@ const GLY = {
   U: 'M0 0L0 4Q0 6 2 6Q4 6 4 4L4 0', V: 'M0 0L2 6L4 0', W: 'M0 0L1.2 6L2.6 2L4 6L5.2 0', X: 'M0 0L4 6M4 0L0 6', Y: 'M0 0L2 3L4 0M2 3L2 6', Z: 'M0 0L4 0L0 6L4 6',
   1: 'M.3 1.3L1.6 0L1.6 6', 2: 'M.2 1.3Q.6 0 2 0Q3.8 .1 3.7 1.6Q3.6 2.8 .2 6L4 6', 0: 'M2 0Q.2 0 .2 3Q.2 6 2 6Q3.8 6 3.8 3Q3.8 0 2 0Z', 3: 'M.3 1Q.8 0 2 0Q3.7 .1 3.6 1.5Q3.5 2.9 1.6 3Q3.9 3.1 3.9 4.5Q3.8 6 2 6Q.6 6 .1 4.9', 4: 'M3 6L3 0L.2 4.2L4 4.2', 5: 'M3.7 0L.7 0L.4 2.7Q1.2 2.2 2.1 2.2Q3.9 2.3 3.9 4.1Q3.8 6 2 6Q.7 6 .1 5', 6: 'M3.4 .4Q2.6 0 2 0Q.2 .3 .2 3.6Q.2 6 2 6Q3.8 6 3.8 4.2Q3.8 2.6 2 2.6Q.6 2.7 .3 4', 7: 'M.2 0L3.9 0L1.5 6', 8: 'M2 3Q.3 2.8 .4 1.5Q.5 0 2 0Q3.5 0 3.6 1.5Q3.7 2.8 2 3Q0 3.2 0 4.5Q0 6 2 6Q4 6 4 4.5Q4 3.2 2 3Z', 9: 'M3.7 2Q3.4 3.4 2 3.4Q.2 3.4 .2 1.7Q.2 0 2 0Q3.8 0 3.8 2.4Q3.8 5.7 2 6Q1.4 6 .6 5.6', '-': 'M.5 3.2L2.9 3.2', "'": 'M.9 0L.5 1.7', '?': 'M.3 1.2Q.8 0 2 0Q3.7 .1 3.6 1.5Q3.5 2.6 2 3.1L2 4M2 5.9L2 6', '!': 'M.6 0L.6 3.9M.6 5.9L.6 6', '&': 'M3.9 6L1 2Q.3 .9 1.2 .3Q2 -.2 2.7 .4Q3.4 1.2 2.4 2Q.2 3.3 .3 4.6Q.5 6 1.9 6Q3.2 5.9 4 4',
 };
-const ADV = { I: 1, M: 5, W: 5.2, 1: 2, '-': 3.4, ' ': 2.2, "'": 1.3, '!': 1.2 }, GAP = 1.7;
+const ADV = { I: 1, M: 5, W: 5.2, 1: 2, '-': 3.4, ' ': 2.2, "'": 1.3, '!': 1.2, '(': 2.2, ')': 2.2 }, GAP = 1.7;
 const wide = (str) => { let w = 0; for (const ch of str.toUpperCase()) w += (ADV[ch] ?? 4) + GAP; return w - GAP; };
 /** a word as one clay piece: x, y its left top, s its size (letters are 6 * s tall) */
 function word(str, x, y, s, c, M, o = {}) {
@@ -106,7 +107,9 @@ ICONS.card = { w: 13, h: 12, max: 2, pieces: [{ d: 'M8.4 2.6L11.8 3.8V11.6L8.4 1
 // a microphone leaning in, and what the song shook loose
 ICONS.mic = { w: 12, h: 15, tilt: 12, max: 2, pieces: [{ d: 'M5 7.6L5 14', w: 2.3, c: K.ink, t: 1.1, r: 0.8, gloss: 0.4 }, { d: 'M3.3 7.7H6.7', w: 1.7, c: K.gold, t: 1.1, r: 0.6, gloss: 0.7 }, { d: round(5, 4, 3.4), c: K.iron, t: 2.4, r: 2.2, gloss: 0.8 },
   { parts: [{ d: 'M3 3.2H7', w: 0.5 }, { d: 'M2.6 4.8H7.4', w: 0.5 }], c: K.ink, t: 0.3, r: 0.25 }, { d: round(10.2, 12.6, 1.5), c: K.choc, t: 1.6, r: 1.4, gloss: 0.4 }] };
-const KIND = { karaoke: 'mic', cards: 'card', dig: 'dig', pooccer: 'kart', poople: 'die', patrol: 'brick', snake: 'trail', pigeon: 'bird', belt: 'belt', tube: 'rings', wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
+// a squeezy bottle, nozzle up, with a drop leaving it: the first-person poop fight
+ICONS.squirt = { w: 10, h: 16, tilt: -14, max: 2, pieces: [{ d: 'M2 15Q1.4 9.6 3 8L7 8Q8.6 9.6 8 15Z', c: K.pink, t: 2, r: 1.6, gloss: 0.7 }, { d: 'M3.4 8L4.4 3.2L5.6 3.2L6.6 8Z', c: K.gold, t: 1.2, r: 0.9, gloss: 0.6 }, { d: round(5, 11.6, 1.5), c: K.white, t: 0.5, r: 0.5, gloss: 0.6 }, { d: round(5, 1.3, 1.2), c: K.choc, t: 1.2, r: 1.1, gloss: 0.4 }] };
+const KIND = { fps: 'squirt', karaoke: 'mic', cards: 'card', dig: 'dig', pooccer: 'kart', poople: 'die', patrol: 'brick', snake: 'trail', pigeon: 'bird', belt: 'belt', tube: 'rings', wars: 'sling', hockey: 'puck', who: 'whiff', drain: 'bend', chinko: 'pins', flushed: 'stick', quest: 'pie', skid: 'stick', fighter: 'stick', puzzle: 'plunger', runs: 'watch', angry: 'sling', golf: 'golf', painter: 'brush', studio: 'clap', toones: 'note' };
 // the one in the tagline, where the heart would be
 const POO = { w: 10, h: 10, pieces: [{ d: el(5, 8, 4.6, 2), c: K.wal, t: 1.6, r: 1.4, gloss: 0.4 }, { d: el(5, 5.6, 3.5, 1.8), c: K.wal, t: 1.5, r: 1.3, gloss: 0.4 }, { d: el(5, 3.5, 2.3, 1.5), c: K.wal, t: 1.3, r: 1.1, gloss: 0.4 }, { d: 'M4.6 2.8Q4.3 .9 6.2 .7', w: 1.3, c: K.wal, t: 0.8, r: 0.6, gloss: 0.4 },
   { parts: [{ d: round(3.7, 5.4, 0.9) }, { d: round(6.3, 5.4, 0.9) }], c: K.white, t: 0.5, r: 0.5, gloss: 0.8 }, { parts: [{ d: round(3.9, 5.5, 0.4) }, { d: round(6.1, 5.5, 0.4) }], c: K.ink, t: 0.3, r: 0.3, gloss: 0.9 }, { d: 'M3.9 7.6Q5 8.5 6.1 7.6', w: 0.5, c: K.ink, t: 0.3, r: 0.25 }] };
@@ -135,8 +138,9 @@ const PLAN = {
   4: [[0, 0, 0.54, 0.5], [0.54, 0, 0.46, 0.47], [0, 0.5, 0.47, 0.5], [0.47, 0.47, 0.53, 0.53]],
   5: [[0, 0, 1, 0.26, 'wide'], [0, 0.26, 0.53, 0.37], [0.53, 0.26, 0.47, 0.36], [0, 0.63, 0.47, 0.37], [0.47, 0.62, 0.53, 0.38]],
   6: [[0, 0, 0.54, 0.34], [0.54, 0, 0.46, 0.32], [0, 0.34, 0.47, 0.32], [0.47, 0.32, 0.53, 0.35], [0, 0.66, 0.52, 0.34], [0.52, 0.67, 0.48, 0.33]],
+  7: [[0, 0, 1, 0.19, 'wide'], [0, 0.19, 0.53, 0.27], [0.53, 0.19, 0.47, 0.26], [0, 0.46, 0.47, 0.27], [0.47, 0.45, 0.53, 0.28], [0, 0.73, 0.52, 0.27], [0.52, 0.73, 0.48, 0.27]],
 };
-const ROOM_TALL = { 1: 60, 2: 62, 3: 104, 4: 124, 5: 162, 6: 178 };      // how tall an unfolded section's room is on the tall sheet, by how many games
+const ROOM_TALL = { 1: 60, 2: 62, 3: 104, 4: 124, 5: 162, 6: 178, 7: 216 };      // how tall an unfolded section's room is on the tall sheet, by how many games
 const plan = (n) => PLAN[n] || Array.from({ length: n }, (_, i) => { const rows = Math.ceil(n / 2); return [(i % 2) / 2, Math.floor(i / 2) / rows, i === n - 1 && n % 2 ? 1 : 0.5, 1 / rows]; });
 const openTall = (n) => 12.5 + (ROOM_TALL[n] || Math.ceil(n / 2) * 60) + 1.5;
 /** the sections dealt into n columns, in their order, so that every column holds about as many games */

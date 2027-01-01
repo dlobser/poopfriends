@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>render test</title><style>html,body{margin:0;height:100%;background:#222}#view{width:100%;height:100%;display:block;image-rendering:pixelated}</style>
+<canvas id="view"></canvas>
+<script type="module">
+// RENDER's own page: /poofps/dev/render-page.html?level=test&lines=240&render=debug    arrows or WASD fly, Q and E up and down
+import { loadLevel, sectorAt } from '../js/map/index.js';
+import { buildGrid } from '../js/map/query.js';
+import { loadArt } from '../js/art/index.js';
+import { loadCast } from '../js/cast/index.js';
+import { createRenderer } from '../js/render/index.js';
+import * as S from './render-scene.js';
+const q = new URLSearchParams(location.search), app = window.app = { manual: q.has('manual'), screen: 'loading', ui: { barLines: 32 } };
+const art = q.has('noart') ? null : q.has('ruler') ? S.rulerArt(await loadArt()) : await loadArt(), cast = q.has('noart') ? null : await loadCast(), map = await loadLevel(q.get('level') || 'test');
+const renderer = createRenderer(document.getElementById('view'), { art, cast, lines: +q.get('lines') || 240, debug: q.get('render') === 'debug' }), splat = S.makeSplats(map);
+renderer.setMap(map, splat); const scene = S.makeScene(map, { art, cast }); scene.look(64, 64, 0);
+await new Promise((ok) => setTimeout(ok, 300));
+Object.assign(app, { art, cast, map, renderer, splat, scene, S, sectorAt, buildGrid, time: 1, draw(t = app.time) { renderer.draw(scene, t); return { ...renderer.stats }; }, shot: () => document.getElementById('view').toDataURL('image/jpeg', 0.88), screen: 'play' });
+addEventListener('resize', () => { renderer.resize(); app.draw(); }); app.draw();
+if (!app.manual) { const keys = new Set(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code)); const k = (c) => (keys.has(c) ? 1 : 0); let last = performance.now(); const go = (now) => { requestAnimationFrame(go); const dt = Math.min(0.1, (now - last) / 1000), v = scene.view; last = now; const a = v.angle + (k('ArrowLeft') - k('ArrowRight')) * 2.4 * dt, m = (k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown')) * 400 * dt, s = (k('KeyD') - k('KeyA')) * 400 * dt; scene.look(v.x + Math.cos(a) * m + Math.sin(a) * s, v.y + Math.sin(a) * m - Math.cos(a) * s, a, v.z + (k('KeyE') - k('KeyQ')) * 150 * dt); app.time = now / 1000; app.draw(); }; requestAnimationFrame(go); }
+</script>

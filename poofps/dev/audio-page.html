@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>The sound desk</title>
+<style>body{font:15px system-ui;margin:20px;background:#fff4e2;color:#3b2413}button{font:inherit;margin:3px;padding:6px 10px;border:0;border-radius:9px;background:#f5b95b;cursor:pointer}h2{margin:18px 0 6px}label{margin-right:18px}#now{font-weight:600}</style>
+<h1>Every sound and every tune of this game</h1>
+<p>For listening. Press a tune, then move Fight: that is how much of a fight is near. Nothing here is part of the game.</p>
+<p><label>Fight <input id="heat" type="range" min="0" max="1" step=".01" value="0"></label><label>Music <input id="music" type="range" min="0" max="1" step=".01" value=".7"></label><label>Effects <input id="fx" type="range" min="0" max="1" step=".01" value=".8"></label><label><input id="hold" type="checkbox"> Pause</label><span id="now"></span></p>
+<h2>Tunes</h2><div id="tunes"></div><h2>Sounds</h2><div id="sounds"></div><h2>A fight</h2><div id="fights"></div>
+<script type="module">
+import { createAudio } from '../js/audio/index.js';
+import { TUNES, STINGS } from '../js/audio/tunes.js';
+const $ = (id) => document.getElementById(id), game = { player: { x: 0, y: 0, angle: 0 }, heat: 0, state: 'play' };
+if (!/mute|test/.test(location.search)) {
+  const a = window.audio = createAudio({}), b = (to, name, f) => { const e = document.createElement('button'); e.textContent = name; e.onclick = f; $(to).append(e); };
+  for (const id of [...Object.keys(TUNES), ...Object.keys(STINGS)]) b('tunes', `${id}: ${(TUNES[id] || STINGS[id]).name}`, () => { a.music(id); a.handle([], game); }); b('tunes', 'stop', () => a.music(null));
+  for (const n of a.names) b('sounds', n, () => a.play(n));
+  let timer = 0; const go = (every, make) => { clearInterval(timer); timer = setInterval(() => a.handle(make(), game), every); }, at = (d) => { const q = Math.random() * 6.28; return { x: Math.cos(q) * d, y: Math.sin(q) * d, z: 40 }; };
+  const WHO = ['rabbit', 'penguin', 'goose', 'bird', 'cow', 'wombat', 'elephant', 'hippo'];
+  b('fights', 'Soft Serve on a wall', () => go(83, () => [{ type: 'fire', weapon: 4 }, { type: 'land', kind: 'wall', size: 20, ...at(300) }])); b('fights', 'a brawl', () => go(120, () => { const p = at(100 + Math.random() * 700), who = WHO[Math.random() * 8 | 0], id = Math.random() * 9 | 0; return [{ type: 'fire', weapon: 1 + (Math.random() * 7 | 0) }, { type: 'land', kind: ['wall', 'floor', 'ceil', 'friend'][Math.random() * 4 | 0], size: 20 + Math.random() * 40, ...p }, { type: ['throw', 'hurt', 'hurt', 'spray', 'flop', 'woke'][Math.random() * 6 | 0], who, id, amount: 9, ...p }]; })); b('fights', 'stop', () => clearInterval(timer));
+  $('heat').oninput = (e) => { game.heat = +e.target.value; }; for (const k of ['music', 'fx']) $(k).oninput = (e) => a.setVolume(k, +e.target.value); $('hold').onchange = (e) => a.pause(e.target.checked);
+  setInterval(() => { const s = a.band && a.band.at; $('now').textContent = (a.playing || 'quiet') + (s ? `, bar ${s.bar + 1} of ${s.of}` : ''); }, 250);
+}
+window.ready = true;
+</script>

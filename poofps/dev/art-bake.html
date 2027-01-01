@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>art bake</title><body style="background:#888"><script type="module">
+import { createDarkroom, solid } from '../js/art/clay.js';
+import { quantise, reduce, joined, lum, PALETTE, RAMPS, INDEX, rim } from '../js/art/bake-pixel.js';
+const v = '?t=' + Date.now(), { WALLS, FLATS } = await import('../js/art/bake-walls.js' + v);
+const load = async (f) => { try { return await import(f + v); } catch (e) { console.error(f + ' ' + e.message); return {}; } };
+const { THINGS = {} } = await load('../js/art/bake-things.js'), { WEAPONS = {} } = await load('../js/art/bake-weapons.js'), { SKY = {} } = await load('../js/art/bake-sky.js');
+const room = await createDarkroom(), N = 4, SCALE = 3, P = 12, M = 8;
+const LIGHT = { key: [1.9, 1.76, 1.56], sky: [0.62, 0.62, 0.68], ground: [0.5, 0.44, 0.44] };
+const b64 = (a) => { let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
+const seed0 = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 90 + 0.7; };
+async function wall(name, f) {
+  const d = WALLS[name] || FLATS[name], { w, h } = d; let px;
+  if (d.liquid) { const t = f / d.frames; px = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = [0, 0, 0]; for (let j = 0; j < 9; j++) d.liquid(x + (j % 3 + 0.5) / 3, y + (Math.floor(j / 3) + 0.5) / 3, t).forEach((q, i) => { s[i] += q / 9; }); px.set([...s, 255], (y * w + x) * 4); } return pack(px, w, h, { ...d, sat: 1, sharp: 0.2, dither: 0 }, f); }
+  const vw = w + P + 2 * M, vh = h + P + 2 * M, objs = [], sd = seed0(name);
+  if (d.base) objs.push(solid((k) => k.box([0, 0, -6], [vw, vh, 5], 0.1, d.base, { mat: d.bo?.mat || 0 }), [vw * SCALE / 2, vh * SCALE / 2, 0], { s: SCALE, seed: sd, cell: 30, lump: 0.5, ...(d.bo || {}), ...(d.bo?.lump ? { lump: d.bo.lump } : {}) }));
+  d.parts(f).forEach((p, n) => { const [fn, o = {}] = Array.isArray(p) ? p : [p]; for (let j = d.tall ? 0 : -1; j < (d.tall ? 1 : 2); j++) for (let i = -1; i < 2; i++) { const q = solid(fn, [(M + i * w) * SCALE, (M + h + j * h) * SCALE, 0], { s: SCALE, seed: sd + n * 1.9, cell: 30, dent: 1, lump: d.masked ? 0.1 : 0.5, ...o }); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let b = 0; b < q.B.length; b += 6) { x0 = Math.min(x0, q.B[b] - q.B[b + 3]); x1 = Math.max(x1, q.B[b] + q.B[b + 3]); y0 = Math.min(y0, q.B[b + 1] - q.B[b + 4]); y1 = Math.max(y1, q.B[b + 1] + q.B[b + 4]); } if (q.at[0] + x1 * SCALE < 0 || q.at[0] + x0 * SCALE > vw * SCALE || q.at[1] - y0 * SCALE < 0 || q.at[1] - y1 * SCALE > vh * SCALE) continue; objs.push(q); } });
+  const im = await room.picture({ w: vw * SCALE, h: vh * SCALE, px: N / SCALE, ss: 2, objs, ao: 11, ...LIGHT });
+  return pack(joined(reduce(im, N), vw, M, w, h, P, d.tall), w, h, { ...d, wrap: 1 }, f);
+}
+function pack(px, w, h, d, f) {
+  const a = quantise(px, w, h, d), r = { w, h, a: b64(a) };
+  if (d.allGlow) r.g = r.a; else if (d.glow) { const g = new Uint8Array(w * h); for (const [x0, y0, gw, gh, t, , round] of d.glow) for (let y = y0; y < y0 + gh; y++) for (let x = x0; x < x0 + gw; x++) { const i = y * w + x; if (round && Math.hypot((x + 0.5 - x0) / gw - 0.5, (y + 0.5 - y0) / gh - 0.5) > 0.5) continue; if (a[i] && lum(a[i]) >= t && (!d.glow[0][5] || (a[i] >= INDEX(d.glow[0][5], 0) && a[i] < INDEX(d.glow[0][5], 0) + 4))) g[i] = a[i]; } r.g = b64(g); }
+  return r;
+}
+/** a sculpture on nothing. d: { s: [left, right, down, up] texels round its origin, make(k, f), tilt, scale, pal, rim } -> trimmed, with its anchor */
+async function thing(d, name, f) {
+  const [l, r, dn, up] = d.s, Q = d.scale || SCALE, w = l + r + 4, h = dn + up + 4, o = solid((k) => d.make(k, f), [(l + 2) * Q, (up + 2 + (d.sink || 0)) * Q, 0], { s: Q * (d.size || 1), seed: d.seed || seed0(name), cell: 26, dent: 0.9, lump: 0.5, rot: [d.tilt ?? 0, 0, 0], ...(d.o || {}) });
+  const im = await room.picture({ w: w * Q, h: h * Q, px: N / Q, ss: 2, objs: [o], ao: 11, ...LIGHT });
+  let a = quantise(reduce(im, N), w, h, { sharp: 0.4, cut: 120, ...d }); if (d.rim !== 0) a = rim(a, w, h); if (d.after) d.after(a, w, h, l + 2, up + 2, f);
+  let x0 = w, x1 = -1, y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) throw new Error(name + ' is empty'); const edge = d.edge ? 0 : (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1); if (edge) console.error(name + ' touches the edge of its picture');
+  const W = x1 - x0 + 1, H = y1 - y0 + 1, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) out.set(a.subarray((y + y0) * w + x0, (y + y0) * w + x1 + 1), y * W);
+  return { w: W, h: H, ax: l + 2 - x0, ay: d.foot ? H : d.hang ? 0 : up + 2 - y0, a: b64(out) };
+}
+const list = [];
+for (const [set, kind] of [[WALLS, 'wall'], [FLATS, 'flat']]) for (const n in set) for (let f = 0; f < (set[n].frames || 1); f++) list.push({ kind, n, f, fps: set[n].fps || 0, masked: !!set[n].masked, frames: set[n].frames || 1 });
+for (const n in THINGS) list.push({ kind: 'thing', n, f: 0 }); for (const n in WEAPONS) list.push({ kind: 'weapon', n, f: 0 }); for (const n in SKY) list.push({ kind: 'sky', n, f: 0 });
+window.bake = { list, PALETTE, async one(i) { const q = list[i], r = q.kind === 'thing' ? await thing(THINGS[q.n], q.n, 0) : q.kind === 'weapon' ? await thing(WEAPONS[q.n], q.n, 0) : q.kind === 'sky' ? await SKY[q.n]({ room, solid, quantise, reduce, joined, LIGHT, b64, N }) : await wall(q.n, q.f); return { ...q, ...r }; } };
+window.ready = 1;
+</script>

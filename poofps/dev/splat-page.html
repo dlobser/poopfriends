@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>splats</title>
+<style>body{margin:0;background:#333;color:#fff;font:12px sans-serif}canvas{display:block;image-rendering:pixelated}</style><canvas id="c"></canvas>
+<script type="module">
+// SPLAT's own pages, drawn by dev/splat-look.mjs. ?sheet: what the shader makes, by kind and age. Otherwise the test level in a plain first-person view of my own
+// (flat colours, no lights): only to see where splats lie. app.view(x, y, z, angle), app.splat, app.run(seconds), app.land(x0, y0, z0, x1, y1, z1, size, tint).
+import { loadLevel, trace, sectorAt } from '../js/map/index.js';
+import { createSplat, SPLAT_GLSL } from '../js/splat/index.js';
+import { TINTS, DT } from '../js/core/catalog.js';
+import { rng, hash } from '../js/core/util.js';
+const q = new URLSearchParams(location.search), c = document.getElementById('c'), gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+const program = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp int;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+const uni = (p, n) => gl.getUniformLocation(p, n), scale = (w, h, k) => { c.width = w; c.height = h; c.style.width = w * k + 'px'; c.style.height = h * k + 'px'; };
+const app = { screen: 'loading', gl };
+if (q.has('sheet')) {
+  const p = program('layout(location=0) in vec2 a; uniform vec4 uR; uniform vec2 uS; uniform vec2 uV; out vec2 uv; void main(){ uv=vec2(a.x,mix(uV.x,uV.y,a.y)); gl_Position=vec4((uR.xy+a*uR.zw)/uS*2.-1.,0.,1.); }',
+    SPLAT_GLSL + 'in vec2 uv; uniform vec4 uP; uniform float uSize,uSeed; uniform vec3 uT; out vec4 o; void main(){ vec4 k=splatColor(splatPixel(uv,uSize),uSeed,uP.x,uP.y,uP.z,uT); if(k.a<.5) discard; o=k; }');
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  /** rows: [{ kind, age, grow, size }], n seeds across */
+  app.sheet = (rows, n, k = 2, tint = 0) => {
+    const w = Math.max(...rows.map((r) => r.size)) + 6, hs = rows.map((r) => Math.ceil(r.size * (r.kind === 1 ? 2.3 : 1)) + 4); scale(w * n, hs.reduce((a, b) => a + b), k); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0.86, 0.9, 0.88, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(p); gl.uniform2f(uni(p, 'uS'), c.width, c.height);
+    let y = c.height; rows.forEach((r, j) => { y -= hs[j]; for (let i = 0; i < n; i++) { const t = TINTS[(tint + (r.tint || 0)) % 5], h = r.kind === 1 ? Math.round(r.size * 2.3) : r.size; gl.uniform4f(uni(p, 'uR'), i * w + 3, y + 2, r.size, h); gl.uniform2f(uni(p, 'uV'), 1 - h / r.size, 1); gl.uniform4f(uni(p, 'uP'), r.kind, r.age, r.grow, 0); gl.uniform1f(uni(p, 'uSize'), r.size); gl.uniform1f(uni(p, 'uSeed'), i * 7 + 3 + r.size / 512); gl.uniform3f(uni(p, 'uT'), ...t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } });
+    return [c.width * k, c.height * k];
+  };
+} else {
+  const map = app.map = await loadLevel(q.get('level') || 'test'), splat = app.splat = createSplat(map, {}), r = rng(3); scale(480, 270, 2); app.time = 1; app.game = { time: 1, player: { x: 64, y: 64, z: 0 } };
+  const VS = 'uniform vec4 uE; uniform vec3 uA; out float far; vec4 eye(vec3 p){ vec3 d=p-uE.xyz; float s=sin(uE.w),k=cos(uE.w),f=d.x*k+d.y*s,l=d.x*s-d.y*k; far=f; if(uA.z>0.) return vec4(d.xy/uA.z/vec2(uA.x,1.),-d.z*.001,1.); return vec4(l/uA.x,d.z/uA.y,f*1.0005-4.,f); }\n';
+  const wp = program('layout(location=0) in vec3 a; layout(location=1) in vec3 col; layout(location=2) in vec3 w; out vec3 k; out vec3 uv; ' + VS + 'void main(){ k=col; uv=w; gl_Position=eye(a); }', 'in vec3 k; in vec3 uv; in float far; out vec4 o; void main(){ vec2 f=abs(fract(uv.xy/32.)-.5); float e=step(.47,max(f.x,f.y)); o=vec4(mix(k,k*.84,e)*mix(1.,.8,clamp(far/900.,0.,1.)),1.); }');
+  const sp = program('layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 d; layout(location=3) in vec4 e; uniform sampler2D uZ; out vec2 uv; flat out vec4 k; flat out vec2 g; flat out vec3 n; ' + VS + 'void main(){ int i=int(a.w+.5); vec2 s=texelFetch(uZ,ivec2(i>>2,0),0).xy; int h=i&3; float z=h==0?a.z:h==1?s.x+a.z:s.y-a.z; uv=b.xy; k=vec4(b.zw,d.x,d.y); g=vec2(d.z,e.w); n=e.xyz; gl_Position=eye(vec3(a.xy,z)); }',
+    SPLAT_GLSL + 'in vec2 uv; flat in vec4 k; flat in vec2 g; flat in vec3 n; in float far; uniform vec3 uT[5]; uniform float uTime; out vec4 o; void main(){ vec4 c=splatColor(splatPixel(uv,k.w),k.x,k.z,uTime-k.y,g.y,uT[int(g.x+.5)]); if(c.a<.5) discard; o=vec4(c.rgb*(n.z<-.5?.8:abs(n.x)>.7?.9:1.),1.); }');
+  const wb = gl.createBuffer(), sb = gl.createBuffer(), wa = gl.createVertexArray(), sa = gl.createVertexArray(), zt = gl.createTexture();
+  gl.bindVertexArray(wa); gl.bindBuffer(gl.ARRAY_BUFFER, wb); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); }
+  gl.bindVertexArray(sa); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, splat.verts.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16); }
+  const tone = (name, k) => { const h = hash(String(name)); return [0.72 + (h & 31) / 120, 0.72 + (h >> 5 & 31) / 120, 0.7 + (h >> 10 & 31) / 120].map((v) => v * k); };
+  const world = () => {
+    const v = [], quad = (l, sg, b, t, name) => { if (t - b < 0.01 || !name) return; const k = tone(name, Math.abs(l.nx) > 0.7 ? 0.9 : 1); if (name === 'sky') k.splice(0, 3, 0.6, 0.8, 1); const P = [[l.x1, l.y1, b, 0], [l.x2, l.y2, b, l.len], [l.x2, l.y2, t, l.len], [l.x1, l.y1, t, 0]]; for (const i of [0, 1, 2, 0, 2, 3]) v.push(P[i][0], P[i][1], P[i][2], ...k, P[i][3], P[i][2], 0); };
+    for (const s of map.sectors) for (let i = 0; i < s.tris.length; i += 2) v.push(s.tris[i], s.tris[i + 1], s.floor, ...tone(s.ftex, 0.95), s.tris[i], s.tris[i + 1], 0);
+    if (!app.top) for (const s of map.sectors) for (let i = 0; i < s.tris.length; i += 2) v.push(s.tris[i], s.tris[i + 1], s.ceil, ...(s.ctex === 'sky' ? [0.6, 0.8, 1] : tone(s.ctex, 0.8)), s.tris[i], s.tris[i + 1], 0);
+    for (const l of map.lines) for (const side of [0, 1]) { const me = side ? l.back : l.front, o = side ? l.front : l.back; if (!me) continue; const A = map.sectors[me.sector]; if (!o) quad(l, side, A.floor, A.ceil, me.mid); else { const B = map.sectors[o.sector]; quad(l, side, A.floor, Math.min(A.ceil, B.floor), me.lower); quad(l, side, Math.max(A.floor, B.ceil), A.ceil, me.upper); } }
+    return new Float32Array(v);
+  };
+  const E = [64, 64, 44, 0];
+  app.view = (...e) => { e.forEach((v, i) => { E[i] = v; }); };
+  app.draw = () => {
+    gl.depthMask(true); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0.15, 0.15, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); const a = c.width / c.height, A = [a * (app.top ? 1 : 0.75), 0.75, app.top || 0];
+    gl.useProgram(wp); gl.uniform4f(uni(wp, 'uE'), ...E); gl.uniform3f(uni(wp, 'uA'), ...A); gl.bindVertexArray(wa); gl.bindBuffer(gl.ARRAY_BUFFER, wb); const w = world(); gl.bufferData(gl.ARRAY_BUFFER, w, gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, w.length / 9);
+    const z = new Float32Array(map.sectors.length * 2); map.sectors.forEach((s, i) => { z[i * 2] = s.floor; z[i * 2 + 1] = s.ceil; }); gl.bindTexture(gl.TEXTURE_2D, zt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, map.sectors.length, 1, 0, gl.RG, gl.FLOAT, z); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.useProgram(sp); gl.uniform4f(uni(sp, 'uE'), ...E); gl.uniform3f(uni(sp, 'uA'), ...A); gl.uniform1f(uni(sp, 'uTime'), app.time); gl.uniform3fv(uni(sp, 'uT'), TINTS.flat()); gl.bindVertexArray(sa); gl.bindBuffer(gl.ARRAY_BUFFER, sb);
+    if (splat.dirty) { const [f, t] = splat.dirty; gl.bufferSubData(gl.ARRAY_BUFFER, f * 64, splat.verts, f * 16, (t - f) * 16); splat.clean(); } gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.drawArrays(gl.TRIANGLES, 0, splat.count); gl.disable(gl.POLYGON_OFFSET_FILL); return gl.getError();
+  };
+  app.run = (sec) => { for (let i = Math.round(sec / DT); i > 0; i--) { app.time += DT; app.game.time = app.time; splat.step(DT, app.time); } };
+  app.hit = (x0, y0, z0, x1, y1, z1, size = 26, tint = 0) => { const h = trace(map, x0, y0, z0, x1, y1, z1); if (!h || h.sky) return null; splat.handle([{ type: 'land', ...h, size, tint }], app.game); return h.kind; };
+  /** n shots from a place, fanned about an angle: spread sideways, rise up and down */
+  app.fan = (x, y, z, a, n, spread, rise, size, tint = 0) => { for (let i = 0; i < n; i++) { const b = a + (r() - 0.5) * 2 * spread, t = (r() - 0.5) * 2 * rise; app.hit(x, y, z, x + Math.cos(b) * 2000, y + Math.sin(b) * 2000, z + t * 2000, size, tint); app.run(0.05); } };
+  app.spray = (o) => splat.handle([{ type: 'spray', ...o }], app.game); app.step = (n) => { app.run(n * DT); return app.draw(); }; app.sectorAt = (x, y) => sectorAt(map, x, y);
+}
+app.screen = 'play'; window.app = app;
+</script>

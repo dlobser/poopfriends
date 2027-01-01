@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>contact sheet</title>
+<style>body{margin:8px;background:#9a94a6;font:12px/1.2 sans-serif;color:#201828}div.c{display:inline-block;margin:4px;vertical-align:bottom;text-align:center}canvas{image-rendering:pixelated;display:block;margin:auto}</style><body><script type="module">
+// every picture, 3 times its size. ?view=walls|flats|things|weapons|sky|glow|small, &from= &to= (which of them), &z= (size)
+const q = new URLSearchParams(location.search), view = q.get('view'), z = +(q.get('z') || 3), { loadArt } = await import('../js/art/index.js?' + Date.now()), { TEX, PICKUPS } = await import('../js/core/catalog.js'), art = await loadArt();
+const cell = (name, w, h, draw, s = z) => { const d = document.createElement('div'), c = document.createElement('canvas'); d.className = 'c'; c.width = w; c.height = h; c.style.width = w * s + 'px'; draw(c.getContext('2d')); d.append(c, name); document.body.append(d); };
+const some = (l) => l.slice(+(q.get('from') || 0), +(q.get('to') || 1e4)), names = Object.keys(art.tex), flat = (n) => TEX.flats.includes(n), on = (v) => !view || view === v;
+const tile = (n, nx, ny, at, s) => { const t = art.tex[n]; cell(n + ' ' + t.w + 'x' + t.h, t.w * nx, t.h * ny, (g) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) g.drawImage(t.img, at.x, at.y, t.w, t.h, i * t.w, j * t.h, t.w, t.h); }, s); };
+if (on('walls')) for (const n of some(names.filter((n) => !flat(n)))) tile(n, art.tex[n].w > 64 ? 2 : 3, 1 + (art.tex[n].h < 128), art.tex[n].frames[0]);
+if (on('flats')) for (const n of some(names.filter(flat))) art.tex[n].frames.forEach((f, i, a) => tile(n, a.length > 1 ? 2 : 3, 2, f));
+if (on('glow')) for (const n of names) for (const g of art.tex[n].glows || []) tile(n, 1, 1, g);
+for (const k of ['things', 'weapons']) if (on(k)) for (const n of some(Object.keys(art[k].frames))) { const f = art[k].frames[n]; cell(n + ' ' + f.w + 'x' + f.h, k === 'weapons' ? 240 : f.w + 2, k === 'weapons' ? 140 : f.h + 2, (g) => { if (k === 'weapons') { g.fillStyle = '#f2e6d8'; g.fillRect(0, 0, 240, 140); g.drawImage(art[k].img, f.x, f.y, f.w, f.h, 120 - f.ax, 140 - f.ay, f.w, f.h); } else g.drawImage(art[k].img, f.x, f.y, f.w, f.h, 1, 1, f.w, f.h); }); }
+if (on('sky')) for (const n in art.sky) cell(n, 1024, 128, (g) => { g.drawImage(art.sky[n], 0, 0); g.drawImage(art.sky[n], 512, 0); }, q.get('z') ? z : 1.5);
+// every pickup as it is seen some way off: 20 texels high on a bright floor, in the order of the catalog
+if (view === 'small') { const l = Object.keys(PICKUPS), n = 7, t = art.tex.floor_white; cell('pickups, 20 high', n * 54, Math.ceil(l.length / n) * 30, (g) => { g.imageSmoothingEnabled = false; for (let y = 0; y < 200; y += 64) for (let x = 0; x < n * 54; x += 64) g.drawImage(t.img, t.x, t.y, 64, 64, x, y, 64, 64); l.forEach((k, i) => { const f = art.things.frames[k], w = Math.round(f.w * 20 / f.h); g.drawImage(art.things.img, f.x, f.y, f.w, f.h, (i % n) * 54 + 27 - w / 2 | 0, Math.floor(i / n) * 30 + 5, w, 20); }); }, 4); document.body.append(l.join(', ')); }
+window.ready = 1;
+</script>

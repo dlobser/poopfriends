@@ -1,0 +1,165 @@
+<!doctype html><meta charset="utf-8"><title>Cast bake</title>
+<style>body{margin:0;background:#cfe6ea}canvas{display:block;image-rendering:pixelated}</style>
+<!-- The friends, photographed in clay and made into small sharp pictures. Run by dev/cast-bake.mjs; window.ready, window.bake(who), window.view(spec). CONTRACT.md section 6. -->
+<canvas id="c"></canvas>
+<script type="module">
+import { createCamera } from '../../poocards/js/figure/index.js';
+import { recall, sculpt, memory, dims } from '../../poocards/js/figure/figure.js';
+import { createLumps } from '../../poocards/js/figure/lumps.js';
+import { TRUNK } from '../../poocards/js/figure/heads.js';
+import { ANIMALS } from '../../poocards/js/studio/catalog.js';
+import { FRIENDS, PLAYER } from '../js/core/catalog.js';
+
+const PX = 112 / 171, BIG = 4, COLOURS = 24, MUCK = [107, 66, 33];       // pixels a unit of the figure's; how much bigger it is photographed; colours a friend, the rim not counted
+const S = Math.sin, K = Math.cos, PI = Math.PI, mix = (a, b, t) => a + (b - a) * t;
+const turnOf = (deg) => (deg <= 76 ? 1 - deg / 76 : -(deg - 76) / 104);
+// the eight views: [turn, face, look]. r1 to r3: we stand on his left, so he looks to our left
+const VIEWS = [0, 45, 90, 135, 180, 135, 90, 45].map((deg, i) => { const face = i > 0 && i < 4 ? -1 : 1; return { turn: turnOf(deg), face, look: [0, 0.5, 1, 1, 0][deg / 45] * face, peek: 0 }; });
+// the face each wears while it is after you: the Studio's own moods
+const MOOD = { rabbit: 'manic', penguin: 'smug', goose: 'angry', bird: 'manic', cow: 'smug', wombat: 'angry', elephant: 'angry', hippo: 'manic', kengo: undefined };
+const GAIT = { rabbit: 'hop', penguin: 'waddle', bird: 'fly' };
+const LOOP = { walk: 60 / (225 * 0.6), hop: 33 / (280 * 0.4), waddle: 34 / (180 * 0.6) };       // seconds a loop for each unit of u: from STRIDE and the poses' own numbers
+
+const lumps = createLumps(), cam = createCamera(document.createElement('canvas'));
+/** Like the figure's own pose(), but `tweak(r, D)` may move a hand or a foot before the clay is put on. wag: what the tail's clock says. */
+function figure(who, name, t, more, tweak, wag = 0.4) {
+  const m = memory(who), D = dims(who), f = { id: who, x: 0, y: 0, face: 1, pose: name, ...more }, n = 20, at = (i) => { f.poseT = Math.max(0, t - i / 60); return f.poseT; };
+  at(n); let r = recall(m, f, 0, f.poseT, 0, true); for (let i = n - 1; i >= 0; i--) { at(i); r = recall(m, f, 0, t - i / 60, 1 / 60); }
+  r.eo = r.mo = 1; if (tweak) tweak(r, D, tools(r, D)); const parts = sculpt(lumps, who, r, wag, false);
+  return { k: lumps, u: D.u, how: { mess: r.mess, mc: r.mc, tall: D.H }, head: parts.head };
+}
+/** Moving things in his own frame: fwd along where he faces, left to his left, in fractions of H */
+function tools(r, D) {
+  const s = S(r.phi), c = K(r.phi), H = D.H;
+  const push = (p, f, y, l = 0) => { r[p + 'x'] += (f * s + l * c) * H; r[p + 'z'] += (f * c - l * s) * H; r[p + 'y'] += y * H; };
+  const put = (p, f, y, l) => { r[p + 'x'] = (f * s + l * c) * H; r[p + 'z'] = (f * c - l * s) * H; r[p + 'y'] = y * H; };
+  // head tipped down (+) or up: part of it is a nod to us, part a roll in the picture
+  const nod = (a) => { r.hp += a * (Math.abs(c) * Math.sign(c || 1)); r.ha += a * s; };
+  return { push, put, nod };
+}
+
+/* ---- in the air: wings from a clock. a: how far up the wings are, radians; sweep: forward */
+const fly = (a, { sweep = 0.05, legs = 0, bob = 0, span = 0.46 } = {}) => (r, D, { put }) => {
+  const sy = (r.cy + D.cr * 0.34) / D.H - (D.L.hang - 0.27);
+  for (const [g, s] of [['nh', -1], ['fh', 1]]) { r[g[0] + 'w'] = 0; put(g, sweep, sy + S(a) * span, s * (0.12 + K(a) * span)); }
+  put('nf', -0.10, 0.13 + legs, -0.10 - legs * 0.3); put('ff', -0.14, 0.10 + legs, 0.10 + legs * 0.3); r.nfp = r.ffp = 0.75; r.oy = bob * D.H;
+};
+const trunkTo = (r, a, b, t) => { for (let i = 0; i < 12; i++) r.trunk[i] = mix(TRUNK[a][i], TRUNK[b][i], t); };
+const both = (...fs) => (r, D, T) => fs.forEach((f) => f && f(r, D, T));
+
+/** every picture of a friend: [name, () => figure] */
+function list(who) {
+  const out = [], mood = MOOD[who], views = who === 'kengo' ? [0] : [0, 1, 2, 3, 4, 5, 6, 7], add = (name, fn) => out.push([name, fn]);
+  const shot = (name, v, pose, t, tweak, more, wag) => add(`${name}_r${v}`, () => figure(who, pose, t, { ...VIEWS[v], mood, messColor: MUCK, ...more }, tweak, wag));
+  for (const v of views) {
+    shot('stand', v, 'idle', 0.98);
+    shot('hurt', v, 'hurt', 0.10, who === 'bird' ? fly(0.75, { legs: 0.05, bob: 0.02, sweep: -0.12 }) : null);
+    if (who === 'kengo') continue;
+    const gait = GAIT[who] || 'walk';
+    for (let i = 0; i < 6; i++) {
+      const w = i / 6, wag = w * 2 * PI / 3;
+      if (gait === 'fly') { const c = K(w * 2 * PI); shot('walk' + i, v, 'idle', 0.98, fly(0.10 + 0.80 * c, { bob: -0.035 * K(w * 2 * PI - 0.9), sweep: 0.02 - 0.24 * c + 0.06 * S(w * 2 * PI) }), null, wag); continue; }
+      const loop = LOOP[gait] * dims(who).u, half = VIEWS[v].face < 0 && gait !== 'hop' ? 0.5 : 0;      // facing left his limbs change jobs: half a loop on, it is the same leg again
+      shot('walk' + i, v, gait, (3 + w + half) * loop, null, null, wag);
+    }
+    for (let i = 0; i < 4; i++) {
+      let pose = 'throw', t = [0.13, 0.25, 0.37, 0.50][i], tw = null;
+      if (who === 'rabbit') { pose = 'hit'; t = [0.07, 0.16, 0.25, 0.42][i]; const o = [0, 0, 0.30, 0.26][i]; tw = (r, D, { push }) => push(VIEWS[v].face < 0 ? 'nh' : 'fh', 0, -o * 0.4, VIEWS[v].face < 0 ? -o : o); }      // beside his face, not over it
+      else if (who === 'wombat') { pose = 'shove'; t = [0.07, 0.14, 0.23, 0.45][i]; const d = [0.10, 0.22, 0.42, 0.20][i]; tw = (r, D, { nod, push }) => { nod(d); push('h', d * 0.25, -d * 0.16); const o = [0.3, 0.6, 1, 0.9][i]; for (const g of ['nh', 'fh']) push(g, -0.62 * o, -0.14 * o, (g === 'nh' ? -1 : 1) * 0.16 * o); }; }      // head first, arms behind
+      else if (who === 'goose') {
+        pose = 'idle'; t = 0.98; const [f, y, n] = [[-0.07, 0.03, -0.15], [-0.15, 0.00, -0.30], [0.24, -0.06, 0.16], [0.11, 0.0, 0.05]][i];
+        tw = (r, D, { push, nod }) => { push('h', f, y); nod(n); r.mouth = ['puff', 'puff', 'yell', 'honk'][i]; r.eyes = i === 2 ? 'squeeze' : 'angry'; r.cheek = 1; for (const g of ['nh', 'fh']) push(g, -0.10 - Math.max(0, f) * 0.5, [0.04, 0.10, 0.16, 0.06][i], g === 'nh' ? -0.05 : 0.05); };
+      } else if (who === 'elephant') {
+        pose = 'idle'; t = 0.98; const b = [-0.04, -0.09, 0.08, 0.05][i];
+        tw = (r, D, { push }) => { push('h', b, -Math.abs(b) * 0.2); push('c', b * 0.6, 0); trunkTo(r, ...[['rest', 'curl', 1], ['curl', 'up', 0.25], ['fwd', 'up', 0.45], ['fwd', 'up', 0.15]][i]); r.mouth = ['puff', 'puff', 'yell', 'grin'][i]; r.eyes = ['angry', 'squeeze', 'manic', 'manic'][i]; for (const g of ['nh', 'fh']) push(g, b * 1.2, [0.04, 0.12, 0.16, 0.08][i], g === 'nh' ? -0.05 : 0.05); };
+      } else if (who === 'bird') {
+        pose = 'idle'; t = 0.98; const q = [0.0, 0.02, 0.07, 0.03][i];
+        tw = both(fly([0.35, 0.95, -0.55, 0.0][i], { sweep: [-0.10, -0.26, 0.16, 0][i], legs: q, bob: [0, -0.02, 0.05, 0.02][i] }), (r) => { r.eyes = ['manic', 'squeeze', 'relief', 'happy'][i]; r.mouth = ['grin', 'grit', 'o', 'grin'][i]; r.tup = [0.3, 0.8, 1, 0.5][i]; r.red = [0, 0.5, 0.2, 0][i]; });
+      }
+      shot('throw' + i, v, pose, t, tw);
+    }
+    if (FRIENDS[who].big) for (let i = 0; i < 3; i++) {      // one foot high, down with all his weight, and the wobble after
+      const up = [1, 0, 0][i], q = [0, 1, 0.35][i];
+      shot('stomp' + i, v, 'idle', 0.98, (r, D, { push }) => {
+        const g = VIEWS[v].face < 0 ? ['nf', 'ff', -1] : ['ff', 'nf', 1];      // always his left foot
+        push(g[0], up * 0.10, up * 0.20, 0.05 * up * g[2]); r[g[0] + 'p'] = -0.35 * up; push('p', -0.02 * up, -0.02 * q, -0.05 * up); push('c', 0.03 * q, 0.02 * up - 0.05 * q, -0.04 * up); push('h', 0.04 * q - 0.02 * up, 0.03 * up - 0.08 * q, -0.03 * up);
+        for (const h of ['nh', 'fh']) push(h, 0.05, 0.34 * up - 0.02 * q, (h === 'nh' ? -1 : 1) * (0.06 * up + 0.10 * q)); r.hsx *= 1 + 0.07 * q; r.hsy *= 1 - 0.07 * q; r.fat *= 1 + 0.05 * q; r.cheek *= 1 + 0.15 * q;
+        r.eyes = ['angry', 'squeeze', 'manic'][i]; r.mouth = ['yell', 'grit', 'grin'][i]; if (who === 'elephant') trunkTo(r, ...[['up', 'up', 0], ['curl', 'curl', 0], ['rest', 'fwd', 0.5]][i]);
+      });
+    }
+  }
+  const lie = { turn: 0.25, face: 1, look: 0.2, messColor: MUCK };
+  [0.60, 0.76, 0.87, 0.97].forEach((t, i) => add('flop' + i, () => figure(who, 'faint', t, { ...lie, mess: [0.3, 0.55, 0.8, 1][i] }, (r, D) => { if (D.wing) r.fw = 0; })));
+  add('down', () => figure(who, 'down', 0.6, { ...lie, mess: 1 }, (r, D, { push }) => push('nh', 0.34, 0.04)));
+  return out;
+}
+const FACES = [['ahead', 'idle', 0.98, { turn: 1, face: 1, look: 0 }], ['left', 'idle', 0.98, { turn: 0.7, face: -1, look: -0.9 }], ['right', 'idle', 0.98, { turn: 0.7, face: 1, look: 0.9 }], ['wince', 'hurt', 0.10, { turn: 1, face: 1, look: 0 }, (r, D, { put }) => { r.nw = r.fw = 0; put('nh', 0, 0.2, -0.3); put('fh', 0, 0.2, 0.3); }], ['grin', 'idle', 0.98, { turn: 1, face: 1, look: 0, mood: 'manic' }]];
+
+/* ---- small: whole blocks of BIG by BIG photographed pixels, counted from his feet, so nothing slides from one picture to the next */
+function shrink(p, N, ink = 0) {      // ink: how much of a block has to be black for all of it to be: an eye three pixels wide must stay an eye
+  const w = p.img.width, h = p.img.height, D = p.img.getContext('2d').getImageData(0, 0, w, h).data, px = Math.ceil(p.ax / N), py = Math.ceil(p.ay / N), W = px + Math.ceil((w - p.ax) / N), H = py + Math.max(0, Math.ceil((h - p.ay) / N)), ox = p.ax - px * N, oy = p.ay - py * N, out = new Float32Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let r = 0, g = 0, b = 0, a = 0, dk = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const X = ox + x * N + i, Y = oy + y * N + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const o = (Y * w + X) * 4, q = D[o + 3]; r += D[o] * q; g += D[o + 1] * q; b += D[o + 2] * q; a += q; if (q > 128 && Math.max(D[o], D[o + 1], D[o + 2]) < 75) dk++; }
+    if (ink && dk > ink * N * N) { r = 26 * a; g = 21 * a; b = 24 * a; }
+    const o = (y * W + x) * 4; if (a / (255 * N * N) >= 0.5) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; out[o + 3] = 1; }
+  }
+  return { w: W, h: H, d: out, ax: px, ay: py };
+}
+/** Lying down: what hangs below the floor (an ear, the back of a head) lies ON the floor, towards us: flattened to `most` rows */
+function lay(p, most = 9) {
+  let low = 0; for (let y = p.ay; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.d[(y * p.w + x) * 4 + 3]) low = y - p.ay + 1; if (low <= most) return p;
+  const h = p.ay + most, d = new Float32Array(p.w * h * 4); d.set(p.d.subarray(0, p.ay * p.w * 4)); for (let y = 0; y < most; y++) { const o = (p.ay + Math.floor((y + 0.5) * low / most)) * p.w * 4; d.set(p.d.subarray(o, o + p.w * 4), (p.ay + y) * p.w * 4); } return { ...p, h, d };
+}
+/* ---- colour: OKLab, where a step looks as big as it is */
+const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, unlin = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+const lab = (R, G, B) => { const r = lin(R), g = lin(G), b = lin(B), l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
+const rgb = ([L, a, b]) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(unlin); };
+const far = (a, b) => (a[0] - b[0]) ** 2 * 0.8 + (a[1] - b[1]) ** 2 * 1.6 + (a[2] - b[2]) ** 2 * 1.6;
+function palette(pics) {
+  const bins = new Map(); for (const p of pics) for (let o = 0; o < p.d.length; o += 4) if (p.d[o + 3]) { const key = (p.d[o] >> 3) << 10 | (p.d[o + 1] >> 3) << 5 | p.d[o + 2] >> 3, b = bins.get(key) || bins.set(key, [0, 0, 0, 0]).get(key); b[0]++; b[1] += p.d[o]; b[2] += p.d[o + 1]; b[3] += p.d[o + 2]; }
+  const pts = [...bins.values()].map(([n, r, g, b]) => ({ n: Math.sqrt(n), c: lab(r / n, g / n, b / n) })), mid = [pts.reduce((a, b) => (b.n > a.n ? b : a)).c.slice()];      // the root of how much there is: a small eye counts beside a big belly
+  while (mid.length < COLOURS) { let best = null, top = -1; for (const p of pts) { const d = Math.min(...mid.map((m) => far(m, p.c))) * p.n; if (d > top) { top = d; best = p; } } mid.push(best.c.slice()); }
+  for (let it = 0; it < 24; it++) { const sum = mid.map(() => [0, 0, 0, 0]); for (const p of pts) { let b = 0, top = 1e9; mid.forEach((m, i) => { const d = far(m, p.c); if (d < top) { top = d; b = i; } }); const s = sum[b]; s[0] += p.n; for (let i = 0; i < 3; i++) s[i + 1] += p.c[i] * p.n; } sum.forEach((s, i) => { if (s[0]) mid[i] = [s[1] / s[0], s[2] / s[0], s[3] / s[0]]; }); }
+  return mid;
+}
+/** to colour numbers (0 clear, 1 the rim, 2.. the clay), single stray pixels taken out, the rim put on OUTSIDE him, and cut to size */
+function finish(p, mid) {
+  const W = p.w + 2, H = p.h + 2, q = new Uint8Array(W * H), memo = finish.memo;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const o = (y * p.w + x) * 4; if (!p.d[o + 3]) continue; const key = (p.d[o] | 0) << 16 | (p.d[o + 1] | 0) << 8 | p.d[o + 2] | 0; let b = memo.get(key); if (b === undefined) { const c = lab(p.d[o], p.d[o + 1], p.d[o + 2]); let top = 1e9; mid.forEach((m, i) => { const d = far(m, c); if (d < top) { top = d; b = i; } }); memo.set(key, b); } q[(y + 1) * W + x + 1] = b + 2; }
+  const was = q.slice(), near = [-1, 1, -W, W]; for (let i = W; i < W * H - W; i++) if (was[i] > 1) { let same = 0, c = 0, n = 0; for (const d of near) { const v = was[i + d]; if (v === was[i]) same++; else if (v > 1) { if (v === c) n++; else if (!n) { c = v; n = 1; } } } if (!same && n >= 2 && far(mid[c - 2], mid[was[i] - 2]) < 0.012) q[i] = c; }
+  const body = q.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!body[i] && ((x && body[i - 1]) || (x < W - 1 && body[i + 1]) || (y && body[i - W]) || (y < H - 1 && body[i + W]))) q[i] = 1; }
+  let x0 = W, x1 = -1, y0 = H, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (q[y * W + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) d.set(q.subarray((y + y0) * W + x0, (y + y0) * W + x0 + w), y * w); return { w, h, d, ax: p.ax + 1 - x0, ay: p.ay + 1 - y0 };
+}
+
+window.bake = async (who) => {
+  const pics = [], names = []; let n = 0;
+  for (const [name, make] of list(who)) { const f = make(), s = PX * f.u * BIG, p = cam.still(f.k, s, null, f.how); if (!p || Math.abs(p.s - s) > 1e-6) throw new Error(who + ' ' + name + ': no picture'); const q = shrink(p, BIG); pics.push(/^(flop[23]|down)$/.test(name) ? lay(q) : q); names.push(name); if (++n % 12 === 0) await new Promise((r) => setTimeout(r)); }
+  if (who === 'kengo') for (let m = 0; m < 5; m++) for (const [look, pose, t, more, tw] of FACES) {
+    const f = figure(who, pose, t, { messColor: MUCK, mess: m / 4, ...more }, tw), [hx, hy, hr] = f.head, R = hr * 1.62, N = 8, s = 30 * N / (2 * R), p = cam.still(f.k, s, [hx - R, hy - R * 0.86, hx + R, hy + R * 1.14], f.how);
+    // the same window round the head each time: 30 pixels square, cut dead straight, and the rim makes it 32
+    const c = document.createElement('canvas'); c.width = c.height = 30 * N; const X = Math.round(p.ax + (hx - R) * s), Y = Math.round(p.ay - (hy + R * 1.14) * s); c.getContext('2d').drawImage(p.img, -X, -Y); pics.push(shrink({ img: c, ax: 15 * N, ay: 30 * N }, N, 0.34)); names.push(`face_${look}_${m}`);
+  }
+  const face = names.map((n) => n.startsWith('face_')), mid = palette(pics.filter((_, i) => !face[i])), small = face.includes(true) ? palette(pics.filter((_, i) => face[i])) : [];      // the little faces have colours of their own
+  finish.memo = new Map(); const done = pics.map((p, i) => face[i] ? null : finish(p, mid)); finish.memo = new Map(); pics.forEach((p, i) => { if (face[i]) { done[i] = finish(p, small); done[i].d.forEach((v, j, d) => { if (v > 1) d[j] = v + mid.length; }); } });
+  // lying down he may not go into the floor (an ear did), and ends with his middle on his spot, or he would lie through the wall behind him
+  const end = done[names.indexOf('down')], to = Math.round(end.w / 2) - end.ax; names.forEach((n, i) => { const k = { flop1: 0.2, flop2: 0.6, flop3: 1, down: 1 }[n]; if (k) { done[i].ax += Math.round(to * k); done[i].ay = Math.max(done[i].ay, done[i].h - 1); } });
+  const order = done.map((_, i) => i).sort((a, b) => done[b].h - done[a].h || done[b].w - done[a].w), W = who === 'kengo' ? 512 : FRIENDS[who].big ? 2048 : 1024;
+  const shelves = []; let top = 0; const at = []; for (const i of order) { const d = done[i]; let s = shelves.find((q) => q.x + d.w + 1 <= W && d.h <= q.h); if (!s) { s = { x: 0, y: top, h: d.h }; top += d.h + 1; shelves.push(s); } at[i] = [s.x, s.y]; s.x += d.w + 1; }
+  const H = top, px = new Uint8Array(W * H), frames = {}; done.forEach((d, i) => { const [x, y] = at[i]; for (let j = 0; j < d.h; j++) px.set(d.d.subarray(j * d.w, (j + 1) * d.w), (y + j) * W + x); frames[names[i]] = [x, y, d.w, d.h, d.ax, d.ay]; });
+  const dark = mid.reduce((a, b) => (b[1] ** 2 + b[2] ** 2 > a[1] ** 2 + a[2] ** 2 ? b : a)), rim = rgb([0.24, dark[1] * 0.35, dark[2] * 0.35]);
+  const hood = 100 * dims(who).u * PX, h = (FRIENDS[who] || PLAYER).h; let s = ''; for (let i = 0; i < px.length; i += 8192) s += String.fromCharCode(...px.subarray(i, i + 8192)); window.__px = btoa(s);
+  return { w: W, h: H, n: window.__px.length, frames, palette: [[0, 0, 0], rim, ...mid.map(rgb), ...small.map(rgb)], hood, scale: Math.round(h / hood * 1000) / 1000 };
+};
+
+/* ---- contact sheets, through the game's own loader: view({ title, zoom, cell: [w, h], foot, rows: [[who, label, [[move, f, view, label]]]] }) */
+window.view = async ({ zoom = 2, cell = [130, 140], foot = 12, rows, bg = ['#dff0ee', '#f6e7cf'] }) => {
+  const { loadCast, castFrame } = await import('../js/cast/index.js?' + Math.random()), cast = await loadCast(), c = document.getElementById('c'), g = c.getContext('2d'), n = Math.max(...rows.map((r) => r[1].length)), W = cell[0] * zoom, H = cell[1] * zoom; c.width = n * W; c.height = rows.length * H; c.style.width = c.width + 'px';
+  rows.forEach(([who, items], j) => items.forEach(([move, f, view, label], i) => {
+    const sh = cast[who], name = sh.frames[move] ? move : castFrame(sh, move, f, view), F = sh.frames[name], x = (i + 0.5) * W, y = (j + 1) * H - foot * zoom; g.fillStyle = bg[(i + j) % 2]; g.fillRect(i * W, j * H, W, H); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(i * W, y, W, 1); g.fillRect(x, j * H, 1, H);
+    g.imageSmoothingEnabled = false; g.drawImage(sh.img, F.x, F.y, F.w, F.h, x - F.ax * zoom, y - F.ay * zoom, F.w * zoom, F.h * zoom); g.fillStyle = '#333'; g.font = '11px sans-serif'; g.fillText(label || name, i * W + 4, j * H + 12);
+  }));
+  return [c.width, c.height];
+};
+cam.ready.then(() => { window.ready = cam.up; });
+</script>

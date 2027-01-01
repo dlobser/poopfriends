@@ -55,6 +55,8 @@ GAMES.push(
   { id: 'pooccer', cat: 'sport', name: 'Pooccer', say: 'Karts. A ball that grows. A bowl to put it in.', href: '/pooccer/', p: '1-4P' },
   // the owner's own (2026-12-31): "a dig dug knock off - mechanics can be similar to flushed but the whole world is basically edible ... we can call it - poop dig"; ours keeps the genre only
   { id: 'dig', cat: 'adventure', name: 'Poop Dig', say: 'Eat the cake. Run. Poop behind you.', href: '/poodig/', p: '1-2P' },
+  // the owner's own (2026-12-31): a first-person poop fight in the school of the early-90s shooters; ours is an original game with its own levels
+  { id: 'fps', cat: 'adventure', name: 'Code Brown', say: 'Six floors of friends. Cover them all and get out.', href: '/poofps/', p: '1P', tag: 'NEW' },
 );
 export const ORIGINAL = '/legacy/';
 export const shot = (g) => `/menu/shots/${g.shot || g.id}.jpg`;

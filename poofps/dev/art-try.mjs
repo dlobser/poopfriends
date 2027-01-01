@@ -1,0 +1,11 @@
+// Looks at a few pictures without touching the files of the game: node poofps/dev/art-try.mjs <full path.jpg> name name ... (starts of names, or a kind: thing, weapon, flat)
+import { open } from './browser.mjs';
+const [file, ...only] = process.argv.slice(2), b = await open({ prefix: 'art-' });
+try {
+  await b.size(1560, 1500); await b.send('Page.navigate', { url: 'http://127.0.0.1:8377/poofps/dev/art-bake.html?' + Date.now() }); if (!await b.until('window.ready', 60000)) throw new Error(b.errors.join('\n'));
+  const said = await b.run(`const out = []; document.body.style.cssText = 'margin:6px;background:#9a94a6;font:12px sans-serif'; for (let i = 0; i < bake.list.length; i++) { const q = bake.list[i]; if (!${JSON.stringify(only)}.some((o) => q.n.startsWith(o) || q.kind === o)) continue;
+    let r; try { r = await bake.one(i); } catch (e) { out.push(q.n + ' ' + e.message); continue; } const a = atob(r.a), gun = q.kind === 'weapon', rep = q.kind === 'flat' ? 4 : q.kind === 'wall' ? 2 : 1, W = gun ? 240 : r.w * rep, H = gun ? 150 : r.h * rep, c = document.createElement('canvas'), d = document.createElement('div'), g = c.getContext('2d'), one = document.createElement('canvas'), h = one.getContext('2d'), im = new ImageData(r.w, r.h);
+    for (let j = 0; j < a.length; j++) { const p = bake.PALETTE[a.charCodeAt(j)]; im.data.set([...p, a.charCodeAt(j) ? 255 : 0], j * 4); } one.width = r.w; one.height = r.h; h.putImageData(im, 0, 0); c.width = W; c.height = H; const z = gun ? 2 : rep > 1 ? 1.5 : 4; c.style.cssText = 'image-rendering:pixelated;display:block;width:' + W * z + 'px'; d.style.cssText = 'display:inline-block;margin:4px;vertical-align:bottom';
+    if (gun) { g.fillStyle = '#f2e6d8'; g.fillRect(0, 0, W, H); g.fillStyle = '#e0a0a0'; g.fillRect(0, H - 70, W, 1); g.drawImage(one, 120 - r.ax, H - r.ay); if (/idle/.test(q.n)) out.push(q.n + ': top ' + r.ay + ', whole ' + r.w + ' x ' + r.h); } else for (let y = 0; y < rep; y++) for (let x = 0; x < rep; x++) g.drawImage(one, x * r.w, y * r.h); d.append(c, q.n + ' ' + r.w + 'x' + r.h); document.body.append(d); } return out`);
+  await b.size(1560, Math.min(4000, await b.run('return document.documentElement.scrollHeight'))); await b.shot(file); console.log(said.join('\n'), b.errors.join('\n'));
+} finally { await b.close(); }
