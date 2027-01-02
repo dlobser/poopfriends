@@ -38,7 +38,7 @@ export class WarSim extends Sim {
   load(S) {
     if (!this.fx) { if (!this.own) this.own = S.terrain.clone(); else this.own.copy(S.terrain); S = { ...S, terrain: this.own }; }      // a ghost digs in its own dirt
     super.load(S);
-    this.men = S.men.map((m) => ({ ...m, b: null })); this.wet = S.wet.map((q) => ({ ...q })); this.river = S.river; this.hurt = S.hurt; this.wreck = 0; this.xp = S.xp.slice(); this.rank = S.rank.slice(); this.perks = S.perks.map((p) => ({ ...p })); this.pending = S.pending.slice(); this.dealt = [0, 0];
+    this.men = S.men.map((m) => ({ ...m, b: null })); this.wet = S.wet.map((q) => ({ ...q })); this.river = S.river; this.hurt = S.hurt; this.wreck = 0; this.chew = 0; this.xp = S.xp.slice(); this.rank = S.rank.slice(); this.perks = S.perks.map((p) => ({ ...p })); this.pending = S.pending.slice(); this.dealt = [0, 0];
     for (const m of this.men) if (!m.out) m.b = this.phys.addBody({ shape: 'box', w: m.w, h: m.h, x: m.x - m.face * m.back, y: m.y - m.h / 2, type: 'kinematic', friction: 0.6, restitution: 0.1, cat: m.i ? CAT.FIGURE2 : CAT.FIGURE, mask: CAT.POO | LOOSE, user: m });
   }
 
@@ -49,7 +49,7 @@ export class WarSim extends Sim {
     s.wars = w; s.fed = [...s.fed, ...kept]; for (const f of FOOD_IDS) s[f] = 0;            // what sim.js would do with them is off; these count instead
     s.lemon = w.lemon / 3;                                                    // (sim.js: three planks for one lemon) a plank a level
     s.tricks = 1; s.trickAt2 = -1; s.gum = w.gum; s.fast = fast; s.count = 1 + w.sprinkles; s.big = 1 + 0.25 * w.marshmallow; s.light = light; s.dense = 1 + 0.5 * w.nut;
-    this.dealt = [0, 0]; this.wreck = 0;
+    this.dealt = [0, 0]; this.wreck = 0; this.chew = 0;
   }
   ownBit() { return this.player ? CAT.FIGURE2 : CAT.FIGURE; }
   /** It leaves past his own nose, his planks, his toilet and whatever else has fallen on him (otherwise a toilet knocked over the sling would trap him); once it is out of the stall everything counts, he too. */
@@ -101,7 +101,7 @@ export class WarSim extends Sim {
   /** Is there a plank between a bang and somebody? */
   covered(x, y, m) { const dx = m.b.x - x, dy = m.b.y - y, d = Math.hypot(dx, dy) || 1, r = this.phys.raycast(x - dx / d * 30, y - dy / d * 30, m.b.x, m.b.y, LOOSE); return !!r; }
   hurtBlock(e, dmg, hard) {
-    const was = e.hp; super.hurtBlock(e, dmg, hard); if (e.nail && was - e.hp > 25) this.unnail(e); if (e.stall !== 1 - this.player || !this.live) return; this.wreck += Math.max(0, was - Math.max(0, e.hp));
+    const was = e.hp; super.hurtBlock(e, dmg, hard); if (e.nail && was - e.hp > 25) this.unnail(e); if (e.stall < 0 && this.live) this.chew += Math.max(0, was - Math.max(0, e.hp)); if (e.stall !== 1 - this.player || !this.live) return; this.wreck += Math.max(0, was - Math.max(0, e.hp));
     if (e.hp <= 0 && was > 0) this.learn(XP.plank);
   }
   /* The planks of a stall are nailed: they do not move at all until something strong enough has a go at them, or what they stand on is gone. */
@@ -109,6 +109,7 @@ export class WarSim extends Sim {
   unnail(e) {
     if (!e.nail) return; e.nail = false; if (!e.gone && e.b) { this.phys.setType(e.b, 'dynamic'); this.phys.wake(e.b); this.emit('hit', e.b.x, e.b.y, { speed: 500, material: 'door', damage: 0 }); if (this.fx) this.fx.dust(e.b.x, e.b.y, 3); }
     for (const q of this.blocks) if (q.nail && q.on && q.on.includes(e.i)) this.unnail(q);
+    for (const g of this.gadgets) if (g.of === e.i && !g.gone) this.pop(g);
     const b = e.b; if (b) for (const q of this.phys.query(b.x - e.ext - 20, b.y - e.ext - 20, b.x + e.ext + 20, b.y + e.ext + 20, [])) if (q.type === 'dynamic') this.phys.wake(q);
   }
   breakBlock(e) { this.unnail(e); super.breakBlock(e); }
@@ -116,7 +117,7 @@ export class WarSim extends Sim {
     const T = this.terrain; let hit = T.carve(x, y, C); for (let i = 1; i <= (deep ? 1 + 2 * deep : 0); i++) hit = T.carve(x, y + i * C * 0.75, C * (1 - 0.04 * i)) || hit;
     if (!hit) return; this.trace(); this.emit('crater', x, y, { radius: C }); if (this.fx) this.fx.crater(x, y, C);
     const low = y + C * (deep ? 2 + 1.5 * deep : 1) + 120; for (const b of this.phys.query(x - C - 150, y - C - 250, x + C + 150, low, [])) if (b.type === 'dynamic') this.phys.wake(b);
-    for (const e of this.blocks) if (e.nail && !e.on && !e.gone && T.floor(e.b.x, e.b.y) > e.b.y + 66 + 8) this.unnail(e);      // nothing left under a wall
+    for (const e of this.blocks) if (e.nail && !e.on && !e.gone && T.floor(e.b.x, e.b.y) > e.b.y + 14 + (Math.abs(Math.sin(e.b.a)) * (e.b.w || 60) + Math.abs(Math.cos(e.b.a)) * (e.b.h || 60)) / 2) this.unnail(e);      // nothing left under a wall
     for (const q of this.toilets) { if (q.rope || q.ride >= 0 || q.fall) continue; q.landY = this.landing(q); if (q.landY > q.y + 5) { q.fall = true; q.vy = 0; for (const b of q.parts) this.phys.setType(b, 'kinematic'); } }
   }
 
@@ -168,7 +169,7 @@ export class WarSim extends Sim {
     const g = this.footing(m.x, m.y), gone = g >= this.H - 1;
     if (!m.air && !gone && g - m.y < 14) m.y = g; else { m.vy += PHYS.g * h; m.y += m.vy * h; m.air = true; if (!gone && m.y >= g) { if (m.vy > 300 && this.fx) this.fx.dust(m.x, g, 6); m.y = g; m.vy = 0; m.air = false; } }
     m.ver = T.version;
-    if (m.y > this.H + 80) { m.out = true; m.hp = 0; m.vx = m.vy = 0; this.phys.removeBody(m.b); m.b = null; this.emit('fall', m.x, this.H, { player: m.i }); if (this.river) this.splash(m.x, 1.6); }
+    if (m.y > this.H + 80 || (this.river && m.y > this.river + 40)) { m.out = true; m.hp = 0; m.vx = m.vy = 0; this.phys.removeBody(m.b); m.b = null; this.emit('fall', m.x, this.H, { player: m.i }); if (this.river) this.splash(m.x, 1.6); }
   }
   /** Something went into the river. */
   splash(x, k) { this.emit('river', x, this.river, { size: k }); if (this.fx) this.fx.river(x, this.river, k); }

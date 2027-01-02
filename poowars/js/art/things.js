@@ -63,7 +63,19 @@ const water = (n) => (k) => { if (n === 0) { k.ball([0, -26, 0], [38, 10, 14], N
 /** the game's star: a toilet roll with a little pride */
 export const roll = (k) => { k.on([0, 1, 0], [30, 0, -8]); k.disc([0, 0, 0], 25, 17, 5, C.paper, { rot: [90, 0, 0] }).disc([0, 19, 0], 8.6, 12, 1.4, C.caramel, { cut: 1, k: 1.4, rot: [90, 0, 0] }).ring([0, 16.4, 0], 9, 1.9, C.caramel, { rot: [90, 0, 0] }).ring([0, 17.4, 0], 16.4, 0.8, C.paper, { cut: 1, k: 2, rot: [90, 0, 0] }); k.on([0, 0, 0], [0, 0, -8]); k.box([15, -16, 20], [9.6, 14, 1.8], 1.4, C.paper, { rot: [6, 16, 0], k: 2 }); for (let j = -4; j < 5; j++) k.ball([15 + j * 2.1, -14, 22.4 - j * 0.6], [0.7, 0.8, 1.4], C.oat, { cut: 1, k: 0.4 }); k.on(); };
 
-const THING = { 'sling.back': SLING.back, 'sling.front': SLING.front, 'sling.pouch': SLING.pouch, 'flag.0': flag(PLAYER_COLORS[0]), 'flag.1': flag(PLAYER_COLORS[1]), star: roll,
+/* what the wind carries, and a hook for a crane */
+const AIR = {
+  'air.paper': (k) => { k.plate([0, 0, 0], [12, 11, 2], 1.6, 1.4, N, EN).plate([9, 1, 2.4], [4.6, 11, 1.6], 1.4, 1, N, { k: 2, rot: [0, -36, 0] }); for (let i = -2; i <= 2; i++) k.ball([-12, i * 4.4, 0], [1.5, 1.2, 3], N, { cut: 1, k: 0.5 }); },
+  'air.leaf': (k) => { k.ball([0, 0, 0], [14, 6.8, 2.8], N, {}).ball([8, 0, 0], [8, 3.4, 2.4], N, { k: 3 }).rod([-19, -1, 0], [10, 0, 2.6], 1.5, 0.8, N, { k: 0.6 }); for (const s of [-1, 1]) for (const x of [-6, 0, 6]) k.rod([x, 0, 3], [x + 4, s * 4.4, 2], 0.6, 0.5, N, { cut: 1, k: 0.6 }); },
+  'air.petal': (k) => k.ball([0, 0, 0], [10, 7.4, 2.8], N, {}).ball([-7, 0, 0.6], [5, 3.6, 2.4], N, { k: 4 }).coil([-8, 0, 3], [0, 1, 3.6], [7, 0, 2.6], 0.7, 0.5, N, { cut: 1, k: 1 }),
+  'air.flake': (k) => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.26, P = (r, b = 0) => [K(a + b) * r, S(a + b) * r, 0]; k.rod([0, 0, 0], P(13), 2.1, 1.7, N, en({ k: 1 })).rod(P(7), P(11.4, 0.42), 1.5, 1.2, N, en({ k: 0.8 })).rod(P(7), P(11.4, -0.42), 1.5, 1.2, N, en({ k: 0.8 })); } },
+  'air.feather': (k) => { k.coil([-20, -5, 0], [-2, -1, 1], [17, 7, 0], 1.3, 0.8, N, { k: 1 }); for (let i = 0; i < 8; i++) { const u = i / 7, x = -9 + u * 25, y = -3 + u * 9, l = 6.6 * S(0.5 + u * 2.2); for (const s of [-1, 1]) k.coil([x, y, 0], [x + 3, y + s * l * 0.7, 0], [x + 7, y + s * l, 0], 2.1, 1, N, { k: 2.4 }); } },
+  'air.peanut': (k) => k.coil([-8, -2, 0], [0, 4, 0], [8, -2, 0], 5.6, 5.6, N, { k: 1 }).ball([-8.6, -2, 0], 6.6, N, { k: 3 }).ball([8.6, -2, 0], 6.6, N, { k: 3 }),
+  'air.bit': (k) => k.plate([0, 0, 0], [7.4, 5, 1.7], 1.4, 1.1, N, EN),
+  'gadget.hook': (k) => { k.plate([0, 10, 0], [13, 6, 12], 3, 4, C.iron, { mat: 10 }).rod([0, 6, 6], [0, -2, 6], 3, 3, C.gold, EN).coil([0, -2, 6], [11, -7, 6], [1, -14, 6], 3.2, 2.8, C.gold, en({ k: 1 })).coil([1, -14, 6], [-7, -15, 6], [-7, -8, 6], 2.8, 1.8, C.gold, en({ k: 1 })); },
+};
+
+const THING = { ...AIR, 'sling.back': SLING.back, 'sling.front': SLING.front, 'sling.pouch': SLING.pouch, 'flag.0': flag(PLAYER_COLORS[0]), 'flag.1': flag(PLAYER_COLORS[1]), star: roll,
   'drop.0': (k) => k.ball([0, -2.6, 0], [6.4, 6.2, 5.6], N, EN).coil([0, -1, 0], [0, 4, 0], [0.6, 9.6, 0], 5.4, 0.8, N, en({ k: 2 })), 'drop.1': (k) => k.ball([0, 0, 0], [5.6, 5.2, 5], N, EN).ball([4, 3, 0], [2.6, 2.6, 2.4], N, en({ k: 2 })) };
 export function thingOf(name) {
   if (THING[name]) return THING[name]; const [a, ...r] = name.split('.'), b = r.join('.');

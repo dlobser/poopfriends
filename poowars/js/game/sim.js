@@ -23,7 +23,7 @@ export function levelSnapshot(L, terrain, { seed = 1, players = 1, held = [] } =
   for (const o of L.statics || []) if (STATICS[o.s]) S.statics.push({ kind: 'static', id: id++, s: o.s, x: o.x, y: o.y, a: o.a || 0 });
   (L.gadgets || []).forEach((o, i) => {
     const d = GADGETS[o.t]; if (!d) { S.gadgets.push({ kind: 'gadget', id: id++, t: 'none', i, x: 0, y: 0, a: 0 }); return; }
-    const g = { kind: 'gadget', id: id++, t: o.t, i, x: o.x, y: o.y, a: o.a || 0, x0: o.x, y0: o.y, a0: o.a || 0, x2: o.x2 ?? o.x, y2: o.y2 ?? o.y, a2: o.a2 || 0, speed: o.speed ?? d.speed ?? 0, gate: o.gate ?? -1, holds: o.holds || null, on: false, gone: false, onT: 0, vx: 0, vy: 0, av: 0, hitT: -9, pulse: 0, fuse: -1 };
+    const g = { kind: 'gadget', id: id++, t: o.t, i, x: o.x, y: o.y, a: o.a || 0, x0: o.x, y0: o.y, a0: o.a || 0, x2: o.x2 ?? o.x, y2: o.y2 ?? o.y, a2: o.a2 || 0, speed: o.speed ?? d.speed ?? 0, gate: o.gate ?? -1, holds: o.holds || null, of: o.of ?? -1, on: false, gone: false, onT: 0, vx: 0, vy: 0, av: 0, hitT: -9, pulse: 0, fuse: -1 };
     if (o.t === 'beans') g.mass = d.w * d.h * 0.9;
     S.gadgets.push(g);
   });
@@ -471,7 +471,7 @@ export class Sim {
   }
   airBlast(x, y, R, test) {       // flying things and balloons in reach of a bang
     for (const c of this.critters) { if (c.gone || c.b || !c.there) continue; const ex = c.x - x, ey = c.y - y, d = Math.hypot(ex, ey); if (d < R + c.r && (!test || test(ex, ey, d))) this.hurtCritter(c, 3, ex * 3, ey * 3 - 200); }
-    for (const g of this.gadgets) { if (g.t !== 'balloon' || g.gone) continue; const ex = g.x - x, ey = g.y - y, d = Math.hypot(ex, ey); if (d < R + 30 && (!test || test(ex, ey, d))) this.pop(g); }
+    for (const g of this.gadgets) { if (g.t !== 'balloon' || g.of >= 0 || g.gone) continue; const ex = g.x - x, ey = g.y - y, d = Math.hypot(ex, ey); if (d < R + 30 && (!test || test(ex, ey, d))) this.pop(g); }
   }
   slick(x, y, nx, ny, p) {        // the prune: a wet wave along the ground, and nothing in it stands firm any more
     const R = 230; this.emit('splat', x, y, { size: 2 }); this.slicks.push({ x, y, r: R, t: this.t }); if (this.fx) this.fx.slick(x, y, R);
@@ -479,7 +479,7 @@ export class Sim {
     for (let i = 0; i < 6; i++) { const k = i < 3 ? 1 : -1, v = 260 + 150 * (i % 3); this.addPoo({ animal: p.animal, x: x - nx * 14, y: y - ny * 14, vx: p.pvx * 0.35 + k * v, vy: -120 - 90 * (i % 3), small: true, r: 11, from: p, density: 1.5, rest: 0.15, fric: 0.01 }); }
   }
   pop(g) {
-    g.gone = true; this.emit('bounce', g.x, g.y, { speed: 500, material: 'balloon' }); if (this.fx) this.fx.pop(g.x, g.y);
+    g.gone = true; if (g.of < 0) { this.emit('bounce', g.x, g.y, { speed: 500, material: 'balloon' }); if (this.fx) this.fx.pop(g.x, g.y); }
     if (g.joint) { this.phys.removeJoint(g.joint); g.joint = null; }
     const k = g.holds; if (!k) return;
     if (k.kind === 'block') { const e = this.blocks[k.index]; if (e && !e.gone) { e.rope = null; if (e.b) this.phys.wake(e.b); } }
@@ -551,7 +551,7 @@ export class Sim {
       if (hit.kind === 'poo' && c.t !== 'bubble' && c.t !== 'fly') { hit.b.vx *= 0.88; hit.b.vy *= 0.88; }
       this.hurtCritter(c, 3, hit.b.vx * 0.5, hit.b.vy * 0.5 - 150);
     }
-    for (const g of this.gadgets) if (g.t === 'balloon' && !g.gone && this.airHit(g.x, g.y, 34)) this.pop(g);
+    for (const g of this.gadgets) if (g.t === 'balloon' && g.of < 0 && !g.gone && this.airHit(g.x, g.y, 34)) this.pop(g);
     for (const f of this.foods) if (!f.gone && this.airHit(f.x, f.y, 24)) { f.gone = true; this.gain(f.f, f.x, f.y); }
   }
   airHit(x, y, r) {
@@ -581,7 +581,7 @@ export class Sim {
     for (const p of this.poos) {
       if (p.gone || p.hidden) continue; const b = p.b, t = this.t;
       if (b.x < -140 || b.x > this.W + 140 || b.y > this.H + 160) { this.dropPoo(p, 'out'); continue; }
-      if (t - p.t0 > WARS.airMax) { this.dropPoo(p, 'rest'); continue; }
+      if (t - p.t0 > WARS.airMax || (this.shot && t - this.shot.t0 > WARS.airMax + 0.2)) { this.dropPoo(p, 'rest'); continue; }
       if (p.stuck) { if (p.joint && p.stuckTo && p.stuckTo.gone) { this.phys.removeJoint(p.joint); p.joint = null; p.stuck = false; p.still = 0; } else if (t - p.stuckT > 1.5) { this.dropPoo(p, 'rest'); continue; } }
       if (p.first < 0) { if (t - p.t0 > 12) this.dropPoo(p, 'rest'); continue; }
       const v = b.vx * b.vx + b.vy * b.vy; p.still = v < 1600 && p.now ? p.still + h : 0;

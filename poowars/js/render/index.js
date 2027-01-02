@@ -24,7 +24,10 @@ const QUALITY = [
    nothing hanging in them); shift: units along, each time. fade: the picture was baked with a top that fades. A layer may bring its own `up`. */
 const UP = {
   bathroom: { from: 70, rows: 160, shift: 0, fade: 262 }, kitchen: { from: 110, rows: 120, shift: 0, fade: 262 }, sewer: { from: 156, rows: 112, shift: 0, fade: 262 }, garden: { from: 0, rows: 660, shift: 930, fade: -1e6 },
+  depot: { from: 150, rows: 100, shift: 0, fade: 262 },
 };
+// (snow, sea and the other places out of doors: their clouds go on above as the garden's do)
+for (const t of ['site', 'fair', 'snow', 'hothouse', 'desert', 'sea']) UP[t] = t === 'hothouse' ? { from: 0, rows: 90, shift: 400, fade: -1e6 } : UP.garden;
 const lin = (v) => { const c = v / 255; return c * (c * (c * 0.3053 + 0.6822) + 0.0125); };
 const num = (v, d) => (v === undefined || v !== v || v === null ? d : +v);
 

@@ -10,8 +10,12 @@ const ARCS = [0.75, 1, 0.55, 1.2, 0.35, 1.35, 0.9, 0.15, 1.1, 0.65, 1.44, -0.05]
 const THINK = 1.1, FEED = 0.45, TUG = 0.85, HOLD = 0.3;
 
 export class Cpu {
-  constructor(world, i, level) { this.w = world; this.i = i; this.level = clamp(level | 0, 1, 3); this.s = SKILL[this.level]; this.R = new Rng(world.seed * 977 + i * 131 + 7); this.shots = 0; this.begin(); }
-  begin() { this.t = 0; this.jobs = null; this.best = null; this.tried = 0; this.walked = false; this.walkT = 0; this.fedUp = false; this.shot = null; }
+  constructor(world, i, level) { this.w = world; this.i = i; this.level = clamp(level | 0, 1, 3); this.s = SKILL[this.level]; this.R = new Rng(world.seed * 977 + i * 131 + 7); this.shots = 0; this.dry = 0; this.foe = 0; this.begin(); }
+  /** dry: how many of its shots in a row have done the other one no harm. Then it looks at other arcs, and breaking up what is in the way is worth more to it. */
+  begin() {
+    const sim = this.w.sim, hp = sim ? sim.men[1 - this.i].hp : 0; this.dry = hp && hp === this.foe ? this.dry + 1 : 0; this.foe = hp;
+    this.t = 0; this.jobs = null; this.best = null; this.tried = 0; this.walked = false; this.walkT = 0; this.fedUp = false; this.shot = null;
+  }
   choose(cards) { return this.level === 1 ? this.R.int(cards.length) : cards.reduce((b, id, k) => (LIKES.indexOf(id) < LIKES.indexOf(cards[b]) ? k : b), 0); }
 
   /* ---------------------------------------------------------------- thinking */
@@ -30,7 +34,7 @@ export class Cpu {
     const W = this.w, sim = W.sim, me = sim.men[this.i], o = sim.men[1 - this.i]; this.jobs = []; this.best = { v: -1e9, a: me.face > 0 ? -0.8 : Math.PI + 0.8, p: 0.8, trick: -1 };
     const goals = [{ x: o.x - o.face * o.back, y: o.y - o.h * 0.5 }];
     if (this.level > 1 && me.hp < 60) for (const T of sim.toilets) if (!T.used && (!T.lid || T.lidOpen)) { const m = TOILETS[T.t].mouth; goals.push({ x: T.x + (m[0][0] + m[1][0]) / 2 * T.face, y: T.y + (m[0][1] + m[1][1]) / 2, bowl: true }); }
-    for (const e of ARCS) for (const g of goals) { if (g.bowl && e < 0.7) continue; const j = this.arc(g, e); if (j) this.jobs.push(j); }
+    for (const E of ARCS) for (const g of goals) { const e = this.dry > 1 ? E + (this.R.next() - 0.5) * 0.16 : E; if (g.bowl && e < 0.7) continue; const j = this.arc(g, e); if (j) this.jobs.push(j); }
     if (this.level === 1) this.jobs.length = Math.min(this.jobs.length, 5);
   }
   /** The power that carries a poo sent up at `e` through the goal, wind and all; null if none does. */
@@ -51,6 +55,7 @@ export class Cpu {
   }
   worth(r, g) {
     const sim = this.w.sim, me = sim.men[this.i], o = sim.men[1 - this.i], out = r.damage[1 - this.i], self = r.damage[this.i]; let v = out + Math.min(16, r.wreck * 0.09) + (out >= o.hp ? 60 : 0) - 1.4 * self - (self >= me.hp ? 200 : 0);
+    v += Math.min(this.dry > 1 ? 16 : 7, r.chew * 0.06);          // through the boxes to the other one, if it must be
     if (r.plops.length) v += Math.min(HEAL, WARS.hp - me.hp) * 0.9 + 4; return v > 0.5 ? v : v - Math.abs(r.end.x - g.x) / 150;
   }
 

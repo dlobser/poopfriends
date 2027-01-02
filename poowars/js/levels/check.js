@@ -16,7 +16,7 @@ export function check(L) {
   for (const c of L.critters || []) if (c.food && !FOOD[c.food]) say(`unknown food ${c.food}`);
   if (bad.length) return bad;
 
-  const P = parts(L), at = (p) => `${p.kind} ${p.i} (${p.name}) at ${Math.round(p.x)}, ${Math.round(p.y)}`;
+  const P = parts(L).filter((p) => !(p.kind === 'gadget' && L.gadgets[p.i].of != null)), at = (p) => `${p.kind} ${p.i} (${p.name}) at ${Math.round(p.x)}, ${Math.round(p.y)}`;
   // outside the level
   for (const p of P) { const b = bounds(p); if (b[0] < 0 || b[2] > L.W || b[1] < 0 || (b[3] > L.H && p.kind !== 'static')) say(`${at(p)} is outside the level`); }
   // overlaps
@@ -54,7 +54,7 @@ export function check(L) {
     if (lo > hi) say(`${name} has nothing under it`);
     else if (cx < lo - 1 || cx > hi + 1) say(`${name} would tip over (held from ${Math.round(lo)} to ${Math.round(hi)})`);
   };
-  for (const p of P) if (p.loose && !held.has(`${p.kind} ${p.i}`)) stands([p], at(p), p.x);
+  for (const p of P) if (p.loose && !held.has(`${p.kind} ${p.i}`) && !(p.kind === 'block' && L.blocks[p.i].nail && L.blocks[p.i].on)) stands([p], at(p), p.x);
   (L.toilets || []).forEach((t, i) => {
     if (held.has(`toilet ${i}`) || t.hang || t.on != null || t.t === 'urinal') return;       // urinals hang on walls
     const mine = P.filter((p) => p.kind === 'toilet' && p.i === i), low = Math.max(...mine.map((p) => bounds(p)[3]));

@@ -66,9 +66,29 @@ Experience: 7 for a plank of the other one's stall broken, 40 for a plop, 15 for
 valley, hill, cheeks (two hills), cliffs, islands (a river below), tunnel (really a hill that hangs over a level passage: over it or under it), towers. Both spawns are level, 1700 to 2150 units apart. `warsMap` throws a map away that
 `check` finds fault with and tries the next.
 
+Seven more since 2027-01-01 (the owner: "needs some more levels, some of which can have more destructable obstacles between the players"), in `js/levels/places.js`, each
+with a theme of its own (`LANDS[..].theme`; the first seven stand in any of `SHARED_THEMES`) and a backdrop in `js/art/rooms2.js`:
+depot (racks, walls of boxes, heaps of tubes that roll), site (a hill with a gantry, loads on hooks, two scaffolds), fair (three stages, crates on balloons), snow (a slope to a deep crack,
+ice walls), hothouse (steps, glass posts, pots), desert (rocks at different heights, one like a mushroom), pier (a wooden pier over water, `L.river`: fall in and you are out).
+- **Nailed carpentry**: any block may have `nail: true` and `on: [indices]` (`Builder.nail`, `storey` in places.js), as the stalls do: it stands still until something strong knocks it off or what it is
+  nailed to goes, and then all it carried comes down. Without `on` it goes when the ground under it goes.
+- **Hooks**: a `balloon` gadget with `of: <block index>` is a hook under that block (`Builder.hook`): no shot pops it, it lets go when the block does.
+- `check` leaves nailed blocks with `on` alone when it asks what holds a thing up. In a level with a river anybody more than 40 under its surface is out.
+- All of it is mirrored about the middle, near enough, so that neither side is better off.
+
+### The wind you can see (`js/game/air.js`)
+Every theme has an entry in `KIT`: what drifts (leaves, paper, steam, snow, confetti, petals, feathers...), what hangs on the line from pole to pole (washing, paper, a windsock, scarves, bunting, flags...), the
+colour of the streaks. All of it follows `sim.wind`, eased over a third of a second: how flat the hanging things stand, how fast things drift, how many streaks (none under a quarter of the strongest).
+Layer 0: behind the ground, the blocks and the players. Nothing in it may look like a target (no flies, no bubbles). No rng of the match, no physics. A new theme needs an entry here, in `rooms2.js`, in `UP` (render/index.js) and in `ROOMS` (audio/engine.js).
+
+### The computer player and cover (`cpu.js`)
+`simulate` also gives `chew`: the damage done to blocks that are nobody's. It counts a little, and a lot more after two shots in a row that did no harm (`dry`); then the arcs are also shifted at random, so it does not fire the same useless shot for ever.
+
 ## 6. Camera and screens
 Lying down both stalls are in view while aiming where that is not too small (zoom 0.5); upright only the shooter, with a marker at the edge that points to the other one, and the
 eye button (V, LB) shows it all. HUD sizes: `--u` from `ui/index.js` (as poodrain).
+
+The setup screen's Where: arrows to step, or the button between them for the sheet of all places (`createPlaces`, ui/setup.js): a small real map of each, and Surprise. Arrow keys, mouse, touch, controller.
 
 ## 7. URL
 `?manual` (`app.step(n)`), `?start` (straight into a match), `&cpu=0..3`, `&seed=`, `&land=`, `&quick`, `&f=rabbit,cow`, `&auto=1..3` (the computer plays both), `?fresh` (no save read or kept), `?mute`, `?q=0..2`, `?render=debug`, `?debug`.
@@ -76,4 +96,4 @@ eye button (V, LB) shows it all. HUD sizes: `--u` from `ui/index.js` (as poodrai
 `world.debug`: `fire(angle, power)`, `simulate(angle, power)` -> `{ damage: [p1, p2], wreck, end, time }`, `run(seconds)`, `toAim`.
 
 ## 8. Tests (`dev/`)
-`tile.jpg` is the picture for the main page. `node poowars/dev/rules-test.mjs [maps a shape] [matches a shape] [pairs a level step]`: same match twice, every map from both sides in three winds, stalls, caps, computer matches and levels.
+`tile.jpg` is the picture for the main page. `node poowars/dev/rules-test.mjs [maps a shape] [matches a shape] [pairs a level step] [even duels a shape] [only these shapes]`: same match twice, every map from both sides in three winds, stalls, caps, computer matches and levels.

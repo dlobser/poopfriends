@@ -5,7 +5,7 @@
 import { clamp } from './dsp.js';
 const MAX_VOICES = 22, CEILING = .62;
 /** each place answers in its own way: seconds, brightness, how much of it */
-const ROOMS = { bathroom: [.75, .75, .2], kitchen: [.4, .55, .13], garden: [.28, .25, .05], sewer: [1.7, .4, .3] };
+const ROOMS = { bathroom: [.75, .75, .2], kitchen: [.4, .55, .13], garden: [.28, .25, .05], sewer: [1.7, .4, .3], depot: [1.2, .6, .2], site: [.28, .25, .05], fair: [.3, .3, .06], snow: [.3, .2, .05], hothouse: [.5, .8, .14], desert: [.45, .3, .07], sea: [.28, .25, .05] };
 const taper = (v) => Math.pow(v, 1.5);
 const bend = (top, from) => { const n = 4097, c = new Float32Array(n), k = top * from, room = top - k; for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, a = Math.abs(x); c[i] = a <= k ? x : Math.sign(x) * (k + room * Math.tanh((a - k) / room)); } return c; };
 

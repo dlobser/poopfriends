@@ -114,14 +114,6 @@ function edge(g, x, y, p, name, k) {
 }
 
 export function createOverlay(app) {
-  let blown = 0;
-  /** The wind, as scraps of toilet paper: the harder it blows the faster and the more of them. */
-  function scraps(g, st, dt, k) {
-    const w = num(st.wind) / WARS.windMax; if (Math.abs(w) < 0.04 || st.phase === 'intro' || st.phase === 'over') return; blown += w * dt * 620; const n = Math.round(5 + 13 * Math.abs(w)), W = VIEW.w + 120;
-    g.save(); g.lineWidth = 2; g.strokeStyle = 'rgba(70,32,63,.45)'; g.fillStyle = '#fffaf0';
-    for (let i = 0; i < n; i++) { const far = 0.6 + 0.4 * ((i * 0.618) % 1), x = ((((i * 397.3 + blown * far) % W) + W) % W) - 60, y = VIEW.h * (0.2 + 0.44 * ((i * 0.381966) % 1)) + Math.sin(x * 0.011 + i * 2) * 22, a = Math.sin(x * 0.017 + i) * 0.8, s = 9 * k * far; g.setTransform(g.base); g.globalAlpha = 0.55 + 0.35 * far; g.translate(x, y); g.transform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a) * (0.45 + 0.4 * Math.abs(Math.sin(x * 0.02 + i))), 0, 0); g.beginPath(); g.rect(-s * 1.2, -s, s * 2.4, s * 2); g.fill(); g.stroke(); }
-    g.restore();
-  }
   let clock = 0, ghost = [1, 1], ringT = 0;
   const labels = createLabels(app);
   return {
@@ -131,9 +123,8 @@ export function createOverlay(app) {
     },
     /** info: { dt, hand (show how to pull), sling: {x, y}, trick (ready, a person's), boxes() (what the HUD covers), names, big (upright: things are drawn bigger) } */
     draw(g, world, info) {
-      g.base = g.getTransform();
       const st = world.state || {}, to = app.toScreen, zoom = num(world.cam && world.cam.zoom, 1), turn = st.turn === 1 ? 1 : 0;
-      const dt = num(info.dt), bars = [], big = info.big ? 1.35 : num(app.uiBig, 1); clock += dt; scraps(g, st, dt, big);
+      const dt = num(info.dt), bars = [], big = info.big ? 1.35 : num(app.uiBig, 1); clock += dt;
       const figs = world.figures || [];
 
       // bars over heads , and an arrow over whoever's turn it is

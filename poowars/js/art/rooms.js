@@ -1,9 +1,10 @@
-// The four places, each as two or three wide lit pictures, far to near, that join end to end. The far ones are out of focus and a little hazy,
+// The four places the first landscapes share (the others: rooms2.js), each as two or three wide lit pictures, far to near, that join end to end. The far ones are out of focus and a little hazy,
 // so the play reads on top, most of all in the lowest third. Toilets are the goals of this game: nothing here may look like one, nor like
 // anything else to aim at (no bowls, baths, ducks, bubbles, round openings, faces). A layer: { scene (for the darkroom), depth: 0 the far wall .. 1 just behind play, y: units from the level's bottom }.
 import { C, EN, en, solid } from './clay.js';
 import { S, K, TAU, D, hash, dreamy, pipe, lamp, bulb, bottle, shelf, frame, towel, paper, cupboard, stove, pot, fridge, curtain, pan, tree, flower, cloud, wheel } from './props.js';
 import { THEMES } from '../core/catalog.js';
+import { makeRooms2 } from './rooms2.js';
 
 const WD = 2400, PAD = 160;
 /** objs: { build, at, ... } anywhere; whatever crosses an end is put at the other end as well */
@@ -83,4 +84,5 @@ const ROOM = {
       { depth: 0.42, y: 0, scene: layer(860, 0.75, 2.6, [84, 104, 126, 0.36], m, { key: [0.72, 0.80, 0.90], sky: [0.40, 0.44, 0.54], ground: [0.32, 0.26, 0.36], lamps: [{ at: [1180, 560, 180], color: [1.0, 3.2, 2.6], reach: 220 }] }) }] };
   },
 };
+Object.assign(ROOM, makeRooms2({ layer, hung, WD }));
 export const roomOf = (theme) => (ROOM[theme] || ROOM.bathroom)();

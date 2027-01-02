@@ -1,7 +1,8 @@
 // Stall Wars: a new landscape for every seed. The same seed and shape always give the same map.
 // (The generator, build.js and check.js began in angrypoop/js/levels; the shapes and the stalls are this game's.)
-import { THEME_IDS, FOOD_IDS, LANDS, LAND_IDS } from '../core/catalog.js';
+import { THEME_IDS, SHARED_THEMES, FOOD_IDS, LANDS, LAND_IDS } from '../core/catalog.js';
 import { Builder } from './build.js';
+import { PLACES } from './places.js';
 import { check } from './check.js';
 
 const H = 1700, EDGE = 480, FEET = 62;           // FEET: he stands that far behind his sling (world.js STAND.x)
@@ -29,9 +30,9 @@ function stall(b, i, x, y) {
 
 function make(seed, attempt, wish, theme) {
   const R = rng(seed * 101 + attempt * 7919), rand = (a, b) => a + (b - a) * R(), pick = (l) => l[Math.floor(R() * l.length)];
-  const some = pick(LAND_IDS), kind = LANDS[wish] ? wish : some, home = pick(kind === 'islands' ? ['sewer', 'sewer', 'garden'] : THEME_IDS), place = THEME_IDS.includes(theme) ? theme : home;
-  const apart = Math.round(rand(1700, kind === 'towers' || kind === 'islands' ? 1950 : 2150) / 10) * 10, W = apart + EDGE * 2, mid = W / 2, x0 = EDGE, x1 = W - EDGE;
-  const base = { cliffs: 1060, towers: 1000, islands: 1330, valley: 1190 }[kind] || 1290, tilt = kind === 'islands' || kind === 'tunnel' ? 0 : rand(-60, 60), size = rand(0.75, 1), side = pick([-1, 1]);
+  const some = pick(LAND_IDS), kind = LANDS[wish] ? wish : some, home = pick(kind === 'islands' ? ['sewer', 'sewer', 'garden'] : SHARED_THEMES), place = THEME_IDS.includes(theme) ? theme : LANDS[kind].theme || home, own = PLACES[kind];
+  const apart = Math.round(rand(...(own ? own.far : [1700, kind === 'towers' || kind === 'islands' ? 1950 : 2150])) / 10) * 10, W = apart + EDGE * 2, mid = W / 2, x0 = EDGE, x1 = W - EDGE;
+  const base = own ? own.base : { cliffs: 1060, towers: 1000, islands: 1330, valley: 1190 }[kind] || 1290, tilt = kind === 'islands' || kind === 'tunnel' ? 0 : own ? rand(-own.tilt, own.tilt) : rand(-60, 60), size = rand(0.75, 1), side = pick([-1, 1]);
   const waves = [0, 1, 2].map((i) => [rand(8, 24) / (i + 1), rand(0.0022, 0.0042) * (i + 1), rand(0, 6.28)]);
   const bump = (x, at, w) => { const u = Math.abs(x - at) / w; return u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(u * Math.PI); };
   /** 1 inside [a, b], 0 outside, over s units */
@@ -39,8 +40,9 @@ function make(seed, attempt, wish, theme) {
   const rough = (x) => { let y = 0; for (const [a, f, p] of waves) y += a * Math.sin(x * f + p); return y; };
   // the level place a stall stands on, from the wall behind to a little in front
   const yard = [[x0 - 370, x0 + 130], [x1 - 130, x1 + 370]], isle = [0.36, 0.5, 0.64].map((u, i) => [x0 + apart * u + rand(-15, 15), rand(80, 105), i === 1 ? rand(1180, 1330) : rand(1340, 1450)]), post = rand(1180, 1330);
+  const q = own && { mid, apart, x0, x1, W, H, R, rand, pick, size, bump, box, at: (u) => x0 + apart * u, top: (x) => land(x) }; if (own && own.stones) q.stone = own.stones(q);
   const land = (x) => {
-    let y = base + tilt * (x - mid) / mid + rough(x);
+    let y = base + tilt * (x - mid) / mid + rough(x) * (own ? own.rough : 1); if (own) return own.land(x, y, q);
     if (kind === 'valley') y += 300 * size * bump(x, mid, apart * 0.42);
     if (kind === 'hill') y -= 620 * size * bump(x, mid + side * 60, apart * 0.36);
     if (kind === 'cheeks') y -= 430 * size * Math.max(bump(x, mid - apart * 0.155, apart * 0.17), bump(x, mid + apart * 0.155, apart * 0.17)) ** 0.62;
@@ -52,15 +54,15 @@ function make(seed, attempt, wish, theme) {
   };
   const mound = rand(560, 680);
   const spots = kind === 'islands' ? isle.map((i) => i[0]) : (kind === 'cliffs' ? [0.34, 0.5, 0.66] : kind === 'towers' ? [0.32, 0.5, 0.68] : [0.33, 0.5, 0.67]).map((u) => x0 + apart * u + (kind === 'towers' && u === 0.5 ? 0 : rand(-20, 20)));
-  const flats = [...yard.map(([a, b]) => [a, b, land((a + b) / 2)]), ...spots.map((x) => [x - 85, x + 85, land(x)])];
+  const flats = [...yard.map(([a, b]) => [a, b, land((a + b) / 2)]), ...own ? own.flats(q).map(([a, b, y]) => [a, b, y ?? land((a + b) / 2)]) : spots.map((x) => [x - 85, x + 85, land(x)])];
   const top = (x) => {
     let y = land(x); for (const [a, b, h] of flats) { const d = x < a ? a - x : x > b ? x - b : 0; if (d < 60) y += (h - y) * (0.5 + 0.5 * Math.cos(d / 60 * Math.PI)); }
-    return Math.min(kind === 'islands' ? H + 60 : H - 150, Math.max(420, y));
+    return Math.min(kind === 'islands' ? H + 60 : H - ((own && own.low) || 150), Math.max(420, y));
   };
   const ground = []; for (let x = 0; x <= W; x += 20) ground.push([x, Math.round(top(x) * 10) / 10]); if (ground[ground.length - 1][0] !== W) ground.push([W, ground[ground.length - 1][1]]);
 
   const b = new Builder({ id: `wars-${seed}`, land: kind, name: LANDS[kind].name, theme: place, W, H, ground });
-  if (kind === 'islands') b.L.river = RIVER;
+  if (kind === 'islands') b.L.river = RIVER; if (own && own.river) b.L.river = own.river; if (own && own.early) own.early(b, q);
   let pipe = 0;                                     // the floor of the tunnel, level right through
   if (kind === 'tunnel') {
     pipe = Math.round((flats[0][2] + flats[1][2]) / 2); const n = 22, w = apart * 0.42, up = (x) => pipe - 290 - 60 * bump(x, mid, w), P = [[mid - w, pipe]];
@@ -68,6 +70,11 @@ function make(seed, attempt, wish, theme) {
   }
   for (const [i, x] of [[0, x0], [1, x1]]) stall(b, i, x, b.floor(x + (i ? 102 : -102), 330));
 
+  if (own) {
+    own.build(b, q); const up = () => Math.max(90, Math.min(land(mid), base) - rand(...own.sky));
+    if (R() < 0.5) b.flyer('bat', mid - 260, up(), mid + 260); for (const s of [-1, 1]) b.bubble(pick(FOOD_IDS), mid + s * rand(180, 420), up());
+    return finish(b);
+  }
   // between them: a toilet to be healed at, creatures and bubbles with a snack in them, a few loose things to blow up
   const bowl = pick(['toilet', 'potty', 'squat']), under = (x) => (kind === 'tunnel' ? b.floor(x, 100, pipe - 150) : undefined), face = pick([-1, 1]);
   b.toilet(kind === 'towers' || kind === 'islands' ? 'potty' : bowl, spots[1], kind === 'tunnel' ? b.floor(spots[1], 100) : undefined, { face });
@@ -84,5 +91,6 @@ function make(seed, attempt, wish, theme) {
   if (R() < 0.7) b.flyer('bat', mid - 260, sky(), mid + 260);
   for (const x of [mid - rand(180, 420), mid + rand(180, 420)]) b.bubble(pick(FOOD_IDS), x, sky());
   if (R() < 0.5) b.flyer('fly', mid + rand(-120, 120), sky() + 90);
-  const L = b.done(); L.sling = null; L.spawns = [x0, x1].map((x) => ({ x, y: b.floor(x, 60) })); L.bad = check(L); return L;
+  return finish(b);
+  function finish(b) { const L = b.done(); L.sling = null; L.spawns = [x0, x1].map((x) => ({ x, y: b.floor(x, 60) })); L.bad = check(L); return L; }
 }

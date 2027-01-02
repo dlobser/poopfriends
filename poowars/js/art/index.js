@@ -19,7 +19,7 @@ const SHEETS = [{ px: 1.6, ss: 2 }, { px: 2.4, ss: 2 }];
 
 /** how far a sprite reaches from its anchor: [left, up, right, down], units */
 const REACH = {
-  'gadget.fan.blade': [32, 32, 32, 32], 'gadget.pipe': [50, 48, 50, 48], 'gadget.pipe.mouth': [44, 54, 42, 54], 'gadget.spinner.hub': [26, 26, 26, 26], 'gadget.seesaw.base': [40, 34, 40, 34], 'gadget.balloon': [40, 40, 40, 46],
+  'gadget.fan.blade': [32, 32, 32, 32], 'gadget.pipe': [50, 48, 50, 48], 'gadget.pipe.mouth': [44, 54, 42, 54], 'gadget.spinner.hub': [26, 26, 26, 26], 'gadget.seesaw.base': [40, 34, 40, 34], 'gadget.balloon': [40, 40, 40, 46], 'gadget.hook': [18, 20, 18, 22], air: [22, 20, 24, 20],
   'sling.back': [30, 28, 38, 182], 'sling.front': [38, 22, 14, 98], 'sling.pouch': [27, 21, 27, 21], star: [32, 32, 32, 34], food: [26, 26, 26, 26], chunk: [17, 17, 17, 17], splat: [54, 54, 54, 54], drop: [10, 14, 10, 12], puff: [36, 32, 36, 32], water: [58, 40, 58, 40], flag: [30, 42, 30, 40],
   'poo.s': [18, 15, 18, 15], 'critter.fly': [22, 28, 20, 20], 'critter.bat': [40, 24, 40, 24], 'critter.bubble': [42, 42, 42, 42], 'critter.rat': [50, 28, 50, 28], 'critter.duck': [34, 34, 34, 34], 'critter.roach': [34, 20, 34, 20], 'critter.plane': [42, 22, 42, 22],
 };
@@ -35,7 +35,7 @@ function sculpture(name) {
   const c = castOf(name); if (c) return { build: c, look: { cell: 17, lump: name.startsWith('poo') ? 0.9 : 0.5, dent: 0.9 } };
   const g = thingOf(name); return g && { build: g, look: { cell: 24, lump: /^(puff|sling)/.test(name) ? 1.4 : 0.6, axis: name.startsWith('sling') ? 1 : 0 } };
 }
-const small = (n) => /^(poo|critter|food|chunk|drop|flag|star|sling)/.test(n) || n === 'gadget.beans' || n === 'gadget.lever';
+const small = (n) => /^(poo|critter|food|chunk|drop|flag|star|sling|air)/.test(n) || n === 'gadget.beans' || n === 'gadget.lever';
 
 /** where everything goes */
 function plan() {

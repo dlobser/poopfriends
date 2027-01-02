@@ -29,7 +29,7 @@ export class DrawList {
     for (const e of sim.statics) this.add(N.statics[e.s], e.x, e.y, e.a, 1);
     for (const g of sim.gadgets) this.gadget(sim, g, fx, time);
     for (const T of sim.toilets) this.toilet(sim, T, fx);
-    for (const e of sim.blocks) if (!e.gone) { const o = this.add(e.name, e.b.x, e.b.y, e.b.a, 1); o.dmg = e.dmg; if (e.stall >= 0 && e.m === 'door') o.tint = PAINT[e.stall]; if (e.rope != null) { const g = sim.gadgets[e.rope], h = e.s === 'ball' ? 30 : (e.b.h || 0) / 2; fx.band(g.x, g.y + 34, e.b.x + Math.sin(e.b.a) * h, e.b.y - Math.cos(e.b.a) * h, 3, 0xe9ddc6); } }
+    for (const e of sim.blocks) if (!e.gone) { const o = this.add(e.name, e.b.x, e.b.y, e.b.a, 1); o.dmg = e.dmg; if (e.stall >= 0 && e.m === 'door') o.tint = PAINT[e.stall]; if (e.rope != null) { const g = sim.gadgets[e.rope], h = e.s === 'ball' ? 30 : (e.b.h || 0) / 2; fx.band(g.x, g.y + (g.of >= 0 ? 10 : 34), e.b.x + Math.sin(e.b.a) * h, e.b.y - Math.cos(e.b.a) * h, 3, 0xe9ddc6); } }
     for (const c of sim.critters) this.critter(sim, c, time);
     for (const f of sim.foods) if (!f.gone) { if (f.held) { const g = sim.gadgets.find((q) => q.t === 'balloon' && q.holds && q.holds.kind === 'food' && sim.foods[q.holds.index] === f); if (g) fx.band(g.x, g.y + 34, f.x, f.y - 12, 3, 0xe9ddc6); } const o = this.add(`food.${f.f}`, f.x, f.y + Math.sin(time * 2.4 + f.id) * 3, Math.sin(time * 1.7 + f.id) * 0.12, 1); o.glow = 0.12; }
     for (const s of fx.splats) this.splat(sim, s);
@@ -68,7 +68,7 @@ export class DrawList {
       case 'beans': if (!g.gone) { const o = this.add(N.gadget.beans, b.x, b.y, b.a, 1, g.fuse >= 0 ? 1.12 : 1); if (g.fuse >= 0) o.glow = 1; } break;
       case 'lever': { const u = g.on ? clamp((sim.t - g.onT) * 7, 0, 1) : 0, a = g.a + 0.75 * u, h = GADGETS.lever.h / 2; this.add(N.gadget.lever, g.x + Math.sin(a) * h - Math.sin(g.a) * h, g.y + Math.cos(g.a) * h - Math.cos(a) * h, a, 1); break; }
       case 'gate': this.add(N.gadget.gate, g.x, g.y, g.a, 0); break;
-      case 'balloon': if (!g.gone) { this.add(N.gadget.balloon, g.x + Math.sin(time * 1.3 + g.i) * 2, g.y + Math.sin(time * 1.9 + g.i) * 3, Math.sin(time * 1.1 + g.i) * 0.06, 2); } break;
+      case 'balloon': if (!g.gone && g.of >= 0) this.add('gadget.hook', g.x, g.y, 0, 1); else if (!g.gone) { this.add(N.gadget.balloon, g.x + Math.sin(time * 1.3 + g.i) * 2, g.y + Math.sin(time * 1.9 + g.i) * 3, Math.sin(time * 1.1 + g.i) * 0.06, 2); } break;
     }
   }
 }

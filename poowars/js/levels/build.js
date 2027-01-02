@@ -31,6 +31,12 @@ export class Builder {
     return y - h;
   }
   index() { return this.L.blocks.length - 1; }
+  /** A block that is nailed: it does not move until something strong knocks it off, or one of `on` (indices) goes, or (without `on`) the ground under it. Gives back { y: its top, i: its index }. */
+  nail(m, s, x, base, on = null, opt) { const y = this.put(m, s, x, base, opt), i = this.index(), o = this.L.blocks[i]; o.nail = true; o.on = on; return { y, i }; }
+  /** Something on a rope of `rope` under a hook under nailed block `of`. */
+  hook(m, s, x, y, rope, of) { const d = SHAPES[s], h = d.h || d.r * 2; this.put(m, s, x, y + rope + h); return this.gadget({ t: 'balloon', x, y, of, holds: { kind: 'block', index: this.index() } }); }
+  /** Something on a balloon; (x, y) is the balloon. */
+  float(m, s, x, y, rope = 90) { const d = SHAPES[s], h = d.h || d.r * 2; this.put(m, s, x, y + rope + h); return this.balloon(x, y, 'block', this.index()); }
   /** n blocks on top of each other; m may be a list, taken in turn. */
   tower(m, x, base, n, s = 'square', opt) {
     const ms = [].concat(m);

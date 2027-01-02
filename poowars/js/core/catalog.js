@@ -68,6 +68,7 @@ export const SHAPES = {
 export const BLOCKS = [];
 for (const m of ['wood', 'card', 'soap', 'tile']) for (const s of ['plank', 'short', 'square']) BLOCKS.push(`${m}.${s}`);
 BLOCKS.push('door.panel', 'door.beam', 'door.short');
+BLOCKS.push('glass.plank', 'glass.short', 'glass.square', 'card.big', 'card.ball', 'wood.slab', 'wood.big', 'wood.ball', 'tile.big', 'soap.ball');      // card.ball: a wound-up toilet roll tube. The balls roll
 
 /** Things that never move: sprite `static.<id>`. */
 export const STATICS = {
@@ -118,7 +119,7 @@ export const GADGETS = {
   beans:   { name: 'Can of beans', shape: 'box', w: 46, h: 62, radius: 230, power: 1 },                 // a hard knock sets it off
   lever:   { name: 'Lever',        shape: 'box', w: 22, h: 76 },                                        // knock it: its gate opens
   gate:    { name: 'Gate',         shape: 'box', w: 28, h: 180 },
-  balloon: { name: 'Balloon',      shape: 'circle', r: 36 },                                            // holds something up on a string until it is popped
+  balloon: { name: 'Balloon',      shape: 'circle', r: 36 },                                            // holds something up on a string until it is popped. With `of` (a nailed block) it is a hook under that block: it lets go when the block does
 };
 
 /* ------------------------------------------------------------------ places */
@@ -128,8 +129,17 @@ export const THEMES = {
   kitchen:  { name: 'The kitchen',  wall: true,  sky: [[250, 188, 52], [233, 221, 198]], dirt: [186, 128, 86],  crust: [240, 34, 122],  key: [1.00, 0.93, 0.80] },
   garden:   { name: 'The garden',   wall: false, sky: [[120, 196, 214], [246, 226, 190]], dirt: [140, 86, 54],  crust: [120, 176, 74],  key: [1.00, 0.97, 0.90] },
   sewer:    { name: 'The sewer',    wall: true,  sky: [[40, 96, 100], [70, 30, 68]],     dirt: [98, 54, 35],    crust: [86, 200, 194],  key: [0.86, 0.96, 1.00] },
+  // each of these belongs to one landscape (LANDS[..].theme)
+  depot:    { name: 'The roll depot',    wall: true,  sky: [[96, 128, 168], [226, 206, 170]], dirt: [124, 112, 138], crust: [250, 188, 52],  key: [1.00, 0.95, 0.84] },
+  site:     { name: 'The building site', wall: false, sky: [[244, 138, 96], [255, 222, 158]], dirt: [172, 92, 58],   crust: [226, 184, 128], key: [1.00, 0.90, 0.74] },
+  fair:     { name: 'The night fair',    wall: false, sky: [[52, 38, 104], [196, 92, 142]],   dirt: [98, 66, 134],   crust: [92, 206, 180],  key: [0.96, 0.88, 1.00] },
+  snow:     { name: 'The snowy top',     wall: false, sky: [[126, 172, 224], [236, 242, 250]], dirt: [92, 118, 158], crust: [250, 252, 255], key: [0.94, 0.97, 1.00] },
+  hothouse: { name: 'The hothouse',      wall: false, sky: [[150, 212, 176], [244, 246, 208]], dirt: [92, 62, 48],   crust: [178, 212, 74],  key: [1.00, 0.98, 0.86] },
+  desert:   { name: 'The canyon',        wall: false, sky: [[250, 178, 98], [255, 236, 190]], dirt: [204, 98, 58],   crust: [246, 196, 116], key: [1.00, 0.92, 0.78] },
+  sea:      { name: 'The seaside',       wall: false, sky: [[84, 166, 230], [214, 238, 240]], dirt: [186, 142, 96],  crust: [250, 234, 184], key: [1.00, 0.98, 0.92] },
 };
 export const THEME_IDS = Object.keys(THEMES);
+export const SHARED_THEMES = ['bathroom', 'kitchen', 'garden', 'sewer'];      // the first seven landscapes stand in any of these
 
 export const SCORE = { spareShooter: 0, bounceMult: 1, swish: 500, extraPlop: 250, comboWindow: 1.6, comboStep: 0.1, food: 100 };      // sim.js counts with these; nothing here is a score, WarSim.points() is 0
 
@@ -150,13 +160,16 @@ export const CPUS = [null, { name: 'Sleepy', say: 'hits the wall' }, { name: 'St
 export const LANDS = {
   valley: { name: 'The Long Dip', say: 'one big dip' }, hill: { name: 'Mount Number Two', say: 'a hill in the way' }, cheeks: { name: 'Cheeky Hills', say: 'two round ones' }, cliffs: { name: 'Bog Gorge', say: 'a deep drop between' },
   islands: { name: 'Sewer Islands', say: 'fall in and you are out' }, tunnel: { name: 'The U-Bend', say: 'over it or under it' }, towers: { name: 'High Rise', say: 'a tall tower each' },
+  depot: { name: 'The Roll Depot', say: 'boxes to the ceiling', theme: 'depot' }, site: { name: 'Hard Hat Hill', say: 'scaffolds and a crane', theme: 'site' }, fair: { name: 'Balloon Fair', say: 'crates on balloons', theme: 'fair' },
+  snow: { name: 'Brown Ice', say: 'ice walls, a deep crack', theme: 'snow' }, hothouse: { name: 'The Hothouse', say: 'glass, pots and steps', theme: 'hothouse' }, desert: { name: 'Number Two Canyon', say: 'rocks at every height', theme: 'desert' },
+  pier: { name: 'The Poop Deck', say: 'a pier, a wet end', theme: 'sea' },
 };
 export const LAND_IDS = Object.keys(LANDS);
 
 /* ------------------------------------------------------------------ every picture the game asks the art for */
 export const SPRITES = [
   ...BLOCKS.map((b) => `b.${b}`),
-  ...['wood', 'card', 'soap', 'tile', 'door'].flatMap((m) => [0, 1, 2].map((i) => `chunk.${m}.${i}`)),          // rubble, about 22 units across
+  ...['wood', 'card', 'soap', 'tile', 'door', 'glass'].flatMap((m) => [0, 1, 2].map((i) => `chunk.${m}.${i}`)),          // rubble, about 22 units across
   ...['toilet', 'potty', 'squat'].flatMap((t) => [`toilet.${t}`, `toilet.${t}.front`]), 'toilet.toilet.lid',
   ...['duck', 'roach', 'rat', 'fly', 'bubble', 'bat'].flatMap((c) => [`critter.${c}.0`, `critter.${c}.1`, `critter.${c}.hit`]),
   ...FOOD_IDS.map((f) => `food.${f}`),
@@ -166,5 +179,7 @@ export const SPRITES = [
   'sling.back', 'sling.front', 'sling.pouch',                                                 // the fork's far arm and stem; its near arm; the pouch the poo sits in
   'puff.0', 'puff.1', 'puff.2',                                                               // dust / gas, white, tinted
   'water.0', 'water.1',                                                                       // the splash of a flush
+  'gadget.balloon', 'gadget.hook',
+  ...['paper', 'leaf', 'petal', 'flake', 'feather', 'peanut', 'bit'].map((a) => `air.${a}`),      // what the wind carries (js/game/air.js); petal, peanut, paper and bit are white, tinted
   'star',                                                                                     // a toilet roll: the game's star
 ];

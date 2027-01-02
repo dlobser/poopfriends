@@ -5,6 +5,7 @@ import { Terrain } from './terrain.js';
 import { Sim, levelSnapshot, H } from './sim.js';
 import { Fx, lookOf } from './fx.js';
 import { DrawList } from './draw.js';
+import { Air } from './air.js';
 import { PHYS } from '../core/catalog.js';
 import { LAUNCH, speedOf, powerOf, clamp, lerp, angDiff } from './rules.js';
 
@@ -39,7 +40,7 @@ export class World {
     this.sling = { x: 0, y: 0, ground: 0, step: 0 }; this.setSling(0);
     this.pouch.x = this.sling.x; this.pouch.y = this.sling.y;
     this.cam = { x: L.W / 2, y: L.H / 2, zoom: 1 }; this.introCam(0); Object.assign(this.cam, this.want);
-    this.debug = this.makeDebug();
+    this.debug = this.makeDebug(); this.air = new Air(this);
     this.sync(); this.draw();
   }
 
@@ -50,7 +51,7 @@ export class World {
     this.flow(dt);
     const n = Math.max(1, Math.round(dt / H)); for (let i = 0; i < n; i++) this.sim.step();
     this.afterSim();
-    this.fxs.step(dt); this.pose(dt); this.camera(dt); this.sync(); this.draw();
+    this.fxs.step(dt); this.air.step(dt); this.pose(dt); this.camera(dt); this.sync(); this.draw();
   }
   go(phase) { this.state.phase = phase; this.phaseT = 0; }
   emit(type, x, y, p) { this.fxs.emit(type, x, y, p); }
@@ -243,7 +244,7 @@ export class World {
 
   /* ================================================================ the picture */
   draw() {
-    const D = this.list, fx = this.fxs, s = this.sling, st = this.state, sim = this.sim, face = s.face || 1; D.start(); fx.bandsStart();
+    const D = this.list, fx = this.fxs, s = this.sling, st = this.state, sim = this.sim, face = s.face || 1; D.start(); fx.bandsStart(); if (this.air) this.air.draw(D, fx);
     D.scene(sim, fx, this.time); if (this.river) this.drawRiver();
     this.drawMark(); this.drawSling(s, this.pouch, true);
     D.end(); this.itemN = D.n; this.preview(); fx.bandsEnd();
@@ -291,7 +292,7 @@ export class World {
     g.fire({ angle, power, animal, fed, x: s.x, y: s.y, player: turn, trickAt: o.trickAt ?? -1, trickX: o.trickX, trickY: o.trickY, trickAt2: o.trickAt2 ?? -1 });
     const t0 = g.t, max = o.maxTime || 24; let p = g.shot.main, ex = s.x, ey = s.y;
     while (!g.settled && g.t - t0 < max && !(o.quick && g.done)) { g.step(); if (p.gone) { ex = p.x; ey = p.y; } else { ex = p.b.x; ey = p.b.y; } }
-    return { plops: g.plops.slice(), hits: g.hits, end: { x: ex, y: ey }, time: g.t - t0, damage: g.dealt.slice(), wreck: g.wreck };
+    return { plops: g.plops.slice(), hits: g.hits, end: { x: ex, y: ey }, time: g.t - t0, damage: g.dealt.slice(), wreck: g.wreck, chew: g.chew };
   }
 }
 const tall = () => VIEW.h > VIEW.w;      // the sheet stands upright
