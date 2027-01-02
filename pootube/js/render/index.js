@@ -1,15 +1,17 @@
 // Down the Hatch: the renderer. One pass, no post-processing (HEAT, CONTRACT.md section 2). The tube is flat clay rings that are cut to fit each other: each is a
 // band from its own hole to the hole of the ring in front of it, opaque, all in one draw, so every spot of the tube is painted once.
-//   stage.rings (Float32Array, RING floats each), stage.ringN    in: middle x, y, radius, seed | the same of the ring in front | its shape: lobes, amp, frill, fine | that of the ring in front | r g b, how wet its walls shine (0..0.5) or 1: only a glow
+//   stage.rings (Float32Array, RING floats each), stage.ringN    in: middle x, y, radius, seed | the same of the ring in front | its shape: lobes, amp, frill, fine | that of the ring in front | r g b, how wet its walls shine (0..0.5) or 1: only a glow | one over the size of the tube at its front edge, where it is on the skin | the random numbers of the creases (coils: what these columns hold for them is at COIL_VS)
+//   stage.lamp [x, y, how far down], in rim radii: the light in the tube. How the rings look is rings.js; RING_VS and RING_FS here are `?rings=old`
 //   stage.items[i], stage.itemN, in drawing order:
 //     { kind: 0, s (a sprite of art.frames | '.blob' '.ring' '.jet' '.fill' | '#word'), x, y, a b c d (its half axes), r g bl al, soft }
 //     { kind: 1, x, y, r0, r1 (radii), a, w (its middle and half its width, radians), look (0 mark, 1 roll, 2 bone, 3 squeeze, 4 groove, 5 glow), seed, r g bl al }
 //     { kind: 2, from, n: a strip of stage.pool (POOL floats a corner), al }
 import { helpers } from './gl.js';
-import { VIEW } from '../core/catalog.js';
+import { VIEW, LAY, TUNE } from '../core/catalog.js';
 import { createWords } from './words.js';
+import { look, RIDGE_VS, RIDGE_FS, CUT, cutVerts, COIL_VS, COIL_FS, COIL_CUT } from './rings.js';
 
-export const RING = 20, POOL = 7, MAX_RINGS = 40, MAX_POOL = 160; const MAX = 260, SEG = 132, ASEG = 44;
+export const RING = 25, POOL = 7, MAX_RINGS = 40, MAX_POOL = 160; const RNG = [4, 4, 4, 4, 4, 2, 3], MAX = 260, SEG = 132, ASEG = 44;
 const TO = `uniform vec2 uView; vec4 to(vec2 p){ return vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`, COUNT = `uniform float uCount;`, L = `const vec3 LI=vec3(-.40,-.56,.73);`;
 const RING_VS = `layout(location=0) in vec4 aIn; layout(location=1) in vec4 aOut; layout(location=2) in vec4 aShIn; layout(location=3) in vec4 aShOut; layout(location=4) in vec4 aCol; ${TO}
 out float vT,vQ; out vec2 vE; flat out vec4 vC; flat out float vS; out vec2 vP;
@@ -65,9 +67,9 @@ export function createRenderer(canvas, { art, quality = 1 }) {
   const SPR = [4, 4, 4, 2, 4], ARC = [4, 4, 4], B = new Float32Array(MAX * 18), A = new Float32Array(MAX * 12);
   function init() {
     gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power' }); if (!gl) throw new Error('no WebGL2'); H = helpers(gl); H.tidy();
-    P = { ring: H.program('ring', RING_FS, RING_VS), arc: H.program('arc', ARC_FS, ARC_VS), pool: H.program('pool', POOL_FS, POOL_VS), batch: H.program('batch', BATCH_FS, BATCH_VS) };
+    P = { coil: H.program('coil', COIL_FS, COIL_VS), ridge: H.program('ridge', RIDGE_FS, RIDGE_VS), ring: H.program('ring', RING_FS, RING_VS), arc: H.program('arc', ARC_FS, ARC_VS), pool: H.program('pool', POOL_FS, POOL_VS), batch: H.program('batch', BATCH_FS, BATCH_VS) };
     tArt = picTex(pre(art.sprites)); tTile = picTex(art.tile, true); words = createWords(); tWord = picTex(words.canvas); const S = art.sprites; for (const n in art.frames) { const f = art.frames[n]; F[n] = { u: f.x / S.width, v: f.y / S.height, w: f.w / S.width, h: f.h / S.height }; }
-    lots('ring', RING, MAX_RINGS, [4, 4, 4, 4, 4], true); lots('batch', 18, MAX, SPR, true); lots('arc', 12, MAX, ARC, true); lots('pool', POOL, MAX_POOL, [2, 4, 1], false);
+    lots('ring', RING, MAX_RINGS, RNG, true); lots('batch', 18, MAX, SPR, true); lots('arc', 12, MAX, ARC, true); lots('pool', POOL, MAX_POOL, [2, 4, 1], false);
   }
   init(); const api = { gl, stats, missing, words, frames: art.frames, onReady: null, get lost() { return lost; } };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
@@ -87,7 +89,12 @@ export function createRenderer(canvas, { art, quality = 1 }) {
       } else it.slot = 0;
     }
     load('batch', B, nb); load('arc', A, na); load('pool', stage.pool, stage.poolN); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
-    if (stage.ringN) { load('ring', stage.rings, stage.ringN); P.ring.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count); gl.bindVertexArray(V.ring.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, SEG * 2 + 2, stage.ringN); draws++; }
+    if (stage.ringN) { load('ring', stage.rings, stage.ringN); gl.bindVertexArray(V.ring.vao); const k = look.k, L = stage.lamp;
+      if (k && k.coil && L) {
+        P.coil.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count).f3('uMid', L[3], L[4], LAY.R).f4('uForm', k.pitch, k.high, k.turn, TUNE.eye).f4('uWild', k.wander, k.pinch, k.uneven, 0).f1('uLobe', k.lobe).f1('uSheen', k.sheen).f4('uLight', k.amb, k.sun, k.fall, k.ao).f4('uSkin', k.streak, k.dent, k.blot, k.round).f3('uLamp', L[0], L[1], L[2]).v3('uBend', stage.bends);
+        const N = stage.ringFar; if (N) { aim('ring', 0, RNG); P.coil.f2('uCut', COIL_CUT[1][0], COIL_CUT[1][1]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, cutVerts(COIL_CUT[1]), N); draws++; } aim('ring', N, RNG); P.coil.f2('uCut', COIL_CUT[0][0], COIL_CUT[0][1]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, cutVerts(COIL_CUT[0]), stage.ringN - N);
+      } else if (k && L) { P.ridge.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count).f3('uMid', L[3], L[4], LAY.R).f4('uForm', k.pitch, k.high, k.flat, TUNE.eye).f1('uLobe', k.lobe).f4('uLight', k.amb, k.sun, k.fall, k.ao).f4('uShine', k.gloss, k.tight, k.rim, k.high / k.pitch * k.relief * 2.2).f3('uLamp', L[0], L[1], L[2]).v3('uWarm', k.warm).v3('uCool', k.cool).f2('uSkin', k.relief, k.grain); const N = stage.ringFar; if (N) { aim('ring', 0, RNG); P.ridge.f2('uCut', CUT[1][0], CUT[1][1]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, cutVerts(CUT[1]), N); draws++; } aim('ring', N, RNG); P.ridge.f2('uCut', CUT[0][0], CUT[0][1]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, cutVerts(CUT[0]), stage.ringN - N); }
+      else { aim('ring', 0, RNG); P.ring.use().tex('uTile', tTile).f2('uView', VIEW.w, VIEW.h).f1('uCount', count); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, SEG * 2 + 2, stage.ringN); } draws++; }
     if (!count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     for (let i = 0; i < n;) {
       const it = I[i], k = it.kind; if (it.slot < 0) { i++; continue; } let j = i + 1; if (k !== 2) while (j < n && I[j].kind === k && I[j].slot >= 0) j++;

@@ -2,11 +2,13 @@
 //   ?manual        no animation loop: app.step(n) advances n sixtieths of a second
 //   ?start         straight into a run     &mode=one|two  &pace=gentle|regular|spicy  &seed=<n>  &f=rabbit,cow      &at=<seconds> begins that far in
 //   ?auto          a pair of made-up hands plays        ?fresh   ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
+//   ?rings=a|b|c|old   how the rings of the tube look (js/render/rings.js); also in Settings
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)      ?debug  a stats line
 //
 // HEAT: the loop only runs while a run is on screen and not paused, draws at most 60 times a second (beat()), and not at all on a hidden page. Menus are
 // still pictures; the canvas never holds more pixels than the screen shows or the quality allows.
 import * as catalog from './core/catalog.js';
+import { setRings, look } from './render/rings.js';
 
 const VIEW = catalog.VIEW, LAY = catalog.LAY, STEP = 1 / 60, SAVE_KEY = 'pootube.save', TAG = '[pootube]';
 const params = new URLSearchParams(location.search), MANUAL = params.has('manual'), DEBUG = params.has('debug'), NOSAVE = params.has('fresh'), FRAME_MS = 1000 / 60;
@@ -18,10 +20,10 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 
 /* ------------------------------------------------------------------ the save */
 function readSave() {
-  const s = { v: 1, vol: { music: 0.7, fx: 0.8 }, quality: 1, stick: 'round', seen: {}, best: { gentle: 0, regular: 0, spicy: 0 }, last: { mode: 'one', pace: 'gentle', friend: 'rabbit', friend2: 'cow' }, played: 0 }; if (NOSAVE) return s;
+  const s = { v: 1, vol: { music: 0.7, fx: 0.8 }, quality: 1, stick: 'round', rings: '', seen: {}, best: { gentle: 0, regular: 0, spicy: 0 }, last: { mode: 'one', pace: 'gentle', friend: 'rabbit', friend2: 'cow' }, played: 0 }; if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!v || typeof v !== 'object') return s;
-    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.stick === 'point') s.stick = 'point'; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; if (isFinite(v.played)) s.played = v.played | 0; if (v.best) for (const k in s.best) if (isFinite(v.best[k])) s.best[k] = Math.max(0, v.best[k] | 0);
+    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.stick === 'point') s.stick = 'point'; if (typeof v.rings === 'string') s.rings = v.rings; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; if (isFinite(v.played)) s.played = v.played | 0; if (v.best) for (const k in s.best) if (isFinite(v.best[k])) s.best[k] = Math.max(0, v.best[k] | 0);
     const l = v.last, L = s.last; if (l && typeof l === 'object') { if (l.mode === 'two') L.mode = 'two'; if (catalog.PACES[l.pace]) L.pace = l.pace; if (catalog.ANIMALS[l.friend]) L.friend = l.friend; if (catalog.ANIMALS[l.friend2]) L.friend2 = l.friend2; }
   } catch { /* private mode, or a save that is not ours */ }
   return s;
@@ -47,6 +49,7 @@ const STILL = { items: [], itemN: 0, flash: { r: 0, g: 0, b: 0, a: 0 }, events: 
 async function boot() {
   const sheet = $('sheet'), glCanvas = $('gl'), overlay = $('overlay'), veil = $('veil'), save = readSave(); let octx = null;
   if (params.has('q')) save.quality = clamp(Number(params.get('q')) | 0, 0, 2);
+  setRings(params.get('rings') || save.rings);
   const app = { catalog, params, save, debug: DEBUG, manual: MANUAL, run: null, stage: null, renderer: null, audio: null, ui: null, art: null, game: null, result: null, mods: {}, screen: 'loading', paused: false, time: 0, view: { left: 0, top: 0, width: 0, height: 0, scale: 1, dpr: 1, upright: false } };
   window.app = app; app.saveNow = () => { if (NOSAVE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(app.save)); } catch { /* private mode */ } };
 
@@ -75,6 +78,7 @@ async function boot() {
   const wake = () => safe(() => app.audio.unlock(), 'audio.unlock'); for (const t of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(t, wake, true);
   const unveil = () => { veil.classList.add('gone'); setTimeout(() => { if (veil.classList.contains('gone')) veil.hidden = true; }, 600); };
 
+  app.setRings = (id) => { save.rings = setRings(id); app.saveNow(); if (app.stage) { safe(() => app.stage.step(0), 'stage.step'); draw(0); } }; Object.defineProperty(app, 'rings', { get: () => look.id });
   app.setStick = (s) => { save.stick = s === 'point' ? 'point' : 'round'; app.saveNow(); };
 
   /* ---- a run */

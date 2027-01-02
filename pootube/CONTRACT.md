@@ -255,3 +255,45 @@ The pictures a second are unchanged (60 at most).
 **Rough**: nobody has played it or heard the new sounds. The careful bot is clean on seeds 1 to 300 at every pace; on 301 to 600 it was hit once (Spicy 592, held by
 a string of gum). A course takes 17 to 41 ms to make, depending on what else the machine does. Milk is only
 explained by its word and one line in How to play.
+
+## 6. Round 3: the rings (2027-01-01)
+
+The owner: "the shading on the rings is not great, make them slightly shiny and responsive to lighting that would come from the center and should feel more like
+concentric, subtle, rings (so each ring would be made of relatively fat, raised ridges, lmk if you need reference or if you can just give me some variations."
+
+Looks, all numbers in `js/render/rings.js` (`RINGS`): `?rings=d|e|a|b|c|old`, or Settings, Tube (all but e). The address wins over the save. Default: **d**, the coils of 6.1 (it was b for a day).
+- **a, Soft**: ridges 0.62 rim radii apart, nearly matt, a broad sheen.
+- **b, Wet**: 0.54 apart, a narrow bright line of light on each ridge, a little light along the edges.
+- **c, Fat**: 0.94 apart and twice as high, deep valleys, warmer in the light and cooler in the shade.
+- **old**: the flat ragged layers, 0.86 apart, with the shader they always had.
+
+**How a, b and c work.** The tube is now worked out in three dimensions in the vertex shader: every ring is one ridge (valley, back, valley), true in perspective. No depth buffer: rings go
+from far to near and the rows of a ring from back to front, so a ridge hides the valley behind it. Valleys go outward; the top of a ridge is where the hole always was, so nothing
+about where things land moved. One lamp on the middle line of the tube 0.75 rim radii ahead (`stage.lamp`): it follows the bends and leans 0.42 toward the players (halfway between two),
+and the wall it leans to shines most. The shine is held back to slopes a ridge really has, or far ridges would have none. Neighbouring rings are nearly one colour (a step would draw a
+line in the valley), a place's own shape is kept but turns slowly from ring to ring, and nearer than the rim the tube runs straight at the eye. Far rings are cut more coarsely (`CUT`).
+
+`node pootube/dev/rings-shots.mjs [folder] [one]` makes the comparison sheets in `dev/shots/` (rings-compare-1, -2, -phone, rings-lamp-b) and measures the cost. Measured cost: on this
+laptop's built-in Intel graphics, busy with other work, milliseconds a picture (the tube alone / everything): at 1280 x 720 old 0.74 / 1.11, a 1.15 / 1.48, b 1.21 / 1.61, c 1.10 / 1.47. At a
+phone's 822 x 1826 two readings far apart: old 1.2 / 1.6, b 1.5 / 2.0 in one, old 1.4 / 2.1, b 2.7 / 3.6 in a busier one. So the tube costs about half as much again, up to nearly twice; a picture
+has 16.7. The average spot of the tube is painted 1.04 times (old 1.01), one draw call more.
+
+**Rough**: judged from still pictures only. Nobody has seen it move at speed or run it on a phone. In c the valley just outside the rim is a wide dark band.
+
+### 6.1 The coils (2027-01-01, the same day)
+
+The owner, with a picture of a hand-rolled coil of clay (`.claude/plans/hatch-rings-ref.png`): "i was hoping that the down the hatch layers would have more modeling like this: maybe it's possibe to
+do that with a sine of distance with some layers and offsets and abs". a, b and c were ripples: round valleys, even spacing, true circles, gloss.
+- **d, Coils** (default): separate fat hoops, 1.1 rim radii apart. **e, Spiral**: the same, but each goes one hoop deeper in a turn, so it is one rope. They look much alike.
+  e is not finished: on bends small dark nicks show at the bottom where it meets itself. So it is not in Settings, only `?rings=e`.
+- **Profile**: abs(sin) along the tube, a half circle: round on top, straight down into a sharp crease (`COIL_VS`).
+- **Uneven**: every crease has a random number of its own, and from it a curve round the tube (three sines), for some a place where it is squeezed toward its neighbour, and a depth. Both ropes beside it use the
+  same curve, so it belongs to the clay. Rope tops wobble a little too. `2 * wander + pinch` must stay under 0.85 or creases cross.
+- **Light**: matt, a sheen of 0.05. The lamp leans and bends as before but hangs 0.3 in front of the rim, so the side that faces us is lit. The rope in front hides the crease itself, so its shadow is laid on the
+  next rope by how far a spot is, as seen, from that rope's edge (`vS.z`). Creases beyond the rim are kept narrow. Nothing is ever a flat full-bright colour.
+- **Skin**: the clay tile drawn out round the tube (strokes), and as it is (dents, blotches), quieter near the rim.
+- The middle and width of the tube come from a table by depth (`stage.bends`), so ropes that stray still meet; the back of a rope that cannot be seen is not drawn.
+- **Cost**, final code, milliseconds a picture (tube alone / everything), machine shared with other work: 1280 x 720 old 0.91 / 1.23, b 1.31 / 1.65, d 1.90 / 2.35; a phone's 822 x 1826
+  (on this laptop) old 1.29 / 1.58, b 1.80 / 2.13, d 2.03 / 2.56. So about twice the old tube. Painted 1.16 times, 16 rings.
+- `PART=coils node pootube/dev/rings-shots.mjs` makes `rings-coils.jpg` (beside the picture) and the stills `rings-d-*.jpg`; `PART=cost LOOKS=old,b,d` only measures; `BASE` is another server.
+- **Checked**: no jump from one picture to the next while it scrolls (90 steps, middle and outside apart; d changes less than b). Nobody has seen it move, or on a phone.
