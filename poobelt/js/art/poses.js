@@ -27,6 +27,7 @@ def('crouch', '', { px: -0.12, py: 0.66, cx: 0.0, hx: 0.12, hy: 0.62, nf: [-0.34
 def('block', '', { px: -0.10, py: 0.86, cx: -0.02, hx: 0.0, hy: 0.86, ha: 0.12, nh: [0.40, 0.72], fh: [0.55, 0.60], nr: 1.3, fr: 1.3, ns: 1.18, fs: 1.18, eyes: 'squeeze', mouth: 'grit', ear: 0.5, yb: 58, yh: 44, nf: [-0.32, 0], ff: [0.30, 0], trunk: 'curl' });
 def('blockLow', 'block', { px: -0.12, py: 0.58, cx: 0.0, hx: -0.02, hy: 0.52, nh: [0.70, 0.40], fh: [0.80, 0.24], nr: 1.5, fr: 1.5, nf: [-0.38, 0], ff: [0.36, 0] });
 def('jolt', 'block', { px: -0.24, cx: -0.22, hx: -0.20, hy: 0.80, ha: -0.14, hsx: 0.92, nh: [0.24, 0.74], fh: [0.36, 0.58], fat: 0.94, ear: -0.5, brow: 0.4 });
+def('swat', 'block', { px: 0.06, py: 0.88, cx: 0.14, hx: 0.16, hy: 0.92, ha: -0.04, nh: [-0.34, 0.52], fh: [0.98, 0.90], fr: 1.9, fs: 1.45, yb: 30, yr: 62, yh: 42, nf: [-0.42, 0], ff: [0.46, 0], eyes: 'happy', mouth: 'grin', ear: 0.5, trunk: 'up' });
 def('joltLow', 'blockLow', { px: -0.26, cx: -0.18, hx: -0.12, hy: 0.46, nh: [0.54, 0.42], fh: [0.62, 0.26], ear: -0.5 });
 def('lean', '', { px: 0.10, py: 0.88, cx: 0.30, hx: 0.46, hy: 0.84, ha: 0.12, nf: [-0.52, 0.10], ff: [0.42, 0], nh: [-0.35, 0.50], fh: [0.05, 0.42], yb: 62, yr: 82, yh: 44, ear: 0.9, eyes: 'angry', mouth: 'grit', trunk: 'back' });
 def('leanBack', '', { px: -0.12, py: 0.86, cx: -0.24, hx: -0.34, hy: 0.86, ha: -0.12, nf: [-0.30, 0], ff: [0.42, 0.12], nh: [0.36, 0.62], fh: [0.50, 0.50], ear: -0.8, eyes: 'wide', mouth: 'smallo' });

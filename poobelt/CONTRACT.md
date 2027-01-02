@@ -258,7 +258,7 @@ All numbers are in `js/core/catalog.js` (seconds; the rules run at 60 steps a se
 
 **Turns.** A clean hit leaves the attacker free first by: Fling .25, Pants Smear .53, Butt Blast .73, Skid 1.07, Lob 1.27. A blocked move leaves the blocker free first by: Fling .37, Shin Fling .40, Smear .52, Blast .77, Skid .48, Code Brown .42, Air Mail .63, Crop Duster .43, Cannonbum .65, Sprinkler .83. A blocked move cannot be chained. A press during a block waits and comes out at the first free step. Both are pushed apart, so an attacker at full reach is harder to answer. The fifth hit of a combination knocks down. After getting up nobody can be grabbed for .4.
 
-**Stale.** The same move again and again: from the third on it is slower to start, shorter and covers less (Fling six times: wind-up .15 .15 .19 .19 .23 .28, worth 1, 1, .8, .8, .6, .4). It is back after a rest or by doing other things. Shown by fewer lumps, a wobbling mouth, sweat, a puff, a wheeze and the word "stale" with the move's name.
+**Stale** (the numbers were replaced in round 4, section 7)**.** The same move again and again: from the third on it is slower to start, shorter and covers less (Fling six times: wind-up .15 .15 .19 .19 .23 .28, worth 1, 1, .8, .8, .6, .4). It is back after a rest or by doing other things. Shown by fewer lumps, a wobbling mouth, sweat, a puff, a wheeze and the word "stale" with the move's name.
 
 **The load.** Butt Blast (20) and Lob (15) need a full load. It takes 5 s to fill from empty; Blast empties it, Lob leaves .3. Pressed too soon: Dry Puff. Shown by a bar that turns from "loading" to a glowing "Blast ready" and jumps, a flash and then a steady glow behind his rear, a rumbling belly just before, a gurgle and a ding, and on a phone a dull Blast button. Crop Duster and Second Wind do not use the load: they do not reach across the room.
 
@@ -315,3 +315,34 @@ The word is in parts, and each part starts on the rules' own event, so it fits a
 **Checks.** `dev/game-test.mjs` (with `dev/sound-checks.mjs`): each cry once and on time, in key, nothing while muted, how many notes. `dev/sound-test.mjs`: writes `dev/sound/` and measures levels, pitch, resonances, cost. `dev/voice-test.mjs <out>`: the real page with its sound running in a silent browser, pictures of the lettering.
 
 **Rough.** A synthesised mouth: "haa", "poo", "pen" measure as different sounds in the right order, but whether a stranger hears the word is for ears. The small animals are hardest: a high voice blurs its vowels. "pee-YOOO" is the least clear word. How loud the tune is against the effects is a guess by numbers.
+
+## 7. Round 4: tired moves and the parry (2027-01-01)
+
+The owner's words, which outrank the rest:
+
+> "brown belt - still too easy to just button mash a single move and win - players should get increasingly tired after a few of the same move and open up opportunities for parries."
+
+**What was wrong.** Round 2's "stale" wore off faster than a slow move could build it up: anything used less than about once in a second and a half never tired at all, and so every jumping move and every grab was as good the tenth time as the first. A Sprinkler alone beat the Plumber 69 times in 100; any air move alone beat Drip every time.
+
+**Tired** (numbers in `RULES`, `js/core/catalog.js`). Three uses of a move are free. Every one after that is a step more tired, four steps at most. One step: start 28% slower, 0.10 s longer stuck afterwards (in the air: on landing, also when it hit), a fifth less cover, 8% less reach. From two steps on it knocks nobody down. Any other move takes one use off at once; left alone for 2 s, a use wears off every second (a long shot's only once it is loaded again; a Dry Puff counts for nothing). The second press of a jump counts with the first (`TIRES`), a throw with its Grab. Code Brown and Dry Puff never tire. A tired grab is easier to wriggle out of (0.05 s more a step).
+
+A blocked Fling leaves its owner open for 0.37 s fresh, 0.47, 0.55, 0.67, 0.75 s as it tires.
+
+**Shown by** a small bar with the move's name under the load ("Fling", then "Fling: tired" in red; it empties with use and fills with rest), sweat, a tongue and a sag in the move, panting between moves, smaller splats, a wheeze that gets lower and a gasp; on a phone the button goes dull and hangs crooked. `f.weary` is how tired the last thing he did is now, `f.tired` how tired the move under way is.
+
+**Parry.** Block PRESSED, not held, at most 0.12 s before the hit lands, and 0.045 s more for each tired step (0.30 s at worst). Nothing sticks, whoever parried is free at once, the other one reels for 0.80 s and more (state `broken` with `f.reel`): he cannot block, and a Fling, a Low Fling or a Face Smear pressed a fifth of a second later always lands. High or low does not matter. Not against a grab or a Code Brown, not by holding away, not in the air. Block pressed again within 0.4 s of the last press is only a block, so hammering it parries nothing; too early is an ordinary block. Event `parry { p, by, move, x, y, tired }`; a blue-green ring and star, a stop of 0.16 s, "Parry!", a clang (put together from sounds the game had).
+
+**The computer** parries (`parry` in `CPUS`): a tired move the surer the more tired it is, and it knows one sooner (`guess`), having seen it so often; Plumber and Grand Flusher also fresh ones they see coming. It then hits back. It leaves its own tired moves alone: 0.1% of its moves are tired (it was 4%).
+
+**One move and nothing else** (`node poobelt/dev/mashers.mjs 100`: sixteen moves, each from near and from as far as it reaches, 100 matches each; matches won by the one move):
+
+| against | before | now |
+|---|---|---|
+| Drip | 64.4% (air moves 100%, grabs 82%, Fling 65%) | 0.7% (worst 5%) |
+| Plumber | 11.4% (Sprinkler 69%) | 0.0% (worst 1%) |
+| Grand Flusher | 3.3% (Second Wind 41%) | 0.0% |
+| a bot that only blocks and hits back | 9.0% | 3.1%: nothing but the Lob thrown by somebody who keeps running away, whom a bot that never attacks does not catch |
+
+**Varied play is as it was**: pressing anything at random beats Drip 90% (93% before) and the Plumber 9% (8%); four moves in turn beat Drip 100% (99%) and the Plumber 24% (30%); rounds between computers last 34.7, 23.8 and 22.3 s (34.8, 25.4, 22.0).
+
+**Tests.** `dev/game-test.mjs` (tired, parry, every move alone); `dev/tired-test.mjs <out>` (the real page: wide, upright, a phone on its side); strips `parry`, `tired`, `tiredparry`. `BELT_HOST=http://127.0.0.1:8420` points the browser tests at another server.

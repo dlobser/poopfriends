@@ -48,6 +48,7 @@ const STATE = {
   fall: [[0, 'gut', 'h'], [0.06, 'gut'], [0.22, 'flung', 'o'], [0.40, 'flung'], [0.60, 'splatDown', 'i'], [0.7, 'splatDown']], trip: [[0, 'shins', 'h'], [0.06, 'shins'], [0.26, 'flung', 'o'], [0.42, 'flung'], [0.60, 'splatDown', 'i'], [0.7, 'splatDown']],
   down: [[0, 'splatDown', 'h'], [0.14, 'flat', 'b'], [9, 'flat']], prone: [[0, 'prone', 'h'], [9, 'prone']], rise: [[0, 'flat', 'h'], [0.22, 'sitUp', 'b'], [0.27, 'sitUp'], [0.35, 'getUp', ''], [0.42, 'stand', '']], broken: [[0, 'snap', 'h'], [0.12, 'limp', ''], [0.8, 'limp'], [1.0, 'stand', '']],
   intro: [[0, 'cheer', 'h'], [0.35, 'cheer'], [0.6, 'ready', 'b'], [1.3, 'ready'], [1.5, 'stand', '']], win: [[0, 'stand', 'h'], [0.25, 'cheer', 'b'], [1.5, 'cheer'], [1.8, 'spin', ''], [2.0, 'wag', 'b'], [60, 'wag']], lose: [[0, 'limp', 'h'], [0.5, 'limp'], [0.9, 'sulk', 'b'], [60, 'sulk']], covered: [[0, 'snap', 'h'], [0.15, 'limp', ''], [0.7, 'limp'], [1.1, 'heap', 'b'], [60, 'heap']],
+  swat: [[0, 'block', 'h'], [0.05, 'swat', 'i'], [0.26, 'swat'], [0.40, 'stand', '']],
   block: [[0, 'jolt', 'h'], [0.05, 'jolt'], [0.2, 'block', '']], blockLow: [[0, 'joltLow', 'h'], [0.05, 'joltLow'], [0.2, 'blockLow', '']],
 };
 
@@ -65,11 +66,13 @@ function seconds(keys, w, a, r, tag) { const id = tag + '|' + w + '|' + a + '|' 
 export const trackOf = (f) => (f.move === 'fling' ? FLING[Math.min(2, Math.max(0, f.string - 1))] : f.move === 'low' ? LOW[Math.min(2, Math.max(0, f.string - 1))] : TRACKS[f.move]);
 
 const wob = (i, d) => { V[i] += d; };
+/** worn out: some of the way to hanging there like a wet towel */
+const SAG = ['py', 'hx', 'hy', 'ha', 'nhy', 'fhy', 'ear'].map((k) => IX[k]), sag = (k) => { const L = POSES.limp.v; for (const i of SAG) V[i] += (L[i] - V[i]) * k; };
 /** The body of fighter f (from the bout) at clock T (which keeps running while the world holds its breath). */
 export function rigOf(f, T) {
   const st = f.state, t = f.t; OUT.snap = 34; OUT.tail = 3; const q = f.i * 1.7;
   if (st === 'move') {
-    const m = f.move, first = f.chained ? (m === 'low' ? 'crouch' : 'stand') : m === 'low' || m === 'skid' ? 'crouch' : 'stand', first2 = MOVES[m].aloft ? 'tuck' : first; play(seconds(trackOf(f), f.wind, f.act, f.rec, m + f.string), t, first2); OUT.snap = 75; if (f.phase === 'rec' && f.wasBlocked) { OUT.eyes = 'wide'; OUT.mouth = 'wobble'; OUT.sweat = 1.2; wob(IX.hx, S(T * 22) * 0.02); } else if (f.tired > 1 && f.phase !== 'act') { OUT.eyes = 'wince'; OUT.mouth = 'wobble'; OUT.sweat = 0.4 * f.tired; }      // it was blocked: he is stuck, and knows it. Or he has done it too often
+    const m = f.move, first = f.chained ? (m === 'low' ? 'crouch' : 'stand') : m === 'low' || m === 'skid' ? 'crouch' : 'stand', first2 = MOVES[m].aloft ? 'tuck' : first; play(seconds(trackOf(f), f.wind, f.act, f.rec, m + f.string), t, first2); OUT.snap = 75; if (f.phase === 'rec' && f.wasBlocked) { OUT.eyes = 'wide'; OUT.mouth = 'wobble'; OUT.sweat = 1.2; wob(IX.hx, S(T * 22) * 0.02); } else if (f.tired && f.phase !== 'act') { OUT.eyes = 'wince'; OUT.mouth = f.phase === 'rec' && f.tired > 1 ? 'tongue' : 'wobble'; OUT.sweat = 0.5 + 0.35 * f.tired; if (f.phase === 'rec') sag(0.14 * f.tired * S(clamp((t - f.wind - f.act) / f.rec, 0, 1) * PI)); }      // it was blocked: he is stuck, and knows it. Or he has done it too often
     const u = f.phase === 'wind' ? t / f.wind : f.phase === 'act' ? (t - f.wind) / f.act : 0;
     if (m === 'blast' && f.phase === 'wind' && u > 0.42) { const k = clamp((u - 0.42) * 3, 0, 1); wob(IX.cheek, S(T * 46) * 0.13 * k); wob(IX.px, S(T * 23) * 0.025 * k); wob(IX.yr, S(T * 23) * 9 * D * k); OUT.tail = 14; }
     if (m === 'brown' && f.phase === 'wind') { if (u > 0.2 && u < 0.5) { wob(IX.fat, S(T * 30) * 0.05); wob(IX.nfy, Math.max(0, S(T * 26)) * 0.06); wob(IX.ffy, Math.max(0, -S(T * 26)) * 0.06); wob(IX.hx, S(T * 26) * 0.04); } if (u > 0.62) { const k = clamp((u - 0.62) * 4, 0, 1); wob(IX.cheek, S(T * 40) * 0.20 * k); wob(IX.yr, S(T * 20) * 16 * D * k); wob(IX.px, S(T * 20) * 0.05 * k); } }
@@ -81,6 +84,7 @@ export function rigOf(f, T) {
     if (m === 'skid' && f.phase === 'act' && u > 0.2) { wob(IX.nfy, S(T * 40) * 0.04); wob(IX.ffy, S(T * 40 + 2) * 0.05); wob(IX.nhy, S(T * 26) * 0.10); wob(IX.fhy, S(T * 26 + 1) * 0.10); }
     return OUT;
   }
+  if (f.swatT < 0.4 && (st === 'idle' || st === 'block' || st === 'walk' || st === 'crouch')) { play(STATE.swat, f.swatT); OUT.snap = 90; return OUT; }      // turned it aside
   switch (st) {
     case 'walk': {
       const fw = f.vx * f.facing >= 0, ph = f.x * f.facing * 0.062 + q, a = S(ph), b = S(ph + PI), up = (z) => Math.max(0, Math.cos(z)) * 0.13; mix('stand', 'stand', 1);
@@ -111,6 +115,8 @@ export function rigOf(f, T) {
   }
   // the load: his belly rumbles while the last of it comes in, and once it is there his cheeks will not keep still
   if (f.load !== undefined && (st === 'idle' || st === 'walk' || st === 'crouch') && !f.blocking) { const L = f.load; if (L >= 1) { const k = Math.max(0, S(T * 3.6 + q)) ** 6; wob(IX.cheek, 0.22 + S(T * 38) * 0.14 * k); wob(IX.rump, 0.06); wob(IX.fat, S(T * 38) * 0.035 * k); } else if (L > 0.75) { const k = (L - 0.75) * 4; wob(IX.fat, 0.05 * k + S(T * 32) * 0.05 * k); wob(IX.cheek, S(T * 32) * 0.10 * k); } else wob(IX.cheek, -0.06); }
+  // the last thing he did he has done too often: he pants
+  if (f.weary && (st === 'idle' || st === 'walk') && !f.blocking) { const w = f.weary, p = S(T * 11 + q); sag(0.10 + 0.07 * w); wob(IX.hy, p * 0.012 * (1 + w * 0.5)); wob(IX.cx, p * 0.008 * w); wob(IX.fat, p * 0.016 * w); OUT.sweat = 0.4 + 0.3 * w; OUT.mouth = w > 1 ? 'tongue' : 'smallo'; if (w > 2) OUT.eyes = 'wince'; }
   if ((OUT.eyes === 'open' || OUT.eyes === 'angry') && (T * 0.31 + f.i * 0.37) % 1 < 0.035) OUT.eyes = 'blink';
   return OUT;
 }

@@ -32,7 +32,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uSize, w=uView.xy+uv*uView.zw; vec2 r=vec2(
   for(int i=0;i<2;i++) if(uGlow[i].w>.01){ vec2 d=(w-uGlow[i].xy)/uGlow[i].z; float l=length(d), a=atan(d.y,d.x), k=exp(-l*l*2.6)*(.86+.14*sin(a*7.+uMood.z*5.)); c=mix(c,mix(vec3(1.,.42,.16),vec3(1.,.90,.45),smoothstep(.45,1.,k)),clamp(k*uGlow[i].w,0.,.95)); }
   vec4 m=texture(tMen,uv); c=c*(1.-m.a)+m.rgb;
   if(f.b>.01){ float a=clamp(f.b*.9,0.,.55); c=mix(c,vec3(.87,.83,.74),a*(.6+.4*vn(w*.06))); }
-  if(uHit.w>0.){ vec2 d=w-uHit.xy; float l=length(d)/uHit.z,a=atan(d.y,d.x),u=1.-uHit.w; float ray=abs(fract(a*1.273+.13*floor(uHit.x))-.5)*2., len=(.62+.5*h12(vec2(floor(a*1.273+.13*floor(uHit.x)),uHit.x)))*(.45+u*.9); float k=step(l,len)*smoothstep(.0,.06,(1.-l/len)*.85-ray)*step(u*.95,l); float core=smoothstep(.34*(1.-u),.20*(1.-u),l); c=mix(c,vec3(1.,.93,.70),k*.95); c=mix(c,vec3(1.,.98,.92),core); }
+  if(uHit.w>0.){ vec2 d=w-uHit.xy; float l=length(d)/uHit.z,a=atan(d.y,d.x),u=1.-uHit.w; float ray=abs(fract(a*1.273+.13*floor(uHit.x))-.5)*2., len=(.62+.5*h12(vec2(floor(a*1.273+.13*floor(uHit.x)),uHit.x)))*(.45+u*.9); float k=step(l,len)*smoothstep(.0,.06,(1.-l/len)*.85-ray)*step(u*.95,l); float core=smoothstep(.34*(1.-u),.20*(1.-u),l); if(uMood.w>.5){ float ring=smoothstep(.10*(1.-u)+.015,0.,abs(l-.25-u*.75)); k=max(k,ring); } c=mix(c,uMood.w>.5?vec3(.45,1.,.93):vec3(1.,.93,.70),k*.95); c=mix(c,vec3(1.,.98,.92),core); }
   float g0=f.r; if(g0>.1){ vec2 p=1.5/uSize; vec2 g=vec2(tx(tGoo,uv+vec2(p.x,0.)).r-tx(tGoo,uv-vec2(p.x,0.)).r,tx(tGoo,uv+vec2(0.,p.y)).r-tx(tGoo,uv-vec2(0.,p.y)).r); float k=smoothstep(.36,.46,g0); float th=clamp(1.75-g0*.5,.7,1.6); c=mix(c,poop(g*2.2*th,g0,w,1.),k); }
   float v=length((uv-.5)*vec2(1.,.85)); c*=1.-.32*smoothstep(.38,.80,v); c=mix(c,c*vec3(1.05,.86,.74),uMood.x*smoothstep(.25,.75,v));
   o0=vec4(c,1.); }`;
@@ -62,7 +62,7 @@ export async function createRenderer(canvas, { progress = () => {} } = {}) {
   const bits = createBits({ stamp }), men = [createLumps(), createLumps()], figs = [0, 1].map((i) => ({ k: men[i], f: 1, x: 0, y: 0, tint: [0, 0, 0, 0], wet: 0, flash: 0 })), spots = [spot(), spot()], order = [];
   function spot() { return { ok: false, hand: [0, 0], hand2: [0, 0], head: [0, 0], chest: [0, 0], rump: [0, 0], bum: [0, 0, 1, 0], stuck: [] }; }
   const look = (p) => spots[p], view = { x: 0, y: 0, k: 1, w: 800, h: 450 }, eye = { x: ROOM.w / 2, w: 780, ok: false };
-  const shadow = new Float32Array(8), glow = new Float32Array(8), flare = [0, 0], star = { x: 0, y: 0, r: 0, t: 9 }; let shakeT = 0, shakeA = 0, T = 0, punch = 0;
+  const shadow = new Float32Array(8), glow = new Float32Array(8), flare = [0, 0], star = { x: 0, y: 0, r: 0, t: 9, parry: 0, len: 0.15 }; let shakeT = 0, shakeA = 0, T = 0, punch = 0;
   const me = {
     gl, doc, cam, bits, view, spots, men, stats: cam.stats, dirty: true, draws: 0,
     get lost() { return lost; }, get T() { return T; },
@@ -74,7 +74,7 @@ export async function createRenderer(canvas, { progress = () => {} } = {}) {
     /** where a place in the room is in the picture now: shares of its width and height, from the top left */
     place(x, y) { return [(x - view.x) / view.w, 1 - (y - view.y) / view.h]; },
     /** what the rules said in one step */
-    hear(events, b) { for (const e of events) { if (e.type === 'hit') { const m = e.amount; star.x = e.x; star.y = e.y; star.r = e.more ? 34 : 44 + m * 4.4; star.t = 0; shake(e.move === 'brown' ? (e.more ? 7 : 16) : 2 + m * 0.95); if (m > 11) punch = 1; } else if (e.type === 'loaded') { flare[e.p] = 1; } else if (e.type === 'touch' && e.hard) shake(12); else if (e.type === 'act' && (e.move === 'jet' || e.move === 'gey')) shake(5); else if (e.type === 'thud') shake(6); else if (e.type === 'broken') shake(8); else if (e.type === 'act' && e.move === 'brown') shake(14); else if (e.type === 'act' && e.move === 'blast') shake(6); else if (e.type === 'over') punch = 1.6; } if (spots[0].ok) bits.hear(events, b, look); },
+    hear(events, b) { for (const e of events) { if (e.type === 'hit') { const m = e.amount; star.x = e.x; star.y = e.y; star.r = e.more ? 34 : 44 + m * 4.4; star.t = 0; star.parry = 0; star.len = 0.15; shake(e.move === 'brown' ? (e.more ? 7 : 16) : 2 + m * 0.95); if (m > 11) punch = 1; } else if (e.type === 'parry') { star.x = e.x; star.y = e.y; star.r = 130; star.t = 0; star.parry = 1; star.len = 0.34; shake(7); punch = 1; } else if (e.type === 'loaded') { flare[e.p] = 1; } else if (e.type === 'touch' && e.hard) shake(12); else if (e.type === 'act' && (e.move === 'jet' || e.move === 'gey')) shake(5); else if (e.type === 'thud') shake(6); else if (e.type === 'broken') shake(8); else if (e.type === 'act' && e.move === 'brown') shake(14); else if (e.type === 'act' && e.move === 'blast') shake(6); else if (e.type === 'over') punch = 1.6; } if (spots[0].ok) bits.hear(events, b, look); },
     bitsStep(dt, b) { if (spots[0].ok) bits.step(dt, b, look); },
     /** lets the bodies glide on towards their pose without drawing anything */
     pose(b, dt) { T += dt; for (const f of b.fighters) sculpt(men[f.i], f, rigOf(f, T), T); },
@@ -90,7 +90,7 @@ export async function createRenderer(canvas, { progress = () => {} } = {}) {
       field(b); const men2 = cam.layer(order, view); if (sn) stick();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, doc.pw, doc.ph); gl.disable(gl.BLEND); gl.bindVertexArray(empty);
       const D = P.final.use().tex({ tRoom: room, tStain: stain.texs[0], tGoo: goo.texs[0], tMen: men2 }).f4('uView', view.x, view.y, view.w, view.h).f2('uSize', doc.pw, doc.ph).f4('uPic', PIC.w, PIC.h, PIC.below, 0); void calm;
-      gl.uniform4fv(D.u.uSh, shadow); gl.uniform4fv(D.u.uGlow, glow); D.f4('uHit', star.x, star.y, star.r, star.t < 0.15 ? 1 - star.t / 0.15 : 0).f4('uMood', b.sudden ? 1 : 0, b.state === 'over' ? Math.min(0.8, b.t) : b.freeze > 0.08 ? 0.5 : 0, T % 100, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); G.rest(); me.dirty = false;
+      gl.uniform4fv(D.u.uSh, shadow); gl.uniform4fv(D.u.uGlow, glow); D.f4('uHit', star.x, star.y, star.r, star.t < star.len ? 1 - star.t / star.len : 0).f4('uMood', b.sudden ? 1 : 0, b.state === 'over' ? Math.min(0.8, b.t) : b.freeze > 0.08 ? 0.5 : 0, T % 100, star.parry); gl.drawArrays(gl.TRIANGLES, 0, 3); G.rest(); me.dirty = false;
     },
   };
   function shake(a) { shakeA = Math.max(shakeA, a); }

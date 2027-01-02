@@ -13,8 +13,13 @@ export const RULES = { round: 60, sudden: 20, tie: 1, wins: 2, maxRounds: 5, int
   comboMax: 5,                                                       // the fifth hit in one go always knocks down
   noGrab: 0.4,                                                       // nobody is grabbed the moment he gets up
   loadTime: 5,                                                       // a long shot charges for this long
-  // the same move again and again: each use is one step, a step wears off in 1 / staleRest seconds, half a step at once when something else is used
-  staleMax: 4, staleRest: 0.65, staleOther: 0.5, staleWind: 0.28, staleCover: 0.20, staleReach: 0.07 };
+  // the same move again and again: staleFree uses are free, every one after that is one step more tired (up to staleMax). A step is a slower start (share), a longer follow-through (seconds; in the air, stuck on landing),
+  // less cover and a shorter reach (shares). Anything else he does takes a use off at once; left alone for stalePause seconds it comes back by staleRest uses a second (a long shot only once it is loaded again). From staleSoft steps on it knocks nobody down.
+  staleFree: 3, staleMax: 4, stalePause: 2, staleRest: 1, staleOther: 1, staleWind: 0.28, staleRec: 0.10, staleCover: 0.20, staleReach: 0.08, staleSoft: 2,
+  // a parry: Block pressed (not held) at most `parry` seconds before the hit, more for every step the move is tired. The attacker reels. Pressed again within parryWait seconds it is only a block: no hammering
+  parry: 0.12, parryTired: 0.045, parryWait: 0.40, parryFree: 0.07, reel: 0.80, reelTired: 0.06, parryMeter: 9, breakTired: 0.05 };
+/** moves that tire together: the second press of a jump is as tired as the first */
+export const TIRES = { spin: 'mail', jet: 'dust', rub: 'grab', sit: 'grab' };
 export const WALK = { fwd: 176, back: 138, dash: 640, dashBack: 560, jump: 330, jumpBack: 280, accel: 2600, slip: 260 };
 
 /* Where on a body poop can be, and how much of the body each part is (adds up to 1). */
@@ -102,11 +107,11 @@ export const CAST = [
 export const CAST_BY_ID = Object.fromEntries(CAST.map((c) => [c.id, c]));
 
 /* THE COMPUTER. jump: how much it likes to jump in; up: does it answer a jumper. see: how old what it sees is; think: time between two ideas; block: does it block what it saw coming; read: does it get high and low right; combo: does it go on after a hit;
-   punish: does it use an opening; bold: attacks against waiting; brk: does it break a grab */
+   punish: does it use an opening; bold: attacks against waiting; brk: does it break a grab; parry: does it parry what it can see coming (surer the more tired the move); guess: how soon it knows a tired move, which it has seen often enough, for what it is */
 export const CPUS = [null,
-  { name: 'Drip', blurb: 'Presses things and hopes.', see: 0.42, think: [0.34, 0.95], block: 0.16, read: 0.45, combo: 0.22, punish: 0.2, bold: 0.50, brk: 0.04, jump: 0.5, up: 0.12 },
-  { name: 'Plumber', blurb: 'Knows where the pipes go.', see: 0.27, think: [0.18, 0.55], block: 0.48, read: 0.72, combo: 0.55, punish: 0.6, bold: 0.72, brk: 0.22, jump: 0.9, up: 0.45 },
-  { name: 'Grand Flusher', blurb: 'Nothing gets past the U-bend.', see: 0.17, think: [0.10, 0.34], block: 0.76, read: 0.92, combo: 0.86, punish: 0.92, bold: 0.86, brk: 0.5, jump: 1.0, up: 0.75 },
+  { name: 'Drip', blurb: 'Presses things and hopes.', see: 0.42, think: [0.34, 0.95], block: 0.16, read: 0.45, combo: 0.22, punish: 0.2, bold: 0.50, brk: 0.04, jump: 0.5, up: 0.12, parry: 0.34, guess: 0.14 },
+  { name: 'Plumber', blurb: 'Knows where the pipes go.', see: 0.27, think: [0.18, 0.55], block: 0.48, read: 0.72, combo: 0.55, punish: 0.6, bold: 0.72, brk: 0.22, jump: 0.9, up: 0.45, parry: 0.5, guess: 0.10 },
+  { name: 'Grand Flusher', blurb: 'Nothing gets past the U-bend.', see: 0.17, think: [0.10, 0.34], block: 0.76, read: 0.92, combo: 0.86, punish: 0.92, bold: 0.86, brk: 0.5, jump: 1.0, up: 0.75, parry: 0.75, guess: 0.06 },
 ];
 
 /* HANDS. KeyboardEvent.code. */

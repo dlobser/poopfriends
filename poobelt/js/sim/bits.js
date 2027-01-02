@@ -40,6 +40,7 @@ export function createBits({ stamp, seed = 9 }) {
       } else if (e.type === 'touch') { if (e.hard) { me.puff(e.x, 6, 14, DUST, 0, 60, 24); me.burst(e.x, 8, 26, 420, 0, 0.9, 1); stamp(e.x, span(-16, 6), 44, 13, 0.95); } else me.puff(e.x, 6, 4, DUST, 0, 30, 11); }
       else if (e.type === 'jump') me.puff(e.x, 6, 5, DUST, -f.vx * 0.2, 30, 12); else if (e.type === 'crumb') { stamp(e.x, span(-18, 8), 15, 7, 0.9); me.burst(e.x, 4, 5, 200, 0, 0.9, 0.7); }
       else if (e.type === 'loaded') me.puff(o.bum[0], o.bum[1], 6, PUFF, -f.facing * 90, 50, 12);
+      else if (e.type === 'parry') { me.burst(e.x + f.facing * 12, e.y, 20, 520, f.facing, 0.7, 0.9); me.puff(e.x, e.y, 5, DUST, f.facing * 140, 60, 12); }      // it goes back where it came from, and sticks to nobody
       else if (e.type === 'block') me.burst(e.x, e.y, e.first ? 14 : 5, 300, f.facing, 0.6, 0.8);
       else if (e.type === 'fleck') { const c = Math.round(2 + e.n * 34); for (let i = 0; i < c; i++) off(o, f, 170 + 260 * e.n); }
       else if (e.type === 'shaken') { const c = Math.round(16 + e.off * 7); for (let i = 0; i < c; i++) { const s = (rnd() * o.stuck.length) | 0, p = o.stuck[s] || o.chest, a = rnd() * 6.283, v = span(240, 760); bit(p[0], p[1], Math.cos(a) * v, Math.abs(Math.sin(a)) * v * 0.7 + 60, span(2.2, 7), { at: 1 - e.p, by: e.p }); } wall(f.x, 110, Math.round(e.off / 2), 150); }
