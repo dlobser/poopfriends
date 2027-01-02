@@ -14,9 +14,10 @@ import { createCards, progress } from './cards.js';
 import { createDev } from './dev.js';
 import { createHints } from './hints.js';
 import { createOverlay } from './overlay.js';
+import { createSaves } from './save.js';
 import { createLoading, createTitle, createPause, createHow, createSettings } from './screens.js';
 
-const SIDE = ['how', 'settings'];
+const SIDE = ['how', 'settings', 'save'];
 const NOPE = { corn: 'Not enough corn.', room: 'No room.', tufts: 'Not enough hair or feathers.', load: 'Nothing in your gut.', kitchen: 'Only at home.', food: 'None left.', travel: 'Your gut is too empty for that. Eat something.', gas: 'No gas in you. Bean chili makes gas.', tank: 'The bus cannot fly yet.', swap: 'Not enough tufts.' };
 const CARDS = ['bus', 'travel', 'cauldron', 'seamstress', 'end'], WAY = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 // --u, the unit of ui.css, in CSS px. Lying down the screen is 1250 x 703 of them (a phone on its side: 1067 x 600), upright about 580 wide.
@@ -29,7 +30,8 @@ export function createUI(app) {
   const input = createInput(app, { act: gameKey, pad: padKey, away: () => !dev.node.hidden, home: () => !!app.game && app.game.area === HOME, roam: () => roam }), hud = createHud(), kitchen = createKitchen(app), cards = createCards(), hints = createHints(app), draw = createOverlay(app, input, covered), nav = createPadNav(kitchen.node, kitchen.first);
   const bag = createPackPad((i) => send(`slot ${i}`), (t) => hints.say(t, 3)); let roam = false;          // roam: in the kitchen, a controller with one way to steer walks instead of choosing
   const dev = createDev(app, (text, yes, f) => { cards.ask(text, yes, f); live(); });
-  const screens = { loading: createLoading(), title: createTitle(app), pause: createPause(app), how: createHow(), settings: createSettings(app) };
+  const screens = { loading: createLoading(), title: createTitle(app), pause: createPause(app), how: createHow(), settings: createSettings(app),
+    save: createSaves(app, { ask: (html, yes, f) => { cards.askPage(html, yes, f); live(); }, loaded: () => { from = 'title'; lastGame = null; hints.clear(); show('save'); screens.save.fresh(); } }) };
   root.classList.add('pf-label'); root.textContent = ''; root.append(hud.node, kitchen.node);          // (any class of the kit will do: its shadows are then known everywhere in here)
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
   root.append(dev.node, cards.node);
@@ -43,7 +45,7 @@ export function createUI(app) {
   /* ---- the buttons */
   const args = (s) => s.split(' ').map((v) => (/^-?\d+$/.test(v) ? +v : v)), send = (s) => { if (s && app.act) return safely(() => app.act(...args(s))); };
   function now(b, at) { const s = b.dataset.do; send(s); if (s.startsWith('tap ')) kitchen.knock(+s.slice(4), at); }
-  root.addEventListener('mousedown', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });          // a clicked button must not keep the focus: Space would press it again
+  root.addEventListener('mousedown', (e) => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });          // a clicked button must not keep the focus: Space would press it again
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; if (!b.dataset.do && !b.classList.contains('off') && app.audio && app.audio.play) safely(() => app.audio.play('click'));
     if (b.dataset.act) act(b.dataset.act); else if (b.dataset.game) send(b.dataset.game); else if (b.dataset.do && e.detail === 0 && e.isTrusted) now(b);          // (pressed from the keyboard)
@@ -61,7 +63,7 @@ export function createUI(app) {
     if (e.pointerType !== 'mouse') ate = performance.now(); const d = downs.get(e.pointerId); if (!d) return; downs.delete(e.pointerId);
     if (d.b && !d.moved && !d.b.disabled && d.b.isConnected && d.b.contains(document.elementFromPoint(e.clientX, e.clientY))) d.b.click();
   }, true);
-  addEventListener('click', (e) => { if (e.isTrusted && e.detail !== 0 && performance.now() - ate < 700 && !(e.target.closest && e.target.closest('a,input'))) { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('click', (e) => { if (e.isTrusted && e.detail !== 0 && performance.now() - ate < 700 && !(e.target.closest && e.target.closest('a,input,textarea'))) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   /* full screen, where a browser offers it to a finger */
   const page = document.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen;
@@ -87,10 +89,11 @@ export function createUI(app) {
   function act(what) {
     if (what.startsWith('travel ')) { cards.close(); live(); send(what); return; }
     if (what.startsWith('go ')) { cards.close(); live(); send(what.slice(3)); return; }
+    if (what.startsWith('save ')) { screens.save.act(what.slice(5)); return; }
     switch (what) {
       case 'carry': start(app.carryOn); break;
       case 'new': if (app.hasSave && app.hasSave()) { cards.ask('Start a new game? The one you have will be gone.', 'New game', newGame); live(); } else newGame(); break;
-      case 'how': case 'settings': show(what); break;
+      case 'how': case 'settings': case 'save': show(what); break;
       case 'back': show(from); break;
       case 'pause': if (app.pause) app.pause(true); break;
       case 'resume': if (app.pause) app.pause(false); break;
@@ -132,7 +135,7 @@ export function createUI(app) {
   if (window.pfPad) window.pfPad.setup({
     playing: () => screen !== 'loading' && !busy,
     menu: () => (cards.kind ? cards.node : !dev.node.hidden ? dev.node : screens[screen] ? screens[screen].node : null),
-    home: () => (cards.kind === 'ask' ? '[data-act=uncard]' : !cards.kind && dev.node.hidden && screen === 'settings' ? '[data-range]' : null), skip: '[data-vol]',          // ("are you sure?" starts on No; left and right move a slider itself)
+    home: () => (cards.kind === 'ask' || cards.kind === 'load' ? '[data-act=uncard]' : !cards.kind && dev.node.hidden && screen === 'settings' ? '[data-range]' : null), skip: '[data-vol]',          // ("are you sure?" starts on No; left and right move a slider itself)
     onPress: () => { setPad(true); }, back: esc, menuKeys: { start: (down) => { if (!down) return; const s = screens[screen]; if (cards.kind || !dev.node.hidden || (s && s.back)) esc(); else if (s && s.primary) act(s.primary); } },
   });
 

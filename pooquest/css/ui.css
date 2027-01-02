@@ -45,6 +45,19 @@
 .pq-who{display:grid;place-items:center;border-radius:50%;font:900 1em/1 var(--pf-font);background:rgba(62,18,50,.3);box-shadow:var(--pf-dent)}
 .pq-loud{font-size:1.5em;font-weight:900;color:#c01560}
 
+/* the save: as a string, and in again (js/ui/save.js) */
+.pq-save .pq-card,.pq-card.is-load{width:min(96%,calc(var(--u) * 860))}.is-upright .pq-save .pq-card,.is-upright .pq-card.is-load{width:min(96%,calc(var(--u) * 560))}
+.pq-two{display:flex;gap:.7em 1.4em}.pq-half{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.5em}.pq-half h3{font-size:1.1em}.pq-half>p{font-size:.9em}.pq-half>p{flex:1 0 auto}
+.is-upright .pq-save .pq-two{flex-direction:column}.pq-half.pf-slab{padding:.7em .9em .9em;gap:.15em}
+.pq-text{display:block;width:100%;height:4.9em;resize:none;border:0;border-radius:.8em;padding:.5em .7em;font:600 .8em/1.3 ui-monospace,Consolas,monospace;word-break:break-all;color:#3b1a33;background:#fff6e2;box-shadow:var(--pf-dent);user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;cursor:text}
+.pq-text:focus-visible{outline:.2em dashed var(--pf-yel);outline-offset:.1em}
+.pq-say:empty{display:none}.pq-say{font-weight:900}.pq-say.is-bad{color:#b01048}
+.pq-aside{display:flex;align-items:center;gap:.8em;text-align:left}.pq-aside p{flex:1;font-size:.85em}.pq-aside .pf-btn{white-space:nowrap}
+.pq-save .pf-row{justify-content:center}.pq-save .pf-row .pf-btn{min-width:8em}
+.is-small:not(.is-upright) .pq-save .pq-card{gap:.4em;padding:.6em 1.4em .9em}.is-small:not(.is-upright) .pq-save .pq-half{gap:.35em}.is-small:not(.is-upright) .pq-save .pq-half>p{display:none}
+.is-small:not(.is-upright) .pq-save .pq-text{height:3.8em}.is-small:not(.is-upright) .pq-save .pf-plate.big{font-size:1.3em}
+@media (orientation:portrait) and (max-aspect-ratio:1/1) and (min-aspect-ratio:1/2){.pq-save .pq-card{gap:.4em;padding:.6em 1.4em .9em}.pq-save .pq-half>p{display:none}.pq-save .pq-half{gap:.35em}.pq-save .pq-text{height:3.8em}}          /* a short phone */
+
 /* how to play */
 .pq-how{padding:1em;align-content:center;gap:1em}
 .pq-pads{display:grid;grid-template-columns:repeat(2,calc(var(--u) * 510));gap:.8em}

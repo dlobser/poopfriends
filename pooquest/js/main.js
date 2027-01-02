@@ -13,8 +13,9 @@
 //   - it draws at most 60 times a second, also on a 120 Hz screen (the game itself has always gone in sixtieths of a second);
 //   - whatever changes a picture that is standing still draws it once itself: still().
 import * as catalog from './core/catalog.js';
+import { writeSaveString } from './core/savestring.js';
 
-const VIEW = catalog.VIEW, STEP = 1 / 60, SAVE_KEY = 'pooquest.save', TAG = '[pooquest]', NAME = 'Poop Quest', SAVE_EVERY = 10;
+const VIEW = catalog.VIEW, STEP = 1 / 60, SAVE_KEY = 'pooquest.save', ASIDE_KEY = 'pooquest.aside', TAG = '[pooquest]', NAME = 'Poop Quest', SAVE_EVERY = 10;
 const params = new URLSearchParams(location.search);
 const nextFrame = params.has('timer') ? (f) => setTimeout(() => f(performance.now()), 16) : (f) => requestAnimationFrame(f);
 const MANUAL = params.has('manual'), DEBUG = params.has('debug'), NOSAVE = params.has('fresh');
@@ -30,21 +31,20 @@ async function load(name) {
 const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (safe.n || 0) + 1) < 12) console.error(`${TAG} ${what}`, err); return undefined; } };
 
 /* ------------------------------------------------------------------ saved progress */
-function readSave() {
-  // game: the game's own snapshot (CONTRACT.md 3), or null. seen: hints already shown.
+/** A save out of anything. game: the game's own snapshot (CONTRACT.md 3), or null. seen: hints already shown. */
+function cleanSave(v) {
   const s = { v: 1, vol: { music: 0.7, fx: 0.8 }, quality: 1, seen: {}, game: null };
-  if (NOSAVE) return s;
-  try {
-    const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (v && typeof v === 'object') {
-      if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1);
-      if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2);
-      if (v.seen && typeof v.seen === 'object') s.seen = v.seen;
-      if (v.game && typeof v.game === 'object') s.game = v.game;
-    }
-  } catch { /* private mode, or a save that is not ours */ }
+  if (v && typeof v === 'object') {
+    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1);
+    if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2);
+    if (v.seen && typeof v.seen === 'object') s.seen = v.seen;
+    if (v.game && typeof v.game === 'object') s.game = v.game;
+  }
   return s;
 }
+const stored = (key) => { if (NOSAVE) return null; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; /* private mode, or a save that is not ours */ } };
+/** copies: { at: when this player last took a copy of the save, told: the reminder was shown }. It belongs to this browser, so it is not in the string. */
+function readSave() { const v = stored(SAVE_KEY), s = cleanSave(v), c = (v && v.copies) || {}; s.copies = { at: +c.at || 0, told: !!c.told }; return s; }
 
 /* ------------------------------------------------------------------ stand-ins */
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
@@ -124,7 +124,7 @@ async function boot() {
   window.app = app;
   let manualMs = 0; const T0 = Date.now();
   app.clock = () => (MANUAL ? T0 + manualMs : Date.now());      // the wall clock the kitchen bakes by
-  const writeSave = () => { if (NOSAVE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } };
+  const writeSave = () => { if (NOSAVE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); app.keeps = true; } catch { app.keeps = false; /* private mode, or full */ } };
   /** the game's snapshot into the save, and the save to disk */
   let alive = false, last = 0, due = 0, drawnAt = 0;      // the frame loop (below): is it running, and when it last drew
   app.saveNow = () => { if (app.game && app.game.snapshot) { const s = safe(() => app.game.snapshot(), 'game.snapshot'); if (s) save.game = s; } writeSave(); };
@@ -222,6 +222,29 @@ async function boot() {
   app.pause = (on = !app.paused) => { if (!app.game || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; if (on) app.saveNow(); ui('show', on ? 'pause' : 'play'); kick(); };
   /** throw the save away and go back to the title (the ~ menu asks first) */
   app.reset = () => { gen++; roomGen++; app.game = null; app.stage = null; app.paused = false; save.game = null; save.seen = {}; writeSave(); app.screen = 'title'; ui('show', 'title'); music('title'); if (!app.ui) start(null); still(); };
+  /* ---- the save as a string, and the one kept aside (CONTRACT.md section 15; the screen is js/ui/save.js) ---- */
+  const wasAside = stored(ASIDE_KEY); let aside = wasAside && wasAside.save && wasAside.save.game ? { at: +wasAside.at || 0, save: cleanSave(wasAside.save) } : null;
+  const whole = () => JSON.parse(JSON.stringify({ ...save, copies: undefined }));
+  app.keeps = app.keeps !== false;      // false: this browser refuses to store anything
+  app.aside = () => aside;
+  app.saveString = () => { if (app.game) app.saveNow(); return writeSaveString(whole(), app.clock()); };
+  app.markCopied = () => { save.copies.at = app.clock(); writeSave(); };
+  /** Does the game start from it? -> '' or why not. (start() would begin a new game if not, and write that over the save.) */
+  app.trySave = (v) => { try { const s = cleanSave(v); if (s.game && s.game.v > gameM.SNAPSHOT) return 'newer'; gameM.createGame({ save: s.game, now: app.clock() }).snapshot(); return ''; } catch (err) { console.warn(`${TAG} that save does not load`, err); return 'wontload'; } };
+  /** Another save in place of this one, which is kept aside. Back to the title: its clock runs on from when it was last played, as after any absence. */
+  app.takeSave = (v) => {
+    const s = cleanSave(v); if (!s.game) return false;
+    if (app.game) app.saveNow(); if (save.game) { aside = { at: app.clock(), save: whole() }; if (!NOSAVE) try { localStorage.setItem(ASIDE_KEY, JSON.stringify(aside)); } catch { /* kept until the page closes */ } }
+    gen++; roomGen++; app.game = null; app.stage = null; app.paused = false; app.screen = 'title'; music('title');
+    Object.assign(save, s); app.setQuality(save.quality); for (const bus of ['music', 'fx']) app.setVolume(bus, save.vol[bus]);      // (each writes the save)
+    return true;
+  };
+  /** The two change places, so this can be undone as well. */
+  app.putBack = () => !!aside && app.takeSave(aside.save);
+  /** Once, ever: should the player hear that a save can be copied? -> '' or why */
+  const APPLE = /Apple/.test(navigator.vendor || '') && !navigator.standalone && !window.IN_APP;      // Safari, and every browser on an iPhone, forgets a page's storage after a week without a visit
+  app.copyDue = () => { const c = save.copies, t = app.game ? app.game.time : 0; if (NOSAVE || c.at || c.told) return ''; return !app.keeps && t > 120 ? 'lost' : APPLE && t > 600 ? 'week' : t > 1800 ? 'far' : ''; };
+  app.copyTold = () => { save.copies.told = true; writeSave(); };
   const live = () => app.game && !app.paused && app.screen === 'play';
   app.move = (x, y) => { if (app.game) safe(() => app.game.move(live() ? +x || 0 : 0, live() ? +y || 0 : 0), 'game.move'); };
   /** act('poop'), act('tap', 0), act('debug.give', 'corn', null, 100): calls the game (CONTRACT.md 3). The ~ menu's calls start a game if there is none. */
@@ -319,8 +342,9 @@ async function boot() {
   window.addEventListener('blur', () => { held.clear(); if (!app.ui && app.game) bareMove(); });
   glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
   let finger = false; window.addEventListener('pointerdown', (e) => { finger = e.pointerType !== 'mouse'; }, true);
-  document.addEventListener('contextmenu', (e) => { if (finger) e.preventDefault(); });
-  for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  const text = (e) => !!e.target && e.target.tagName === 'TEXTAREA';      // the save's boxes: selecting, and the phone's own Copy and Paste, work in them
+  document.addEventListener('contextmenu', (e) => { if (finger && !text(e)) e.preventDefault(); });
+  for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, (e) => { if (!text(e)) e.preventDefault(); }, { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.cancelable && !(e.target && (e.target.type === 'range' || e.target.closest('.pf-scroll,[data-scroll]')))) e.preventDefault(); }, { passive: false });
   /** The phone app's Back button: play -> pause -> title; any other screen goes back the way Escape does. false: not used, leave the page. */
   window.appBack = () => {

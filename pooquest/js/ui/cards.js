@@ -73,6 +73,8 @@ export function createCards() {
       const baked = Object.entries(a.baked || {}).filter(([, n]) => num(n) > 0);
       open('away', `<h1 class="pf-plate big">While you were away</h1><p>You were gone for ${howLong(a.secs)}.</p><div class="pq-stock">${baked.map(([id, n]) => `<span class="pq-chip">${pic('f.' + id)}<b>${n}</b><small>${(RECIPES[id] || { name: id }).name}</small></span>`).join('') || '<p>Nothing was baked.</p>'}</div>${a.full ? '<p class="pq-loud">Pantry full</p>' : ''}${num(a.ripe) > 0 ? `<p>${many(a.ripe, 'garden bed is', 'garden beds are')} ripe.</p>` : ''}${btn('card', 'Good', 'pink')}`, f);
     },
+    /** the same with a page of its own instead of one line */
+    askPage(html, yes, f) { open('load', `${html}<div class="pf-row">${btn('uncard', 'No')}${btn('card', yes, 'pink')}</div>`, (ok) => { if (ok) f(); }); },
     ask(text, yes, f) { open('ask', `<p>${esc(text)}</p><div class="pf-row">${btn('uncard', 'No')}${btn('card', yes, 'pink')}</div>`, (ok) => { if (ok) f(); }); },
   };
 }

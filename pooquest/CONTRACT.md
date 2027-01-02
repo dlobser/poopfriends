@@ -658,3 +658,26 @@ and we can do a fix pass on that later"). Section 12.1 still holds: it is a litt
 - **Atlas**: all the new standing things of the Moon are on the coarse sheet (1.05 px a unit), to keep it under 4096 high (4096 x 3920 now, 3656 before).
 - New events: `fuel liftoff cauldron seamstress stir brew fling pit light end`. New file: `js/game/trip.js`. `node dev/play-test.mjs [keys|pad|touch]`
   plays the round from the tank to the end card.
+
+## 15. The save as a string (2027-01-01)
+
+The owner: "maybe have a save feature that gives you a string you can copy and paste to assure that your progress isn't lost."
+
+- **Where.** Settings (from the title or from pause), "Copy or load your save": `js/ui/save.js`. Copy my save, Save to a file, a box to paste into (Ctrl+V works
+  anywhere on the screen), Paste (where the browser lets a page read the clipboard), Load from a file, Put back what I had. Nothing is sent anywhere.
+- **The string.** `js/core/savestring.js`, pure: `PQ1.<z|p><length>.<CRC-32>.<body>`; the layout is described at the top of that file. The body is
+  `{ at, save: { v, vol, quality, seen, game } }`, everything `localStorage['pooquest.save']` holds except `copies`. About 2000 letters late in the game,
+  600 at the start. Spaces, line breaks, quotes, mail's `>` and words around it are tolerated; a cut or damaged one is refused.
+- **Later versions.** `PQ1` stays readable for good; another layout is `PQ2` with its own branch in `readSaveString`. What is in the snapshot is the
+  business of the snapshot's own `v` (`SNAPSHOT` of `js/game`), which loads old ones as ever; a snapshot newer than the game is refused. A new field in
+  `main.js`'s save must go through `cleanSave()`. Strings in a save may hold only `[\w ./:,+-]` (`plain()`): a pasted save may come from a stranger.
+- **The clock.** A loaded save is a game that was closed when it was last played: `kitchen.last` and the garden's times come along as they are, so the time
+  since then counts as time away, by the same rule and cap (24 h of baking) and with the same card. A clock that is behind counts as no time.
+- **Nothing is lost.** A card shows both saves and asks once. `app.takeSave()` puts the current one into `localStorage['pooquest.aside']`; `app.putBack()` makes
+  the two change places. One is kept, for as long as no other save is loaded. Volume and picture quality come with the save.
+- **The reminder.** One line in the HUD, once ever, at home or in the farmyard and only when no other hint is due (`app.copyDue()`): after 30 minutes of play;
+  after 10 in Safari and on iPhones, which forget a page after a week without a visit (not when it is on the home screen); after 2 if the browser refuses to
+  store anything. Never for who has copied, or saved a file. A private window that does store things cannot be told from any other, so it gets the
+  30 minutes. `save.copies` is `{ at, told }`.
+- **Controllers.** Every button is reachable. A browser may want a real click before it opens its file window; the screen then says so.
+- `node dev/save-test.mjs` (`node` behind it: only the string). `QUEST_PORT=8520` in front of any page test uses another port than 8377.

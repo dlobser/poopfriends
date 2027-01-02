@@ -1,12 +1,12 @@
-// A headless Edge over DevTools for the page checks: dev/pad-test.mjs, dev/look.mjs. The dev server on 8377 must be running. Every page it opens is muted, and
+// A headless Edge over DevTools for the page checks: dev/pad-test.mjs, dev/look.mjs. A dev server must be running: on 8377, or the port in QUEST_PORT. Every page it opens is muted, and
 // navigator.getGamepads is replaced: a real controller may be plugged in.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function open({ hz = 0, base = 'http://127.0.0.1:8377/pooquest/' } = {}) {
-  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'quest-'));
+export async function open({ hz = 0, base = `http://127.0.0.1:${process.env.QUEST_PORT || 8377}/pooquest/` } = {}) {
+  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'pf-pooquest-'));
   const proc = spawn(exe, ['--headless=new', '--disable-gpu-sandbox', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--no-first-run', '--mute-audio', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
   let port; for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ } }
   const tab = (await (await fetch(`http://127.0.0.1:${port[0]}/json/list`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let id = 0; const errors = [];
@@ -27,12 +27,12 @@ export async function open({ hz = 0, base = 'http://127.0.0.1:8377/pooquest/' } 
   return {
     send, run, until, key, touch, errors,
     async size(w, h, phone = false) { fingers = phone; await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: phone ? 3 : 1, mobile: phone, screenWidth: w, screenHeight: h }); await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: 5 }); },
-    async go(query = '') { errors.length = 0; await run("window.__old = 1"); await send('Page.navigate', { url: `${base}?mute&fresh${query}` }); return until(`!window.__old && window.app && app.screen !== 'loading' && (app.game || !/[?&]start/.test(location.search))`, 180000); },
+    async go(query = '', fresh = true) { errors.length = 0; await run("window.__old = 1"); await send('Page.navigate', { url: `${base}?mute${fresh ? '&fresh' : ''}${query}` }); return until(`!window.__old && window.app && app.screen !== 'loading' && (app.game || !/[?&]start/.test(location.search))`, 180000); },
     /** press what a person would press: by its place on the screen */
     async tap(sel) { const p = await run(`const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.offsetParent); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]`); if (!p) throw new Error('nothing to press: ' + sel); if (fingers) { await touch('touchStart', [p]); await sleep(30); await touch('touchEnd', []); } else for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 }); await sleep(120); },
     async heat(ms = 3000) { const ask = `return { ...__n, t: performance.now() }`, a = await run(ask); await sleep(ms); const b = await run(ask), s = (b.t - a.t) / 1000; return { calls: Math.round((b.raf - a.raf) / s), draws: Math.round((b.gl - a.gl) / s) }; },
     async shot(file, clip) { const jpg = /jpe?g$/.test(file), r = await send('Page.captureScreenshot', { format: jpg ? 'jpeg' : 'png', ...(jpg ? { quality: 86 } : {}), ...(clip ? { clip } : {}) }); writeFileSync(file, Buffer.from(r.data, 'base64')); },
     // the profile is a few hundred megabytes: wait for Edge to be gone and keep trying, or it stays in the temp folder for good (the owner, 2026-12-29: the disk filled up)
-    async close() { const gone = new Promise((r) => proc.once('exit', r)); proc.kill(); await Promise.race([gone, sleep(4000)]); await sleep(300); try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { console.log('could not remove the browser profile ' + dir); } },
+    async close() { const gone = new Promise((r) => proc.once('exit', r)); send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(15000)]); if (proc.exitCode === null) { spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F']); proc.kill(); } await sleep(500); for (let i = 0; i < 40; i++) { try { rmSync(dir, { recursive: true, force: true }); return; } catch { await sleep(1000); } } console.log('could not remove the browser profile ' + dir); },
   };
 }

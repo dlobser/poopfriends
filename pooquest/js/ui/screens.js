@@ -49,7 +49,7 @@ export function createHow() {
 export function createSettings(app) {
   const row = (id, name) => `<div class="pf-field"><b class="pf-label">${name}</b><button type="button" class="pf-btn icon sm" data-vol="${id} -1" aria-label="${name} down">${ICON.minus}</button><input class="pf-slider" type="range" min="0" max="10" step="1" data-range="${id}" aria-label="${name}"><button type="button" class="pf-btn icon sm" data-vol="${id} 1" aria-label="${name} up">${ICON.plus}</button><output></output></div>`;
   const node = el(`<section class="pq-screen pq-settings"><div class="pq-card pf-slab"><h1 class="pf-plate big">Settings</h1>${row('music', 'Music')}${row('fx', 'Effects')}
-    <div class="pf-field"><b class="pf-label">Picture</b><div class="pf-seg">${['Quick', 'Nice', 'Glorious'].map((n, i) => `<button type="button" class="pf-btn" data-q="${i}">${n}</button>`).join('')}</div></div>${btn('back', 'Done', 'pink')}</div></section>`);
+    <div class="pf-field"><b class="pf-label">Picture</b><div class="pf-seg">${['Quick', 'Nice', 'Glorious'].map((n, i) => `<button type="button" class="pf-btn" data-q="${i}">${n}</button>`).join('')}</div></div>${btn('save', 'Copy or load your save')}${btn('back', 'Done', 'pink')}</div></section>`);
   const vol = (id) => num(((app.save || {}).vol || {})[id], 0.7);
   function paint() {
     for (const r of node.querySelectorAll('[data-range]')) { const v = Math.round(vol(r.dataset.range) * 10); r.value = v; r.parentNode.querySelector('output').textContent = v || 'off'; }

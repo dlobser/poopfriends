@@ -7,7 +7,7 @@ import { stepBeasts, daze } from './beasts.js';
 import { trips, newPot, fillPot, stepScene } from './trip.js';
 import { stepShots, stepDrops } from './shots.js';
 import { newPlayer, stepYou, tally, swallow, change, takeOff, nextKind, burn, fling } from './you.js';
-export { advance };
+export { advance, V as SNAPSHOT };
 
 const V = 4;      // of the snapshot. Version 3 (before the Moon) loads whole: an empty tank, the Moon not seen, not done. Version 2 (before the woods) carries on where it was; version 1 keeps what you own, not where you were or what the ground looked like
 

@@ -3,6 +3,12 @@ import { SUITS, SUIT_IDS, FIRST, HOME, INGREDIENTS, AREAS } from '../core/catalo
 import { num, coarse, padOn, padName } from './dom.js';
 
 const tufts = (bag) => SUIT_IDS.filter((id) => num((bag || {})[SUITS[id].tuft]) > 0);
+/** That a save can be copied (main.js says when: app.copyDue) */
+const COPY = {
+  lost: 'This browser does not keep your game. Settings can copy your save, so it is not lost.',
+  week: 'Stay away for a week and this browser may forget your game. Settings can copy your save.',
+  far: 'You have come a long way. If you like, Settings can copy your save, to keep it safe.',
+};
 /** [name, when(game, seen), words(game)], the most pressing first */
 const HINTS = [
   ['starve', (g) => g.area === FIRST && g.player.gutN === 0 && !num((g.stats || {}).eaten), () => 'Starving. The farmhouse kitchen is up the path.'],
@@ -30,6 +36,7 @@ export function createHints(app) {
       if (!now && (rest -= dt) <= 0) {
         const h = HINTS.find(([k, when]) => !seen[k] && when(game, seen));
         if (h) { seen[h[0]] = 1; if (app.saveNow) app.saveNow(); now = { text: h[2](game), left: 6, when: h[1] }; }
+        else if ((game.area === FIRST || game.area === HOME) && app.copyDue && !(game.player.out > 0)) { const due = app.copyDue(); if (due) { app.copyTold(); now = { text: COPY[due], left: 9 }; } }          // once ever, at home, when there is nothing else to say
       }
       return now ? now.text : '';
     },
