@@ -17,7 +17,7 @@ export const NO_KEYS = !!window.IN_APP || matchMedia('(hover: none) and (pointer
 const duo = NO_KEYS ? '1P' : '1-2P';      // two players share a keyboard
 export const GAMES = [
   { id: 'flushed', cat: 'adventure', name: 'Flushed', say: 'Eat your way up and out.', href: '/flushed/', p: '1P' },
-  { id: 'skid', cat: 'adventure', name: 'Skid Marks', say: 'Never stop going.', href: '/poohorde/', p: '1-2P', tag: 'NEW' },
+  { id: 'skid', cat: 'adventure', name: 'Skid Marks', say: 'Top-down auto-shooter. Walk, poop, survive.', href: '/poohorde/', p: '1-2P', tag: 'NEW' },
   { id: 'fighter', cat: 'versus', name: 'Poofighter', say: 'One kind of ammo.', href: '/poofighter/', p: '1-2P', need: NO_KEYS ? 'Needs a keyboard or gamepads' : '' },
   { id: 'puzzle', cat: 'versus', name: 'Backed Up', say: 'Clear your pipe. Clog theirs.', href: '/poopuzzle/', p: duo },
   { id: 'runs', cat: 'sport', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: duo },

@@ -1,0 +1,17 @@
+# The Worker behind the hearts and the "message the devs" note. How to put it up: README.md.
+name = "poopfriends-cloud"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+account_id = "730090b152fd76097aa9996ac402e784"      # the personal account (this sign-in has two); not a secret
+
+[[d1_databases]]
+binding = "DB"
+database_name = "poopfriends"
+database_id = "279c3fb1-088f-4f71-9a63-d8075f3016bc"
+
+# No request logs: a log line would keep more about a visitor than the Worker itself does.
+[observability]
+enabled = false
+
+# The password for reading notes is not in this file. It is set with:  npx wrangler secret put ADMIN_TOKEN

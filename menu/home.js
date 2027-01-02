@@ -13,6 +13,8 @@
 //    Y or Select is the full-screen button; it rests while a game is open in the frame of (1), whose own page has the controller then.
 //    On the pages of (2) the stick is the mouse and B goes back to the main page.
 //
+// 4. ON THE MAIN PAGE ONLY: hearts, and the note to the makers (/menu/likes.js, see /menu/LIKES.md; its switches are at its top).
+//
 // Not on /music/ (Scraggle Band is its own thing and does not load this). In the Android app (window.IN_APP) there is no full-screen
 // button: the app is full screen already. In the Windows program (desktop/, window.pfDesktop) the button works the program's own window,
 // no frame is used, and a Quit button sits under it.
@@ -30,6 +32,9 @@
     if (window.pfPad) return go();
     var s = doc.createElement('script'); s.src = '/menu/pad.js?v=3'; s.onload = go; (doc.head || root).appendChild(s);
   };
+
+  // hearts and notes: on the main page only, and not where this page is only on its way to closing the frame. (For a heart in the games too: `if (!(MAIN && shell))` here, and IN_GAMES in that file.)
+  if (MAIN && !shell) { var lk = doc.createElement('script'); lk.src = '/menu/likes.js?v=1'; lk.async = true; (doc.head || root).appendChild(lk); }
 
   /* ------------------------------------------------------------------ any other page: the way back, where the page asks for it */
   if (!MAIN) {
@@ -94,7 +99,7 @@
     };
     pad({
       menu: function () { if (window.pfPad.mode !== 'menu') middle(first()); return true; },      // just taking hold: bring the tile the mark starts on into view
-      back: null, menuKeys: { y: full, select: full },
+      back: null, skip: '#pf-chip', menuKeys: { y: full, select: full },      // #pf-chip: the heart on a tile (likes.js), a button for the mouse
       // not before the arcade is drawn (or has had time to fail, which leaves the plain list), and not while a game is open in the frame
       playing: function () { return !frame && (!!doc.querySelector('#sheet a') || Date.now() - born > 3000); },
       home: first,

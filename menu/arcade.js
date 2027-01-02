@@ -261,8 +261,8 @@ function base(look, isWide, H) {
     pieces.push({ d: slab(dx, dy, dw, dh, 1, R), m: M, c: K.ink, t: 0.9, r: 0.7, cut: 1, lump: 0, box });
     g.btns.forEach(([cx, cy, r], i) => pieces.push({ d: round(cx, cy, r), m: M, c: i === 1 ? K.gold : K.paper, t: r * 0.75, r: r * 0.82, gloss: 0.65, glow: glow * 0.6, lump: 0.1, box }));
     if (g.led) pieces.push({ d: round(g.led[0], g.led[1], g.led[2] + 0.6), m: M, c: K.ink, t: 0.6, r: 0.5, cut: 1, lump: 0, box });
-    if (g.knob) { pieces.push({ d: round(g.knob[0], g.knob[1], g.knob[2]), m: M, c: K.iron, t: 1.9, r: 1.6, gloss: 0.7, lump: 0.1, box }); pieces.push({ d: `M${f(g.knob[0])} ${f(g.knob[1] - 0.4)}V${f(g.knob[1] - g.knob[2] + 0.5)}`, m: M, w: 0.7, c: K.ink, t: 0.4, r: 0.3, box }); }
-    links.push({ kind: 'radio', x, y, w, h, btns: g.btns, disp: g.disp, led: g.led }); }
+    if (g.knob) { pieces.push({ d: round(g.knob[0], g.knob[1], g.knob[2]), m: M, c: K.iron, t: 1.9, r: 1.6, gloss: 0.7, lump: 0.1, box }); }      // its pointer is not clay: menu/radio.js lays it over the knob and turns it with the volume
+    links.push({ kind: 'radio', x, y, w, h, btns: g.btns, disp: g.disp, led: g.led, knob: g.knob }); }
   if (isWide) { const [x, y, w] = L.info, h = H - y - 5;      // the slab the words stand on, and two friends at its foot
     pieces.push({ d: slab(x, y, w, h, 4, R), c: K.paper, t: 2.8, r: 2.2, lump: 0.6, box: [x - 4, y - 4, x + w + 4, y + h + 4] });
     const palH = Math.min(25, h * 0.34);
@@ -380,6 +380,7 @@ export function arcade(id = 'c', o = {}) {
   function say(g) {
     hot = g || null; if (!info) return; const c = cats.find((q) => q.id === cur), key = g ? g.id : 'cat:' + cur; if (key === shown) return; shown = key;
     info.innerHTML = g ? `<b>${esc(g.name)}</b><span>${esc(g.say)}</span><i>${esc(g.p)}${g.need ? ' · ' + esc(g.need) : ''}</i><img class="peek" src="${shot(g)}" alt="">` : `<b>${esc(c.name)}</b><span>${esc(c.sub)}</span><i>${c.games.length} games</i><u>${c.games.map((q) => esc(q.name)).join('<br>')}</u>`;
+    if (g && window.pfLikes) window.pfLikes.slab(info, g);      // the line that says how to heart it, and how many have (menu/likes.js)
   }
   /** press an open section's picture and lay its games into it (once, the first time it is wanted) */
   function fill(sec) {
@@ -480,5 +481,5 @@ export function arcade(id = 'c', o = {}) {
   try { new MutationObserver((list) => { for (const m of list) { const e = m.target; if (!e.classList) continue; const on = e.classList.contains('pf-padmark'); if (e.classList.contains('tab')) { if (on) open(e.parentNode.dataset.cat); } else if (e.pfGame) { if (on) say(e.pfGame); else if (!sheet.querySelector('a.pf-padmark')) say(null); } } }).observe(sheet, { attributes: true, attributeFilter: ['class'], subtree: true }); } catch { /* it opens on a press instead */ }
   let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 180); });
   draw(); if (o.switcher) switcher(id);
-  return { draw, look, open, radio, get current() { return cur; } };
+  return { draw, look, open, radio, say, again: () => { shown = null; say(hot); }, get hot() { return hot; }, get current() { return cur; } };      // say, again, hot: for menu/likes.js
 }

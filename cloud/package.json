@@ -1,0 +1,13 @@
+{
+  "name": "poopfriends-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "schema:local": "wrangler d1 execute poopfriends --local --file=./schema.sql",
+    "test": "node test.mjs",
+    "deploy": "node ids.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
