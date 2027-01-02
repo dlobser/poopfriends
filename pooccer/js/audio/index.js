@@ -15,15 +15,15 @@ import { TALLY } from './score.js';
 
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d), R = (a, b) => a + Math.random() * (b - a), TOP = 520;
 /** seconds that must pass before the same sound may start again, and who gives way when there are too many (higher stays) */
-const GAP = { hit: .05, nudge: .14, wall: .05, bump: .09, kartWall: .14, pile: .06, parp: .16, clean: .2, shot: 1.1, groan: .5, cheer: .5, save: .6, tick: .5 };
-const PRIO = { nudge: 0, pile: 0, can: 1, kartWall: 2, clean: 3, parp: 3, wall: 4, bump: 4, ram: 5, shot: 3, grow: 7, more: 7, pickup: 6, hit: 8, crack: 8, rush: 5, save: 8, plunge: 10, flush: 9, cheers: 9, tally: 9, go: 9, whistle: 10 };
+const GAP = { hit: .05, nudge: .14, wall: .05, bumper: .06, launch: .3, bump: .09, kartWall: .14, pile: .06, parp: .16, clean: .2, shot: 1.1, groan: .5, cheer: .5, save: .6, tick: .5 };
+const PRIO = { nudge: 0, pile: 0, can: 1, kartWall: 2, clean: 3, parp: 3, wall: 4, bumper: 5, launch: 5, bump: 4, ram: 5, shot: 3, grow: 7, more: 7, pickup: 6, hit: 8, crack: 8, rush: 5, save: 8, plunge: 10, flush: 9, cheers: 9, tally: 9, go: 9, whistle: 10 };
 export function createAudio({ context = null, light = !context && typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches } = {}) {
   const volumes = { music: .7, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context, light }), band = createBand(desk, bank), motors = createMotors(desk), last = {}, stats = { events: 0, handleMs: 0 };
   let scene = '', paused = false, known = null, timer = 0, oops = 0, want = null, back = null, seats = [], anyone = false, frame = 0, room = null, later = 0, tries = 0; const gas = [], tyres = []; band.world.light = light;
   if (!context) setTimeout(() => bank.stock(), 150);
 
   /* ---- the desk sleeps when nobody needs it ---- */
-  function idle() { clearTimeout(timer); if (context) return; let tries = 0; const f = () => { if (!paused && (scene === 'play' || band.mode || band.live.size)) { timer = setTimeout(f, 2000); return; } if (!desk.rest() && tries++ < 6) timer = setTimeout(f, 1500); }; timer = setTimeout(f, 2000); }
+  function idle() { clearTimeout(timer); if (context) return; let tries = 0; const f = () => { if (!paused && (scene === 'play' || want || band.mode || band.live.size)) { timer = setTimeout(f, 2000); return; } if (!desk.rest() && tries++ < 6) timer = setTimeout(f, 1500); }; timer = setTimeout(f, 2000); }
 
   /** make one noise. o: { step, gain, rate, delay, most, spread (random detune), lane, pan } */
   function make(name, o = {}) {
@@ -49,6 +49,8 @@ export function createAudio({ context = null, light = !context && typeof matchMe
     },
     nudge: (e) => make('nudge', { gain: own(e.k, .4) * clamp(.25 + e.v / 900, .25, .7), rate: 1.15 - .035 * e.size, pan: pan(e.x, e.y), spread: .08 }),
     wall: (e) => make('wall', { step: e.size >= 7 ? 2 : e.size >= 3 ? 1 : 0, gain: clamp(.12 + 1.1 * e.power, 0, .9), rate: .94 + .14 * e.power, pan: pan(e.x, e.y) }),
+    bumper: (e) => { make('click', { step: 0, gain: .5, rate: .7, pan: pan(e.x, e.y) }); make('wall', { step: 2, gain: clamp(.35 + .6 * e.power, 0, 1), rate: 1.45, pan: pan(e.x, e.y) }); },      // thrown back by something bouncy
+    launch: (e) => make('rush', { step: 1, gain: .7, rate: 1.15, pan: pan(e.x, e.y) }),
     bump: (e) => make('bump', { step: e.power > .35 ? 1 : 0, gain: Math.max(own(e.a), own(e.b)) * clamp(.25 + e.power * 1.2, 0, 1), rate: 1.08 - .16 * e.power, pan: pan(e.x, e.y) }),
     spin(e) { const x = pan(e.x, e.y); make('spin', { gain: Math.max(own(e.k), own(e.by, .5)) * .9, pan: x, lane: e.k }); make('groan', { step: voice(e.k), gain: own(e.k, .4) * .8, pan: x, delay: .12, lane: e.k }); },
     kartWall: (e) => make('kartWall', { gain: own(e.k, .4) * clamp(.15 + e.power, 0, 1), rate: 1.1 - .25 * e.power, pan: pan(e.x, e.y), lane: e.k }),

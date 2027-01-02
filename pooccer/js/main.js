@@ -1,6 +1,6 @@
 // Pooccer: boot, the save, the app object and the frame loop (CONTRACT.md).
 //   ?manual        no animation loop: app.step(n) advances n pictures (sixtieths of a second), each of them two steps of the match, or none while the picture holds still at a hit
-//   ?start         straight into a match    &size=1|2 (a side)  &players=0..4 (people, seated left, right, left, right; the rest are computers)  &level=easy|fair|good  &mins=<n, 0.5 is fine>  &seed=<n>  &scheme=point|wheel  &f=rabbit,cow,..
+//   ?start         straight into a match    &size=1|2 (a side)  &players=0..4 (people, seated left, right, left, right; the rest are computers)  &level=easy|fair|good  &mins=<n, 0.5 is fine>  &seed=<n>  &arena=<id of core/arenas.js>|random  &scheme=point|wheel  &f=rabbit,cow,..
 //   ?auto          the same with computers in every seat
 //   ?nohold        never stand still at a hit      ?slow=<n>  the match n times slower than life (to look at hits)
 //   ?fresh         ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
@@ -9,6 +9,7 @@
 // The match (js/game) always goes in steps of 1/120 s; the picture is drawn between the last two of them (alpha). stage.hold (seconds) stops the match, not the picture.
 // HEAT: the loop only runs while a match is on screen and not paused, draws at most 60 times a second (beat()), and not at all on a hidden page.
 import * as catalog from './core/catalog.js';
+import { ARENAS, ARENA_IDS, anyArena } from './core/arenas.js';
 
 const VIEW = catalog.VIEW, LAY = catalog.LAY, STEP = 1 / 60, SAVE_KEY = 'pooccer.save', TAG = '[pooccer]';
 const params = new URLSearchParams(location.search), MANUAL = params.has('manual'), DEBUG = params.has('debug'), NOSAVE = params.has('fresh'), FRAME_MS = 1000 / 60;
@@ -21,11 +22,11 @@ const ANIMALS = catalog.ANIMAL_IDS, NOHOLD = params.has('nohold'), SLOW = Math.m
 
 /* ------------------------------------------------------------------ the save */
 function readSave() {
-  const s = { v: 1, vol: { music: 0.7, fx: 0.8 }, quality: 1, scheme: 'point', mins: 3, shake: 1, keys: true, seen: {}, last: { size: 1, seats: ['person', 'cpu', 'cpu', 'cpu'], level: 'fair', friends: ['rabbit', 'penguin', 'cow', 'goose'] }, played: 0, won: 0 }; if (NOSAVE) return s;
+  const s = { v: 2, vol: { music: 0.7, fx: 0.8 }, quality: 1, scheme: 'point', mins: 3, shake: 1, keys: true, seen: {}, last: { arena: 'random', size: 1, seats: ['person', 'cpu', 'cpu', 'cpu'], level: 'fair', friends: ['rabbit', 'penguin', 'cow', 'goose'] }, played: 0, won: 0 }; if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!v || typeof v !== 'object') return s;
-    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.scheme === 'wheel') s.scheme = 'wheel'; if (catalog.RULE.mins.includes(v.mins)) s.mins = v.mins; if (isFinite(v.shake)) s.shake = clamp(+v.shake, 0, 1); if (v.keys === false) s.keys = false; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; for (const k of ['played', 'won']) if (isFinite(v[k])) s[k] = v[k] | 0;
-    const l = v.last, L = s.last; if (l && typeof l === 'object') { if (l.size === 2) L.size = 2; if (catalog.LEVELS[l.level]) L.level = l.level; if (Array.isArray(l.seats) && l.seats.length === 4) L.seats = l.seats.map((w) => (w === 'person' ? w : 'cpu')); if (Array.isArray(l.friends) && l.friends.length === 4 && new Set(l.friends).size === 4 && l.friends.every((f) => ANIMALS.includes(f))) L.friends = l.friends.slice(); }
+    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.scheme === 'wheel' && v.v >= 2) s.scheme = 'wheel'; if (catalog.RULE.mins.includes(v.mins)) s.mins = v.mins; if (isFinite(v.shake)) s.shake = clamp(+v.shake, 0, 1); if (v.keys === false) s.keys = false; if (v.seen && typeof v.seen === 'object') s.seen = v.seen; for (const k of ['played', 'won']) if (isFinite(v[k])) s[k] = v[k] | 0;
+    const l = v.last, L = s.last; if (l && typeof l === 'object') { if (l.size === 2) L.size = 2; if (ARENAS[l.arena]) L.arena = l.arena; if (catalog.LEVELS[l.level]) L.level = l.level; if (Array.isArray(l.seats) && l.seats.length === 4) L.seats = l.seats.map((w) => (w === 'person' ? w : 'cpu')); if (Array.isArray(l.friends) && l.friends.length === 4 && new Set(l.friends).size === 4 && l.friends.every((f) => ANIMALS.includes(f))) L.friends = l.friends.slice(); }
   } catch { /* private mode, or a save that is not ours */ }
   return s;
 }
@@ -50,10 +51,11 @@ async function boot() {
   }
   window.addEventListener('resize', layout); layout(); app.toSheet = (e) => [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];
 
+  let lastArena = ''; const pickArena = (a) => (ARENAS[a] ? a : anyArena(lastArena));
   const veilLine = $('veilline'), veilBar = $('veilbar'), progress = (f, label) => { if (veilBar) veilBar.style.width = Math.round(clamp(f, 0, 1) * 100) + '%'; if (label && veilLine) veilLine.textContent = label; if (app.ui && app.ui.progress) safe(() => app.ui.progress(f, label), 'ui.progress'); };
   const [gameM, stageM, artM, renderM, audioM, uiM, figureM] = await Promise.all(['game', 'stage', 'art', 'render', 'audio', 'ui', 'figure'].map(load)); Object.assign(app.mods, { game: gameM, stage: stageM, art: artM, render: renderM, audio: audioM, ui: uiM });
   if (uiM) app.ui = safe(() => uiM.createUI(app), 'createUI') || null; const ui = (fn, ...a) => (app.ui && app.ui[fn] ? safe(() => app.ui[fn](...a), 'ui.' + fn) : undefined); ui('show', 'loading'); progress(0.02, 'Putting the seats down');
-  if (!artM || !renderM) throw new Error('The picture did not load.'); app.art = await artM.bakeArt({ progress: (f, l) => progress(0.05 + 0.88 * f, l), upright: app.view.upright, cache: !params.has('nocache') }); app.renderer = renderM.createRenderer(canvas, { art: app.art }); app.renderer.onReady = () => { if (app.stage) draw(); };
+  if (!artM || !renderM) throw new Error('The picture did not load.'); app.art = await artM.bakeArt({ arena: (app.nextArena = pickArena(params.get('arena') || save.last.arena)), progress: (f, l) => progress(0.05 + 0.88 * f, l), upright: app.view.upright, cache: !params.has('nocache') }); app.renderer = renderM.createRenderer(canvas, { art: app.art }); app.renderer.onReady = () => { if (app.stage) draw(); };
 
   const noAudio = { unlock() {}, handle() {}, music() {}, setVolume() {}, pause() {}, isStandIn: true }; app.audio = (!params.has('mute') && audioM && safe(() => audioM.createAudio(), 'createAudio')) || noAudio; for (const bus of ['music', 'fx']) safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume');
   app.setVolume = (bus, v) => { save.vol[bus] = clamp(v, 0, 1); safe(() => app.audio.setVolume(bus, save.vol[bus]), 'audio.setVolume'); app.saveNow(); };
@@ -67,15 +69,19 @@ async function boot() {
 
   /* ---- a match */
   let musicOf = '', shown = false, starting = 0, acc = 0, alpha = 1; const music = (scene, extra) => { const k = scene + ':' + (extra || ''); if (k === musicOf) return; musicOf = k; safe(() => app.audio.music(scene, extra), 'audio.music'); };
-  /** start({ size: 1 | 2, seats: ['person' | 'cpu', ..4], level, friends: [id, ..4], mins, seed }): anything left out is as it was last time */
+  /** start({ arena: an id of core/arenas.js or 'random', size: 1 | 2, seats: ['person' | 'cpu', ..4], level, friends: [id, ..4], mins, seed }): anything left out is as it was last time */
   app.start = async (o = {}) => {
     if (!gameM || !stageM) { fatal('The game itself did not load. Reload to try again.'); return null; } const mine = ++starting;
     const L = save.last, size = o.size === 2 || (o.size == null && L.size === 2) ? 2 : 1, level = catalog.LEVELS[o.level] ? o.level : L.level, seats = catalog.SEATS.map((i) => ((o.seats || L.seats)[i] === 'person' ? 'person' : 'cpu')), friends = [], mins = o.mins > 0 ? o.mins : save.mins, seed = (o.seed | 0) || 1 + ((Math.random() * 1e9) | 0); for (const i of catalog.SEATS) { const w = (o.friends || L.friends)[i]; friends.push(ANIMALS.includes(w) && !friends.includes(w) ? w : ANIMALS.find((f) => !friends.includes(f) && !(o.friends || L.friends).includes(f)) || ANIMALS.find((f) => !friends.includes(f))); }
-    catalog.place(app.view.upright); const n = size * 2, list = seats.slice(0, n).map((who, i) => ({ who, friend: friends[i] })); let m; try { m = gameM.createMatch({ seats: list, mins, seed }); } catch (err) { console.error(`${TAG} the match did not start`, err); fatal('The floor is still wet. Reload to try again.'); return null; } if (mine !== starting) return null;
-    app.match = m; app.bots = []; list.forEach((s, i) => { if (s.who === 'cpu') app.bots.push(gameM.createDriver({ match: m, i, level, seed })); }); app.game = { size, level, seats, friends, mins, seed, people: list.map((s, i) => (s.who === 'person' ? i : -1)).filter((i) => i >= 0) }; app.stage = stageM.createStage({ match: m, friends: friends.slice(0, n), art: app.art }); app.paused = false; shown = false; acc = 0; alpha = 1;
-    if (!params.has('auto')) { Object.assign(L, { size, level, seats, friends }); save.played++; app.saveNow(); } safe(() => app.renderer.setMatch(m), 'renderer.setMatch'); app.screen = 'play'; ui('show', 'play', app.game); musicOf = ''; music('play'); unveil(); draw(); go(); return m;
+    // the place: by lot, one that was not just played (the first time the one that is ready already)
+    const wish = ARENAS[o.arena] || o.arena === 'random' ? o.arena : L.arena, arena = ARENAS[wish] ? wish : app.nextArena && app.nextArena !== lastArena ? app.nextArena : pickArena(); app.nextArena = null;
+    { let told = false; const wait = setTimeout(() => { told = true; veil.hidden = false; veil.classList.remove('gone'); progress(0, 'Getting ' + ARENAS[arena].name + ' ready'); }, 120); try { await app.art.room(arena, app.view.upright, (f) => told && progress(f)); } catch (e) { console.error(`${TAG} the place was not made`, e); } clearTimeout(wait); if (mine !== starting) return null; }
+    lastArena = arena;
+    catalog.place(app.view.upright); const n = size * 2, list = seats.slice(0, n).map((who, i) => ({ who, friend: friends[i] })); let m; try { m = gameM.createMatch({ seats: list, mins, seed, arena }); } catch (err) { console.error(`${TAG} the match did not start`, err); fatal('The floor is still wet. Reload to try again.'); return null; } if (mine !== starting) return null;
+    app.match = m; app.bots = []; list.forEach((s, i) => { if (s.who === 'cpu') app.bots.push(gameM.createDriver({ match: m, i, level, seed })); }); app.game = { arena, wish, size, level, seats, friends, mins, seed, people: list.map((s, i) => (s.who === 'person' ? i : -1)).filter((i) => i >= 0) }; app.stage = stageM.createStage({ match: m, friends: friends.slice(0, n), art: app.art }); app.paused = false; shown = false; acc = 0; alpha = 1;
+    if (!params.has('auto')) { Object.assign(L, { arena: ARENAS[wish] ? wish : 'random', size, level, seats, friends }); save.played++; app.saveNow(); } safe(() => app.renderer.setMatch(m), 'renderer.setMatch'); app.screen = 'play'; ui('show', 'play', app.game); musicOf = ''; music('play'); unveil(); draw(); go(); return m;
   };
-  app.again = () => (app.game ? app.start({ ...app.game, seed: 0 }) : null);
+  app.again = () => (app.game ? app.start({ ...app.game, arena: app.game.wish, seed: 0 }) : null);
   app.menu = (screen = 'title') => { starting++; app.match = null; app.stage = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); };
   app.pause = (on = !app.paused) => { if (!app.match || (app.screen !== 'play' && app.screen !== 'pause')) return; if (on && app.match.phase === 'over') return; app.paused = !!on; app.screen = on ? 'pause' : 'play'; safe(() => app.audio.pause(!!on), 'audio.pause'); ui('show', on ? 'pause' : 'play', app.game); draw(); if (!on) go(); };
   function matchOver(m) {
@@ -119,7 +125,7 @@ async function boot() {
 
   progress(1, 'Ready');
   if (['point', 'wheel'].includes(params.get('scheme'))) save.scheme = params.get('scheme');
-  if (!app.ui || params.has('start') || params.has('auto')) { const size = params.get('size') === '2' ? 2 : 1, people = params.has('auto') ? 0 : params.has('players') ? params.get('players') | 0 : 1; await app.start({ size, seats: catalog.SEATS.map((i) => (i < people ? 'person' : 'cpu')), level: params.get('level') || undefined, mins: +params.get('mins') || undefined, seed: params.get('seed') | 0, friends: params.has('f') ? params.get('f').split(',') : undefined }); } else { app.screen = 'title'; ui('show', 'title'); music('title'); unveil(); }
+  if (!app.ui || params.has('start') || params.has('auto')) { const size = params.get('size') === '2' ? 2 : 1, people = params.has('auto') ? 0 : params.has('players') ? params.get('players') | 0 : 1; await app.start({ arena: params.get('arena') || undefined, size, seats: catalog.SEATS.map((i) => (i < people ? 'person' : 'cpu')), level: params.get('level') || undefined, mins: +params.get('mins') || undefined, seed: params.get('seed') | 0, friends: params.has('f') ? params.get('f').split(',') : undefined }); } else { app.screen = 'title'; ui('show', 'title'); music('title'); unveil(); }
 }
 
 boot().catch((err) => { console.error(err); fatal('The game could not start. ' + (err && err.message ? err.message : '')); });

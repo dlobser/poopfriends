@@ -5,15 +5,17 @@
 import { PITCH as P, KART, LAY, VIEW, TEAMS, FEEL, toX, toY, toA, stopOf, pointsOf } from '../core/catalog.js';
 import { LUMPS } from '../render/ball.js';
 import { createList, ONE } from './list.js';
+import { ARENAS } from '../core/arenas.js';
 
 const { cos, sin, hypot, atan2, min, max, abs, exp, PI } = Math, TAU = PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => 1 - (1 - t) ** 3, wrap = (a) => { a = (a + PI) % TAU; return a < 0 ? a + PI : a - PI; }, c1 = (c) => c.map((v) => v / 255);
-const POO = [0.27, 0.125, 0.045], POOD = [0.15, 0.065, 0.025], GOLD = [1, 0.80, 0.28], FIRE = [1, 0.55, 0.18], WHITE = [1, 1, 1], CREAM = [1, 0.97, 0.90], INK = [0.10, 0.05, 0.12], SMOKE = [0.93, 0.92, 0.90], FART = [0.62, 0.84, 0.26], SKY = [0.60, 0.88, 1], WATER = [0.36, 0.68, 0.78], PALE = [0.80, 0.92, 0.96], TEAM = TEAMS.map((t) => c1(t.color)), BRIGHT = TEAMS.map((t) => t.color.map((v) => min(1, v / 255 * 0.7 + 0.36)));
+const POO = [0.27, 0.125, 0.045], POOD = [0.15, 0.065, 0.025], GOLD = [1, 0.80, 0.28], FIRE = [1, 0.55, 0.18], WHITE = [1, 1, 1], CREAM = [1, 0.97, 0.90], INK = [0.10, 0.05, 0.12], FART = [0.62, 0.84, 0.26], SKY = [0.60, 0.88, 1], WATER = [0.36, 0.68, 0.78], PALE = [0.80, 0.92, 0.96], TEAM = TEAMS.map((t) => c1(t.color)), BRIGHT = TEAMS.map((t) => t.color.map((v) => min(1, v / 255 * 0.7 + 0.36)));
 const SHADES = [[1.02, 1.02, 1], [0.86, 0.84, 0.84], [1.18, 1.14, 1.08]], DABS = 2048, TREAD = [[-24, 22], [-24, -22]], MIDX = P.L / 2, MIDY = P.W / 2;
 /** a damped spring on o[n] with its speed in o[n + 'V'], back to `to` */
 const spring = (o, n, to, k, c, dt) => { const v = n + 'V', h = dt / 2; for (let i = 0; i < 2; i++) { o[v] += ((to - o[n]) * k - o[v] * c) * h; o[n] += o[v] * h; } if (abs(o[n] - to) < 1e-3 && abs(o[v]) < 2e-2) { o[n] = to; o[v] = 0; } };
 
 export function createStage({ match, friends, art }) {
   let seed = 77 + (match.n | 0); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, R = (a, b) => a + (b - a) * rnd(), L = createList(art.frames), { put, pic, blob, ring, line, glint, word } = L;
+  const SMOKE = (ARENAS[match.arena] || ARENAS.washroom).look.dust, spot = match.spot;      // what wheels throw up here; where the ball lay at the kick-off
   const people = match.karts.filter((k) => k.who === 'person').map((k) => k.i);
   const st = { match, friends, hold: 0, flash: { r: 0, g: 0, b: 0, a: 0, side: 0 }, cam: { x: 0, y: 0, z: 1 }, dabs: new Float32Array(DABS * 10), dabN: 0, dry: 0, clock: 0,
     ball: { on: false, x: 0, y: 0, r: 1, a: 1, b: 0, c: 0, d: 1, n: 0, L: new Float32Array(LUMPS * 4), C: new Float32Array(LUMPS), base: 0.97, skin: 0.1, dark: 0, glow: 0, al: 1, R: new Float32Array(9) } };
@@ -73,6 +75,8 @@ export function createStage({ match, friends, art }) {
     },
     bump(e) { const p = e.power, a = atan2(e.ny, e.nx); knock(e.a, -e.nx, -e.ny, p); knock(e.b, e.nx, e.ny, p); if (p < 0.1) return; for (const s of [PI / 2, -PI / 2]) crumbs(e.x, e.y, a + s, 0.7, 2 + (10 * p | 0), 240 + 520 * p, GOLD, 0.4 + 0.2 * p, 'bit', 0.8); if (p > 0.25) { spark(e.x, e.y, 22 + 60 * p, 0.14, GOLD); wave(e.x, e.y, 10, 30 + 70 * p, 6, 0.2, CREAM, 0.3 + 0.5 * p); push(e.nx, e.ny, 14 * p * p); shake(9 * p * p + 1); } },
     spin(e) { const o = kv[e.k]; o.hopV += 16; for (let i = 0; i < 5; i++) { const a = R(0, TAU); bit('star', e.x, e.y, cos(a) * 330, sin(a) * 330, R(0.5, 0.8), R(0.6, 0.9), ONE, { vz: 260, glow: 0.4 }); } wave(e.x, e.y, 20, 130, 12, 0.3, GOLD, 0.9); shake(9); },
+    bumper(e) { const a = atan2(e.ny, e.nx), p = e.power; bv.sq = max(bv.sq || 0, 0); wave(e.x, e.y, 10, 90 + 70 * p, 14, 0.35, WHITE, 0.9); for (let i = -2; i < 3; i++) streak(e.x, e.y, a + i * 0.35, 70 + 60 * p, 5, 0.25, GOLD, 0.9, 200); push(-e.nx, -e.ny, 5 * p); },
+    launch(e) { const a = atan2(match.ball.vy, match.ball.vx); wave(e.x, e.y, 20, 150, 16, 0.4, GOLD, 0.95); for (let i = -2; i < 3; i++) streak(e.x - cos(a) * 30 - sin(a) * i * 22, e.y - sin(a) * 30 + cos(a) * i * 22, a + PI, 130, 6, 0.35, GOLD, 0.9, 240); push(e.dir, 0, 6); },
     kartWall(e) { const p = e.power, a = atan2(e.ny, e.nx); knock(e.k, e.nx, e.ny, p * 0.8); if (p > 0.15) { crumbs(e.x, e.y, a, 1.3, 1 + (7 * p | 0), 260 * p + 100, SMOKE, 0.5); for (let i = 0; i < 3 * p; i++) puff(e.x, e.y, e.nx * 60 + R(-40, 40), e.ny * 60 + R(-40, 40), 0.35, 7, 20, SMOKE, 0.45); } if (p > 0.5 && match.karts[e.k].who === 'person') { push(-e.nx, -e.ny, 7 * p); shake(3 * p); } },
     ram(e) { const o = kv[e.k]; o.lungeT = 0; o.longV += 7; o.ready = false; for (let i = 0; i < 5; i++) puff(e.x - cos(e.a) * 40, e.y - sin(e.a) * 40, -cos(e.a) * R(60, 260) + R(-60, 60), -sin(e.a) * R(60, 260) + R(-60, 60), R(0.25, 0.45), 8, 26, SMOKE, 0.7); for (const s of [-15, 0, 15]) streak(e.x - cos(e.a) * 46 - sin(e.a) * s, e.y - sin(e.a) * 46 + cos(e.a) * s, e.a + PI, 60, 4, 0.2, WHITE, 0.8, 120); },
     boost(e) { const o = kv[e.k]; if (!e.on) return; o.longV += 3; o.boom = 1; const a = match.karts[e.k].a; for (let i = 0; i < 7; i++) puff(e.x - cos(a) * 42, e.y - sin(a) * 42, -cos(a) * R(40, 220) + R(-90, 90), -sin(a) * R(40, 220) + R(-90, 90), R(0.4, 0.8), 9, 34, FART, 0.72); wave(e.x - cos(a) * 38, e.y - sin(a) * 38, 24, 56, 5, 0.24, FART, 0.8); },
@@ -91,7 +95,7 @@ export function createStage({ match, friends, art }) {
       say('+' + e.pts, x - d * 40, y, 84 + 24 * e.pts, 1.9, { tx: x - d * (230 + 16 * e.pts), ty: LAY.upright ? MIDY : MIDY - 40, up: 0, big: 1 });
     },
     kickoff() { bare(); bv.size = 0; bv.r = match.ball.r; bv.rV = 0; bv.drop = 0.5; gone = null; for (const b of bowls) { b.f = b.glow = 0; } for (const o of kv) { o.pop = -0.45; o.popV = 0; o.at = null; o.lungeT = 9; o.lean = o.nose = o.long = o.hit = 0; o.muck[0] = o.muck[1] = 0; } sucks.a.forEach((s) => { s.on = false; }); piles.clear(); },
-    count(e) { beat = 1; wave(MIDX, MIDY, 130, 40, 12, 0.5, GOLD, 0.9); zoom(0.006, MIDX, MIDY); void e; }, go() { beat = 0; wave(MIDX, MIDY, 30, 330, 24, 0.5, GOLD, 0.95); wave(MIDX, MIDY, 20, 190, 12, 0.35, WHITE, 0.9); zoom(0.014, MIDX, MIDY); for (const o of kv) o.longV += 2.5; for (let i = 0; i < 12; i++) streak(MIDX + cos(i * TAU / 12) * 60, MIDY + sin(i * TAU / 12) * 60, i * TAU / 12, 60, 5, 0.3, GOLD, 0.8, 500); },
+    count(e) { beat = 1; wave(spot.x, spot.y, 130, 40, 12, 0.5, GOLD, 0.9); zoom(0.006, spot.x, spot.y); void e; }, go() { beat = 0; wave(spot.x, spot.y, 30, 330, 24, 0.5, GOLD, 0.95); wave(spot.x, spot.y, 20, 190, 12, 0.35, WHITE, 0.9); zoom(0.014, spot.x, spot.y); for (const o of kv) o.longV += 2.5; for (let i = 0; i < 12; i++) streak(spot.x + cos(i * TAU / 12) * 60, spot.y + sin(i * TAU / 12) * 60, i * TAU / 12, 60, 5, 0.3, GOLD, 0.8, 500); },
     golden() { flash(GOLD, 0.4, 0, 2, 1.4); }, last(e) { if (e.n <= 3) zoom(0.005, MIDX, MIDY); },
     whistle(e) { const w = e.winner; flash(w < 0 ? GOLD : TEAM[w], 0.55, w < 0 ? 0 : w ? 1 : -1, 3, 1.8); zoom(0.045, MIDX, MIDY); shake(8); wave(MIDX, MIDY, 60, 700, 30, 0.8, w < 0 ? GOLD : BRIGHT[w], 0.8); party = 1.6; partyC = w < 0 ? GOLD : BRIGHT[w]; for (const o of kv) if (w < 0 || match.karts[kv.indexOf(o)].team === w) o.hopV += 10; },
   };
@@ -155,7 +159,7 @@ export function createStage({ match, friends, art }) {
       const x = i ? P.L + 29 : -29, X = toX(x, MIDY), Y = toY(x, MIDY), a = 25 * z, c = 63 * z, f = min(1, o.f), l = 1 - 0.35 * sin(min(1, max(0, (gone ? gone.t : 9) - 0.5)) * PI) * (gone && gone.side === i ? 1 : 0); put(X, Y, 6, 0, (up ? c : a) * l, 0, 0, (up ? a : c) * l, null, WATER, 1, o.a, f);
       if (o.glow > 0) { const k = 0.5 + 0.5 * sin(T * 22), q = min(1, o.glow * 3); put(X, Y, 3, 0.10, (up ? 122 : 88) * z, 0, 0, (up ? 88 : 122) * z, null, o.c, q * (0.35 + 0.55 * k)); }
     }
-    if (m.phase === 'count' && b.on) { const k = 1 + 0.12 * beat; ring(toX(MIDX, MIDY), toY(MIDX, MIDY), 118 * z * k, (6 + 8 * beat) * z, GOLD, 0.35 + 0.6 * beat); }
+    if (m.phase === 'count' && b.on) { const k = 1 + 0.12 * beat; ring(toX(spot.x, spot.y), toY(spot.x, spot.y), 118 * z * k, (6 + 8 * beat) * z, GOLD, 0.35 + 0.6 * beat); }
     for (const o of lines.a) if (o.on) { const u = o.t / o.life, x = o.x, y = o.y, q = o.len * (0.4 + 0.6 * u); line(toX(x, y), toY(x, y), toX(x + o.dx * q, y + o.dy * q), toY(x + o.dx * q, y + o.dy * q), o.w * z, o.col, o.al * (1 - u)); }
     for (const k of m.karts) if (people.includes(k.i)) own(k, al, z);
     for (const [i, c] of m.cans.entries()) { // beans, or the place where they will be again

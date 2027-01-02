@@ -27,9 +27,8 @@ function sliders(app, node) {
   node.addEventListener('click', (e) => { const v = e.target.closest('[data-vol]'); if (!v) return; const [k, d] = v.dataset.vol.split(' '); set(k, Math.round(vol(app, k) * 10 + +d) / 10); if (k === 'fx') hear(); }); return paint;
 }
 export function createPause(app) {
-  const node = el(`<section class="pc-screen pc-pause"><div class="pc-box pf-slab"><h1 class="pf-plate big">Paused</h1><div class="pc-two"><div class="pf-col">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div><div class="pc-side">${row('music', 'Music')}${row('fx', 'Effects')}<div class="pc-set"><b class="pf-label">Steering</b><div class="pc-seg pf-seg" role="group" aria-label="Steering">${STEER}</div></div><p class="pc-whose"></p></div></div></div>${FULL}</section>`), whose = node.querySelector('.pc-whose'), levels = sliders(app, node);
-  node.addEventListener('click', (e) => { const b = e.target.closest('[data-scheme]'); if (!b) return; app.save.scheme = b.dataset.scheme; app.saveNow(); paint(); });
-  const paint = () => { levels(); for (const b of node.querySelectorAll('[data-scheme]')) { const on = b.dataset.scheme === (app.save.scheme === 'wheel' ? 'wheel' : 'point'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } const P = (app.game && app.game.people) || []; whose.innerHTML = P.map((s, n) => `<span class="is-p${s & 1}"><b>${P.length > 1 ? `Player ${n + 1}` : `You are ${TEAMS[s & 1].name}`}</b> ${says(howTo(app, n, P.length)).replace(/<\/span><span>/g, ' &nbsp; ')}</span>`).join(''); }; return { node, primary: 'resume', back: 'resume', enter: paint, repaint: paint };
+  const node = el(`<section class="pc-screen pc-pause"><div class="pc-box pf-slab"><h1 class="pf-plate big">Paused</h1><div class="pc-two"><div class="pf-col">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div><div class="pc-side">${row('music', 'Music')}${row('fx', 'Effects')}<p class="pc-whose"></p></div></div></div>${FULL}</section>`), whose = node.querySelector('.pc-whose'), levels = sliders(app, node);
+  const paint = () => { levels(); const P = (app.game && app.game.people) || []; whose.innerHTML = P.map((s, n) => `<span class="is-p${s & 1}"><b>${P.length > 1 ? `Player ${n + 1}` : `You are ${TEAMS[s & 1].name}`}</b> ${says(howTo(app, n, P.length)).replace(/<\/span><span>/g, ' &nbsp; ')}</span>`).join(''); }; return { node, primary: 'resume', back: 'resume', enter: paint, repaint: paint };
 }
 
 export function createResult(app) {
@@ -46,7 +45,7 @@ export function createResult(app) {
 
 /* [title, words, picture, which of boost, ram, handbrake (or -1 for the stick)] */
 const CARDS = [
-  ['Drive', 'Push where you want to go. The handbrake swings you round; end a slide straight for a kick.', PIC(`<path d="M22 186Q30 78 128 74" stroke="#6d5570" stroke-width="9" fill="none" opacity=".45"/><path d="M44 196Q52 98 132 94" stroke="#6d5570" stroke-width="9" fill="none" opacity=".45"/>${KART(142, 84, 12, PINK, 1.15)}`), [-1, 2]],
+  ['Drive', 'Push where you want to go: you face it at once, and slide a bit. Some floors slide more.', PIC(`<path d="M22 186Q30 78 128 74" stroke="#6d5570" stroke-width="9" fill="none" opacity=".45"/><path d="M44 196Q52 98 132 94" stroke="#6d5570" stroke-width="9" fill="none" opacity=".45"/>${KART(142, 84, 12, PINK, 1.15)}`), [-1, 2]],
   ['Grow the ball', 'It takes up every pile it rolls over. Two piles more: worth a point more, up to 6.', PIC(`${PILEP(150, 38, 1.1)}${PILEP(28, 70)}${BALLP(48, 142, 22, 1)}<path d="M80 130 98 122" stroke="#fffae8" stroke-width="7" stroke-linecap="round"/>${BALLP(142, 106, 44, 4)}`), []],
   ['Ram it', 'A short lunge. Press just as you reach the ball: that is the shot.', PIC(`${LINES(26, 146, -28)}${KART(68, 126, -28, PINK, 1.1)}${BALLP(136, 84, 23, 2)}<path d="M162 62 188 42M168 80 196 74M146 50 158 24" stroke="#ffd94f" stroke-width="8" stroke-linecap="round"/>`), [1]],
   ['Boost', 'Beans fill it up. Hit somebody at full boost and they spin.', PIC(`<g opacity=".8" fill="#b9cf7a"><circle cx="24" cy="128" r="15"/><circle cx="44" cy="112" r="12"/><circle cx="10" cy="106" r="10"/></g>${KART(96, 108, -8, TEAL, 1.15)}${BEANS(160, 48, 1.15)}${BEANS(52, 40, .8)}`), [0]],
@@ -61,7 +60,7 @@ export function createHow(app) {
   return { node, primary: 'back', back: 'back', enter: paint, repaint: paint };
 }
 
-const SAY = { point: 'By screen: push toward where you want to go on the screen, and the kart turns that way by itself.', wheel: 'By kart: right always turns the kart to its own right, whichever way it faces. On a stick or a thumb any push drives and pulling back reverses; on the keys, up is the gas and down the brake.' };
+const SAY = { point: 'By screen: push where you want to go and the kart faces that way at once. It slides a little the old way first; how much depends on the floor.', wheel: 'By kart: right always turns the kart to its own right, whichever way it faces. On a stick or a thumb any push drives and pulling back reverses; on the keys, up is the gas and down the brake.' };
 const STEER = [['point', 'By screen'], ['wheel', 'By kart']].map(([k, a]) => `<button type="button" class="pf-btn" data-scheme="${k}">${a}</button>`).join('');
 export function createSettings(app) {
   const seg = (name, list) => `<div class="pc-seg pf-seg" role="group" aria-label="${name}">${list.join('')}</div>`, set = (name, body, cls = '') => `<div class="pc-set ${cls}"><b class="pf-label">${name}</b>${body}</div>`;

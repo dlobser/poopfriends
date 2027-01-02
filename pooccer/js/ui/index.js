@@ -1,6 +1,6 @@
 // Every screen and the HUD, as DOM in #ui, and the input (CONTRACT.md). This file is the flow: which screen is up, what the buttons do,
 // what the keys mean there. main owns the match: ui calls app.start / again / menu / pause, and write(match) puts every hand into it.
-//   title -> play (at once: quick()) or setup -> play <-> pause, play -> result -> play | setup | title;  'how' and 'settings' open from title or pause and go back there.
+//   title -> play (at once: quick()) or setup (<-> where) -> play <-> pause, play -> result -> play | setup | title;  'how' and 'settings' open from title or pause and go back there.
 // Nothing here runs by itself: no timers, no loops, no endless animation (HEAT).
 import { el, num, safely, coarse, onCoarse } from './dom.js';
 import { FEEL } from '../core/catalog.js';
@@ -9,6 +9,7 @@ import { createTouch } from './touch.js';
 import { createHud } from './hud.js';
 import { createLoading, createTitle, createPause, createResult, createHow, createSettings, quick } from './screens.js';
 import { createSetup } from './setup.js';
+import { createWhere } from './where.js';
 
 const SIDE = ['how', 'settings'], OVER = ['pause', 'result'];
 /* --u, the unit of ui.css. A screen lying down is about 1067 x 600 of them on a phone and 1250 x 703 on anything bigger; standing up it is 580 (a phone) to
@@ -20,7 +21,8 @@ export function createUI(app) {
   let screen = '', from = 'title', since = 0, starting = false;
 
   const input = app.input = createInput(app), touch = createTouch(app, input), hud = createHud(app, act), back = el('<div class="pc-back pf-table" hidden></div>');
-  const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app), pause: createPause(app), result: createResult(app), how: createHow(app), settings: createSettings(app) };
+  const screens = { loading: createLoading(), title: createTitle(app), setup: createSetup(app), where: null, pause: createPause(app), result: createResult(app), how: createHow(app), settings: createSettings(app) };
+  screens.where = createWhere(app, screens.setup);
   root.textContent = ''; root.append(touch.node, hud.node, back);
   for (const k in screens) { screens[k].node.hidden = true; root.append(screens[k].node); }
 
@@ -70,6 +72,8 @@ export function createUI(app) {
       case 'quick': begin(() => app.start(quick(app))); break;
       case 'setup': show('setup'); break;
       case 'go': { const c = screens.setup.choice; if (c) begin(() => app.start(c)); break; }
+      case 'where': show('where'); break;
+      case 'place': case 'placed': show('setup', 'keep'); break;      // from where to play: everything else on the setup stays as it was
       case 'again': begin(() => app.again()); break;
       case 'change': if (app.menu) app.menu('setup'); else show('setup'); break;
       case 'title': case 'menu': if (screen === 'setup') show('title'); else if (app.menu) app.menu('title'); else show('title'); break;

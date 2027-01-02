@@ -1,9 +1,9 @@
 // Pooccer: the pictures. Sculpted, ray-marched and baked once, then kept in the browser's cupboard (IndexedDB `pooccer-art`). The darkroom (clay.js) and the cupboard are Bowl Patrol's.
 //   art.sheet { albedo, relief }: everything that moves, NOT lit: karts turn, so render/index.js lights them as they are drawn. art.frames[name] = { u, v, w, h (0..1), half (pitch units) }
-//   art.room(upright) -> a promise of the bathroom floor, lit for the way it will lie. ROOM says how far it reaches beyond the pitch.
-import { PITCH as P } from '../core/catalog.js';
+//   art.room(arena, upright, say) -> a promise of that place's picture (places.js), lit for the way it will lie; the last few are kept. ROOM says how far it reaches beyond the pitch.
 import { solid, sum, createDarkroom } from './clay.js';
-import { THINGS, ROOM, lines, wall, toilet, seat } from './things.js';
+import { THINGS, ROOM } from './things.js';
+import { roomScene } from './places.js';
 export { ROOM };
 
 const PX = 2, WIDE = 640, GAP = 8, LIGHT = { key: [2.0, 1.84, 1.62], sky: [0.48, 0.48, 0.55], ground: [0.37, 0.31, 0.30] };
@@ -14,12 +14,6 @@ function spriteScene() {
     objs.push(solid(THINGS[n][1], [x + r, y + r, 0], { lump: 0.3, cell: 20, seed: 1.3 + objs.length * 1.7, clip: [x, y, x + w, y + w], ...(THINGS[n][2] || {}) })); x += w + GAP;
   }
   const h = y + row + GAP, frames = {}; for (const n in at) { const [X, Y, r] = at[n]; frames[n] = { u: X / WIDE, v: Y / h, w: 2 * r / WIDE, h: 2 * r / h, half: r }; } return { frames, scene: { w: WIDE * PX, h: h * PX, px: PX, ss: 2, objs } };
-}
-function roomScene(upright) {
-  const W = P.L + 2 * ROOM.x, H = P.W + 2 * ROOM.y, at = [W / 2, H / 2, 0], o = (seed, lump = 0.5, cell = 30) => ({ seed, lump, cell });
-  const zones = [{ y0: -30, y1: H + 24, tw: 60, th: 60, col: 0, gap: 1.5, r: 5, bulge: 1.7, tilt: 1.1, z: -3 }], colors = [[216, 226, 220], [202, 217, 212], [226, 222, 206], [150, 164, 164]];
-  // the light always comes from the top left of the SCREEN: standing up, the pitch's own +x is the top of it
-  return { w: W, h: H, px: 1, ss: 2, ao: 14, dir: upright ? [0.62, 0.52, 0.68] : [-0.52, 0.62, 0.68], ...LIGHT, wall: { turn: W, colors, zones }, objs: [solid(lines, at, o(2.1, 0.4)), solid(wall(-1), at, o(2.9, 1)), solid(wall(1), at, o(3.7, 1)), solid(toilet(-1), at, o(4.4, 0.5)), solid(toilet(1), at, o(5.1, 0.5)), solid(seat(-1), at, o(6.3, 0.3, 24)), solid(seat(1), at, o(7.9, 0.3, 24))] };
 }
 
 /* ------------------------------------------------------------------ the cupboard. No storage, a private window, a slow disk: it simply bakes. */
@@ -41,10 +35,10 @@ async function withRoom(fn) {
 async function bake(name, sc, cache, make) {
   const key = String(sum(sc.objs, [sc.w, sc.h, sc.px, sc.ss, sc.ao || 0], JSON.stringify([sc.wall || 0, sc.key, sc.sky, sc.ground, sc.dir]))), old = cache ? await kept(name, key) : null; if (old) return old; const pics = await withRoom(make); if (cache) keep(name, key, pics); return pics;
 }
-/** opts: { progress(fraction, label), upright, cache = true } */
-export async function bakeArt({ progress = () => {}, upright = false, cache = true } = {}) {
-  const T0 = performance.now(), { frames, scene } = spriteScene(), rooms = [null, null], ask = (up, say = () => {}) => (rooms[+up] ||= (async () => { const sc = roomScene(up); return (await bake('room-' + (up ? 'up' : 'flat'), sc, cache, async (r) => [await r.picture(sc, say)]))[0]; })().catch((e) => { rooms[+up] = null; throw e; }));
-  progress(0.02, 'Laying the tiles'); await ask(!!upright, (f) => progress(0.02 + 0.55 * f, 'Laying the tiles'));
+/** opts: { progress(fraction, label), arena, upright, cache = true } */
+export async function bakeArt({ progress = () => {}, arena = 'washroom', upright = false, cache = true } = {}) {
+  const T0 = performance.now(), { frames, scene } = spriteScene(), rooms = new Map(), ask = (id, up, say = () => {}) => { const n = id + (up ? '-up' : '-flat'); let p = rooms.get(n); if (p) rooms.delete(n); else p = (async () => { const sc = roomScene(id, up, LIGHT); return (await bake('room-' + n, sc, cache, async (r) => [await r.picture(sc, say)]))[0]; })().catch((e) => { rooms.delete(n); throw e; }); rooms.set(n, p); while (rooms.size > 3) rooms.delete(rooms.keys().next().value); return p; };
+  progress(0.02, 'Laying the tiles'); await ask(arena, !!upright, (f) => progress(0.02 + 0.55 * f, 'Laying the tiles'));
   progress(0.58, 'Putting everybody in their karts'); const [albedo, relief] = await bake('things', scene, cache, async (r) => { const s = await r.sheet(scene, (f) => progress(0.58 + 0.4 * f, 'Putting everybody in their karts')); return [s.albedo, s.relief]; });
-  progress(1, ''); return { sheet: { albedo, relief }, frames, room: (up) => ask(!!up), ms: Math.round(performance.now() - T0) };
+  progress(1, ''); return { sheet: { albedo, relief }, frames, room: (id, up, say) => ask(id, !!up, say), ms: Math.round(performance.now() - T0) };
 }

@@ -13,7 +13,7 @@ export function touching(k, b) {
 const O = { dv: 0, x: 0, y: 0, nx: 0, ny: 0, front: 0 };
 /** the knock itself -> how much the ball's speed changed (in O), or null */
 export function knock(k, b, t) {
-  const px = t.cx - k.x, py = t.cy - k.y, kx = k.vx - k.w * py, ky = k.vy + k.w * px, ux = b.vx - kx, uy = b.vy - ky, un = ux * t.bx + uy * t.by; if (un >= 0) return null;
+  const w = clamp(k.w, -B.swing, B.swing), px = t.cx - k.x, py = t.cy - k.y, kx = k.vx - w * py, ky = k.vy + w * px, ux = b.vx - kx, uy = b.vy - ky, un = ux * t.bx + uy * t.by; if (un >= 0) return null;
   const e = k.ram > 0 && t.front > 0.5 ? B.ram : B.e[0] + (B.e[1] - B.e[0]) * clamp((-un - B.e[2]) / (B.e[3] - B.e[2]), 0, 1), im = 1 / b.m + 1 / K.m, j = -(1 + e) * un / im, tx = -t.by, ty = t.bx, ut = ux * tx + uy * ty, jt = -clamp(ut / im, -B.rub * j, B.rub * j), jx = j * t.bx + jt * tx, jy = j * t.by + jt * ty, ox = b.vx, oy = b.vy;
   b.vx += jx / b.m; b.vy += jy / b.m; k.vx -= jx / K.m; k.vy -= jy / K.m; const v = Math.hypot(b.vx, b.vy), v0 = Math.max(B.soft, Math.hypot(ox, oy)); if (v > v0) { const n = Math.min(B.most, v0 + (v - v0) * B.give) / v; b.vx *= n; b.vy *= n; }
   O.dv = Math.hypot(b.vx - ox, b.vy - oy); O.x = t.cx; O.y = t.cy; O.nx = t.bx; O.ny = t.by; O.front = t.front; return O;
@@ -21,7 +21,7 @@ export function knock(k, b, t) {
 /** a kart and the wall: its two round ends -> how fast it hit */
 export function kartWall(k) {
   let hit = 0; const c = Math.cos(k.a), s = Math.sin(k.a); for (const e of [SEG, -SEG]) {
-    const x = k.x + c * e, y = k.y + s * e, d = wallAt(x, y, K.hw, false); if (d <= 0) continue; k.x += OUT.x * d; k.y += OUT.y * d; const vn = k.vx * OUT.x + k.vy * OUT.y; if (vn < 0) { const r = vn < -120 ? 1.28 : 1; k.vx -= r * vn * OUT.x; k.vy -= r * vn * OUT.y; if (-vn > hit) { hit = -vn; kartWall.x = x - OUT.x * K.hw; kartWall.y = y - OUT.y * K.hw; kartWall.nx = OUT.x; kartWall.ny = OUT.y; } }
+    const x = k.x + c * e, y = k.y + s * e, d = wallAt(x, y, K.hw, false); if (d <= 0) continue; k.x += OUT.x * d; k.y += OUT.y * d; const vn = k.vx * OUT.x + k.vy * OUT.y; if (vn < 0) { const r = OUT.bouncy ? 1.75 : vn < -120 ? 1.28 : 1; k.vx -= r * vn * OUT.x; k.vy -= r * vn * OUT.y; if (-vn > hit) { hit = -vn; kartWall.x = x - OUT.x * K.hw; kartWall.y = y - OUT.y * K.hw; kartWall.nx = OUT.x; kartWall.ny = OUT.y; kartWall.bouncy = OUT.bouncy; } }
   } return hit;
 }
 const Q = { nx: 0, ny: 0, x: 0, y: 0, v: 0, va: 0, vb: 0 };

@@ -51,17 +51,9 @@ export const THINGS = {
   bean: [12, (k) => k.coil([-6, -2, 0], [0, 5, 0], [6, -2, 0], 4.600, 4.600, [232, 124, 60], EN)],
 };
 
-/* ------------------------------------------------------------------ the bathroom: the pitch's middle at 0, 0 in here. s: -1 the left end, 1 the right */
+/* ------------------------------------------------------------------ the two goals, the same in every room (the rest of a room: places.js): the pitch's middle at 0, 0 in here. s: -1 the left end, 1 the right */
 export const ROOM = { x: 120, y: 36 };      // how far the picture reaches beyond the floor
-const HX = P.L / 2, HY = P.W / 2, SIDE = [[206, 92, 146], [62, 146, 164]], CH = [250, 246, 238], M = P.mouth;
-export function lines(k) {
-  const c = [246, 240, 226], z = 1.5, r = 4.5; k.box([0, 0, z], [3.6, HY, 3], 2.4, c, EN).ring([0, 0, z - 0.5], 110, 4, c, EN).disc([0, 0, z], 12, 3.4, 2.4, c, EN);
-  for (const s of [-1, 1]) { const n = 12, at = (u) => { const a = Math.PI * (0.5 + u / n); return [s * (HX + K(a) * 196), S(a) * 196, z - 0.5]; }; for (let i = 0; i < n; i++) { const a = at(i), e = at(i + 1), m = at(i + 0.5); k.coil(a, m.map((v, j) => 2 * v - (a[j] + e[j]) / 2), e, r - 0.5, r - 0.5, SIDE[s < 0 ? 0 : 1].map((v) => v * 0.7 + 74), EN); } }
-}
-export const wall = (s) => (k) => {
-  const c = SIDE[s < 0 ? 0 : 1], w = P.wall; k.plate([0, 0, 4], [HX + w, HY + w, 14], P.corner + w, 7, c, en({ k: 1 })).plate([0, 0, 10], [HX, HY, 60], P.corner, 0.5, c.map((v) => v * 0.8), en({ cut: 1, k: 6 }))
-    .box([-s * HX, 0, 0], [HX, HY + 60, 60], 1, c, en({ cut: 1, k: 2 })).box([s * (HX + 10), 0, 0], [40, M + 4, 60], 1, c, en({ cut: 1, k: 3 }));
-};
+const HX = P.L / 2, CH = [250, 246, 238], M = P.mouth;
 /** the bowl, open to the floor: the goal */
 export const toilet = (s) => (k) => {
   const T = TEAMS[s < 0 ? 0 : 1], x = (u) => s * (HX + u), IN = [214, 232, 234];

@@ -11,9 +11,10 @@ export const KART = Object.freeze({
   hl: 40, hw: 27, round: 10, m: 1,
   top: 520, engine: 1420, brake: 2100, coast: 520, carry: 130, drag: 0.5, over: 2.4,      // over: how soon it comes back to its top speed from above it, per second
   back: 370, backEngine: 2300,                                                // reversing
-  turn: 4.9, turnFast: 4.1, turnBoost: 3.6, turnHand: 8.6, quick: 30, aim: 9,      // radians a second at a crawl, at top speed, boosted, on the handbrake; how soon it gets there; how eagerly Point steers
-  grip: 1300, hold: 9, gripHand: 480, gripBack: 0.14, save: 0.15,           // the most sideways pull of the tyres; how firmly they hold below that; on the handbrake; how long grip takes to come back; how much of what a slide takes comes back as speed
-  slide: { on: 130, off: 46, speed: 220, long: 0.2, wide: 0.45, kick: 175 },      // sideways speed at which a slide begins and ends; long and wide enough for the kick
+  face: 24, snap: 42,                    // By screen: it turns to where it is pushed at up to this many radians a second, and eases into the last bit; the SPEED it has goes on and is worn off by the tyres (grip): that is the slide
+  turn: 4.9, turnFast: 4.1, turnBoost: 3.6, turnHand: 8.6, quick: 30,       // By kart: radians a second at a crawl, at top speed, boosted, on the handbrake; how soon it gets there
+  grip: 1750, hold: 10, gripHand: 480, gripBack: 0.14, save: 0.5,           // the most sideways pull of the tyres; how firmly they hold below that; on the handbrake; how long grip takes to come back; how much of what a slide takes comes back as speed
+  slide: { on: 130, off: 46, speed: 220, long: 0.2, wide: 0.45, kick: 175, plain: 0.3 },      // sideways speed at which a slide begins and ends; long and wide enough for the kick; plain: how much of the kick there is without the handbrake
   boost: { top: 830, engine: 2500, use: 36, fill: 7, start: 45, least: 5, can: 45 },      // of 100; per second
   ram: { hop: 330, window: 0.2, wait: 1.5, early: 0.14, most: 1130 },         // early: a press this long before it is ready still counts
   spin: { least: 540, time: 0.9, rate: 15, proof: 1.6 },                      // speed towards the other that a boosted hit needs; how long the other spins; and how long nobody can do it again
@@ -25,7 +26,9 @@ export const BALL = Object.freeze({
   roll: 0.45, stop: 34,                 // it loses this share of its speed a second, and this much on top
   wall: 0.78, e: [0.05, 0.36, 90, 360], ram: 0.72, rub: 0.07,      // how much life a wall leaves in it; a kart (from a nudge to a knock, at what speeds); a ram; how much a glancing touch drags it along
   soft: 700, give: 0.46, most: 1500,    // above soft, only this share of a hit's speed counts
+  swing: 8,                            // a kart turns on the spot much faster than this (radians a second), but its tail strikes the ball no harder than if it did not
   nose: 20,                            // the round of a kart's nose: how far ahead of its middle the ball is pushed away from. Higher: a sharper angle off centre
+  spring: 430,                         // something bouncy throws it back at least this fast
   nudge: [26, 80, 95],                 // a slow ball this close to a wall, slower than this, is rolled inward this hard
 });
 export const radiusOf = (s) => BALL.r[0] + BALL.r[1] * Math.pow(Math.min(1, s / BALL.full), BALL.grow);
@@ -34,7 +37,7 @@ export const massOf = (s) => BALL.m[0] + BALL.m[1] * Math.pow(Math.min(1, s / BA
 export const MOST = 6, pointsOf = (s) => Math.min(MOST, 1 + Math.floor(s / 2));
 
 export const PILE = { r: 20, start: 10, most: 13, every: 1.5, fall: 0.95, ball: 150, kart: 70, apart: 95, wall: 62, goal: 170 };      // every: seconds between two; the rest: how far from everything a new one stays
-export const CAN = { r: 24, back: 8, at: [[0.27, 0.12], [0.73, 0.88], [0.27, 0.88], [0.73, 0.12]] };      // parts of the floor
+export const CAN = { r: 24, back: 8 };      // where they stand: core/arenas.js
 export const RULE = { count: [3, 1.8], goal: 2.3, late: 1.3, stall: 3.2, stallR: 72, burp: 470, blast: 210, mins: [2, 3, 5], hz: 120 };
 /** where a kart stands at kick-off: [from its own goal, from the middle], parts of the floor. one: 1 against 1 */
 export const SPOTS = { one: [[0.2, 0]], two: [[0.22, -0.16], [0.13, 0.17]] };

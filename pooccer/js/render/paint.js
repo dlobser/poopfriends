@@ -4,6 +4,7 @@
 //   2. the poo is cut at a threshold into goo with a rounded edge, and lit (a key light from the upper left of the SCREEN, a window reflected in it, shadows, corn);
 //   3. below the threshold it is a stain. Everything thins evenly, so a splat shrinks from its edges, becomes a stain and is gone. The more there is, the sooner it dries: the floor cannot fill up.
 import { PITCH as P, LAY } from '../core/catalog.js';
+import { SOLID, setSolids } from './solid.js';
 export const HALF = { x: P.L / 2 + 24, y: P.W / 2 + 24 };      // what the field covers, from the middle of the pitch
 export const FADE = { poo: 60, rubber: 26, full: 0.07 };      // seconds until a dab of thickness 1 is gone; full: share of the floor covered at which it dries twice as fast
 const FW = 1024, FH = Math.round(FW * HALF.y / HALF.x / 4) * 4, STRIDE = 40, TICK = 0.8, CX = 16, CY = 9, CELLS = CX * CY, MOSTDABS = 2048;
@@ -19,7 +20,7 @@ void main(){ vec2 p=q; if(k.y>.5){ float d=max(0.,1.-p.y*p.y)*(1.-abs(p.x));    
   if(k.w>.5){ float t=p.x*.5+.5; p.y/=mix(.28,1.,t*t*(3.-2.*t)); p.x=p.x<0.?p.x:p.x*1.25; } float d=1.-dot(p,p); if(d<=0.)discard; float w=d*d*max(0.,1.+(vn(q*2.4+k.z*91.)-.5)*1.5)*k.x; o=vec4(w,0.,0.,0.); }`;
 const FILL_FS = `uniform vec4 uC; out vec4 o; void main(){ o=uC; }`;
 const CELL_VS = `layout(location=0) in float aCell; uniform vec2 uCells; void main(){ vec2 q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1)), c=vec2(mod(aCell,uCells.x),floor(aCell/uCells.x+.001)); gl_Position=vec4((c+q)/uCells*2.-1.,0.,1.); }`;
-const BAKE_FS = `${NOISE}
+const BAKE_FS = `${NOISE} ${SOLID}
 uniform sampler2D uF; uniform vec2 uSize,uHalf,uL; uniform vec4 uTab; out vec4 o;
 vec3 lin(vec3 c){ return c*c*(c*.3+.7); }
 float F(vec2 uv){ return texture(uF,uv).r; }
@@ -30,7 +31,7 @@ vec3 room(vec3 r,vec3 L,float ro){      // what a wet surface sees when it looks
   float sky=.045+.1*smoothstep(-.3,1.,-r.y*.6+r.z*.5); return vec3(1.,.975,.93)*win*2.6+vec3(.95,.97,1.)*sky; }
 void main(){
   vec2 uv=gl_FragCoord.xy/uSize, w=(uv*2.-1.)*uHalf; vec4 f=texture(uF,uv); float r=f.r;
-  vec2 a=abs(w), qd=a-uTab.xy+uTab.z; float sd=length(max(qd,0.))+min(max(qd.x,qd.y),0.)-uTab.z, inside=smoothstep(1.,-1.,sd-19.)*(1.-smoothstep(-1.,1.,a.x-uTab.x)*step(a.y,uTab.w+14.));
+  vec2 a=abs(w), qd=a-uTab.xy+uTab.z; float sd=length(max(qd,0.))+min(max(qd.x,qd.y),0.)-uTab.z, inside=smoothstep(1.,-1.,sd-19.)*(1.-smoothstep(-1.,1.,a.x-uTab.x)*step(a.y,uTab.w+14.)); if(uSn>0) inside*=smoothstep(-1.5,.5,field(w));
   if((r<.006&&f.g<.006)||inside<.01){ o=vec4(0.); return; }
   float grit=vn(w/2.3+40.), rub=smoothstep(.02,.55,f.g)*(.55+.45*grit)*.40*step(sd,0.)*inside; vec4 mark=vec4(vec3(.17,.14,.19)*rub,rub);
   float n1=vn(w/11.), n2=vn(w/4.+17.), n3=vn(w/27.+5.), th=.13+.08*(n1-.5)+.04*(n2-.5), cov=smoothstep(th-.02,th+.035,r)*inside;
@@ -56,7 +57,7 @@ void main(){
 export function createPaint(gl, H, canvas) {
   const R = { dab: H.program('dab', DAB_FS, DAB_VS), fill: H.program('fill', FILL_FS), bake: H.program('bake', BAKE_FS, CELL_VS) };
   const target = (w, h) => { const tex = H.tex(w, h, gl.RGBA8), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return { tex, fb, w, h }; };
-  const field = target(FW, FH); let lit = null, owed = 0, quiet = 0, all = false, turnI = 0, turnN = 0;
+  const field = target(FW, FH); let lit = null, owed = 0, quiet = 0, all = false, turnI = 0, turnN = 0, place = 'washroom';
   const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, MOSTDABS * STRIDE, gl.DYNAMIC_DRAW);
   [[0, 4, 0], [1, 4, 16], [2, 2, 32]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, o); gl.vertexAttribDivisor(i, 1); });
   const cvao = gl.createVertexArray(), cbuf = gl.createBuffer(); gl.bindVertexArray(cvao); gl.bindBuffer(gl.ARRAY_BUFFER, cbuf); gl.bufferData(gl.ARRAY_BUFFER, CELLS * 4, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 4, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
@@ -65,6 +66,8 @@ export function createPaint(gl, H, canvas) {
   function size() { const w = Math.min(2048, Math.max(768, Math.round(Math.max(canvas.width, canvas.height) * 0.95 / 128) * 128)); if (lit && lit.w === w) return; if (lit) { gl.deleteTexture(lit.tex); gl.deleteFramebuffer(lit.fb); } lit = target(w, Math.round(w * FH / FW)); api.tex = lit.tex; all = true; }
   size();
   Object.assign(api, {
+    /** which place it is: nothing shows on what stands there */
+    at(id) { place = id; },
     clear() { for (const t of [field, lit]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } owed = quiet = api.load = 0; used.fill(0); api.empty = true; dirty.fill(0); turnN = 0; }, resize: size,
     /** Takes what the stage has laid since the last picture, lets it all dry a little, and lights whatever changed. Leaves its own targets bound: the caller puts the screen back. */
     flush(stage) {
@@ -82,7 +85,7 @@ export function createPaint(gl, H, canvas) {
       let c = 0; for (let i = 0; i < CELLS; i++) if (dirty[i]) { list[c++] = i; dirty[i] = 0; } if (!c) return; api.cells = c;
       const up = LAY.upright; gl.bindFramebuffer(gl.FRAMEBUFFER, lit.fb); gl.viewport(0, 0, lit.w, lit.h); gl.bindBuffer(gl.ARRAY_BUFFER, cbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, list, 0, c);
       // the light comes from the upper left of the SCREEN; standing up, the pitch's +x is the top of it
-      R.bake.use().tex('uF', field.tex).f2('uCells', CX, CY).f2('uSize', lit.w, lit.h).f2('uHalf', HALF.x, HALF.y).f2('uL', up ? 0.62 : -0.52, up ? -0.52 : -0.62).f4('uTab', P.L / 2, P.W / 2, P.corner, P.mouth); gl.bindVertexArray(cvao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c); gl.bindVertexArray(null);
+      setSolids(R.bake.use(), place).tex('uF', field.tex).f2('uCells', CX, CY).f2('uSize', lit.w, lit.h).f2('uHalf', HALF.x, HALF.y).f2('uL', up ? 0.62 : -0.52, up ? -0.52 : -0.62).f4('uTab', P.L / 2, P.W / 2, P.corner, P.mouth); gl.bindVertexArray(cvao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c); gl.bindVertexArray(null);
     },
     turn() { all = true; },
   });
