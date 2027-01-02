@@ -1,2 +1,2 @@
-export { createRun, aimAt } from './run.js';
+export { createRun, launch } from './run.js';
 export { createBot } from './bot.js';

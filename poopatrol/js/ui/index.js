@@ -90,7 +90,7 @@ export function createUI(app) {
       root.classList.toggle('is-upright', tall); root.classList.toggle('is-squat', tall && high < 1080); hud.place();
     },
     /** before every step of the run: the keys, the sticks and the fingers */
-    tick(dt) { input.tick(dt); },
+    tick() { input.tick(); },
     progress(f, label) { screens.loading.progress(f, label); },
     handle(events, run) { hud.handle(events, run); },
     /** main asks here first, for every keydown and keyup; true = used. */
@@ -107,8 +107,8 @@ export function createUI(app) {
   };
 
   const early = () => screen === 'result' && performance.now() - since < 600;      // the hands are still steering when the result comes up
-  /* Controllers (/menu/pad.js): its mark walks the menus, A presses, B backs out, Start is what Enter does; in a run either stick points the behind (it stays
-     there when the stick is let go), the d-pad turns it finely, and A X B Y are the four poops (RB and RT are A as well, LB is X). Controller 1 is player 1, controller 2 player 2; with one player every controller is theirs. */
+  /* Controllers (/menu/pad.js): its mark walks the menus, A presses, B backs out, Start is what Enter does; in a run either stick pushes the mark about (it stays
+     there when the stick is let go), the d-pad does it slowly, and A X B Y are the four poops (RB and RT are A as well, LB is X). Controller 1 is player 1, controller 2 player 2; with one player every controller is theirs. */
   if (window.pfPad) {
     const two = () => input.two; let pads = -1, lead = 0;
     window.pfPad.setup({
@@ -119,8 +119,8 @@ export function createUI(app) {
       menuKeys: { start: (down) => { const s = screens[screen]; if (down && !early() && s && s.primary) act(s.primary); } },
       keys: { start: (down) => { if (down) act('pause'); } },
       stick: (k, p) => {
-        const right = Math.hypot(num(p.rx), num(p.ry)) > 0.6, x = right ? p.rx : num(p.lx), y = right ? p.ry : num(p.ly), turn = (p.dup ? 1 : 0) - (p.ddown ? 1 : 0), f = [!!(p.a || p.rb || p.rt), !!(p.x || p.lb), !!p.b, !!p.y], busy = Math.hypot(x, y) > 0.6 || turn || f.includes(true);
-        if (!two() && k !== lead) { if (!busy) return; lead = k; } input.pad(two() ? k : 0, x, y, turn, f);
+        const right = Math.hypot(num(p.rx), num(p.ry)) > 0.2, x = right ? p.rx : num(p.lx), y = right ? p.ry : num(p.ly), dx = (p.dright ? 1 : 0) - (p.dleft ? 1 : 0), dy = (p.ddown ? 1 : 0) - (p.dup ? 1 : 0), f = [!!(p.a || p.rb || p.rt), !!(p.x || p.lb), !!p.b, !!p.y], busy = Math.hypot(x, y) > 0.3 || dx || dy || f.includes(true);
+        if (!two() && k !== lead) { if (!busy) return; lead = k; } input.pad(two() ? k : 0, x, y, dx, dy, f);
       },
       onPads: (n) => { if (n < pads && screen === 'play') act('pause'); pads = n; input.padsOff(); paintHands(); },      // its battery died, or somebody tripped over the cable
     });

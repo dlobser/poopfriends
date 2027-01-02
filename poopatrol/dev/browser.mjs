@@ -1,12 +1,12 @@
-// A headless Edge over DevTools for the page checks: dev/page-test.mjs. The dev server on 8377 must be running. Every page it opens is muted, and
+// A headless Edge over DevTools for the page checks: dev/page-test.mjs. The dev server on port PORT (8377 if not given) must be running. Every page it opens is muted, and
 // navigator.getGamepads is replaced: a real controller may be plugged in.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function open({ hz = 0, base = 'http://127.0.0.1:8377/poopatrol/' } = {}) {
-  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'poopatrol-'));
+export async function open({ hz = 0, base = `http://127.0.0.1:${process.env.PORT || 8377}/poopatrol/` } = {}) {
+  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'pf-poopatrol-'));
   const proc = spawn(exe, ['--headless=new', '--disable-gpu-sandbox', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--no-first-run', '--mute-audio', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
   let port; for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ } }
   const tab = (await (await fetch(`http://127.0.0.1:${port[0]}/json/list`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let id = 0; const errors = [];

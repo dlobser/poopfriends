@@ -22,10 +22,11 @@ const MODES = ['one', 'two'], STILL = { items: [], itemN: 0, flash: { r: 0, g: 0
 
 /* ------------------------------------------------------------------ the save */
 function readSave() {
-  const s = { v: 1, vol: { music: 0.7, fx: 0.8 }, quality: 1, seen: {}, last: { mode: 'one', pace: 'regular', pal: false, friend: 'rabbit', friend2: 'penguin' }, best: {}, played: 0 }; if (NOSAVE) return s;
+  const s = { v: 2, vol: { music: 0.7, fx: 0.8 }, quality: 1, seen: {}, last: { mode: 'one', pace: 'regular', pal: false, friend: 'rabbit', friend2: 'penguin' }, best: {}, played: 0 }; if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!v || typeof v !== 'object') return s;
-    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); if (v.seen && typeof v.seen === 'object') s.seen = v.seen; if (isFinite(v.played)) s.played = v.played | 0; if (v.best && typeof v.best === 'object') for (const p in catalog.PACES) for (const k of [p, p + '2', p + 'c']) if (isFinite(v.best[k])) s.best[k] = v.best[k] | 0;
+    if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1); if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2); const same = v.v === 2; if (same && v.seen && typeof v.seen === 'object') s.seen = v.seen;      // version 1 was another game to play: its bests and what it had explained do not count
+    if (isFinite(v.played)) s.played = v.played | 0; if (same && v.best && typeof v.best === 'object') for (const p in catalog.PACES) for (const k of [p, p + '2', p + 'c']) if (isFinite(v.best[k])) s.best[k] = v.best[k] | 0;
     const l = v.last, L = s.last; if (l && typeof l === 'object') { if (MODES.includes(l.mode)) L.mode = l.mode; if (catalog.PACES[l.pace]) L.pace = l.pace; L.pal = !!l.pal; if (catalog.ANIMAL_IDS.includes(l.friend)) L.friend = l.friend; if (catalog.ANIMAL_IDS.includes(l.friend2)) L.friend2 = l.friend2; }
   } catch { /* private mode, or a save that is not ours */ }
   return s;
@@ -40,7 +41,7 @@ function createDebugRenderer() {
       g.fillStyle = '#cfe6e0'; g.fillRect(0, 0, VIEW.w, VIEW.h); if (!run) return; const z = LAY.z, B = catalog.BOWL, R = run.room, X = (x) => LAY.x + x * z, Y = (y) => LAY.y + y * z, dot = (x, y, r, c) => { g.beginPath(); g.arc(X(x), Y(y), r * z, 0, 7); g.fillStyle = c; g.fill(); }; g.font = '700 18px system-ui';
       g.fillStyle = '#987'; g.fillRect(X(0), Y(R.floor), R.W * z, 90 * z); for (const b of run.bowls) { g.fillStyle = ['#fff', '#dc9', '#a75', '#432'][Math.min(3, b.n)]; g.fillRect(X(b.x - B.side), Y(R.floor - B.rim), B.side * 2 * z, B.rim * z); }
       for (const t of run.things) { dot(t.x, t.y, t.K.r, '#c54'); g.fillStyle = '#000'; g.fillText(t.kind, X(t.x) - 20, Y(t.y)); if (t.seen.at >= 0) dot(t.seen.x, t.seen.y - 20, 8, '#f00'); } for (const s of run.shots) dot(s.x, s.y, s.r, '#742');
-      for (const q of run.players) { dot(q.x, q.y, 26, q.p ? '#19b' : '#f27'); for (let i = 1; i < 14; i++) { const t = i * 0.08; dot(q.x + q.dir * Math.cos(q.aim) * catalog.TUNE.v * t, q.y - Math.sin(q.aim) * catalog.TUNE.v * t + catalog.TUNE.g * t * t / 2, 4, '#333'); } }
+      for (const q of run.players) { dot(q.x, q.y, 26, q.p ? '#19b' : '#f27'); dot(q.mx, q.my, 8, q.p ? '#19b' : '#f27'); } for (const c of run.clouds) if (c.r > 0) dot(c.x, c.y, c.r, 'rgba(110,60,20,.5)');
     },
   };
 }

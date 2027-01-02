@@ -1,29 +1,45 @@
-// Somebody to play it: for the tests, for ?auto, and the computer friend on the right. It sees what the player sees (the marks) and has slow, shaky hands.
-//   level: 'none' does nothing; 'fair' somebody's first evening: slow, shaky, forgets the big ones; 'good'; 'pal' the computer friend
-import { TUNE as T, BOWL } from '../core/catalog.js';
+// Somebody to play it: for the tests, for ?auto, and the computer friend on the right. It sees what the player sees and moves the mark with a hand that
+// has a speed, waits, and misses by a little.
+//   level: 'none' does nothing; 'straight' has the good one's hands but poops AT things, not ahead of them; 'first' somebody who has only just sat down: slow, far off, leads by too little; 'fair' an average player after a few flushes; 'good'; 'pal' the computer friend
+//   tools: false: bombs only; 'pellets': nothing but the stream
+import { TUNE as T } from '../core/catalog.js';
 import { createRng, mix } from './rng.js';
-import { aimAt } from './run.js';
+import { launch } from './run.js';
+import { APART } from './things.js';
 
-const LEVELS = { none: null, fair: { see: 0.5, shake: 0.075, turn: 2.6, bigs: 0.45, lead: 0.72, wait: 0.5 }, pal: { see: 0.32, shake: 0.045, turn: 3.4, bigs: 0.7, lead: 0.9, wait: 0.4 }, good: { see: 0.16, shake: 0.022, turn: 6, bigs: 1, lead: 1, wait: 0.15 } };
-export function createBot({ run, p = 0, level = 'good', seed = 1 }) {
-  const L = LEVELS[level], rng = createRng(mix(seed, 31, p)), h = run.hands[p], q = run.players[p]; let mark = null, seeT = 0, off = 0, wait = 0, down = -1, downT = 0;
-  const flight = (x, a) => Math.min(1.6, Math.abs(x - q.x) / Math.max(120, Math.cos(a) * T.v));
-  /** where it will be in t seconds, from the points of its foreseen way (one every 0.3 s) */
-  function when(o, t) { const S = o.seen, i = t / 0.3 - 1, k = Math.floor(i); if (k < 0 || k + 1 >= S.n) return [o.x + o.vx * t * 0.8, o.y + o.vy * t]; const f = i - k; return [S.px[k] + (S.px[k + 1] - S.px[k]) * f, S.py[k] + (S.py[k + 1] - S.py[k]) * f]; }
-  const urgent = (o) => { if (o.state !== 'air' || o.y < 10) return 1e9; if (o.kind === 'plunger') { const b = o.seen.at >= 0 ? run.bowls[o.seen.at] : null; return b && b.n > 0 ? 1e9 : run.bowls.some((c) => c.n > 0) && o.y > 200 ? 3 : 1e9; } return o.seen.fate === 'in' ? o.seen.t + (run.players.length > 1 && (o.x - run.room.W / 2) * q.dir > 0 ? 1.2 : 0) : 1e9; };
-  function look() { let best = null, u = 1e9; for (const o of run.things) { const v = urgent(o) - (o === mark ? 0.5 : 0); if (v < u) { u = v; best = o; } } if (u > 1e8) best = null; if (best !== mark) off = (rng() + rng() - 1) * 2 * L.shake; else off += (rng() - 0.5) * L.shake * 0.8; mark = best; }
-  const push = (i, secs) => { h.fire[i] = true; down = i; downT = secs; wait = L.wait + 0.2; };
+/* see: seconds to make up its mind; hand: how fast the mark goes; miss: how far off it is, units, give or take; lead: how much of the way ahead it allows for; slip: how unsure it is of that; group: looks for two at once; big: how often it thinks of the cannonball and the floater */
+const LEVELS = {
+  none: null,
+  straight: { see: 0.3, hand: 1300, miss: 12, lead: 0, slip: 0, group: 0, big: 1, careful: true },
+  first: { see: 1.2, hand: 440, miss: 45, lead: 0.65, slip: 0.4, group: 0, big: 0.15, careful: false },
+  fair: { see: 0.9, hand: 560, miss: 30, lead: 0.85, slip: 0.3, group: 0, big: 0.35, careful: false },
+  pal: { see: 1.1, hand: 560, miss: 26, lead: 0.95, slip: 0.2, group: 0.3, big: 0.5, careful: true },
+  good: { see: 0.3, hand: 1300, miss: 12, lead: 1, slip: 0.06, group: 1, big: 1, careful: true },
+};
+export function createBot({ run, p = 0, level = 'good', seed = 1, tools = true }) {
+  const L = LEVELS[level], rng = createRng(mix(seed, 31, p)), h = run.hands[p], q = run.players[p], sent = new Map(), bell = () => rng() + rng() + rng() - 1.5; let plan = null, think = 0.6, lift = -1;
+  /** where it will be in t seconds, from the points of its foreseen way */
+  function when(o, t) { const S = o.seen, i = t * 60 / APART - 1, k = Math.floor(i); if (k < 0) { const f = i + 1; return S.n ? [o.x + (S.px[0] - o.x) * f, o.y + (S.py[0] - o.y) * f] : [o.x + o.vx * t, o.y + o.vy * t]; } if (k + 1 >= S.n) return [S.px[S.n - 1] ?? o.x, S.py[S.n - 1] ?? o.y]; const f = i - k; return [S.px[k] + (S.px[k + 1] - S.px[k]) * f, S.py[k] + (S.py[k + 1] - S.py[k]) * f]; }
+  const danger = (o) => o.state === 'air' && o.y > 15 && o.x > 20 && o.x < run.room.W - 20 && o.kind !== 'plunger' && o.seen.fate === 'in', left = (o) => { const s = sent.get(o.id); return o.hits - (s ? s.filter((t) => t > run.state.clock).length : 0); };
+  function choose() {
+    let best = null, u = 1e9; for (const o of run.things) { if (!danger(o) || left(o) <= 0) continue; const far = run.players.length > 1 && (o.x - run.room.W / 2) * q.dir > 60 ? 2.5 : 0, v = o.seen.t + far; if (v < u) { u = v; best = o; } } if (!best) return null;
+    const heavy = best.K.m > 4; let slot = 0; if (tools === 'pellets') slot = 1; else if (tools && rng() < L.big) { if (!q.wait[2] && (heavy || !q.bombs || u < 2.2)) slot = 2; else if (!q.wait[3] && !heavy && (!q.bombs || u < 3.2)) slot = 3; } if (!slot && !q.bombs) slot = tools ? 1 : 0;
+    return { o: best, slot, lead: L.lead + bell() * L.slip * 1.6, ex: bell() * 1.6 * L.miss, ey: bell() * 1.6 * L.miss, group: rng() < L.group, t: 0 };
+  }
+  function place(m, walk = 0) {
+    const o = m.o, kind = ['bomb', 'pellets', 'cannon', 'floater'][m.slot]; let x = o.x, y = o.y, t = 0; for (let i = 0; i < 4; i++) { t = launch(q, kind, x, y).T + walk + (m.slot === 0 ? T.bomb.grow * 0.5 : m.slot === 3 ? 0.6 : 0); [x, y] = when(o, t); } const all = [o];
+    if (m.slot === 0 && m.group) { let n = 1, sx = x, sy = y; for (const b of run.things) { if (b === o || !danger(b) || left(b) <= 0) continue; const [bx, by] = when(b, t); if (Math.hypot(bx - x, by - y) < 125) { sx += bx; sy += by; n++; all.push(b); } } x = sx / n; y = sy / n; }
+    x = o.x + (x - o.x) * m.lead + m.ex; y = o.y + (y - o.y) * m.lead + m.ey; return { x, y, t, all };
+  }
   return {
     level, step(dt) {
-      if (!L) return; if (down >= 0 && (downT -= dt) <= 0) { h.fire[down] = false; down = -1; } if (wait > 0) wait -= dt; if ((seeT -= dt) <= 0) { seeT = L.see * (0.7 + 0.6 * rng()); look(); } if (!mark || mark.state !== 'air') { h.fire[0] = false; return; }
-      let a = q.aim, x = mark.x, y = mark.y, t = 0; for (let i = 0; i < 3; i++) { t = flight(x, a); [x, y] = when(mark, t * L.lead); a = aimAt(q, x, y); }
-      if (mark.kind === 'plunger') { const b = run.bowls.slice().sort((c, d) => d.n - c.n)[0]; if ((b.x - x) * q.dir > 0) y += 8; else y -= 60; }
-      a += off; const cur = h.aim == null ? q.aim : h.aim; h.aim = cur + Math.max(-L.turn * dt, Math.min(L.turn * dt, a - cur)); h.reach = null; const on = Math.abs(q.aim - a) < 0.06 + L.shake * 0.5, heavy = mark.K.m > 4;
-      h.fire[0] = Math.abs(q.aim - a) < 0.16 && down <= 0 && !(heavy && q.wait[2] < 0.4 && L.bigs === 1);
-      if (!on || down >= 0 || wait > 0 || mark.kind === 'plunger') return; if (rng() > L.bigs * dt * 14) return;
-      const near = run.things.filter((o) => o !== mark && o.state === 'air' && Math.hypot(o.x - mark.x, o.y - mark.y) < 230).length;
-      if (!q.wait[2] && (heavy || mark.seen.t < 1.7 || mark.K.pts >= 55)) push(2, 0.08); else if (!q.wait[1] && (near || mark.seen.t < 1.6 || mark.kind === 'hair')) push(1, Math.max(0.17, t)); else if (!q.wait[3] && mark.seen.t > t + 0.4 && !heavy && (near || mark.seen.t < 2.5)) push(3, Math.max(0.17, t - 0.04));
+      if (!L) return; if (lift >= 0) { h.fire[lift] = false; lift = -1; } if (run.state.phase !== 'play') { h.fire[1] = false; plan = null; return; } h.mark = h.mark || [q.mx, q.my];
+      if (!plan) { h.fire[1] = false; if ((think -= dt) > 0) return; plan = choose(); if (!plan) { think = 0.15; return; } }
+      const o = plan.o; plan.t += dt; if (!danger(o) || (plan.slot === 1 && plan.t > 4)) { plan = null; think = L.see * 0.5; return; }
+      const g = place(plan, plan.slot === 1 ? 0 : 0.03), dx = g.x - q.mx, dy = g.y - q.my, d = Math.hypot(dx, dy), go = L.hand * dt; if (d > go) { h.mark[0] = q.mx + dx / d * go; h.mark[1] = q.my + dy / d * go; } else { h.mark[0] = g.x; h.mark[1] = g.y; }
+      if (plan.slot === 1) { h.fire[1] = d < 60; return; } if (d > go + 3 && plan.t < 2.5) return;
+      if (L.careful && plan.slot === 0 && run.things.some((b) => { if (b.kind !== 'plunger' || b.state !== 'air') return false; const [bx, by] = when(b, g.t + 0.3); return Math.hypot(bx - g.x, by - g.y) < T.bomb.reach + 25; })) { if (o.seen.t > 3) { think = 0.4; plan = null; } return; }
+      h.fire[plan.slot] = true; lift = plan.slot; for (const b of g.all) { const s = sent.get(b.id) || []; s.push(run.state.clock + g.t + 1.0); if (plan.slot === 2) s.push(run.state.clock + g.t + 1, run.state.clock + g.t + 1); sent.set(b.id, s); } plan = null; think = L.see * (0.7 + 0.6 * rng());
     },
   };
 }
-void BOWL;
