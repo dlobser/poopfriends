@@ -1,5 +1,6 @@
 // Bots, for tests, for tuning and for ?bot. 1: a child (backs away from the nearest thing, takes any card). 2: an ordinary player.
-// 3: a good one. They see only what is on the floor. They are not people: they never get bored, greedy, surprised or lost.
+// 3: a good one. 4: a PERSON: sees late (half a second behind), looks one step ahead, does not notice every bubble, now and then walks the wrong way, takes the cards
+// they fancy. It is set to fall where the owner fell in the game as it was in 2026 (wave 4 or so), so it is the one to tune by. They see only what is on the floor. They are not people: they never get bored, greedy, surprised or lost.
 import { T } from './tune.js';
 import { makeRng, mix } from './rng.js';
 
@@ -14,6 +15,7 @@ export function stepBot(g, i, dt) {
   if (p.down) return;
   b.wait -= dt; if (b.wait > 0) return;
   if (b.skill === 1) return child(g, p, b);
+  if (b.skill === 4) { b.wait = 0.45 + b.rng() * 0.35; think(g, i, p, b); if (b.rng() < 0.14) { const a = b.rng() * 6.283; p.mx = Math.cos(a); p.my = Math.sin(a); } return; }
   b.wait = b.skill === 2 ? 0.26 + b.rng() * 0.14 : 0.08; think(g, i, p, b);
 }
 
@@ -27,9 +29,9 @@ function child(g, p, b) {
 
 /** Try sixteen ways to go (and standing still); for each, look a little ahead at who will be there. */
 function think(g, i, p, b) {
-  const { run } = g, E = run.enemies, A = run.arena, good = b.skill === 3, see = good ? 480 : 360, margin = good ? 70 : 42, sp = T.PLAYER.speed * p.stats.speed; let n = 0, close = 0, hurtBoss = false; b.good = good;
+  const { run } = g, E = run.enemies, A = run.arena, good = b.skill === 3, human = b.skill === 4, see = good ? 480 : human ? 230 : 360, margin = good ? 70 : human ? 26 : 42, sp = T.PLAYER.speed * p.stats.speed; let n = 0, close = 0, hurtBoss = false; b.good = good;
   for (let k = 0; k < run.enemyN; k++) { const e = E[k]; if (e.state === 'off') continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d < see) near[n++] = e; if (d < 210) { close++; if (e.boss) hurtBoss = true; } }
-  if (p.gut >= 1 && (close >= (good ? 9 : 7) || (close >= 2 && p.hp < p.hpMax * 0.45) || (hurtBoss && close >= 3))) p.wantBig = true;
+  if (p.gut >= 1 && (close >= (good ? 9 : human ? 10 : 7) || (close >= 2 && p.hp < p.hpMax * 0.45) || (hurtBoss && close >= 3))) p.wantBig = true;
   /* somewhere worth going: a friend who is down, a donut when hurt, the thickest corn near enough */
   b.lookT -= good ? 0.08 : 0.33; if (b.lookT <= 0) {
     b.lookT = 0.3; b.goal = false; const o = run.players[1 - i];
@@ -37,7 +39,7 @@ function think(g, i, p, b) {
     else { let best = 0; for (let k = 0; k < run.dropN; k++) { const d = run.drops[k]; if (d.to >= 0) continue; const l = Math.hypot(d.x - p.x, d.y - p.y), v = (d.v > 0 ? Math.min(12, d.v) + 2 : d.kind === 'donut' ? (p.hp < p.hpMax * 0.7 ? 60 : 3) : 40) / (90 + l); if (v > best) { best = v; b.gx = d.x; b.gy = d.y; b.goal = true; } } b.pull = 0.55; }
   }
   let gx = 0, gy = 0; if (b.goal) { gx = b.gx - p.x; gy = b.gy - p.y; const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l; if (l < 30 && b.pull < 1) b.lookT = 0; if (b.pull > 1 && l < 50) { gx = gy = 0; } }
-  const steps = good ? 3 : 2; let best = -1e9, bk = -1;
+  const steps = good ? 3 : human ? 1 : 2; let best = -1e9, bk = -1;
   const keepX = (A.w / 2 - p.x) / A.w, keepY = (A.h / 2 - p.y) / A.h;
   for (let k = -1; k < DIRS; k++) {
     const dx = k < 0 ? 0 : DX[k], dy = k < 0 ? 0 : DY[k]; let s = k < 0 ? -0.35 : 0; s += (dx * gx + dy * gy) * b.pull + (dx * keepX + dy * keepY) * 0.7; if (k >= 0 && b.dir >= 0) s += (dx * DX[b.dir] + dy * DY[b.dir]) * 0.22;
@@ -50,14 +52,14 @@ function think(g, i, p, b) {
         if (dash) { const c = Math.cos(e.aim), z = Math.sin(e.aim), rx = x - e.x, ry = y - e.y, u = Math.max(0, Math.min(e.reach + 60, rx * c + ry * z)); ex = e.x + c * u; ey = e.y + z * u; }
         const d = Math.hypot(ex - x, ey - y) - e.r - 22, m = e.boss ? margin * 1.8 : margin; if (d < m) s -= (d < 0 ? 2.2 : 1.2 * (1 - d / m)) * w * (dash || e.boss ? 1.8 : 1);
       }
-      for (let j = 0; j < run.shotN; j++) { const o = run.shots[j]; if (o.owner >= 0) continue; if (o.go === 3) { if ((o.tx - x) ** 2 + (o.ty - y) ** 2 < (o.blast + 26) ** 2) s -= 1.5 * w; continue; } const ox = o.x + o.vx * t - x, oy = o.y + o.vy * t - y, d = Math.hypot(ox, oy) - o.r - 20; if (d < 26) s -= (good ? 1.8 : 0.7) * w; }
+      for (let j = 0; j < run.shotN; j++) { const o = run.shots[j]; if (o.owner >= 0 || (human && o.uid % 3)) continue; if (o.go === 3) { if ((o.tx - x) ** 2 + (o.ty - y) ** 2 < (o.blast + 26) ** 2) s -= 1.5 * w; continue; } const ox = o.x + o.vx * t - x, oy = o.y + o.vy * t - y, d = Math.hypot(ox, oy) - o.r - 20; if (d < 26) s -= (good ? 1.8 : 0.7) * w; }
       for (let j = 0; j < run.zoneN; j++) {
         const z = run.zones[j]; if (z.owner >= 0) continue; const zx = x - z.x, zy = y - z.y, d = Math.hypot(zx, zy);
         if (z.kind === 'suck') { if (z.cone && d < z.r) { let a = Math.atan2(zy, zx) - z.a; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < z.cone + 0.1) s -= (1.5 - a) * w; } continue; }
         if (d < z.r + 28) s -= (z.kind === 'slam' ? 2.5 : 1.1) * w * (1.2 - 0.5 * d / z.r);
       }
     }
-    s += b.rng() * (good ? 0.05 : 0.3); if (s > best) { best = s; bk = k; }
+    s += b.rng() * (good ? 0.05 : human ? 0.9 : 0.3); if (s > best) { best = s; bk = k; }
   }
   b.dir = bk; p.mx = bk < 0 ? 0 : DX[bk]; p.my = bk < 0 ? 0 : DY[bk];
 }
@@ -66,7 +68,7 @@ const LIKE = { donut: 6, chili: 7.5, beans: 7, coffee: 5.5, cheese: 5.5, prunes:
 function choose(g, i, k) {
   const { run } = g, p = run.players[i], b = p.bot; if (!k.cards.length) { run.skip(i); return; }
   if (b.skill === 1) { run.pick(i, (b.rng() * k.cards.length) | 0); return; }
-  let best = -1, at = 0; for (let j = 0; j < k.cards.length; j++) { const c = k.cards[j]; let s = c.kind === 'food' ? LIKE[c.id] + (c.id === 'donut' && p.hp < p.hpMax * 0.5 ? 3 : 0) : c.isNew ? (p.weapons.length < 3 ? 8.5 : 6.5) : 6.5 + c.level * 0.7; s += b.rng() * (b.skill === 2 ? 5 : 1.5); if (b.only && c.kind === 'weapon' && c.isNew) s = -1; if (s > best) { best = s; at = j; } }
+  let best = -1, at = 0; for (let j = 0; j < k.cards.length; j++) { const c = k.cards[j]; let s = c.kind === 'food' ? LIKE[c.id] + (c.id === 'donut' && p.hp < p.hpMax * 0.5 ? 3 : 0) : c.isNew ? (p.weapons.length < 3 ? 8.5 : 6.5) : 6.5 + c.level * 0.7; s += b.rng() * (b.skill === 4 ? 8 : b.skill === 2 ? 5 : 1.5); if (b.only && c.kind === 'weapon' && c.isNew) s = -1; if (s > best) { best = s; at = j; } }
   if (b.skill === 3 && best < 7 && k.rerolls > 0) { run.reroll(i); return; }
   if (best < 0) run.skip(i); else run.pick(i, at);
 }

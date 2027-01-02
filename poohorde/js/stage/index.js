@@ -17,7 +17,7 @@ export function createStage({ run, point = null } = {}) {
   run = run || {}; run = Array.isArray(run.players) ? run : Object.assign(Object.create(run), { players: [] });
   const seed = num(run.seed, 1) * 7919 + 17, evPool = [], events = [], items = [];
   const C = {
-    run, point, R: createChance(seed), fx: new Fx(seed), flat: new Layer(0), air: new Layer(2), stand: new Stand(), bands: [], friends: [], time: 0, frame: 0, scene: 'intro', lost: false, quiet: false, slow: 1, slowT: 0, boss: null, exit: null, stride: 380, sinceKill: 9, streak: 0, arena: run.arena || { w: 2400, h: 1500 },
+    run, point, R: createChance(seed), fx: new Fx(seed), flat: new Layer(0), air: new Layer(2), stand: new Stand(), bands: [], friends: [], time: 0, frame: 0, scene: 'intro', lost: false, quiet: false, slow: 1, slowT: 0, headroom: 0, boss: null, exit: null, stride: 380, sinceKill: 9, streak: 0, arena: run.arena || { w: 2400, h: 1500 },
     DROP, BLORT: ['BLOOORT!', 'KER-PLOP!', 'BRAAAP!', 'SPLOOSH!', 'FWOOMPH!'],
     emit(type, x, y, p) { let o = evPool[events.length]; if (!o) o = evPool[events.length] = { type: '', x: 0, y: 0, p: -1 }; o.type = type; o.x = x; o.y = y; o.p = p; events.push(o); },
     see(x, y, m) { const v = C.view; return x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m; },
@@ -32,7 +32,7 @@ export function createStage({ run, point = null } = {}) {
 
   const S = {
     run, cam: camera.cam, arena: C.arena, room: run.room || 'bathroom', items, itemN: 0, figures: C.friends.map((f) => f.fig), fx: { parts: C.fx.parts, partN: 0, bands: C.bands, texts: words.texts }, paint: floor.paint, shake: camera.shake,
-    state: { busy: false, scene: 'intro', low: [0, 0] }, layout: words.layout, events,
+    state: { busy: false, scene: 'intro', low: [0, 0] }, layout: words.layout, events, get headroom() { return C.headroom; }, set headroom(v) { C.headroom = num(v); },
     toSheet: (x, y) => [(x - C.cam.x) * C.cam.zoom + VIEW.w / 2, (y - C.cam.y) * C.cam.zoom + VIEW.h / 2],
     toFloor: (sx, sy) => [(sx - VIEW.w / 2) / C.cam.zoom + C.cam.x, (sy - VIEW.h / 2) / C.cam.zoom + C.cam.y],
     resize() { camera.fresh = true; tick(0); }, step, debug: C,
@@ -65,7 +65,7 @@ export function createStage({ run, point = null } = {}) {
       case 'revive': if (f) { things.ring(f.x, f.y, 110, 0.5, 0xffffff, 1); fx.burst(['heart'], f.x, f.y - 50, 6, 140, 0.8, 0.45, 0.3, 0, -40, 1.5, 1, 60, 3); words.add('call', 'Up you get!', f.x, f.y - f.tall, e.p); } break;
       case 'corn': words.gain('corn', num(e.p), num(e.n, 1)); break;
       case 'pickup': if (f) { if (e.kind === 'donut') words.gain('heal', e.p, 25); else if (e.kind === 'magnet') words.add('call', 'All the corn!', f.x, f.y - f.tall - 14, e.p); else if (e.kind === 'beancan') words.add('call', 'Beans!', f.x, f.y - f.tall - 14, e.p); else if (e.kind === 'lunchbox') words.add('call', 'A lunchbox!', f.x, f.y - f.tall - 14, e.p); fx.burst(STAR, f.x, f.y - 50, 5, 160, 0.6, 0.35, 0.2, 0, 100, 0, 1, 90, 3); } break;
-      case 'levelup': for (const g of C.friends) { things.ring(g.x, g.y, 120, 0.5, 0xf6c434, 0.9); fx.burst(STAR, g.x, g.y - 50, 6, 220, 0.7, 0.5, 0.25, 0, 200, 0, 1, 160, 3); } if (C.friends[0]) { const g = C.friends[0]; words.add('level', `Level ${num(e.level, 1)}!`, g.x, g.y - g.tall - 50); } break;
+      case 'levelup': for (const g of C.friends) { things.ring(g.x, g.y, 120, 0.5, 0xf6c434, 0.9); fx.burst(STAR, g.x, g.y - 50, 6, 220, 0.7, 0.5, 0.25, 0, 200, 0, 1, 160, 3); } if (C.friends[0]) { const g = C.friends[0]; words.add('level', '+1 to choose!', g.x, g.y - g.tall - 50); } break;
       case 'dash': if (seen) C.emit('whoosh', x, y, -1); break;
       case 'bossin': { const id = typeof e.boss === 'string' ? e.boss : typeOf(e); cleaners.arrive = 0.5; const B = BOSSES[id] || (run.state && run.state.boss && BOSSES[run.state.boss.type]); if (B) words.add('boss', B.name, VIEW.w / 2, VIEW.h * 0.3, -1, true); break; }
       case 'bossout': cleaners.out = 0.2; break;

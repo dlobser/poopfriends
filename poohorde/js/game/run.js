@@ -15,11 +15,17 @@ import { makeBot, stepBot } from './bots.js';
 const EARNED = [0, 3, 6, 9, 12, 15, 17, 20, 23, 25, 28, 31];      // picks a friend has usually had by the start of each wave (bot 2, measured)
 const SWEEP = 2, INTRO = 2.5, INTRO_ROOM = 4, WAVES = C.WAVES.length;
 
+/** Keep going: the snapshot of the start of a lost wave, made ready for another try: everybody on their feet and well, and the cleaners not in quite the same places. */
+export function anotherTry(snap) {
+  const s = JSON.parse(JSON.stringify(snap)); s.tries = Math.max(1, s.tries | 0) + 1; s.rng = mix(s.rng >>> 0, s.tries) >>> 0; for (const p of s.players) { p.hp = 1e6; p.down = false; } return s;
+}
+
 export function createRun(o = {}) {
   const snap = o.resume && typeof o.resume === 'object' && o.resume.v === 1 && Array.isArray(o.resume.players) && o.resume.players.length ? o.resume : null;
   const seed = (snap ? snap.seed : o.seed) >>> 0 || 1, upright = snap ? !!snap.upright : !!o.upright, dims = upright ? C.ARENA.tall : C.ARENA.wide, rng = makeRng(mix(seed, 1));
   const list = (snap ? snap.players : o.players && o.players.length ? o.players : [{ friend: 'rabbit' }]).slice(0, 2);
   const run = {
+    mode: (snap ? snap.mode : o.mode) === 'keep' ? 'keep' : 'one', tries: snap ? Math.max(1, snap.tries | 0) : 1,      // 'keep': Keep going (main puts a lost wave back as it began, CONTRACT 3.1); tries: how many starts it has taken
     arena: { w: dims.w, h: dims.h }, room: 'bathroom', wave: 0, time: 0, seed, upright,
     state: { phase: 'intro', t: 0, left: 0, level: 1, corn: 0, need: T.GROW.need(1), banked: 0, boss: null, picks: list.map(() => null), tally: null, newRoom: true },
     players: list.map((q) => makePlayer(typeof q === 'string' ? q : q.friend)), enemies: [], enemyN: 0, shots: [], shotN: 0, zones: [], zoneN: 0, jets: [], drops: [], dropN: 0, props: [], mess: null, events: [],
@@ -88,7 +94,7 @@ export function createRun(o = {}) {
 
   run.snapshot = () => {
     if (S.phase !== 'break' && S.phase !== 'intro') return null; const c = (v) => JSON.parse(JSON.stringify(v));
-    return { v: 1, seed, upright, wave: run.wave, room: run.room, time: run.time, phase: S.phase, t: S.t, newRoom: S.newRoom, level: S.level, corn: g.corn, banked: S.banked, tally: c(S.tally), picks: c(S.picks), rng: rng.get(), uid: g.uid, mess: m.save(), tallyAll: c(run.tallyAll),
+    return { v: 1, mode: run.mode, tries: run.tries, seed, upright, wave: run.wave, room: run.room, time: run.time, phase: S.phase, t: S.t, newRoom: S.newRoom, level: S.level, corn: g.corn, banked: S.banked, tally: c(S.tally), picks: c(S.picks), rng: rng.get(), uid: g.uid, mess: m.save(), tallyAll: c(run.tallyAll),
       players: P.map((p) => ({ friend: p.friend, x: p.x, y: p.y, dirX: p.dirX, dirY: p.dirY, face: p.face, hp: p.hp, gut: p.gut, down: p.down, usedRevives: p.usedRevives, rerolls: p.rerolls, kills: p.kills, dealt: p.dealt, painted: p.painted, weapons: p.weapons.map((w) => ({ id: w.id, level: w.level })), foods: { ...p.foods } })) };
   };
   function resume(s) {
@@ -110,7 +116,7 @@ export function createRun(o = {}) {
     setWave: (n, bare = false) => { n = Math.max(0, Math.min(WAVES - 1, n | 0)); const first = run.time === 0; if (first && !bare && n > 0) { for (let i = 0; i < P.length; i++) run.debug.grow(i, EARNED[n]); S.level = Math.max(1, EARNED[n] - n + 1); S.need = T.GROW.need(S.level); } intro(n, true); if (first && n < 3) g.flushEvents(); },
     spawn: (type, x, y) => { if (T.BOSSES[type]) { const e = addBoss(g, type, x, y); return e; } if (!T.ENEMIES[type]) return null; return addCleaner(g, type, x, y); },
     kill: () => { for (let i = 0; i < run.enemyN; i++) if (run.enemies[i].state !== 'off') g.beat(run.enemies[i], 0); },
-    bot: (p, skill) => { if (P[p]) { P[p].bot = skill ? makeBot(Math.max(1, Math.min(3, skill | 0)), seed, p) : null; P[p].mx = P[p].my = 0; } },
+    bot: (p, skill) => { if (P[p]) { P[p].bot = skill ? makeBot(Math.max(1, Math.min(4, skill | 0)), seed, p) : null; P[p].mx = P[p].my = 0; } },
     /** Dirty this share (0..1) of the floor at once, in big splats. */
     fill: (amount = 1) => { const st = 170, nx = Math.ceil(run.arena.w / st), ny = Math.ceil(run.arena.h / st), n = Math.round(nx * ny * Math.max(0, Math.min(1, amount))); for (let i = 0; i < n; i++) { const k = (i * 37) % (nx * ny); m.stamp('splat', (k % nx + 0.5) * st, (((k / nx) | 0) + 0.5) * st, 125, rng() * 6.283, 0, 0.9, P[0].color, 0); } },
     gut: (p, v = 1) => { if (P[p]) fillGut(g, p, v); },

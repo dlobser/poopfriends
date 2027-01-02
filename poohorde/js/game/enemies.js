@@ -27,12 +27,14 @@ export function addFighting(g) {
     if (e.dead) return; e.dead = true; e.hp = 0; if (i >= 0) run.players[i].kills++; run.tallyAll.kills++; g.waveKills++;
     if (e.boss) { bossBeaten(g, e, i); return; }
     const D = T.ENEMIES[e.type], v = g.emit('kill', e.x, e.y); v.enemy = e.type; v.boss = false;
-    g.spill(D.corn + e.belly, e.x, e.y);
+    g.spill(worth(g, D.corn) + e.belly, e.x, e.y);
     if (D.ai === 'zigzag') { const U = D.suds, z = g.zone('suds', -1, e.x, e.y, U.r, U.secs); z.dps = U.dps; z.slow = true; z.armAt = 0.25; g.emit('suds', e.x, e.y).r = U.r; }
     const luck = 1 + 0.15 * (i >= 0 ? run.players[i].stats.luck : 0);
     let q = rng(); for (const k of LOOT) { const c = T.DROPS[k].chance * luck; if (q < c) { g.drop(k, e.x, e.y, 0); break; } q -= c; }
   };
 }
+/** What a cleaner drops in this wave (a part of a kernel: that often a whole one). */
+const worth = (g, v) => { v *= T.WAVES[g.run.wave].corn || 1; const w = Math.floor(v); return w + (v > w && g.rng() < v - w ? 1 : 0); };
 const LOOT = ['donut', 'magnet', 'beancan'];
 
 export function addCleaner(g, type, x, y) {
@@ -51,7 +53,7 @@ export function stepEnemies(g, dt) {
     const ux = t ? tx / (td || 1) : 0, uy = t ? ty / (td || 1) : 0;
     if (e.state === 'off') {      // knocking off: away from everybody, and gone
       e.offT -= dt; const sp = 190; e.vx = -ux * sp; e.vy = -uy * sp; e.x = clamp(e.x + e.vx * dt, 0, A.w); e.y = clamp(e.y + e.vy * dt, 0, A.h); if (Math.abs(e.vx) > 5) e.face = e.vx < 0 ? -1 : 1;
-      if (e.offT <= 0) { e.dead = true; const v = g.emit('kill', e.x, e.y); v.enemy = e.type; v.boss = e.boss; v.off = true; if (!e.boss) g.spill(Math.max(1, T.ENEMIES[e.type].corn * X.offCorn) + e.belly, e.x, e.y); }
+      if (e.offT <= 0) { e.dead = true; const v = g.emit('kill', e.x, e.y); v.enemy = e.type; v.boss = e.boss; v.off = true; if (!e.boss) g.spill(Math.max(1, worth(g, T.ENEMIES[e.type].corn) * X.offCorn) + e.belly, e.x, e.y); }
       continue;
     }
     const dirt = m.at(e.x, e.y);

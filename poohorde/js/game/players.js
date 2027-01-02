@@ -55,15 +55,15 @@ export function getUp(g, i, share) {
 }
 
 export function stepFriends(g, dt) {
-  const { run } = g, P = run.players, A = run.arena, PL = T.PLAYER, r = PL.r, ph = run.state.phase, walkIn = ph === 'intro' && run.state.newRoom && run.state.t < 1.5;
+  const { run } = g, P = run.players, A = run.arena, PL = T.PLAYER, help = run.mode === 'keep' ? X.keep : PL, r = PL.r, ph = run.state.phase, walkIn = ph === 'intro' && run.state.newRoom && run.state.t < 1.5;
   for (let i = 0; i < P.length; i++) {
     const p = P[i]; p.hurtT += dt; if (p.safe > 0) p.safe = Math.max(0, p.safe - dt); if (p.bigT >= 0) { p.bigT += dt; if (p.bigT > 60) p.bigT = -1; }
     if (p.down) {
       p.moving = false; let by = false;
       for (let j = 0; j < P.length; j++) if (j !== i && !P[j].down && (P[j].x - p.x) ** 2 + (P[j].y - p.y) ** 2 < PL.reviveR ** 2) by = true;
       if (ph === 'wave' && P.length > 1) { if (!p.ring) p.ring = g.zone('revive', i, p.x, p.y, PL.reviveR, 1e6); p.ring.a = p.revive; p.ring.armed = by; }
-      p.revive = by ? p.revive + dt / PL.reviveSecs : Math.max(0, p.revive - dt / 4);
-      if (p.revive >= 1) getUp(g, i, PL.reviveHp);
+      p.revive = by ? p.revive + dt / help.reviveSecs : Math.max(0, p.revive - dt / 4);
+      if (p.revive >= 1) getUp(g, i, help.reviveHp);
       continue;
     }
     let mx = p.mx, my = p.my; if (walkIn) { mx = 0; my = -1; }

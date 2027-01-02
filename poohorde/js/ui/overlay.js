@@ -47,7 +47,7 @@ export function createOverlay(app, input) {
 
       // arrows to what is off the screen
       if (playing) for (const a of L.off || []) {
-        if (!a) continue; const m = 62 * small, x = clamp(num(a.x), m, VIEW.w - m), y = clamp(num(a.y), m + (run.state.boss ? 190 : 96) * small, VIEW.h - m), r = 27 * small, who = Number.isInteger(a.player) ? a.player : nearest(L.players, a), friend = a.kind === 'friend', c = friend ? rgb(PLAYER_COLORS[who === 0 ? 0 : 1]) : a.kind === 'boss' ? '#c01560' : '#fabc34';
+        if (!a) continue; const m = 62 * small, x = clamp(num(a.x), m, VIEW.w - m), y = clamp(num(a.y), Math.max(m, num(stage.headroom) + 40 * small), VIEW.h - m), r = 27 * small, who = Number.isInteger(a.player) ? a.player : nearest(L.players, a), friend = a.kind === 'friend', c = friend ? rgb(PLAYER_COLORS[who === 0 ? 0 : 1]) : a.kind === 'boss' ? '#c01560' : '#fabc34';
         g.save(); g.translate(x, y); g.rotate(num(a.a)); g.beginPath(); g.moveTo(r * 1.95, 0); g.lineTo(r * 0.85, -r * 0.62); g.lineTo(r * 0.85, r * 0.62); g.closePath(); g.lineWidth = 8 * small; g.strokeStyle = INK; g.stroke(); g.fillStyle = c; g.fill(); g.restore();
         g.beginPath(); g.arc(x, y, r + 4 * small, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill();
         const f = friend && run.players ? (run.players[who === 0 ? 0 : 1] || {}).friend : null, im = f ? picCanvas('face.' + f) : a.kind === 'lunchbox' ? picCanvas('lunchbox') : null; if (im) g.drawImage(im, x - r, y - r, r * 2, r * 2); else put(g, friend ? String((who === 0 ? 0 : 1) + 1) : a.kind === 'boss' ? '!' : '+', x, y, 34, BONE, 1, small);

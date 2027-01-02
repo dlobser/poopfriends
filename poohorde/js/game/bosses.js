@@ -7,8 +7,8 @@ import { addCleaner, setState } from './enemies.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const B = {      // the bosses' own numbers, in seconds and units
   plunger: { gap: 2.0, wind: 0.8, air: 0.6, r: 150, stun: 1.2, rolls: 6, call: 12, soft: 1.5 },
-  sponge:  { gap: 3.0, wind: 0.9, suck: 2.6, r: 330, heal: 0.05, tired: 0.65, ring: 14, volleys: 3, bubble: 190, mini: 0.6 },
-  washer:  { gap: 1.5, wind: 0.9, arms: 3, spin: 0.5, spit: 0.15, secs: 5, bubble: 205, lunge: 620, lungeSecs: 0.8, stun: 1.2, flood: 270, floodSecs: 7, socks: 5 },
+  sponge:  { gap: 3.0, wind: 0.9, suck: 2.6, r: 330, heal: 0.05, tired: 0.65, ring: 11, volleys: 3, bubble: 170, mini: 0.6 },
+  washer:  { gap: 1.5, wind: 0.9, arms: 3, spin: 0.43, spit: 0.17, secs: 4.5, bubble: 190, lunge: 590, lungeSecs: 0.8, stun: 1.2, flood: 270, floodSecs: 7, socks: 5 },
   vacuum:  { gap: 1.4, wind: 0.9, suck: 3.2, len: 900, cone: 0.5, drag: 185, fans: 3, bunnies: 7, dust: 260, dash: 720, dashSecs: 0.85, stun: 1.1, vacs: 2, vacMax: 4, call: 13 },
 };
 
@@ -95,7 +95,7 @@ function sponge(g, e, t, td, ux, uy, dt, pace, sp) {
     if (e.stateT >= e.dur) { e.callT++; if (e.zone) { e.zone.dead = true; e.zone = null; } g.emit('suck', e.x, e.y).on = false; wind(g, e, 'ring', 0.55); }
   } else if (e.state === 'act') {
     walk(g, e, 0, 0, 0, dt, 8); if (!small) { e.k = Math.max(1, e.k - dt * 0.3); e.r = T.BOSSES.sponge.r * e.k; } e.think -= dt;
-    if (e.think <= 0) { e.think = 0.45; const n = small ? 7 : N.ring; for (let i = 0; i < n; i++) { const s = bullet(g, e, 'bubble', 'shot.bubble', e.turn + i * 6.2832 / n, N.bubble, 13, 15, 5); s.color = 0xA98A5E; } e.turn += 3.1416 / n; g.emit('squirt', e.x, e.y).enemy = 'sponge'; }
+    if (e.think <= 0) { e.think = 0.45; const n = small ? 7 : N.ring; for (let i = 0; i < n; i++) { const s = bullet(g, e, 'bubble', 'shot.bubble', e.turn + i * 6.2832 / n, N.bubble, 11, 15, 5); s.color = 0xA98A5E; } e.turn += 3.1416 / n; g.emit('squirt', e.x, e.y).enemy = 'sponge'; }
     if (e.stateT >= e.dur) rest(e, small ? 3.4 : N.gap * pace);
   } else if (e.stateT >= e.dur) rest(e, small ? e.cd : 1);
 }

@@ -49,7 +49,7 @@ export function createBreak(app, keys, input) {
   function head() {
     const r = run(), st = state(), T = st.tally || {}, w = num(r && r.wave) | 0, W = WAVES[w] || WAVES[0], N = WAVES[w + 1]; setText(q('h1'), W.boss ? `${BOSSES[W.boss].name} is beaten!` : `Wave ${w + 1} survived!`);
     const chip = (icon, big, small) => `<span class="sk-chip">${picTag(icon)}<b>${big}</b><small>${small}</small></span>`, lv = num(T.levels) | 0;
-    q('.sk-chips').innerHTML = chip('big', num(T.kills) | 0, 'cleaners') + chip('poo', Math.round(clamp01(num(T.covered)) * 100) + '%', 'of the floor') + chip('corn', '+' + (num(T.bonus) | 0), 'corn for it') + (lv ? chip('flag', '+' + lv, lv === 1 ? 'level' : 'levels') : ''); fillPics(node);
+    q('.sk-chips').innerHTML = chip('big', num(T.kills) | 0, 'cleaners') + chip('poo', Math.round(clamp01(num(T.covered)) * 100) + '%', 'of the floor') + chip('corn', '+' + (num(T.bonus) | 0), 'corn for it') + (lv ? chip('flag', '+' + lv, lv === 1 ? 'extra pick' : 'extra picks') : ''); fillPics(node);
     q('.sk-next').innerHTML = N ? `Next: ${N.boss ? `<b>${BOSSES[N.boss].name}</b>` : `wave ${w + 2}`}${N.room !== W.room ? `, in <b>${ROOMS[N.room].name}</b>. A clean floor!` : N.boss ? '' : ` of ${WAVES.length}`}` : '';
   }
   function legend() {

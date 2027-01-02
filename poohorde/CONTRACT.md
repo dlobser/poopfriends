@@ -104,7 +104,7 @@ agent's job. Remove what this game does not use. `STUDIO.md` and `RACE.md` are t
 Pure, deterministic for a given seed and input, no DOM, nothing allocated in a step once warm.
 
 ```js
-createRun({ players: [{ friend }, ...] (1 or 2), seed = 1, upright = false, resume = null (a snapshot) }) -> run
+createRun({ players: [{ friend }, ...] (1 or 2), mode: 'keep' | 'one' (default 'one', section 11), seed = 1, upright = false, resume = null (a snapshot) }) -> run
 run.step(dt)                              // main calls it with 1/60
 run.move(p, x, y)                         // the stick of player p: a vector of length 0..1 (kept until changed)
 run.big(p)                                // the Big One, if the gut is full; also gets a waiting wave going (see `intro`)
@@ -357,7 +357,7 @@ Loads the modules (a missing one is replaced by a stand-in), shows loading, lays
 owns `app`, runs fixed steps of 1/60 (up to four a frame). Each step: `run.step`, `stage.step`, then the events of both to
 `audio.handle` and `ui.handle`. On `room` it fetches `art.floor(room)` and calls `renderer.setRoom`. It shows `break` when the phase
 is `break`, `result` when the phase is `won` or `lost` and the stage is not busy; saves the run's snapshot at every break.
-URL: `?manual` (no loop: `app.step(n)`), `?timer`, `?start` (straight into a run: `&f=rabbit,cow`, `&wave=5`, `&seed=`), `?bot[=1..3]`
+URL: `?manual` (no loop: `app.step(n)`), `?timer`, `?start` (straight into a run: `&f=rabbit,cow`, `&wave=5`, `&seed=`), `?bot[=1..4]`
 (bots play), `?mute`, `?q=0|1|2`, `?fresh`, `?render=debug`, `?debug`.
 `window.app`: `{ run, stage, renderer, audio, ui, art, figures, step(n), start(opts), bench(n) }`.
 
@@ -423,3 +423,28 @@ URL: `?manual` (no loop: `app.step(n)`), `?timer`, `?start` (straight into a run
   Conventions: a streak's or wipe's `x, y` is its middle, `len` its whole length, `r` half its width; `painted` counts cells
   newly dirtied; things that last for ever have `life` 1e6; event objects are reused (copy to keep); what `pick` and `reroll`
   announce arrives in the next step; `snapshot()` is null during a wave. Measured: 0.19 ms a step with 240 cleaners.
+
+## 11. The owner's round of 2027-01-01 (where this disagrees with the above, this wins)
+
+Their words: "pretty good but hard, i can only get up to level 4 at most ... a shade easier or if there was a mode that let you retry levels and
+resurrect your friend instead of permadeath. The enemy count gets quite intense and overwhelms any power ups"; "the UI on top sometimes gets in
+the way of being able to see the players".
+
+- **Two ways to play**, `run.mode`, chosen on the setup screen (the `alt` key or X swaps them): `keep` **Keep going** (the default) and `one`
+  **One life** (the game as it was; a save with no mode is One life). In Keep going main keeps a snapshot of every wave's `intro` (`save.run` too, so
+  leaving loses nothing); a lost wave, or "Play wave n again" in the pause, is `app.retry()`: `anotherTry(snapshot)` (js/game/run.js) is the same wave
+  with the same weapons and foods, everybody up and at full health, other arrivals, `run.tries` one higher. A fallen friend is helped up sooner and
+  fitter (`X.keep`); in both modes they also get up when the wave ends. Bests are apart: `save.best` / `save.byFriend` are One life's,
+  `save.keep.best` / `save.keep.byFriend` Keep going's (`tries`: the fewest a won run took). `app.result` has `mode` and `tries`.
+- **Balance** (js/game/tune.js). From wave 4 the health coming in outran the damage a build does. Now there are fewer cleaners with less health, each worth more
+  corn (`WAVES[n].corn`), levels cost a little less, they come in swells with a breather between (`X.swell`), a break heals 40%, the spray bottle
+  is rarer and slower, the Big Sponge and the Spin Cycle are gentler, the last boss has more health, and two players face about 3.3 times what one does (it was 4).
+  Waves 1 to 3 are as they were for one player, but for the breaks, the corn levels and softer touches.
+- **Bot 4** is a person: late, short-sighted, a bit lost. It was set to fall where the owner fell in the old game. Tune by it, not by 2 or 3:
+  `node dev/game-spread.mjs 40 4 solo|two [another js folder]` prints who reaches what, what comes against what is done, and what they fell to.
+- **The HUD never hides anybody.** One slim strip (wave n of 12, time, floor, corn or "+n to choose"), a slim boss bar with the name in it, small corners;
+  foods show in the break and the pause only. `hud.js clear()` sets `stage.headroom` (sheet units: how far down the HUD reaches) and the camera keeps every head below it,
+  looking further past the top wall (up to `ARENA.edge`) and pulling back to 0.49 at the very furthest apart. A piece with a friend, a boss or danger close to a
+  friend behind it goes to 20%, with any other cleaner behind it to 50%; hints and thumb buttons fade too, less.
+  `dev/hud-look.mjs` (with `dev/serve.mjs`) measures it in three shapes and takes the pictures.
+- The corn bar no longer says "Level n" (it was taken for the wave): it says "Corn", or how many there are to choose.

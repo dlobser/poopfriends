@@ -83,6 +83,7 @@ export function createUI(app) {
       case 'carry': plunge(() => app.resume()); break;
       case 'go': { const c = screens.setup.choice; plunge(() => app.start(c)); break; }
       case 'again': plunge(() => app.again()); break;
+      case 'retry': plunge(() => app.retry()); break;
       case 'setup': { const two = !!(app.game || gameData || resultData || {}).two; if (app.menu) app.menu('setup'); show('setup', { mode: two ? 'two' : 'one' }); break; }
       case 'title': if (screen === 'setup') show('title'); else { if (app.menu) app.menu('title'); if (screen !== 'title') show('title'); } break;
       case 'how': case 'settings': case 'keys': show(what); break;

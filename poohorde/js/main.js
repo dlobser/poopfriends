@@ -3,7 +3,8 @@
 //   ?manual        no animation loop: app.step(n) advances n sixtieths of a second (tests; a hidden tab gets no animation frames)
 //   ?timer         frames from a timer instead of the screen (tests in a covered window)
 //   ?start         straight into a run      &f=rabbit,cow (one or two friends)   &wave=1..12   &seed=<n>
-//   ?bot[=1..3]    bots play (the game's own)
+//   ?mode=keep|one Keep going, or One life
+//   ?bot[=1..4]    bots play (the game's own; 4 is the one most like a person)
 //   ?fresh         ignore the save and save nothing        ?mute   no sound        ?q=0|1|2   picture quality
 //   ?render=debug  outlines on the 2D canvas instead of the real renderer (also what you get if it fails)
 //   ?debug         a stats line in the corner
@@ -33,18 +34,22 @@ const safe = (fn, what) => { try { return fn(); } catch (err) { if ((safe.n = (s
 /* ------------------------------------------------------------------ saved progress */
 function readSave() {
   // best: the furthest anybody got. byFriend[id]: { wave (1..12 reached), won (runs won) }. run: the snapshot of a run in progress (taken at each break), or null
-  const s = { v: 1, best: { wave: 0, won: 0, kills: 0, covered: 0, time: 0 }, byFriend: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, keys: null, seen: {}, last: { friends: ['rabbit'], friend2: 'cow' }, runs: 0, run: null };
+  const s = { v: 1, best: { wave: 0, won: 0, kills: 0, covered: 0, time: 0 }, byFriend: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, keys: null, seen: {}, last: { friends: ['rabbit'], friend2: 'cow', mode: 'keep' }, runs: 0, run: null,
+    keep: { best: { wave: 0, won: 0, kills: 0, covered: 0, time: 0, tries: 0 }, byFriend: {} } };      // best and byFriend are One life's; Keep going has its own (tries: the fewest a won run took)
   if (NOSAVE) return s;
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (v && typeof v === 'object') {
-      if (v.best && typeof v.best === 'object') for (const k in s.best) if (isFinite(v.best[k])) s.best[k] = +v.best[k];
-      if (v.byFriend && typeof v.byFriend === 'object') for (const id of catalog.ANIMAL_IDS) if (v.byFriend[id] && typeof v.byFriend[id] === 'object') s.byFriend[id] = { wave: v.byFriend[id].wave | 0, won: v.byFriend[id].won | 0 };
+      const table = (from, to) => {
+        if (from.best && typeof from.best === 'object') for (const k in to.best) if (isFinite(from.best[k])) to.best[k] = +from.best[k];
+        if (from.byFriend && typeof from.byFriend === 'object') for (const id of catalog.ANIMAL_IDS) if (from.byFriend[id] && typeof from.byFriend[id] === 'object') to.byFriend[id] = { wave: from.byFriend[id].wave | 0, won: from.byFriend[id].won | 0 };
+      };
+      table(v, s); if (v.keep && typeof v.keep === 'object') table(v.keep, s.keep);
       if (v.vol) for (const k in s.vol) if (isFinite(v.vol[k])) s.vol[k] = clamp(+v.vol[k], 0, 1);
       if (isFinite(v.quality)) s.quality = clamp(v.quality | 0, 0, 2);
       if (v.keys && typeof v.keys === 'object') s.keys = v.keys;
       if (v.seen && typeof v.seen === 'object') s.seen = v.seen;
-      if (v.last && typeof v.last === 'object') { const f = (Array.isArray(v.last.friends) ? v.last.friends : []).filter((id) => catalog.ANIMALS[id]).slice(0, 2); if (f.length) s.last.friends = f; if (catalog.ANIMALS[v.last.friend2]) s.last.friend2 = v.last.friend2; }
+      if (v.last && typeof v.last === 'object') { const f = (Array.isArray(v.last.friends) ? v.last.friends : []).filter((id) => catalog.ANIMALS[id]).slice(0, 2); if (f.length) s.last.friends = f; if (catalog.ANIMALS[v.last.friend2]) s.last.friend2 = v.last.friend2; if (v.last.mode === 'one') s.last.mode = 'one'; }
       if (isFinite(v.runs)) s.runs = v.runs | 0;
       if (v.run && typeof v.run === 'object') s.run = v.run;
     }
@@ -183,7 +188,7 @@ async function boot() {
 
   const unveil = () => { veil.classList.add('gone'); setTimeout(() => { if (veil.classList.contains('gone')) veil.hidden = true; }, 600); };      // its fade does not run in a hidden tab: make sure it is gone
   /* ---- a run ---- */
-  let gen = 0, musicOf = '', shown = false, overWait = 0, roomGen = 0, inBreak = false;
+  let gen = 0, musicOf = '', shown = false, overWait = 0, roomGen = 0, inBreak = false, wasPhase = '', began = null;      // began: Keep going: the snapshot of how the wave being played began
   const music = (scene, extra) => { const k = scene + ':' + (extra || ''); if (k === musicOf) return; musicOf = k; safe(() => app.audio.music(scene, extra), 'audio.music'); };
   const newSeed = () => ((Math.random() * 0x7fffffff) | 0) || 1;
   const point = (fig, name) => (app.figures && app.figures.point ? safe(() => app.figures.point(fig, name), 'figures.point') || null : null);
@@ -199,25 +204,25 @@ async function boot() {
     still();
   }
 
-  /** start({ players: ['rabbit'] or ['rabbit', 'cow'], seed, wave (1..12, tests), resume: a snapshot }) */
+  /** start({ players: ['rabbit'] or ['rabbit', 'cow'], mode: 'keep' (Keep going) or 'one' (One life), seed, wave (1..12, tests), resume: a snapshot }) */
   app.start = async (o = {}) => {
     if (!gameM || !gameM.createRun) { fatal('The game itself did not load. Reload to try again.'); return null; }
     const snap = o.resume && typeof o.resume === 'object' ? o.resume : null;
     let friends = (o.players || []).map((f) => (typeof f === 'string' ? f : f && f.friend)).filter((id) => catalog.ANIMALS[id]).slice(0, 2);
     if (!friends.length) friends = save.last.friends.slice(0, 1);
-    const seed = o.seed || (params.has('seed') ? Number(params.get('seed')) | 0 || 1 : newSeed()), upright = VIEW.h > VIEW.w;
+    const seed = o.seed || (params.has('seed') ? Number(params.get('seed')) | 0 || 1 : newSeed()), upright = VIEW.h > VIEW.w, mode = ['keep', 'one'].find((m) => m === (o.mode || params.get('mode'))) || save.last.mode;
     const my = ++gen;
     let run, stage;
-    try { run = gameM.createRun({ players: friends.map((friend) => ({ friend })), seed, upright, resume: snap }); } catch (err) { console.error(`${TAG} the run did not start`, err); if (snap) { save.run = null; app.saveNow(); } fatal('That run would not start. Reload to try again.'); return null; }
+    try { run = gameM.createRun({ players: friends.map((friend) => ({ friend })), seed, upright, mode, resume: snap }); } catch (err) { console.error(`${TAG} the run did not start`, err); if (snap) { save.run = null; app.saveNow(); } fatal('That run would not start. Reload to try again.'); return null; }
     if (snap && run.players) friends = run.players.map((p) => p.friend);
     const wave = o.wave || (params.has('wave') ? Number(params.get('wave')) | 0 : 0); if (!snap && wave > 1 && run.debug && run.debug.setWave) safe(() => run.debug.setWave(clamp(wave, 1, catalog.WAVES.length) - 1), 'debug.setWave');
-    if (params.has('bot') && run.debug && run.debug.bot) for (let p = 0; p < friends.length; p++) safe(() => run.debug.bot(p, clamp(Number(params.get('bot')) | 0 || 2, 1, 3)), 'debug.bot');
+    if (params.has('bot') && run.debug && run.debug.bot) for (let p = 0; p < friends.length; p++) safe(() => run.debug.bot(p, clamp(Number(params.get('bot')) | 0 || 2, 1, 4)), 'debug.bot');
     if (stageM && stageM.createStage) stage = safe(() => stageM.createStage({ run, point }), 'createStage');
     if (!stage) stage = createFallbackStage({ run });
     if (my !== gen) return null;
-    app.run = run; app.stage = stage; app.paused = false; shown = false; overWait = 0; inBreak = false;
-    app.game = { players: friends, two: friends.length > 1, seed, upright };
-    save.last.friends = friends.slice(); if (friends[1]) save.last.friend2 = friends[1]; if (!snap) { save.runs++; save.run = null; } app.saveNow();
+    app.run = run; app.stage = stage; app.paused = false; shown = false; overWait = 0; inBreak = false; wasPhase = ''; began = null;
+    app.game = { players: friends, two: friends.length > 1, seed, upright, mode: run.mode };
+    save.last.friends = friends.slice(); save.last.mode = run.mode === 'one' ? 'one' : 'keep'; if (friends[1]) save.last.friend2 = friends[1]; if (!snap) { save.runs++; save.run = null; } app.saveNow();
     app.screen = 'play'; ui('show', 'play', app.game);
     setRoom(run.room, !!snap);
     music(run.state && run.state.boss ? 'boss' : 'room', run.room);
@@ -226,7 +231,10 @@ async function boot() {
     return run;
   };
   app.resume = () => (save.run ? app.start({ resume: save.run }) : null);
-  app.again = () => (app.game ? app.start({ players: app.game.players }) : null);
+  app.again = () => (app.game ? app.start({ players: app.game.players, mode: app.game.mode }) : null);
+  /** Keep going: the wave that was lost (or is going badly) once more, as it began, with everything you had then. */
+  app.retry = () => { const s = again(); return s ? app.start({ resume: s }) : app.game && app.game.mode === 'keep' && save.run ? app.resume() : app.again(); };
+  const again = () => (began && gameM.anotherTry ? safe(() => gameM.anotherTry(began), 'anotherTry') : null);
   app.menu = (screen = 'title') => { gen++; roomGen++; app.run = null; app.stage = null; app.game = null; app.paused = false; app.screen = screen; ui('show', screen); music('title'); if (!app.ui) { veil.hidden = false; veil.classList.remove('gone'); } still(); };
   app.pause = (on = !app.paused) => {
     if (!app.run || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play';
@@ -241,11 +249,12 @@ async function boot() {
 
   function runOver(r) {
     const g = app.game, st = r.state, won = st.phase === 'won', T = r.tallyAll || {}, reached = Math.min(catalog.WAVES.length, (r.wave | 0) + 1);
-    const b = save.best; b.wave = Math.max(b.wave, reached); if (won) b.won++; b.kills = Math.max(b.kills, T.kills | 0); b.covered = Math.max(b.covered, +(r.mess && r.mess.covered) || 0); b.time = Math.max(b.time, T.time || r.time || 0);
-    for (const id of g.players) { const f = save.byFriend[id] || (save.byFriend[id] = { wave: 0, won: 0 }); f.wave = Math.max(f.wave, reached); if (won) f.won++; }
-    save.run = null; app.saveNow();
+    const keep = r.mode === 'keep', tries = r.tries | 0 || 1, book = keep ? save.keep : save, b = book.best; b.wave = Math.max(b.wave, reached); if (won) b.won++; b.kills = Math.max(b.kills, T.kills | 0); b.covered = Math.max(b.covered, +(r.mess && r.mess.covered) || 0); b.time = Math.max(b.time, T.time || r.time || 0);
+    for (const id of g.players) { const f = book.byFriend[id] || (book.byFriend[id] = { wave: 0, won: 0 }); f.wave = Math.max(f.wave, reached); if (won) f.won++; }
+    if (keep && won) b.tries = b.tries ? Math.min(b.tries, tries) : tries;
+    save.run = (keep && !won && again()) || null; app.saveNow();      // Keep going: even if they leave now, "Carry on" is this wave again
     app.screen = 'result'; overAt = app.time;
-    app.result = { won, wave: reached, waves: catalog.WAVES.length, room: r.room, players: g.players, two: g.two, time: T.time || r.time || 0, kills: T.kills | 0, covered: +(r.mess && r.mess.covered) || 0, level: st.level | 0,
+    app.result = { mode: r.mode, tries, won, wave: reached, waves: catalog.WAVES.length, room: r.room, players: g.players, two: g.two, time: T.time || r.time || 0, kills: T.kills | 0, covered: +(r.mess && r.mess.covered) || 0, level: st.level | 0,
       byWeapon: T.byWeapon || {}, builds: (r.players || []).map((p) => ({ friend: p.friend, weapons: (p.weapons || []).map((w) => ({ id: w.id, level: w.level })), foods: { ...(p.foods || {}) }, kills: p.kills | 0, dealt: p.dealt | 0, painted: p.painted | 0 })), best: b };
     ui('show', 'result', app.result); music(won ? 'won' : 'lost');
   }
@@ -265,6 +274,7 @@ async function boot() {
       else if (e.type === 'break') { music('break'); const nw = catalog.WAVES[(r.wave | 0) + 1]; if (nw && nw.room !== r.room && app.art.floor) Promise.resolve().then(() => app.art.floor(nw.room)).catch(() => {}); }      // the next room's floor, baked while the cards are up
     }
     const st = r.state || {}, busy = !!(s.state && s.state.busy);
+    if (st.phase !== wasPhase) { if (st.phase === 'intro' && r.mode === 'keep' && r.snapshot) { const snap = safe(() => r.snapshot(), 'run.snapshot'); if (snap) { began = snap; save.run = snap; app.saveNow(); } } wasPhase = st.phase; }
     if (st.phase === 'break' && !inBreak) { inBreak = true; app.screen = 'break'; if (r.snapshot) { const snap = safe(() => r.snapshot(), 'run.snapshot'); if (snap) { save.run = snap; app.saveNow(); } } ui('show', 'break', { ...app.game, state: st }); }
     else if (st.phase !== 'break' && inBreak) { inBreak = false; if (app.screen === 'break') { app.screen = 'play'; ui('show', 'play', app.game); } }
     if ((st.phase === 'won' || st.phase === 'lost') && !shown) { overWait += dt; if ((!busy && overWait > 0.8) || overWait > 12) { shown = true; runOver(r); } }

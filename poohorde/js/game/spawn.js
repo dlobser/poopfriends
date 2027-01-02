@@ -35,7 +35,8 @@ export function addArrivals(g) {
   g.stepArrivals = (dt) => {
     const W = T.WAVES[run.wave], S = run.state, u = Math.min(1, S.t / W.secs), k = g.two ? T.TWO.rate : 1, cap = Math.min(X.mostAlive, Math.round(W.cap * k));
     if (g.boss && g.bossDone) return;
-    g.spawnAcc = Math.min(6, g.spawnAcc + (W.rate[0] + (W.rate[1] - W.rate[0]) * u) * k * dt);
+    const Q = X.swell, tide = W.boss || run.wave < Q.from || S.t < Q.high ? 1 : S.t % (Q.high + Q.low) < Q.high ? Q.up : Q.down;      // in swells, with a breather between
+    g.spawnAcc = Math.min(6, g.spawnAcc + (W.rate[0] + (W.rate[1] - W.rate[0]) * u) * k * tide * dt);
     if (!W.boss && S.left < 2.5) return;      // nobody bothers to come for the last moments
     while (g.spawnAcc >= 1 && run.enemyN < cap) {
       let r = rng() * g.mixSum, type = 'soap'; for (const id in W.mix) { const q = W.mix[id] / (id === 'roll' ? 3 : 1); if (r < q) { type = id; break; } r -= q; }
@@ -43,7 +44,7 @@ export function addArrivals(g) {
       else { const e = g.arrive(type, -1, -1); g.spawnAcc -= 1; if (SPECIAL[type]) g.emit('spawn', e.x, e.y).enemy = type; }
     }
     if (W.boss || run.wave < 1) return;
-    g.packT -= dt; if (g.packT > 0 || run.enemyN > cap * 0.8) return; g.packT = X.packEvery[0] + rng() * (X.packEvery[1] - X.packEvery[0]);
+    g.packT -= dt; if (g.packT > 0 || tide < 1 || run.enemyN > cap * 0.8) return; g.packT = X.packEvery[0] + rng() * (X.packEvery[1] - X.packEvery[0]);
     const ring = W.mix.roll && (!W.mix.soap || rng() < 0.55), n = Math.round((7 + run.wave) * (g.two ? 1.3 : 1)), type = ring ? 'roll' : W.mix.soap ? 'soap' : 'roll', side = (rng() * 4) | 0, at = 0.15 + rng() * 0.35;
     for (let i = 0; i < n; i++) ring ? g.arrive(type, i % 4, (((i / 4) | 0) + 0.5) / Math.ceil(n / 4)) : g.arrive(type, side, at + i * 0.04);
     g.spawnAcc -= n * 0.5; const v = g.emit('spawn', run.arena.w / 2, run.arena.h / 2); v.enemy = type; v.n = n;
