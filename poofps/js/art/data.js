@@ -1,5 +1,5 @@
 // Written by dev/art-bake.mjs: do not edit. Where every picture is.
-export const VERSION = 1798782340;
+export const VERSION = 1798843221;
 export const TEX_AT = {
   tile_white: { x: 0, y: 0, w: 128, h: 128, frames: [{ x: 0, y: 0 }], fps: 0, glow: null, glows: null, masked: false },
   tile_blue: { x: 128, y: 0, w: 128, h: 128, frames: [{ x: 128, y: 0 }], fps: 0, glow: null, glows: null, masked: false },
@@ -181,6 +181,17 @@ export const THINGS_AT = {
   puff1: { x: 757, y: 79, w: 27, h: 24, ax: 13, ay: 12 },
   puff2: { x: 785, y: 79, w: 26, h: 24, ax: 13, ay: 12 },
   spark: { x: 812, y: 79, w: 23, h: 24, ax: 11, ay: 12 },
+  skates: { x: 0, y: 137, w: 42, h: 36, ax: 22, ay: 36 },
+  steam: { x: 43, y: 137, w: 36, h: 38, ax: 18, ay: 38 },
+  pad0: { x: 80, y: 137, w: 48, h: 23, ax: 24, ay: 23 },
+  pad1: { x: 129, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad2: { x: 178, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad3: { x: 227, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad4: { x: 276, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad5: { x: 325, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad6: { x: 374, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad7: { x: 423, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
+  pad8: { x: 472, y: 137, w: 48, h: 24, ax: 24, ay: 24 },
 };
 export const WEAPONS_AT = {
   mitts_idle: { x: 512, y: 363, w: 129, h: 88, ax: 63, ay: 68 },

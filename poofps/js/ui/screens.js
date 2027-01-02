@@ -5,19 +5,19 @@ import { weaponPic } from './pix.js';
 
 const copy = (c) => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.className = 'pq-pix'; k.getContext('2d').drawImage(c, 0, 0); return k; };
 /** a friend from the cast's sheet, or null while there is none */
-function friend(app, who, frame = 'stand_r0') {
+export function friend(app, who, frame = 'stand_r0') {
   const s = app.cast && app.cast[who], f = s && s.frames && s.frames[frame]; if (!f || !s.img) return null;
   const c = document.createElement('canvas'); c.width = f.w; c.height = f.h; c.className = 'pq-pix'; c.getContext('2d').drawImage(s.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); return c;
 }
 /* poop somebody flung at the wall: splats with runs, one path each */
 const SPLAT = `<path d="M50 14c9-3 15 4 17 11 8-4 19-1 20 8 1 7-5 10-10 12 8 3 11 11 6 17-5 5-12 3-16-1l1 33c0 6-8 6-8 0l-1-22c-2 4-5 5-8 5l-1 27c0 6-8 6-8 0l-1-29c-8 4-16 2-19-4-2-6 1-10 5-13-10 1-17-4-16-11 1-8 10-11 17-8-4-8-1-15 6-16 6-1 10 2 12 6 1-7 1-14 4-15z"/><circle cx="96" cy="22" r="4.5"/><circle cx="8" cy="66" r="3.5"/><circle cx="90" cy="76" r="3"/>`;
-const splat = (cls) => `<svg class="pq-splat ${cls}" viewBox="0 0 104 112" aria-hidden="true"><g fill="#3f2410" transform="translate(2 3)" opacity=".45">${SPLAT}</g><g fill="#7a4a24">${SPLAT}</g><path d="M36 33c5-6 12-8 18-6M70 33c4-2 8-1 10 1M30 60c3-3 7-4 10-3" fill="none" stroke="#b77a40" stroke-width="4" stroke-linecap="round"/></svg>`;
+export const splat = (cls) => `<svg class="pq-splat ${cls}" viewBox="0 0 104 112" aria-hidden="true"><g fill="#3f2410" transform="translate(2 3)" opacity=".45">${SPLAT}</g><g fill="#7a4a24">${SPLAT}</g><path d="M36 33c5-6 12-8 18-6M70 33c4-2 8-1 10 1M30 60c3-3 7-4 10-3" fill="none" stroke="#b77a40" stroke-width="4" stroke-linecap="round"/></svg>`;
 
 export function createLoading() { return { node: el('<section class="pq-screen pq-loading"><p class="pf-plate">Filling the cistern…</p></section>') }; }
 
 export function createTitle(app) {
   const name = esc(app.title), node = el(`<section class="pq-screen pq-title">${splat('a')}${splat('b')}${splat('c')}<div class="pq-name"><h1 class="pf-plate big yel" style="--n:${Math.max(6, String(app.title).length)}">${name}</h1><p>Somebody left the seat up.</p></div>
-    <div class="pq-low"><div class="pq-pals is-l"></div><div class="pf-col pq-go">${btn('play', 'Play<small hidden></small>', 'pink lg')}${btn('levels', 'Levels', 'yel')}<div class="pf-row pq-more">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div><div class="pq-pals is-r"></div></div></section>`);
+    <div class="pq-low"><div class="pq-pals is-l"></div><div class="pf-col pq-go">${btn('play', 'Play<small hidden></small>', 'pink lg')}<div class="pf-row pq-more">${btn('levels', 'Levels', 'yel')}${btn('duel', '1 v 1', 'mint')}</div><div class="pf-row pq-more">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div><div class="pq-pals is-r"></div></div></section>`);
   if (window.pfClay) node.prepend(window.pfClay.home());
   const say = node.querySelector('small'); let drawn = false;
   return { node, primary: 'play', enter() {
@@ -47,7 +47,7 @@ const HELP = {
 export function createHow() {
   const ways = Object.keys(HELP), row = (w, i) => `<article class="pq-arm" tabindex="0"><i></i><div><b>${i}. ${w.name}</b><p>${esc(upper(w.what))}.</p></div></article>`;
   const node = el(`<section class="pq-screen pq-how"><h1 class="pf-plate big yel">How to play</h1><div class="pq-two"><div class="pf-slab pq-ways"><div class="pf-seg" role="group" aria-label="Controls for">${ways.map((k) => `<button type="button" class="pf-btn sm" data-way="${k}">${{ keys: 'Keys', pad: 'Controller', touch: 'Touch' }[k]}</button>`).join('')}</div><dl></dl></div>
-    <div class="pf-slab pq-arms"><p class="pq-goal">Cover your friends before they cover you. Find the keys, find the way out.</p><div class="pf-scroll">${WEAPONS.map((w, i) => (w ? row(w, i) : '')).join('')}</div></div></div><div class="pf-row">${btn('back', 'Got it', 'pink')}</div></section>`);
+    <div class="pf-slab pq-arms"><p class="pq-goal">Cover your friends before they cover you. Find the keys, find the way out. In 1 v 1, whoever covers the other more often wins; things come back when all the lamps round their plate are lit.</p><div class="pf-scroll">${WEAPONS.map((w, i) => (w ? row(w, i) : '')).join('')}</div></div></div><div class="pf-row">${btn('back', 'Got it', 'pink')}</div></section>`);
   node.querySelectorAll('.pq-arm i').forEach((n, i) => n.append(copy(weaponPic()[i + 1]))); const dl = node.querySelector('dl');
   const show = (k) => { dl.innerHTML = HELP[k][1].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); dl.dataset.way = k; for (const b of node.querySelectorAll('[data-way]')) if (b !== dl) { const on = b.dataset.way === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
   node.addEventListener('click', (e) => { const b = e.target.closest('button[data-way]'); if (b) show(b.dataset.way); });
@@ -71,7 +71,7 @@ export function createSettings(app, { full, isFull, canFull, onLines }) {
 const stats = (app) => (app.game && app.game.stats) || {}, levelName = (app) => { const L = app.levels[app.level]; return (app.map && app.map.title) || (L && L.title) || ''; };
 export function createPause(app) {
   const node = el(`<section class="pq-screen pq-pause"><div class="pf-slab"><h1 class="pf-plate big yel">Paused</h1><p class="pq-where"></p><div class="pf-col">${btn('resume', 'Resume', 'pink lg')}${btn('again', 'Restart')}${btn('settings', 'Settings')}${btn('how', 'How to play')}${btn('title', 'Quit to title')}</div></div></section>`);
-  return { node, primary: 'resume', back: 'resume', enter() { const s = stats(app); node.querySelector('.pq-where').textContent = `${levelName(app)}${Number.isFinite(s.friends) ? `. Covered ${num(s.covered)} of ${s.friends}` : ''}`; } };
+  return { node, primary: 'resume', back: 'resume', enter() { const s = stats(app), d = app.duel; node.querySelector('[data-act=title]').textContent = d ? 'Leave the match' : 'Quit to title'; if (d) { const [a, b] = app.game.players; node.querySelector('.pq-where').textContent = app.ui && app.ui.missing ? 'A controller has gone. Plug it in again.' : `${levelName(app)}. ${a.name} ${a.score} : ${b.score} ${b.name}`; return; } node.querySelector('.pq-where').textContent = `${levelName(app)}${Number.isFinite(s.friends) ? `. Covered ${num(s.covered)} of ${s.friends}` : ''}`; } };
 }
 export function createFlopped(app) {
   const node = el(`<section class="pq-screen pq-flopped">${splat('a')}${splat('b')}${splat('c')}<h1 class="pf-plate big tan">You are covered.</h1><div class="pf-col">${btn('again', 'Try again', 'pink lg')}${btn('title', 'Quit to title')}</div></section>`);

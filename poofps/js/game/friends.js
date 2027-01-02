@@ -48,6 +48,7 @@ export function noise(g) {
 /* ───────── being covered ───────── */
 /** poop on a friend. o: { by: who threw it, tint, dx, dy: which way it came, push, soft: it does not flinch, quiet: the splash was told already } */
 export function cover(g, f, amount, o) {
+  if (g.duel) { g.duel.hurt(f, amount, o); return; }      // two players (js/duel): other rules
   if (f.out || !(amount > 0)) return; f.clean -= amount; const mud = f.mud || (f.mud = [0, 0, 0, 0, 0]); mud[o.tint || 0] += amount; f.tint = mud.indexOf(Math.max(...mud)); const by = o.by;      // tint: the colour there is most of
   if (!o.quiet) splat(g, f, f.x, f.y, f.z + f.h * 0.6, o.dx, o.dy, amount, 30, o.tint, 'friend');
   if (o.push) { const d = Math.hypot(o.dx, o.dy) || 1, k = o.push * 1.8 * (18 / f.r) * (f.F.big ? 0.4 : 1); f.kx = clamp(f.kx + o.dx / d * k, -500, 500); f.ky = clamp(f.ky + o.dy / d * k, -500, 500); }

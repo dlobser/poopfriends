@@ -64,6 +64,8 @@ export const powerPic = once(() => ({
   sauce: sprite(['...w...', '...r...', '..rrr..', '..rRr..', '.rRRRr.', '.rwwwr.', '.rwRwr.', '.rwwwr.', '.rRRRr.', '.rrrrr.']),
   boots: sprite(['.......', 'gg..gg.', 'gG..gG.', 'gG..gG.', 'gG..gG.', 'gGg.gGg', 'gGGggGG', 'ggggggg', '.......', '.......']),
   fresh: sprite(['...l..w', '..sss..', '.lLLLlw', '.lLLLl.', '.lwwwlw', '.lwwwl.', '.lLLLl.', '.lLLLl.', '.lllll.', '.......']),
+  skates: sprite(['.pppp..', 'ypPPp..', 'yypPPp.', '.ypPPp.', '..pPPpp', '.pPPPPp', '.wwwwww', '.yy..yy', '.yy..yy', '.......']),
+  steam: sprite(['...w...', '..SwS..', '.SwwwS.', 'SwwwwwS', '.wwwww.', 'SwwwwwS', 'wwwwwww', 'SwwwwwS', '.SSSSS.', '.......']),
 }));
 const COAT = ['....yyy....', '...yoooy...', '..yyoooyy..', '.yyYyyyYyy.', 'yyYyyoyyYyy', 'yyYyyyyyYyy', 'yy.yyoyy.yy', 'oo.yyyyy.oo', '...yyoyy...', '...yyyyy...', '..yyyyyyy..'];
 export const coatPic = once(() => ({ on: sprite(COAT), off: sprite(COAT.map((r) => r.replace(/[yYo]/g, 's'))) }));

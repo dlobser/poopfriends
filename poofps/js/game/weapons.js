@@ -57,7 +57,7 @@ export function findAim(g, p, far = 2400) {
     const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy); if (d > far || d < 1) return; const off = Math.abs(wrap(Math.atan2(dy, dx) - p.angle)); if (off > CONE && off > Math.atan2(b.r, d)) return;
     const score = off + d / 9000 + fine; if (score < least && sight(g.map, p.x, p.y, z, b.x, b.y, b.z + b.h * 0.6, { shots: true })) { least = score; best = b; }
   };
-  for (const f of g.friends) if (!f.out) look(f, 0);
+  for (const f of g.friends) if (!f.out && f !== p && !f.hide) look(f, 0);
   if (!best) for (const s of g.solids) if (s.clean > 0) look(s, 0.05);
   return best;
 }

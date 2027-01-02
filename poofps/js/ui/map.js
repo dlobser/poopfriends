@@ -2,7 +2,7 @@
 import { KEYCOL, words } from './pix.js';
 import { num, clamp } from './dom.js';
 const rgba = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0, hex = (s) => rgba(parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16));
-const WALL = hex('#fff1cf'), STEP = hex('#4fa3a8'), DOOR = hex('#f09a3c'), EXIT = [hex('#7cf08a'), hex('#2f9a4a')], GATE = hex('#b9a0d8'), ME = hex('#ff8fc0'), EDGE = hex('#1d1226'), BACK = rgba(10, 42, 52, 205);
+const WALL = hex('#fff1cf'), STEP = hex('#4fa3a8'), DOOR = hex('#f09a3c'), EXIT = [hex('#7cf08a'), hex('#2f9a4a')], GATE = hex('#b9a0d8'), ME = hex('#ff8fc0'), EDGE = hex('#1d1226'), BACK = rgba(10, 42, 52, 205), GOOD = hex('#ffdc6b'), GONE = hex('#5d7f86');
 const KEY = Object.fromEntries(Object.entries(KEYCOL).map(([k, v]) => [k, hex(v[1])]));
 /** units of the world in one pixel: near, middle, far */
 export const ZOOMS = [4, 7, 12];
@@ -38,6 +38,7 @@ export function createMap() {
     const late = []; const put = (l, [col, fat]) => { const x1 = X(l.x1, l.y1), y1 = Y(l.x1, l.y1), x2 = X(l.x2, l.y2), y2 = Y(l.x2, l.y2); line(x1, y1, x2, y2, col); if (fat) { const flat = Math.abs(x2 - x1) > Math.abs(y2 - y1); line(x1 + !flat, y1 + flat, x2 + !flat, y2 + flat, col); } api.shown++; };
     for (const l of map.lines) { if (!l.seen) continue; const q = what(l, map.sectors, blink); if (!q) continue; if (q[0] === STEP) put(l, q); else late.push([l, q]); }
     for (const [l, q] of late) put(l, q);
+    if (map.marks) for (const [x, y, on] of map.marks()) { const a = Math.round(X(x, y)), b = Math.round(Y(x, y)), c = on ? GOOD : GONE; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) dot(a + i, b + j, c); }      // 1 v 1: what lies there, and what is still to come back
     // Kengo: an arrow with a dark edge
     const d = api.turn ? Math.PI / 2 : num(p.angle), tip = (r, t) => [Math.round(cx + Math.cos(d + t) * r), Math.round(cy - Math.sin(d + t) * r)], A = tip(7, 0), B = tip(6, 2.5), C = tip(6, -2.5), M = tip(2, Math.PI);
     for (const col of [EDGE, ME]) for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { if (col === ME && (ox || oy)) continue; for (const [s, e] of [[A, B], [B, M], [M, C], [C, A]]) line(s[0] + ox, s[1] + oy, e[0] + ox, e[1] + oy, col); }

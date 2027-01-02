@@ -84,6 +84,8 @@ export const PICKUPS = {
   sauce:       { name: 'hot sauce', give: { power: 'sauce', time: 20 } },              // your poops do double
   boots:       { name: 'rubber boots', give: { power: 'boots', time: 45 } },           // muck and bleach do not hurt
   fresh:       { name: 'air freshener', give: { power: 'fresh', time: 20 } },          // nothing sticks to you
+  skates:      { name: 'roller skates', give: { power: 'skates', time: 15 } },         // 1 v 1 only: a third faster
+  steam:       { name: 'a cloud of steam', give: { power: 'steam', time: 15 } },       // 1 v 1 only: hard to see
   plan:        { name: 'the cleaner\'s plan', give: { map: true } },                   // the whole map is seen
 };
 
@@ -112,7 +114,9 @@ export const DECOR = {
 };
 
 // Sprites that are not things you place: shots in flight, puffs, splashes.
-export const FX = ['shot_nugget', 'shot_blob', 'shot_spit', 'shot_pat', 'shot_big', 'shot_log', 'shot_gold', 'cloud0', 'cloud1', 'cloud2', 'cloud3', 'splash0', 'splash1', 'splash2', 'splash3', 'puff0', 'puff1', 'puff2'];
+export const FX = ['shot_nugget', 'shot_blob', 'shot_spit', 'shot_pat', 'shot_big', 'shot_log', 'shot_gold', 'cloud0', 'cloud1', 'cloud2', 'cloud3', 'splash0', 'splash1', 'splash2', 'splash3', 'puff0', 'puff1', 'puff2',
+  // 1 v 1: the plate under a thing that comes back, with so many of its eight lamps lit
+  'pad0', 'pad1', 'pad2', 'pad3', 'pad4', 'pad5', 'pad6', 'pad7', 'pad8'];
 
 // every thing type a level may place
 export const THINGS = ['player', 'spot', ...Object.keys(FRIENDS), ...Object.keys(PICKUPS), ...Object.keys(DECOR)];

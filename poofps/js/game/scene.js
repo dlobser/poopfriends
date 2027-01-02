@@ -20,7 +20,8 @@ export function fillScene(g, dt) {
   const S = g.scene, p = g.player, list = S.sprites, map = g.map; let n = 0;
   S.view.x = p.x; S.view.y = p.y; S.view.z = p.z + p.eye; S.view.angle = p.angle;
   const put = (id, x, y, z, sheet, frame, scale, sector, cover = 0, lit = false, tint = 0) => { const o = g.pool[n] || (g.pool[n] = { id: 0, x: 0, y: 0, z: 0, sheet: '', frame: '', flip: false, scale: 1, cover: 0, bright: false, sector: 0, tint: 0 }); o.id = id; o.x = x; o.y = y; o.z = z; o.sheet = sheet; o.frame = frame; o.scale = scale; o.sector = sector ? sector.i : p.sector.i; o.cover = cover; o.bright = lit; o.tint = tint; list[n++] = o; };
-  for (const f of g.friends) { const sh = g.sheets[f.type]; put(f.id, f.x, f.y, f.z, f.type, castFrame(sh, f.move, f.f, Math.atan2(p.y - f.y, p.x - f.x) - f.angle), sh.scale, f.sector, clamp(1 - f.clean / f.full, 0, 1), false, f.tint || 0); }
+  for (const f of g.friends) { if (f === p) continue; const sh = g.sheets[f.type]; put(f.id, f.x, f.y, f.z, f.type, castFrame(sh, f.move, f.f, Math.atan2(p.y - f.y, p.x - f.x) - f.angle), f.tall || sh.scale, f.sector, f.hide ? -1 : clamp(1 - f.clean / f.full, 0, 1), !!f.blink, f.tint || 0); }
+  if (g.duel) g.duel.draw(put);      // the plates things come back on
   for (const i of g.items) put(i.id, i.x, i.y, i.z + 3 + Math.sin(g.time * 2.6 + i.id) * 2.5, 'things', i.type, 1, i.sector);
   for (const d of g.decor) { const sway = d.popAt ? 1 + Math.sin(g.time * 90) * 0.08 : 1; put(d.id, d.x, d.y, d.z, 'things', d.type, sway, d.sector); }
   for (const s of g.shots) put(s.id, s.x, s.y, s.z, 'things', s.sprite, s.scale, sectorAt(map, s.x, s.y), 0, s.tint === 4);

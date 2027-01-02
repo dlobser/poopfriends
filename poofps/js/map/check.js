@@ -1,7 +1,7 @@
 // Can this level be played? Walks Kengo's round body over a net of places 16 apart, opening what he could open on the way, until
 // nothing new comes. CONTRACT.md 4.5. It is a little too kind in one way: a machine that has moved once counts as being in both places.
 import { FRIENDS, PICKUPS, DECOR, WEAPONS, SKILLS, AMMO, PLAYER } from '../core/catalog.js';
-import { sectorAt, linesIn } from './query.js';
+import { sectorAt, linesIn, sight } from './query.js';
 const STEP = 16, R = PLAYER.r, H = PLAYER.h;
 
 const from = (l, x, y) => { const t = Math.max(0, Math.min(1, ((x - l.x1) * l.dx + (y - l.y1) * l.dy) / (l.len * l.len))); return Math.hypot(x - l.x1 - l.dx * t, y - l.y1 - l.dy * t); };
@@ -56,6 +56,14 @@ export function checkMap(map) {
   for (const l of uses) if (l.act.exit) for (const c of pressed(l)) exits.add(c.k);
   const boss = map.things.find((t) => FRIENDS[t.type] && FRIENDS[t.type].boss); if (boss) near(boss.x, boss.y, 120, (c) => { if (seen.has(c.k)) exits.add(c.k); });
 
+  // an arena (1 v 1, CONTRACT.md section 20) has no exit: instead every place in it must lead back to the start, so to everywhere, and so must every place to come in at
+  if (map.arena) {
+    exits.add(start.k); const all = [['the start', player], ...Object.entries(map.spots).filter(([k]) => k.startsWith('spawn'))];
+    for (const [k, t] of all) if (!reach(t, 32)) errors.push(`${k} at (${t.x}, ${t.y}) cannot be reached`);
+    all.forEach(([k, a], i) => { const s = sectorAt(map, a.x, a.y), sees = all.filter(([, b], j) => { const q = sectorAt(map, b.x, b.y); return j !== i && s && q && sight(map, a.x, a.y, s.floor0 + 44, b.x, b.y, q.floor0 + 40); }); if (sees.length === all.length - 1) errors.push(`${k} is in sight of every other place to come in at`); else if (sees.length) warnings.push(`${k} sees ${sees.map((q) => q[0]).join(', ')}`); });
+    if (all.length < 4) errors.push(`only ${all.length} places to come in at: an arena needs four`);
+  }
+
   // what was not reached, and why
   const doorWants = (k) => S.filter((s) => s.machine && s.machine.key === k);
   for (const t of map.things) {
@@ -64,7 +72,7 @@ export function checkMap(map) {
     if (!t.unreachable) errors.push(k ? `the ${k} key at (${t.x}, ${t.y}) cannot be reached${doorWants(k).length ? `: is it behind its own door, ${doorWants(k).map((s) => name(map, s)).join(', ')}?` : ''}` : `${t.type} at (${t.x}, ${t.y}) cannot be reached (mark it unreachable: true if that is meant)`);
   }
   for (const s of S) if (s.machine && s.machine.key && !keys.has(s.machine.key) && !map.things.some((t) => t.type === 'key_' + s.machine.key)) errors.push(`${name(map, s)} wants the ${s.machine.key} key, but there is none in the level`);
-  const way_out = map.lines.some((l) => l.act && l.act.exit); if (!way_out && !boss) errors.push('there is no exit'); else if (!exits.size) errors.push('the exit cannot be reached');
+  const way_out = map.lines.some((l) => l.act && l.act.exit); if (map.arena) ; else if (!way_out && !boss) errors.push('there is no exit'); else if (!exits.size) errors.push('the exit cannot be reached');
   for (const s of S) { if (s.secret && !sectors.has(s.i)) errors.push(`the secret ${name(map, s)} cannot be entered`); else if (!sectors.has(s.i) && !s.secret && !s.lines.some((i) => map.lines[i].block) && !map.things.some((t) => t.unreachable && sectorAt(map, t.x, t.y) === s) && s.box[2] - s.box[0] >= 32 && s.box[3] - s.box[1] >= 32) warnings.push(`${name(map, s)} is never entered`); }
   for (const a of new Set(map.lines.map((l) => l.act).filter(Boolean))) if (!fired.has(a)) { const l = map.lines.find((q) => q.act === a); errors.push(`the ${a.on === 'use' ? 'switch' : 'trigger'} at (${l.x1}, ${l.y1}) to (${l.x2}, ${l.y2}) cannot be reached`); }
   for (const s of S) if (s.machine && !worked.has(s.i) && s.machine.by !== 'tag') errors.push(`nobody can work the ${s.machine.type} of ${name(map, s)}`);
@@ -72,7 +80,7 @@ export function checkMap(map) {
   if (exits.size) {
     const back = new Map(); for (const [a, b] of went) { if (!back.has(b)) back.set(b, []); back.get(b).push(a); } for (const [a, spot] of jumps) { const c = nearest(map.spots[spot].x, map.spots[spot].y); if (c) { if (!back.has(c.k)) back.set(c.k, []); back.get(c.k).push(a); } }
     const good = new Set(exits), todo = [...exits]; while (todo.length) for (const a of back.get(todo.pop()) || []) if (!good.has(a)) { good.add(a); todo.push(a); }
-    const lost = new Map(); for (const c of seen.values()) if (!good.has(c.k)) { const l = lost.get(c.s) || { n: 0, c }; l.n++; lost.set(c.s, l); } for (const [s, { n, c }] of lost) errors.push(`no way out: from (${Math.round(c.x)}, ${Math.round(c.y)}) in ${name(map, S[s])} the exit cannot be reached any more (${n} places)`);
+    const lost = new Map(); for (const c of seen.values()) if (!good.has(c.k)) { const l = lost.get(c.s) || { n: 0, c }; l.n++; lost.set(c.s, l); } for (const [s, { n, c }] of lost) errors.push(`no way ${map.arena ? 'back' : 'out'}: from (${Math.round(c.x)}, ${Math.round(c.y)}) in ${name(map, S[s])} the ${map.arena ? 'start' : 'exit'} cannot be reached any more (${n} places)`);
   }
 
   // narrow, dark, tight

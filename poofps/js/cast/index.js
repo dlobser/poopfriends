@@ -25,7 +25,8 @@ export function castSheets() { const out = {}; for (const who in CAST) out[who] 
 export async function loadCast() {
   const out = {};
   await Promise.all(Object.keys(CAST).map(async (who) => {
-    const img = new Image(); img.src = new URL(`../../assets/cast/${who}.png?v=${VERSION}`, import.meta.url).href; await img.decode(); out[who] = build(who, img);
+    // a busy machine now and then refuses to decode one of them: ask again before giving up, or a friend would be invisible
+    for (let n = 0; ; n++) { const img = new Image(); img.src = new URL(`../../assets/cast/${who}.png?v=${VERSION}`, import.meta.url).href; try { await img.decode(); out[who] = build(who, img); return; } catch (e) { if (n > 2) throw e; await new Promise((r) => setTimeout(r, 300 + n * 500)); } }
   }));
   return out;
 }

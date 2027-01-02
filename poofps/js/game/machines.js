@@ -71,7 +71,7 @@ const under = (g, s) => { const out = []; for (const b of standing(g)) if (touch
 
 export function stepMachines(g, dt) {
   const p = g.player;
-  for (const w of g.walkLifts) { const on = p.sector === w.s && p.ground && p.z <= w.s.floor + 1; if (!on) { if (p.sector !== w.s) w.armed = true; } else if (w.armed && w.st === 'high' && !p.flopped) { w.armed = false; callSector(g, w.s, 'walk'); } else if (w.st !== 'high') w.armed = false; }
+  if (!g.duel) for (const w of g.walkLifts) { const on = p.sector === w.s && p.ground && p.z <= w.s.floor + 1; if (!on) { if (p.sector !== w.s) w.armed = true; } else if (w.armed && w.st === 'high' && !p.flopped) { w.armed = false; callSector(g, w.s, 'walk'); } else if (w.st !== 'high') w.armed = false; }
   for (const w of g.busy) { w.moving = false; WORK[w.m.type](g, w, w.s, w.m, dt); }
   for (let i = g.popping.length; i--;) if (g.time >= g.popping[i].at) { g.popping[i].flip(); g.popping.splice(i, 1); }
   for (const w of g.fx) glimmer(g, w, dt);

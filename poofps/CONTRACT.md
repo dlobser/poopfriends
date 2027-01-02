@@ -1,6 +1,6 @@
-# Code Brown: the contract
+# P(doom): the contract
 
-A first-person poop fight for one player. Working title "Code Brown" (it lives in `js/core/catalog.js` as `TITLE`; never write the
+A first-person poop fight for one player. Working title "P(doom)" (it lives in `js/core/catalog.js` as `TITLE`; never write the
 name anywhere else). Folder `poofps/`, page `http://127.0.0.1:8377/poofps/`.
 
 ## 0. Ground rules for every agent
@@ -567,3 +567,26 @@ every agent can run the page with what exists.
   [skill]` watches a bot play in the page. Known and left: the bot cannot press a switch in a niche under 24 deep, gives up when a
   door worked only from its far side is the shortest way, and will not cross trigger lines while fighting; the checker counts a
   bridge as both up and down, and does not know a running player crosses a gap of about 110.
+
+## 20. 1 v 1: `js/duel/`, `js/ui/duel.js`, `js/ui/hands.js`, `js/levels/a1..a4.js`
+
+Asked for by the owner: "a split screen 1v1 mode with arena like levels ... fairly small but big enough to run and hide with powerups and ammo that regenerate". The rule of section 0 holds here too: the kind of play is free to use, every arena, name, number and picture is our own.
+
+**What it is.** Two friends, one screen, first to 5, 10 or 15 floppings or the most after 3, 5 or 10 minutes. Level when the time is up: the next flopping wins, a draw after a minute without one. Whoever flops comes back after 2 s, clean, at a place far from the other one and out of his sight, with 1.2 s during which nothing sticks (throwing ends it). "You and the computer" is the same match on the whole screen.
+
+**One engine, two players.** `createDuel({ map, seed, cast, who, to, minutes, near })` gives a `g` like `createGame`'s. What belongs to one player (`player`, `hold`, `scene`, `message`, what he has seen) lives on `g.seats[i]`; `g.player` and the rest are windows on the seat whose turn it is, and `g.as(i, f)` gives seat i the turn. The parts of `js/game` are used as they are. Where the rules differ they ask `g.duel`, which the one-player game does not have: `player.soil`, `friends.cover`, `shots` (whose burst), `machines` (nobody walks a lift awake), `weapons.findAim`, `pickups`, `scene`, `bodies.standing`. **Anything new in those files must keep both paths**; `dev/game-bot.mjs e1mN all` must give the same numbers to the step as before.
+Events carry `seat`: 0, 1, or -1 for both. New ones: `back` (a thing is there again), `hitting` (your poop got him), `score { by, of, own, run }`, `last`, `over { by }`, `go`.
+
+**Numbers**: all in `duel/rules.js` (times until things are back, lengths of the powers, what a poop takes off, the Golden Toilet at half of that).
+
+**Plates.** Every thing lies on a plate with eight lamps round its edge; they light one by one and all blink just before it is back. Two powers of this mode: roller skates (1.35 times as fast, 16 s), a cloud of steam (the other one sees you only when you throw or are hit, 14 s). Their pictures and the plates were added under the sheet with `dev/art-add.mjs`, without a full bake: the other pictures are the same to the pixel.
+
+**Arenas.** `level({ ..., arena: true })`; `arena-kit.js` writes everything twice, the second time turned half round, so neither side is better. The checker knows them: no way out needed, every place must lead back to the start, at least four `spawn...` spots, none of which sees all the others. Lifts only by Use. Two secrets in each. `ARENAS` in `levels/index.js` lists them; a new one needs a small picture too: `node dev/duel-pics.mjs a5 --set`.
+
+**Hands.** Two controllers: one each. One: the keyboard and mouse, and the controller. None, or fewer than two on a phone: the setup says what is missing. Two on one keyboard was left out: turning with keys alone against somebody with the other half of the same keyboard is no fun. The mouse belongs to the keyboard's player alone. Any controller pauses and steers the menus.
+
+**Picture.** `renderer.split`, `drawTwo(a, b)`: one pair of buffers of the size of a half, used twice. Beside each other when the window is wide, above each other when it is tall (then 180 lines each). Every half has its own `createHud(app, { two })`.
+
+**Tools.** `dev/duel-bot.mjs all 8` (computer players, numbers), `dev/duel-test.mjs` (the page, made-up controllers), `dev/duel-pics.mjs` (pictures, frame times), `dev/plan.mjs` (from above). `?duel=a2,3&who=cow,bird` shows two computer players on a split screen; `&one` only the first one's view.
+
+**What would help later** (not done: optimising waits for the end): each view goes through all sectors and lights again, and sends the sector texture twice a picture; sprites are sorted per view; `drawTwo` could share the animated textures' check; the computer player's net of places takes 0.1 to 0.7 s to make when a match starts (it could be baked with the level).

@@ -17,7 +17,7 @@ export function createSplat(map, { max = 12000, seed = 7 } = {}) {
   const stats = { lands: 0, sprays: 0, droplets: 0, skipped: 0, prints: 0, missed: 0, get splats() { return store.splats; }, get tris() { return store.tris; }, get buried() { return store.buried; }, get dropped() { return store.dropped; }, get tidied() { return store.tidied; } };
   const o = { type: 0, l: null, side: 0, part: 0, s: null, a: 0, b: 0, size: 0, seed: 0, kind: 0, tint: 0, time: 0, grow: 0, turn: 0, flat: false }, D = { u: 0, w: 0, end: 0 };
   let now = 0, game = null;
-  const feet = { x: 0, y: 0, on: false, gone: 0, left: 0, tint: 0, foot: 1 };
+  const pair = [0, 1].map(() => ({ x: 0, y: 0, on: false, gone: 0, left: 0, tint: 0, foot: 1 }));      // the second pair only when two play
 
   // ---- where did it land? into o: type, l, side, part, s, a, b. 0: nowhere (sky, a friend), 1: a surface, 2: bars
   function find(e, again) {
@@ -94,8 +94,8 @@ export function createSplat(map, { max = 12000, seed = 7 } = {}) {
   }
 
   // ---- Kengo's feet: through fresh poop, then prints that wear off
-  function walk() {
-    const p = game && game.player; if (!p || p.x === undefined) return; if (!feet.on) { feet.on = true; feet.x = p.x; feet.y = p.y; return; }
+  function walk(p, feet) {
+    if (!p || p.x === undefined) return; if (!feet.on) { feet.on = true; feet.x = p.x; feet.y = p.y; return; }
     const dx = p.x - feet.x, dy = p.y - feet.y, d = Math.hypot(dx, dy); if (d < STRIDE) return; feet.x = p.x; feet.y = p.y; if (d > STRIDE * 3) { feet.left = 0; return; }      // teleported
     const s = sectorAt(map, p.x, p.y); if (!s || s.ftex === 'sky' || Math.abs((p.z || 0) - s.floor) > 2) return;
     o.type = FLOOR; o.l = null; o.s = s; o.a = p.x; o.b = p.y; const top = surf.topAt(o);
@@ -111,14 +111,14 @@ export function createSplat(map, { max = 12000, seed = 7 } = {}) {
     get count() { return store.count; }, get dirty() { return store.dirty; }, clean() { store.dirty = null; },
     handle(events, g) {
       if (g) { game = g; if (g.time > now) now = g.time; }
-      for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.type === 'land') land(e); else if (e.type === 'spray') spray(e); else if (e.type === 'teleport') feet.on = false; }
+      for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.type === 'land') land(e); else if (e.type === 'spray') spray(e); else if (e.type === 'teleport') for (const f of pair) f.on = false; }
     },
     step(dt, time) {
       now = time === undefined ? now + dt : time;
       if (waiting) for (let i = 0; i < WAITING; i++) { const w = wait[i]; if (w.at < 0 || w.at > now) continue; w.at = -1; waiting--; let z = w.z; if (z !== z) { const s = sectorAt(map, w.x, w.y); if (!s) continue; z = s.ceil - 1; } throwDrop(w.x, w.y, z, w.vx, w.vy, 0, w.size, w.tint); }
-      if (drops.length) fly(dt); walk();
+      if (drops.length) fly(dt); if (game && game.players) game.players.forEach((p, i) => walk(p, pair[i])); else walk(game && game.player, pair[0]);
     },
-    clear() { store.clear(); while (drops.length) spare.push(drops.pop()); for (const w of wait) w.at = -1; waiting = 0; feet.on = false; feet.left = 0; },
+    clear() { store.clear(); while (drops.length) spare.push(drops.pop()); for (const w of wait) w.at = -1; waiting = 0; for (const f of pair) { f.on = false; f.left = 0; } },
   };
   return out;
 }

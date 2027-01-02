@@ -70,16 +70,20 @@ export function createRenderer(canvas, { art = null, cast = null, lines = 240, d
       R.sec = table(gl, U.sec, 256, rows, R.data); R.shade = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + U.shade); gl.bindTexture(gl.TEXTURE_2D, R.shade); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, shade.w, shade.h, 0, gl.RG, gl.UNSIGNED_BYTE, shade.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); edge(gl, gl.LINEAR, gl.LINEAR);
       const name = art && art.sky && (art.sky[m.sky] ? m.sky : 'day'), img = name && art.sky[name]; if (img && !skyTex[name]) { skyTex[name] = sheetTexture(gl, U.sky, img, false); } R.sky = img ? skyTex[name] : null;
       if (debug) { edges = buildEdges(m); const b = gl.createBuffer(), v = gl.createVertexArray(); R.bufs.push(b); R.vaos.push(v); R.edges = v; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, edges, gl.STATIC_DRAW); attribs(v, b, 20, [[0, 2, gl.FLOAT, 0], [1, 3, gl.FLOAT, 8]]); gl.bindVertexArray(null); }
-      lights.reset(m, parts); const here = new Set(['things', ...m.things.map((t) => t.type)]);                // the friends of this level now, not in the middle of a fight; the others' pictures go
+      lights.reset(m, parts); const here = new Set(['things', ...m.things.map((t) => t.type), ...(m.who || [])]);                // the friends of this level now, not in the middle of a fight; the others' pictures go
       sheetNames.forEach((n, i) => { if (here.has(n)) sheet(i); else if (sheets[i]) { gl.deleteTexture(sheets[i]); sheets[i] = null; } });
     },
     /** the canvas to the screen's real pixels (halved above 1440 high: the browser doubles it exactly), the picture `lines` high */
     resize() {
-      const dpr = globalThis.devicePixelRatio || 1; let w = Math.round((canvas.clientWidth || innerWidth) * dpr), h = Math.round((canvas.clientHeight || innerHeight) * dpr); while (h > 1440) { w = Math.round(w / 2); h = Math.round(h / 2); } w = Math.max(16, w); h = Math.max(16, h); if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
-      const aspect = Math.min(WIDEST, w / h), pw = Math.round(h * aspect); self.box = [Math.round((w - pw) / 2), 0, pw, h]; const hh = aspect < 1 ? lines * 2 : lines, ww = Math.max(16, Math.round(hh * aspect)); if (ww === W && hh === H) return;      // held upright: twice as fine, or it is a hundred pixels across
+      const two = self.split, dpr = globalThis.devicePixelRatio || 1; let w = Math.round((canvas.clientWidth || innerWidth) * dpr), h = Math.round((canvas.clientHeight || innerHeight) * dpr); while (h > 1440) { w = Math.round(w / 2); h = Math.round(h / 2); } w = Math.max(16, w); h = Math.max(16, h); if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+      // two players: side by side on a wide screen, one over the other on a tall one. Each picture is as fine as one alone, and half as wide or as high, so both cost about what one does
+      const beside = w >= h, cw = two && beside ? Math.floor(w / 2) : w, ch = two && !beside ? Math.floor(h / 2) : h; self.beside = beside;
+      const aspect = Math.min(WIDEST, cw / ch), pw = Math.round(ch * aspect); self.box = [Math.round((cw - pw) / 2), two && !beside ? h - ch : 0, pw, ch]; self.box2 = [self.box[0] + (beside ? w - cw : 0), 0, pw, ch]; const hh = two ? (beside ? lines : Math.round(lines * 0.75)) : aspect < 1 ? lines * 2 : lines, ww = Math.max(16, Math.round(hh * aspect)); if (ww === W && hh === H) return;      // held upright: twice as fine, or it is a hundred pixels across
       for (const f of fbos) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fb); if (f.rb) gl.deleteRenderbuffer(f.rb); } W = stats.width = ww; H = stats.height = hh; fbos = [target(W, H, true), target(W, H, false)];
     },
-    draw(scene, time = 0) {
+    /** both halves, one after the other */
+    drawTwo(a, b, time = 0) { const n = {}; self.draw(a, time, self.box, true); for (const k of ['calls', 'tris', 'sprites', 'drops', 'ms']) n[k] = stats[k]; self.draw(b, time, self.box2, false); for (const k in n) stats[k] += n[k]; },
+    draw(scene, time = 0, box = self.box, first = true) {
       if (lost || !R || !scene || !scene.view) return; const t0 = performance.now(), v = scene.view, S = R.data, N = map.sectors.length; if (!W) self.resize(); let calls = 0, tris = 0;
       const use = (q) => { gl.useProgram(q.p); return q.u; }, bind = (unit, tex) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
       // ---- what has changed
@@ -114,10 +118,10 @@ export function createRenderer(canvas, { art = null, cast = null, lines = 240, d
       // ---- on top
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(emptyVao); if (scene.weapon) calls += weapon(scene.weapon, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[1].fb); let u = use(P.post); bind(U.pic, fbos[0].tex); const t = scene.tint; if (t) gl.uniform4f(u.uTintA, t[0], t[1], t[2], t[3]); else gl.uniform4f(u.uTintA, 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); const b = self.box; if (b[0]) { gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0.06, 0.13, 0.17, 1); gl.clear(gl.COLOR_BUFFER_BIT); } gl.viewport(b[0], b[1], b[2], b[3]); u = use(P.scale); bind(U.pic, fbos[1].tex); gl.uniform2f(u.uGrow2, b[2] / W, b[3] / H); gl.drawArrays(gl.TRIANGLES, 0, 3); calls += 2;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); const b = box; if (first && (b[0] || self.split)) { gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0.06, 0.13, 0.17, 1); gl.clear(gl.COLOR_BUFFER_BIT); } gl.viewport(b[0], b[1], b[2], b[3]); u = use(P.scale); bind(U.pic, fbos[1].tex); gl.uniform2f(u.uGrow2, b[2] / W, b[3] / H); gl.drawArrays(gl.TRIANGLES, 0, 3); calls += 2;
       gl.enable(gl.CULL_FACE); gl.bindVertexArray(null); stats.calls = calls; stats.tris = tris + 2; stats.lights = lights.n; stats.ms = performance.now() - t0;
     },
-    box: [0, 0, 0, 0],
+    box: [0, 0, 0, 0], box2: [0, 0, 0, 0], split: false, beside: true,
     /** the small picture's pixels, row 0 at the top: for tests. raw: before tint and dither */
     pixels(raw = false) { const d = new Uint8Array(W * H * 4), o = new Uint8Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[raw ? 0 : 1].fb); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (let y = 0; y < H; y++) o.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); return { w: W, h: H, data: o }; },
   };
@@ -133,7 +137,7 @@ export function createRenderer(canvas, { art = null, cast = null, lines = 240, d
       const s = list[i], k = sheetIndex.get(s.sheet), sh = k === undefined ? null : sheetOf(s.sheet), f = sh && sh.frames[s.frame], ok = f && sheet(k); if (!ok && !missing.has(s.sheet + s.frame)) { missing.add(s.sheet + s.frame); stats.missing.push(s.sheet + '/' + s.frame); console.warn('[render] no picture', s.sheet, s.frame); }
       const tint = TINTS[s.tint] || TINTS[0], id = typeof s.id === 'number' ? s.id : 0, bright = +s.bright || 0, seed = id * 0.6180339887; inst[o] = s.x; inst[o + 1] = s.y; inst[o + 2] = s.z; inst[o + 3] = where(s.sector, s.x, s.y);
       if (ok) { inst[o + 4] = f.x; inst[o + 5] = f.y; inst[o + 6] = f.w; inst[o + 7] = f.h; inst[o + 8] = f.ax; inst[o + 9] = f.ay; } else { inst[o + 4] = inst[o + 5] = 0; inst[o + 6] = inst[o + 7] = 32; inst[o + 8] = 16; inst[o + 9] = 32; }
-      inst[o + 10] = s.scale || (sh && sh.scale) || 1; inst[o + 11] = ok ? k : -1; inst[o + 12] = s.flip ? 1 : 0; inst[o + 13] = s.cover || 0; inst[o + 14] = bright; inst[o + 15] = seed - Math.floor(seed); inst[o + 16] = tint[0]; inst[o + 17] = tint[1]; inst[o + 18] = tint[2]; inst[o + 19] = bright > 0.5 ? 0 : 1; o += INST;
+      inst[o + 10] = s.scale || (sh && sh.scale) || 1; inst[o + 11] = ok ? k : -1; inst[o + 12] = s.flip ? 1 : 0; inst[o + 13] = s.cover || 0; inst[o + 14] = bright; inst[o + 15] = seed - Math.floor(seed); inst[o + 16] = tint[0]; inst[o + 17] = tint[1]; inst[o + 18] = tint[2]; inst[o + 19] = bright > 0.5 || s.cover < 0 ? 0 : 1; o += INST;
     }
     return n;
   }

@@ -28,7 +28,7 @@ export function useful(p, give, k) {
   if (give.ammo) for (const a in give.ammo) if (p.ammo[a] < most(p, a)) return true;
   return false;
 }
-function take(g, it) {
+export function take(g, it) {
   const p = g.player, v = it.give;
   if (v.key) p.keys[v.key] = true;
   if (v.clean) p.clean = Math.max(p.clean, Math.min(v.over ? PLAYER.cleanMax : PLAYER.clean, p.clean + v.clean));
@@ -46,7 +46,7 @@ export function popPotty(g, d, wait) { d.clean = 0; if (!d.popAt) { d.popAt = g.
 
 export function stepThings(g, dt) {
   const p = g.player; let got = false;
-  for (const it of g.items) {
+  if (!g.duel) for (const it of g.items) {
     it.z = it.sector.floor; if (g.state !== 'play') continue; const dx = it.x - p.x, dy = it.y - p.y; if (dx > 34 || dx < -34 || dy > 34 || dy < -34 || dx * dx + dy * dy > 34 * 34) continue;
     if (it.z > p.z + 50 || it.z < p.z - 30 || !useful(p, it.give)) continue;
     if (!sight(g.map, p.x, p.y, p.z + 30, it.x, it.y, it.z + 12)) continue; take(g, it); it.gone = got = true;

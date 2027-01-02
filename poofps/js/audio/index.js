@@ -48,8 +48,9 @@ export function createAudio({ context = null, mute = false, light = !context && 
 
   /* ---- where a thing is heard: [gain, pan, dull], or null when it is too far */
   const ear = [0, 0, 0];
+  const listener = (e) => game && (game.near ? game.near(e) : game.player);      // two players on one screen: whoever is nearer hears it
   function hear(e) {
-    const p = game && game.player; ear[0] = 1; ear[1] = ear[2] = 0; if (!p || !Number.isFinite(e.x) || !Number.isFinite(e.y)) return ear; const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d >= FAR) return null; if (d < 24) return ear;
+    const p = listener(e); ear[0] = 1; ear[1] = ear[2] = 0; if (!p || !Number.isFinite(e.x) || !Number.isFinite(e.y)) return ear; const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d >= FAR) return null; if (d < 24) return ear;
     const a = Math.atan2(dy, dx) - num(p.angle, 0), side = -Math.sin(a), behind = Math.cos(a) < 0 ? -Math.cos(a) : 0, k = d / FAR;       // angles grow to the left: a thing at +90 degrees is on the left
     ear[0] = (1 - k * k) / (1 + Math.pow(d / 420, 1.25)) * (1 - .12 * behind); ear[1] = side * .85 * Math.min(1, d / 90); if (d > 220 || behind > .3) ear[2] = Math.max(650, 15000 * Math.exp(-d / 430) * (1 - .45 * behind)); return ear;
   }
@@ -78,7 +79,7 @@ export function createAudio({ context = null, mute = false, light = !context && 
   const ON = {
     fire(e) { const w = typeof e.weapon === 'number' ? e.weapon : WEAPONS.findIndex((x) => x && x.key === e.weapon), n = FIRES[w]; if (!n) return; const fat = w === 2 && (e.charged || e.charge || e.fat || e.squirt || e.size > 30); make(fat ? 'fire_squirt' : n, e, { gain: w === 4 ? .8 : .95, spread: w === 4 ? .08 : .035, gap: .03, lane: w }); if (w === 7) desk.duck(.5, .8); },
     empty: (e) => make('empty', e, { gap: .25, lane: '' }), swap: (e) => make('swap', e, { gap: .12, lane: '' }), weapon: (e) => make('swap', e, { gap: .12, lane: '' }),
-    land(e) { if (e.kind === 'player' && hitToo) return; const p = game && game.player, d = p ? Math.hypot(e.x - p.x, e.y - p.y) : 0; if (d < FAR) near.push({ e, w: num(e.size, 26) / (120 + d) }); },
+    land(e) { if (e.kind === 'player' && hitToo) return; const p = listener(e), d = p ? Math.hypot(e.x - p.x, e.y - p.y) : 0; if (d < FAR) near.push({ e, w: num(e.size, 26) / (120 + d) }); },
     spray: (e) => make('spray', e, { gain: .5 + .5 * clamp(num(e.amount, 6) / 20, 0, 1), spread: .15 }), drip: (e) => make('drip', e, { gain: .7, spread: .2 }),
     woke: (e) => { if (!risers || risers.includes(e)) cry(whoOf(e), 'woke', e, 1, .4); }, throw(e) { const w = whoOf(e); cry(w, 'throw', e, .9, w === 'elephant' ? 1.1 : .35); if (!stamping) make('fire_mitts', e, { gain: .6, rate: FRIENDS[w] && FRIENDS[w].big ? .75 : 1.1, gap: .07, lane: 'friend' }); },
     stomp(e) { make('stomp', e, { step: whoOf(e) === 'hippo' ? 1 : 0, spread: .03, gap: .15, lane: e.id ?? '' }); const h = hear(e); if (h && h[0] > .5) desk.duck(.5, .4); },

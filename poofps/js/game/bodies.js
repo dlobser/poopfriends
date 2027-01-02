@@ -14,7 +14,7 @@ export function touches(map, s, b) {
   return false;
 }
 /** everybody on their feet: Kengo and the friends that have not flopped */
-export function* standing(g) { if (!g.player.flopped) yield g.player; for (const f of g.friends) if (!f.out) yield f; }
+export function* standing(g) { if (!g.player.flopped) yield g.player; for (const f of g.friends) if (!f.out && f !== g.player) yield f; }
 
 const at = { x: 0, y: 0 };
 /** where a body may go when it wants to be at x, y and other bodies and furniture are in the way: pushed out of them, and so round them */

@@ -40,7 +40,7 @@ function fault(p) {
   return null;
 }
 
-export function level({ id, title = id, music = 'm1', sky = 'day', par = 120 } = {}) {
+export function level({ id, title = id, music = 'm1', sky = 'day', par = 120, arena = false } = {}) {
   const shapes = [], sectors = [], lines = [], dress = [], things = [], wrong = []; let calls = 0;
   const say = (at, text) => { wrong.push(`${at}: ${text}`); };
   const known = (at, opts, names) => { for (const k of Object.keys(opts || {})) if (!names.includes(k)) say(at, `does not know "${k}" (it knows ${or(names)})`); };
@@ -128,7 +128,7 @@ export function level({ id, title = id, music = 'm1', sky = 'day', par = 120 } =
     /** compiles and checks. { loose: true } leaves out the checks of sense (a player, tags, machines): for tests */
     done(opts = {}) {
       if (!opts.loose) { if (typeof id !== 'string' || !id) say('L.level', 'needs an id'); if (!SKIES.includes(sky)) say('L.level', `unknown sky "${sky}" (there is ${or(SKIES)})`); if (!MUSIC.includes(music)) say('L.level', `unknown music "${music}"`); }
-      const map = { id, title, music, sky, par, ...compile({ shapes, sectors, lines, dress }, say), things: [], spots: {}, stats: null };
+      const map = { id, title, music, sky, par, arena: !!arena, ...compile({ shapes, sectors, lines, dress }, say), things: [], spots: {}, stats: null };
       const ats = place(map, things, say); map.grid = buildGrid(map); if (!opts.loose) { sense(map, say); standing(map, ats, say); }
       map.stats = { friends: [1, 2, 3].map((k) => map.things.filter((t) => FRIENDS[t.type] && t.skill <= k).length), items: map.things.filter((t) => PICKUPS[t.type]).length, secrets: map.sectors.filter((s) => s.secret).length };
       if (wrong.length) { const e = new Error(`level ${id}: ${wrong.length} ${wrong.length === 1 ? 'mistake' : 'mistakes'}\n  ${wrong.join('\n  ')}`); e.mistakes = wrong.slice(); throw e; }

@@ -64,7 +64,7 @@ const rolled = (g, [a, b]) => g.r.range(a, b);
 function strike(g, s, b) {
   if (b.clean !== undefined && b.pot) { const n = Math.hypot(s.vx, s.vy) || 1; splat(g, b, s.x, s.y, s.z, s.vx, s.vy, 10, s.size, s.tint, 'friend'); b.clean -= Math.max(5, rolled(g, s.damage)); if (b.clean <= 0) popPotty(g, b, 0.12); if (s.burst || s.wave) burst(g, s); return n; }
   const amount = rolled(g, s.damage);
-  if (b === g.player) { splat(g, b, s.x, s.y, s.z, s.vx, s.vy, amount, s.size, s.tint, 'player'); soil(g, amount * g.SK.hurt, s.owner || s, { tint: s.tint }); }
+  if (b === g.player && !g.duel) { splat(g, b, s.x, s.y, s.z, s.vx, s.vy, amount, s.size, s.tint, 'player'); soil(g, amount * g.SK.hurt, s.owner || s, { tint: s.tint }); }
   else { splat(g, b, s.x, s.y, s.z, s.vx, s.vy, amount, s.size, s.tint, 'friend'); cover(g, b, amount, { by: s.owner, tint: s.tint, dx: s.vx, dy: s.vy, push: s.push, quiet: true }); }
   if (s.burst || s.wave) burst(g, s);
 }
@@ -82,14 +82,14 @@ export function burst(g, s, hit = null) {
   if (b.damage) {
     const feel = (o) => { const d = Math.max(0, Math.hypot(o.x - x, o.y - y) - o.r), up = Math.max(0, o.z - z, z - o.z - o.h), q = Math.hypot(d, up); if (q >= b.radius) return 0; return sight(map, x, y, z, o.x, o.y, o.z + o.h * 0.5, { shots: true }) ? b.damage * (1 - q / b.radius) : 0; };
     for (const f of g.friends) { if (f.out || (f === s.owner)) continue; const n = feel(f); if (n > 1) { splat(g, f, f.x, f.y, f.z + f.h * 0.5, f.x - x, f.y - y, n, size * 0.5, s.tint, 'friend'); cover(g, f, n, { by: s.owner, tint: s.tint, dx: f.x - x, dy: f.y - y, push: 160, quiet: true }); } }
-    const p = g.player; if (!p.flopped) { const n = feel(p) * (!s.owner || s.owner === p ? SELF / (p.power.sauce && s.owner ? 2 : 1) : g.SK.hurt); if (n > 1) { const d = Math.hypot(p.x - x, p.y - y) || 1; p.kx += (p.x - x) / d * 260; p.ky += (p.y - y) / d * 260; soil(g, n, { x, y }, { tint: s.tint }); } }
+    const p = g.duel ? s.owner : g.player; if (p && !p.flopped) { const n = feel(p) * (!s.owner || s.owner === p ? SELF / (p.power.sauce && s.owner ? 2 : 1) : g.SK.hurt); if (n > 1) { const d = Math.hypot(p.x - x, p.y - y) || 1; p.kx += (p.x - x) / d * 260; p.ky += (p.y - y) / d * 260; if (g.duel) g.duel.hurt(p, n, { by: p, from: { x, y }, tint: s.tint }); else soil(g, n, { x, y }, { tint: s.tint }); } }
     for (const q of g.solids) if (q.clean > 0 && feel(q) > 8) { q.clean = 0; popPotty(g, q, 0.1 + g.r() * 0.12); }
   }
   if (s.wave) startWave(g, s, x, y, z);
 }
 
 /* ---- the Honker's clouds: they slow down, drift, hang, and cover whoever stands in them */
-export function throwPuff(g, s, w) { const d = 20 / w.speed; g.clouds.push({ id: g.newId(), x: s.x + s.vx * d, y: s.y + s.vy * d, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz * 0.6 + g.r.range(-12, 12), t: 0, life: w.cloud.life * g.r.range(0.85, 1.1), r: 12, full: w.cloud.radius, per: w.cloud.persecond * (s.damage && g.player.power.sauce ? 2 : 1), tint: w.tint, size: w.size, bite: g.r() * 0.25, stuck: false, start: [s.x, s.y] }); }
+export function throwPuff(g, s, w) { const d = 20 / w.speed; g.clouds.push({ id: g.newId(), owner: s.owner, x: s.x + s.vx * d, y: s.y + s.vy * d, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz * 0.6 + g.r.range(-12, 12), t: 0, life: w.cloud.life * g.r.range(0.85, 1.1), r: 12, full: w.cloud.radius, per: w.cloud.persecond * (s.damage && g.player.power.sauce ? 2 : 1), tint: w.tint, size: w.size, bite: g.r() * 0.25, stuck: false, start: [s.x, s.y] }); }
 function stepClouds(g, dt) {
   if (!g.clouds.length) return; const map = g.map, k = Math.exp(-dt / 0.75);
   for (const c of g.clouds) {
@@ -103,14 +103,14 @@ function stepClouds(g, dt) {
   g.clouds = g.clouds.filter((c) => c.t < c.life);
   // four bites a second for each friend; more than a few clouds on one place do no more
   for (const f of g.friends) {
-    if (f.out || (g.steps + f.id) % 15) continue; let n = 0, per = 0; for (const c of g.clouds) if (n < MOST_CLOUDS && Math.abs(c.x - f.x) < c.r + f.r && Math.hypot(c.x - f.x, c.y - f.y) < c.r + f.r && c.z > f.z - c.r && c.z < f.z + f.h + c.r) { n++; per += c.per; }
-    if (n) { const tint = 3; cover(g, f, per * 0.25, { by: g.player, tint, dx: 0, dy: 0, soft: true, quiet: true }); if (g.r() < 0.5) splat(g, f, f.x + g.r.range(-f.r, f.r), f.y + g.r.range(-f.r, f.r), f.z + f.h * 0.6, f.x - g.player.x, f.y - g.player.y, 4, 24, tint, 'friend'); }
+    if (f.out || (g.steps + f.id) % 15) continue; let n = 0, per = 0, own = g.player; for (const c of g.clouds) if (n < MOST_CLOUDS && !(g.duel && c.owner === f) && Math.abs(c.x - f.x) < c.r + f.r && Math.hypot(c.x - f.x, c.y - f.y) < c.r + f.r && c.z > f.z - c.r && c.z < f.z + f.h + c.r) { n++; per += c.per; if (g.duel) own = c.owner; }
+    if (n) { const tint = 3; cover(g, f, per * 0.25, { by: own, tint, dx: 0, dy: 0, soft: true, quiet: true }); if (g.r() < 0.5) splat(g, f, f.x + g.r.range(-f.r, f.r), f.y + g.r.range(-f.r, f.r), f.z + f.h * 0.6, f.x - own.x, f.y - own.y, 4, 24, tint, 'friend'); }
   }
   for (const q of g.solids) if (q.clean > 0 && g.steps % 15 === 0) for (const c of g.clouds) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r) { q.clean -= c.per * 0.25; if (q.clean <= 0) { popPotty(g, q, 0.1); break; } }
 }
 
 /* ---- the golden wave: rolls out over the floor from where the glob landed, as far as that place can see */
-function startWave(g, s, x, y, z) { g.waves.push({ id: g.newId(), x, y, z: z + 14, t: 0, ring: 0, w: s.wave, tint: s.tint, owner: s.owner, had: new Set(), ray: Array.from({ length: RAYS }, () => true), turn: g.r() * TAU }); }
+function startWave(g, s, x, y, z) { g.waves.push({ id: g.newId(), x, y, z: z + 14, t: 0, ring: 0, w: s.wave, tint: s.tint, owner: s.owner, had: new Set(g.duel ? [s.owner] : []), ray: Array.from({ length: RAYS }, () => true), turn: g.r() * TAU }); }
 function stepWaves(g, dt) {
   if (!g.waves.length) return; const map = g.map;
   for (const v of g.waves) {

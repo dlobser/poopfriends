@@ -130,6 +130,7 @@ void main() {
   if (uBoxes > .5) { vec2 e = min(vT - vF.xy, vF.xy + vF.zw - vT) / max(fwidth(vT), vec2(1e-4)); if (min(e.x, e.y) < 1.) { o = vec4(1., .2, .9, 1.); return; } }
   if (s < 0) { c = vec4(mod(floor(vT.x / 4.) + floor(vT.y / 4.), 2.) < 1. ? vec3(1., 0., 1.) : vec3(.06), 1.); } else c = pick(s, t, vI.y);
   if (c.a < .42) discard; c.rgb /= c.a;
+  if (vI.z < 0.) { ivec2 g = ivec2(gl_FragCoord.xy); if ((g.x & 1) + (g.y & 1) != 0 || noise(vU * .12 + vC.w * 9.) < .35) discard; }      // hidden in steam: a few dots of him
   vec3 right = vec3(uDir.y, -uDir.x, 0.), N = normalize(right * vX * .9 - vec3(uDir, 0.) * .7 + vec3(0., 0., .25)); float cover = vI.z, face = 1.02 - .1 * vX * vX * step(-.5, vI.x);
   if (cover > 0.) {                                                                                     // blotches in the friend's own units: they stay where they are while it walks
     vec2 q = floor(vU / 1.2) * 1.2, k = q * vec2(.15, .11) + vC.w * vec2(91.7, 37.3); float a = noise(k) * .62 + noise(k * 2.3 + 7.) * .28 + noise(k * 5.1 + 3.) * .1; a = smoothstep(.2, .8, a); float e = cover * 1.03 - a;

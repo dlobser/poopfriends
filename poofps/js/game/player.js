@@ -22,7 +22,7 @@ export function stepPlayer(g, input, dt) {
   p.angle = wrap(p.angle + input.turn);
   // where the feet want to go
   let f = input.move, s = input.strafe; const m = Math.hypot(f, s); if (m > 1) { f /= m; s /= m; }
-  const top = input.run ? PLAYER.walk : PLAYER.run, c = Math.cos(p.angle), n = Math.sin(p.angle), wx = (f * c + s * n) * top, wy = (f * n - s * c) * top, k = 1 - Math.exp(-dt / (m > 0.01 ? GO : STOP));
+  const top = (input.run ? PLAYER.walk : PLAYER.run) * (p.swift || 1), c = Math.cos(p.angle), n = Math.sin(p.angle), wx = (f * c + s * n) * top, wy = (f * n - s * c) * top, k = 1 - Math.exp(-dt / (m > 0.01 ? GO : STOP));
   p.vx += (wx - p.vx) * k; p.vy += (wy - p.vy) * k; if (m <= 0.01 && Math.hypot(p.vx, p.vy) < 6) p.vx = p.vy = 0;
   const kk = Math.exp(-dt / 0.14); p.kx *= kk; p.ky *= kk;
   move(g, p, (p.vx + p.kx) * dt, (p.vy + p.ky) * dt, dt);
@@ -70,6 +70,7 @@ export function settle(g, p, high, dt) {
 
 /** Kengo is hit by `amount`. from: { x, y } where it came from, or null. o.plain: nothing he wears helps (muck underfoot, a crusher) */
 export function soil(g, amount, from, o = {}) {
+  if (g.duel) return g.duel.hurt(g.player, amount, { ...o, by: null, from });      // two players (js/duel): other rules
   const p = g.player; if (p.flopped || g.state !== 'play' || p.power.fresh || !(amount > 0)) return 0;
   amount = Math.max(1, Math.round(amount)); const soak = o.plain ? 0 : Math.min(p.coat, Math.ceil(amount / 2)), lose = amount - soak;
   p.hurtFlash = clamp(p.hurtFlash + 0.12 + amount * 0.018, 0, 0.75); p.flashTint = o.tint || 0;
