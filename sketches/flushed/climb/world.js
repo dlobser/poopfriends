@@ -161,6 +161,8 @@ export function createWorld(level) {
   const foes = [], taps = [];                     // filled by muster()
   const DN = 48, drops = { n: 0, x: F(DN), y: F(DN), vy: F(DN), splat: F(DN), scald: new Uint8Array(DN) }, DRIP = ['drip', 'scald', 'grease', 'paste'];       // splat: seconds since it landed, -1 falling; scald: which of DRIP it is; 1 and 2 are hot
   const tapCell = new Uint8Array(N);              // around the mouth of a tap: poo clings here, whatever is above it
+  const noDig = new Uint8Array(N);                // level.keep: the steps of a crack and the room over them. What lives in the goo eats none of it: the way he can jump stays
+  for (const b of level.keep || []) for (let r = Math.max(0, b.y0 / CELL | 0); r < Math.min(GH, b.y1 / CELL); r++) for (let c = Math.max(0, b.x0 / CELL | 0); c < Math.min(GW, b.x1 / CELL); c++) noDig[r * GW + c] = 1;
   const water = { n: 0, max: 160, x0: F(160), y0: F(160), x1: F(160), y1: F(160), dir: new Int8Array(160), cut: F(160), grow: F(160) }, spray = { n: 0, max: 200, x: F(200), y: F(200), vx: F(200), vy: F(200), age: F(200), life: F(200), r: F(200) }, blasts = { n: 0, max: 16, x: F(16), y: F(16), r: F(16), age: F(16) }, puffs = { n: 0, max: 24, x: F(24), y: F(24), r: F(24), age: F(24), kind: new Uint8Array(24), vx: F(24) };       // puffs.kind: 0 = acid (half a second), 1 = the monkey's gas (1.2 s)
   const flags = (level.checkpoints || []).map(c => ({ x: c.x, y: c.y, on: false, reach: c.reach || 0 }));
   const picks = (level.pickups || []).map(p => ({ kind: p.kind, id: p.id, rank: p.rank, x: p.x, y: p.y, gone: false }));
@@ -1233,7 +1235,7 @@ export function createWorld(level) {
     return true;
   }
   const hash = (q, k) => { let h = Math.imul((q * 1e6 | 0) ^ (level.seed | 0) * 7919 ^ k * 104729, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
-  const newFoe = (kind, x, y, k) => ({ kind, K: kindOf(kind), hx: x, hy: y, x, y, vx: 0, vy: 0, dir: 1, turn: 0, back: 0, dead: -1, ph: k * 2.1, hp: 1, slip: 0, grip: 0, glue: 0, inv: 0, air: false, hop: 0, flash: 0, helm: false, proof: false, chase: false, thrower: false, load: 0, lobT: 0, mem: 0, daze: 0, look: k * .037 % .12, round: false, push: 0, px: x, sgn: 0, revs: 0, revT: 0, revX: x, jams: 0, jamX: -999, roamX: x, roamT: 0, held: 0, hopT: 0, stuck: 0, turnX: -999, mx: -999, idle: 0, give: 0, tries: 0, tx: -999, skip: 1 + (k * .618 % 1), hv: 0, dirty: '', bold: false, sent: 0 });       // dirty: the power-up a dirty duck carries; bold: it does not wait for the first twenty seconds; sent: poops of this go
+  const newFoe = (kind, x, y, k) => ({ kind, K: kindOf(kind), hx: x, hy: y, x, y, vx: 0, vy: 0, dir: 1, turn: 0, back: 0, dead: -1, ph: k * 2.1, hp: 1, slip: 0, grip: 0, glue: 0, inv: 0, air: false, hop: 0, flash: 0, helm: false, proof: false, chase: false, thrower: false, load: 0, lobT: 0, mem: 0, daze: 0, look: k * .037 % .12, round: false, push: 0, px: x, sgn: 0, revs: 0, revT: 0, revX: x, jams: 0, jamX: -999, roamX: x, roamT: 0, held: 0, hopT: 0, stuck: 0, turnX: -999, mx: -999, idle: 0, give: 0, tries: 0, tx: -999, skip: 1 + (k * .618 % 1), hv: 0, dirty: '', bold: false, sent: 0, digs: false, digD: 0, digW: 0, digN: 0, digT: 0, dug: 0 });       // dirty: the power-up a dirty duck carries; bold: it does not wait for the first twenty seconds; sent: poops of this go
   /** a share of the enemies: the stage's own number, scaled by the developer's, or his alone where the stage has none */
   const share = (k) => stage.foes && stage.foes[k] != null ? stage.foes[k] * (TUNE[k] ? world.tune[k] / TUNE[k] : 1) : world.tune[k];
   /** who is there today: rank against tune.enemyCount, gear from rank and seed, so that a second try meets the same crowd */
@@ -1243,7 +1245,7 @@ export function createWorld(level) {
       const rank = e.rank == null ? 0 : e.rank; if (rank >= cut3) return;
       if (kindOf(e.kind).move === 'drip') { taps.push({ x: e.x, y: e.y, every: 1.6 + (k * .618034 + .35) % 1, wait: 0, shut: false, held: true, gone: false }); return; }
       const f = newFoe(e.kind, e.x, e.y, k), u = hash(rank, k + 1); f.proof = u < share('proof'); f.helm = !f.proof && u < share('proof') + share('armoured');
-      f.thrower = !!f.K.throws && hash(rank, k + 77) < share('throwers'); f.lobT = .8 + hash(rank, k + 78); foes.push(f);
+      f.digs = !!e.digs && !f.K.hops; f.thrower = !f.digs && !!f.K.throws && hash(rank, k + 77) < share('throwers'); f.lobT = .8 + hash(rank, k + 78); foes.push(f);       // one that lives in the goo eats its way to him: it has no time to throw
     });
     for (const q of taps) for (let gy = Math.max(0, (q.y - 8) / CELL | 0); gy < Math.min(GH, (q.y + 12) / CELL); gy++) for (let gx = Math.max(0, (q.x - 10) / CELL | 0); gx < Math.min(GW, (q.x + 10) / CELL); gx++) tapCell[gy * GW + gx] = 1;
   }
@@ -1306,6 +1308,7 @@ export function createWorld(level) {
         if (e.slip > 0) { e.slip -= dt; if (e.slip <= 0) e.grip = 1; }        // a second of sure feet after getting up
         if (e.glue > 0) e.glue -= dt;
         if (e.dirty ? dump(e, dt, dx, play, ES) : e.thrower && lob(e, dt, dx, play, ES)) { /* it stands and aims */ }
+        else if (e.digs && play && gnaw(e, dt, ES)) { /* it eats its way to him */ }
         else if (!e.K.hops) {
           const g = under3(e.x, e.y);
           if (g >= 0 && e.vy >= 0 && e.slip <= 0 && e.glue <= 0 && padAt(e.x, g + 2)) { e.y = g - 12; e.vy = -520; e.bounced = true; ev('land', e.x, g, .4); }
@@ -1381,6 +1384,39 @@ export function createWorld(level) {
     const w = 22 + Math.min(120, 40 * e.jams), a = Math.floor((e.x - w) / CELL), b = Math.ceil((e.x + w) / CELL), top = Math.floor((e.y - 44 - Math.min(90, 30 * e.jams)) / CELL), low = Math.round(e.y / CELL); let n = 0;
     for (let gy = Math.max(1, top); gy < Math.min(GH, low); gy++) for (let gx = Math.max(0, a); gx < Math.min(GW, b); gx++) { const i = gy * GW + gx; if (!occ[i] || !loose[i] || fix[i] || loose[i] === DUNG || inFall[i]) continue; burnt += amt[i] / 255; setAmt(i, 0); n++; }
     if (n) { addCheck(a * CELL - 8, top * CELL - 8, b * CELL + 8, low * CELL + 8); ev('bite', e.x, e.y - 16, .4); } return n > 0;
+  }
+  /** One that lives in the goo (level.enemies[].digs) smells him through it. Within reach it heads for him and eats what is in its way: a tunnel 76 px high, level or one in two up or down, which stays open and which he can
+      walk. Straight over or under him it goes on past and turns. It eats only what he could eat; at anything else, and at a pool, it tries level, then the other slope, then the other way, and after three of those it rests.
+      Where its tunnel comes out into the open it stops eating and is a walker like any other. True while it eats: it has moved itself */
+  const DIG_V = 62, DIG_H = 19, OUT = 1e9;
+  function gnaw(e, dt, ES) {
+    if (e.slip > 0 || e.glue > 0 || e.daze > 0 || Math.abs(e.push) > 70 || e.load > 0 || e.hopT > 0 || (e.digW -= dt) > 0) return false;
+    const dx = hero.x - e.x, dy = py - e.y; if (Math.abs(dx) > 440 || dy < -230 || dy > 330 || (Math.abs(dx) < 56 && Math.abs(dy) < 44)) return false;
+    if (e.vy < 0 || under3(e.x, e.y) < 0) return false;
+    if (!e.digD || dx * e.digD < -60) e.digD = dx >= 0 ? 1 : -1;
+    const d = e.digD, v = DIG_V * ES * dt; if (!v) return false; const want = Math.abs(dy) < 24 ? 0 : clamp(dy / Math.max(60, Math.abs(dx)), -.5, .5);
+    for (const q of want ? [want, 0, -Math.sign(want) * .5] : [0, .5, -.5]) {
+      const r = nibble(e, d, q, v); if (r < 0) continue;
+      if (r === OUT) { e.digW = 4; e.digD = 0; if (e.turn <= 0) e.dir = d; return false; }       // it has come to the steps of a crack: none of that is eaten, it is out
+      if (!r) { if (topAt(e.x + d * 18, e.y, 40, 44) === -1) { e.digW = 3; e.digD = 0; return false; } if (e.turn <= 0) e.dir = d; return false; }       // open that way: it walks. At a drop its tunnel has come out
+      e.x += d * v; e.y += q * v; e.vy = 0; e.dir = d; e.chase = false; e.turn = 0; e.idle = 0; if ((e.dug += v) > 50) { e.dug = 0; e.digN = 0; }
+      if ((e.digT -= dt) <= 0) { e.digT = .16 + rnd() * .1; ev('bite', e.x + d * 18, e.y - 30, .3); if (parts.n < MAXP - 400) { spawn(e.x - d * 10, e.y - 26 - rnd() * 20, -d * (50 + rnd() * 110), -60 - rnd() * 120, 2.2, r - 1, .4); burnt -= 2.2; } }       // crumbs fly out behind it: he hears and sees it coming
+      return true;
+    }
+    e.digD = -d; e.digW = .7; if (++e.digN >= 3) { e.digN = 0; e.digD = 0; e.digW = 7; } return false;
+  }
+  /** it eats on by v px in direction d with slope q: everything between the floor of its tunnel and 76 px above, from behind its back to ahead of its nose. -> the material it ate + 1, 0: nothing there to eat,
+      -1: something there that it cannot eat, or (going up) no ground ahead to go up on, OUT: the steps of a crack are there (level.keep): it has eaten up to them and is out */
+  function nibble(e, d, q, v) {
+    const nx = e.x + d * v, ny = e.y + q * v, c0 = Math.floor((nx - (d > 0 ? 22 : 28)) / CELL), c1 = Math.floor((nx + (d > 0 ? 28 : 22)) / CELL); if (c0 < 1 || c1 >= GW - 1) return -1; let n = 0, m = 0, out = false;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let c = c0; c <= c1; c++) { const r1 = Math.round((ny + q * d * (c * CELL + 2 - nx)) / CELL), r0 = r1 - DIG_H; if (r0 < 1 || r1 >= GH - 1) return -1;
+        for (let r = r0; r < r1; r++) { const i = r * GW + c; if (noDig[i]) { out = true; continue; } if (wetCell[i]) return -1; if (!occ[i] || inFall[i]) continue;
+          if (!pass) { if (fix[i] || tapCell[i] || loose[i] === DUNG || (mat[i] < MAT.SET && (inedM[mat[i]] || (mats[mat[i]] && mats[mat[i]].art))) || sealed(i)) return -1; n++; }
+          else { m = mat[i]; burnt += amt[i] / 255; setAmt(i, 0); } } }
+      if (!pass) { if (!n) return out ? OUT : 0; if (q < 0 && !out) { const c = Math.floor((nx + d * 14) / CELL), r = Math.round((ny + q * 14) / CELL); if (!occ[r * GW + c]) return -1; } }
+    }
+    addCheck(c0 * CELL - 8, ny - DIG_H * CELL - 24, c1 * CELL + 12, ny + 24); return out ? OUT : m + 1;
   }
   /** buried in what cannot be eaten: up onto the nearest free ground */
   function popUp(e) {

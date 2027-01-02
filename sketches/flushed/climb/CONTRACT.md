@@ -28,7 +28,7 @@ couple levels - the changes don't have to be huge - it's more about platform siz
 
 **What this round is.** Stages 1 and 2 (sump, wall) stay exactly as they are. Stages 3 to 6 keep their place, pieces, creatures, tricks,
 boss and boss room; each gets a layout of its own: boiler `maze` (R11.2), laundry `towers` (R11.4), bath `bubbles` (R11.5)
-and drain `goo` (R11.6).
+and drain `goo` (R11.6, and R11.8 for its cracks and the ones that dig).
 
 ### R11.0 Set aside, not lost: the classic switch
 
@@ -266,6 +266,70 @@ what is left on a warm visit; its pictures take 0.1 to 0.2 s. In the order of wh
 5. **The list on other machines.** The pieces' cells are cut from baked pictures. Two bakes here gave the same cells; another graphics chip may round an edge differently, and one cell is enough for another level: then the
    seeds of the list fail there and the level comes from `generate()`. Nobody has looked at a phone. Ready-baked kits would end it; otherwise keep the cells in a file of their own.
 6. **Dressing a listed level from the player's own seed** (clay, food, creatures, pick-ups; not the way up) would make each seed of the list many levels. The place for it is in `attempt()` where the way is finished, before the filling. Not needed while there are 400.
+
+### R11.8 The Drain's clogs get a crack, and what lives in the goo digs (2027-01-01). Overrides R11.6 where they disagree.
+
+**Why.** The user, after playing the goo: "the kitchen drain has so much blockage that it's not really all that fun anymore, you just spend most of the time slowly eating
+through stuff. there should always be a way to jump through areas, even ones that are clogged up, and if, as you go up, there are bugs in the thick clumps, maybe they can
+eat their way through to you, opening up channels for you to walk through?"
+
+**What it is now.**
+- Five masses instead of four, each 250 to 370 px thick, so that what lies between them is as short as it was. `fill` .5 -> .38.
+- **The crack** (`stairs()`): through every mass a flight of steps in the open, from the place below out onto the top. A hop is 48 to 64 px up onto a step 40 to 56 px wide
+  (now and then a landing), with 104 px of room over it. At a wall, or by chance, the flight turns: one more step, and from that back up onto a step that hangs over the way
+  he came. Under the mass the steps hang from it as a tongue of goo. Every clog is proven with `climber`, jumps alone, at nine tenths of his speed and jump (`C.weak = .9`).
+  A clog is no gate any more: `pad.gate` is null and `pad.crack` holds the middle of every step's top. The gates of a level are the place he builds up to and the bridge.
+  He may still eat a way of his own: all of it is soft.
+- **Cutlery**: every row runs from wall to wall with gaps of 64 to 176 px. Nothing is laid in the crack (a knife keeps 40 px away), in a nest, or between a nest and the steps.
+  `shafts()` is gone and `burrow()` proves nothing any more (it is still exported: dev/level-play.mjs imports it).
+- **The dish** on a clog goes where the crack does not come out; a smaller bowl where the big one has no room.
+- **Nests** (`nests()`): up to four hollows in a clog, shut all round, 128 to 400 px from a step on the side its flight comes from (over the lower steps: there a tunnel
+  comes out into the room over them, not under a step). In each lives one walker of the stage, `level.enemies[].digs = true`: never a thrower. Most are there on every setting (level.js swaps ranks so that they are);
+  where nobody was left to swap with, one comes only with the bigger crowd and its hollow stands empty (about one in six at `enemyCount` 1).
+  A hollow is `noFill` and `route`: the clay that is laid far from his way filled two up again, and a grater was stood in one.
+- **Digging** (world.js, `gnaw()` and `nibble()`): one that digs smells him through the goo, 440 px to either side, 230 px above it to 330 px below. It heads for him and eats
+  what is in its way: a tunnel 76 px high, level or one in two up or down, at 62 px/s times `enemySpeed`; straight over or under him it goes on past and turns. What it eats is
+  gone (`burnt`) but for crumbs that fly out behind it, and he hears it bite. It eats only what he could eat. At anything else, or a pool, it tries level, then the other
+  slope, then the other way, and after three of those it rests for 7 s. Where its tunnel meets a drop it is out: it rests 3 s and is a walker like any other. The tunnel stays.
+- **The crack is not theirs** (`level.keep`, boxes in px; `noDig` in world.js): the room over every step, the step itself 28 px deep and its riser. What digs eats none of
+  that; when its tunnel touches it, it has eaten up to it and is out. So the way he can jump stays whatever they do. (Before this, the first one I watched in the page ate
+  the step he stood on.)
+- Hints `crack` and `nest` replace `plug`.
+
+**What must not be forgotten.**
+- Never sort with a comparator that draws from `rnd()`. Node and a browser's engine ask a different number of questions, and the level is another one: `level-seeds.mjs check`
+  said 8 of 40 held and none was the same. Draw once, then sort.
+- `keep` boxes are exact to the cell. One cell more round the room over a step is a skin of goo nobody who digs may eat: the tunnels ended one cell short of the crack.
+- Every step must hang on the mass (`held2()`: 400 cells or more hang together with it). A turn step near the top of a clog can float free, and level.js clears
+  away what floats and is small (`hang()`): three of 24 levels had lost their last step, and with it the last hop was 100 px.
+- world.js is one closure with hundreds of functions: a second `function bore` silently took the place of the one that lets a shot bore through clay.
+  dev/world-golden.mjs caught it (5 runs differed). The digging is `gnaw()` and `nibble()`.
+- Test on 60 levels, not 24: the hollow that was filled up and the one with a grater in it showed only there (seeds 27 and 59).
+- After any change to the generator: `node dev/level-seeds.mjs seeds goo`, then `check goo` (R11.7), then `node dev/level-golden.mjs goo --write`.
+
+**Tests.** dev/level-test.mjs, the goo block: five clogs and none a gate; every crack has three steps or more, each hop no more than 64 px up and 104 px aside, ground under
+every step and 76 px of room over it (a meal may lie on a step), no knife beside it; every one that digs sits in a hollow shut all round; 2 to 4 places he must eat or build;
+jumpable share .85 to .98. New tools: dev/goo-look.mjs (a picture of the cells of each level, and why tries fail), dev/goo-dig.mjs (he stands near each one that digs: what it
+eats, whether its hollow is open afterwards, whether he can walk its tunnel, whether a step was lost), dev/goo-same.mjs (the same seeds here and in a headless Edge).
+
+**Numbers** (all by machine; nobody has played it).
+- About 28 % of seeds give a level (400 of 1453, found in 58 s). From the list a level takes 407 ms (slowest 691); 40 of 40 hold in the
+  browser and are the same as in node. dev/level-test.mjs on 60 levels: 22242 passed, 0 failed. Per level: 33 to 38 steps, 12 to 25 pieces of cutlery, 1 to 8 nests, 1 to 8
+  that dig, soft share .39 to .43, 382 to 431 loads of filling, 27 to 41 meals.
+- The bot (dev/level-play.mjs, 128 levels, seeds 1 to 128, each layout):
+
+  | | first try | median time | deaths | hearts lost |
+  |---|---|---|---|---|
+  | goo, R11.8 | 115 of 128 | about 190 s | 155 | 1563.5 |
+  | classic Drain | 111 of 128 | 359 to 419 s | 200 | 1688 |
+
+  So it costs a little less than the classic Drain in hearts (7 %) and is climbed in half the time. The rule was "at least as hard as classic, by technique": by the
+  bot it is just under. Not tuned further before the user has played it; if it is to be harder, more rows or narrower gaps, never less food.
+- What digs (dev/goo-dig.mjs, 14 levels, he stands on the nearest step for 14 s): 62 dig, 40 open their hollow to the open (65 %), 22 come right up to him, he
+  can walk the tunnel of 53 (85 %), no step was lost. dev/level-golden.mjs: every other layout and all classic stages exactly as they were; goo recorded anew.
+  dev/world-golden.mjs: the old stages play exactly as they did.
+- Not checked: play by hand; an upright phone; whether crumbs or a mass that falls after a tunnel can shut a crack for a while; how it sounds when three dig at once.
+
 
 ## ROUND 9 (2026-12-27): the last three levels: the Laundry, the Kitchen Drain, the Bathroom. This section overrides everything below.
 
