@@ -60,6 +60,8 @@ than i wanted to." So this one is built cool from the start. These are rules, no
 ## 1. The game
 
 ### 1.1 Always veering
+**Since 2027-01-01 there is one button, not two: section 10 wins over every left / right button named below.**
+
 A poop moves by itself, forward, at the speed of the zone it is in. It always has a lean: left or right. Pressing left makes it
 lean left until right is pressed; there is no straight ahead and nothing happens when a button is let go. To go straight you
 waggle; to take a bend you hold its side and tap the other to stop yourself spiralling into the inside wall. That is the whole
@@ -106,7 +108,7 @@ the drain. The end is the outfall: the winner shoots out into open water.
 - **The camera turns with the drain** so the pipe ahead always runs DOWN the screen and LEFT is always the left of the screen. It
   turns smoothly: a U-bend swings the whole world round, as being flushed should.
 - Between (or beside) the views a **gauge**: the drain as a straight strip, the zones marked, a pip for each poop.
-- Controls: keyboard (`catalog.KEYS`), touch (the left and right halves of a player's own view), controllers (stick or d-pad left
+- Controls: **section 10 (one button)**. As first built: keyboard (`catalog.KEYS`), touch (the left and right halves of a player's own view), controllers (stick or d-pad left
   and right, also the two bumpers; controller 1 is player 1; with only one controller player 2 has the keyboard).
 
 ## 2. Files and owners
@@ -268,7 +270,7 @@ nothing else: read `/menu/CLAY-UI.md` (`/menu/clay-ui.css`, `/menu/clay-ui.js`),
   prune, flush), the gauge from `stage.layout.gauge` drawn on the overlay, the words from `stage.texts`, pause. At the start of
   every race, for the length of the count, each view shows its two buttons (the real keys, or the two halves of the view to
   touch, or the controller's). In a first race say the one thing that matters, once: "You cannot swim straight. Waggle."
-- **Input is yours** (`js/ui/input.js`): everything reaches the game as `app.steer(p, dir)`. Keys from `catalog.KEYS` (one
+- (**Input is section 10 now.**) **Input is yours** (`js/ui/input.js`): everything reaches the game as `app.steer(p, dir)`. Keys from `catalog.KEYS` (one
   player: every key steers player 1). Touch: a finger down in the left half of a player's view is left, the right half right; the
   newest finger wins; lifting does nothing. In one-player the whole sheet is the player's. Controllers as 1.6. A key or tap in the
   end scene calls `app.skip()`. Escape, P or Start pauses.
@@ -392,3 +394,29 @@ Where this disagrees with the sections above (1.1, 1.3, 1.4, "Kinder bumps"), th
 - **The computer** gained from the slower turns: Dozy bumps 1.6 times a normal drain (it was 2.2).
 - **Tests.** `node dev/game-test.mjs` (with the slide bots in it), `node dev/stage-test.mjs`, `node dev/page-test.mjs [picture folder]` (a headless Edge: the real page, real keys,
   the words). Not checked: how any of it feels in the hand. Best times saved before this round were made under the old rules and are kept.
+
+## 10. Round: one button (2027-01-01)
+
+The owner, after playing:
+
+> "Round the bend: any key changes your direction (instead of left for left, right for right)"
+
+Where this disagrees with the sections above (1.1, 1.6, 6), this wins.
+
+- **A press swaps the way the poop is turning.** `race.flip(p)`, `app.flip(p)` (`app.steer` is gone). `race.poops[p].next` (-1 | 1) is where the next press goes. `race.steer(p, dir)`
+  stays for the tests and the planner's playback only. The computer swaps with the same one button. Still dead straight from GO to the first press, and presses in the count do
+  nothing; the first press goes the way the drain's **first bend** goes, for both players.
+- **Keys** (one table, `js/core/catalog.js`): `NOT_KEYS` are never a swap and are left to the browser and the site (Tab, F1 to F12, Shift, Ctrl, Alt, Meta, locks, media keys; also
+  anything pressed with Ctrl, Alt or Meta held). `PAUSE_KEYS`: Escape and P, as before. One player: every other key. Two players: `HALVES`, by place on the keyboard: up to
+  5 T G B is player 1's, from 6 Y H N on, with the arrows and the number pad, player 2's; the space bar is nobody's. A held key counts once.
+  In menus left and right are still left and right (`MENU_KEYS`).
+- **Touch and mouse**: one player anywhere; two players each their own view, which are the halves of the screen. Every finger that comes down is a press; sliding is nothing.
+- **Controllers**: A B X Y, bumpers, triggers and the d-pad. Not the sticks, Start (pause) or Select. Each controller is its player; with one player all of them are.
+- **What is seen**: three arrows in the player's colour along the circle the poop is swimming; they jump over on a press. Before the first press they point ahead and a faint one
+  shows the side the first press goes to. During the count one button per view says what to press. The first-race line is kept under `save.seen.flip`.
+- A press ends the end scene, and the result takes a press, only after 1.2 s (0.7 and 0.6 before): Enter and Space are in the hands now.
+- **Turn rate unchanged (1.8).** After the first press the old rules had no straight ahead either, so the swimming is the same to the letter. `node dev/button-test.mjs [drains]` is a
+  person-like bot with one button, late hands and slips (presses it did not mean). Everybody gets down every drain between two people. 60 normal drains, bumps a drain, one button
+  against the same hands on two keys: quick 0.5 / 0.4, ordinary 2.4 / 1.0, slow 7.3 / 3.0; the slips are the difference, for a doubled press used to do nothing. Turn 1.65
+  changed little (ordinary 2.0, slow 6.2), 1.5 a bit more (2.1, 5.3) but its circle is 143 units against a tightest bend of 150.
+- **Tests**: `dev/game-test.mjs`, `dev/button-test.mjs`, `dev/stage-test.mjs`, `dev/page-test.mjs [folder]` (real keys, fingers, made-up controllers). Not checked: a person's hands.

@@ -241,8 +241,8 @@ async function boot() {
     if (!app.race || (app.screen !== 'play' && app.screen !== 'pause')) return; app.paused = !!on; app.screen = on ? 'pause' : 'play';
     safe(() => app.audio.pause && app.audio.pause(!!on), 'audio.pause'); ui('show', on ? 'pause' : 'play', app.game); draw(0); if (!on) run();
   };
-  /** A player leans the other way. dir: -1 left, +1 right. There is no "let go": the poop keeps veering the way it was last told. */
-  app.steer = (p, dir) => { const r = app.race; if (!r || app.paused || app.screen !== 'play') return; safe(() => r.steer(p, dir < 0 ? -1 : 1), 'race.steer'); };
+  /** A player's one button: the poop turns the other way, and keeps turning that way until the next press. */
+  app.flip = (p) => { const r = app.race; if (!r || app.paused || app.screen !== 'play') return; safe(() => r.flip(p), 'race.flip'); };
   app.skip = () => { const s = app.stage; if (s && s.skip && s.state && s.state.busy) safe(() => s.skip(), 'stage.skip'); };
 
   function raceOver(r) {
@@ -279,7 +279,7 @@ async function boot() {
   }
   function fallbackHud(r) {      // no UI module: enough words to play by
     const st = r.state || {}; octx.save(); octx.font = '600 22px system-ui'; octx.fillStyle = '#fff'; octx.textAlign = 'left';
-    octx.fillText(`${st.phase} ${st.count || ''}  ${r.poops.map((q) => `${q.state} lives ${q.lives} ${(100 * (q.depth || 0)).toFixed(0)}%`).join('  |  ')}   A / D  or  left / right`, 20, 34);
+    octx.fillText(`${st.phase} ${st.count || ''}  ${r.poops.map((q) => `${q.state} lives ${q.lives} ${(100 * (q.depth || 0)).toFixed(0)}%`).join('  |  ')}   any key turns the other way`, 20, 34);
     octx.restore();
   }
 
@@ -302,14 +302,14 @@ async function boot() {
 
   /* ---- input. With a UI, keys and fingers are the UI's (js/ui/input.js): main only hands it every keydown and keyup through ui.key(e).
      With no UI at all, a bare keyboard so the rules can be played ---- */
-  const bare = (code) => { for (let p = 0; p < 2; p++) for (const k of ['left', 'right']) if (catalog.KEYS[p][k].includes(code)) return [app.game && app.game.mode === 'two' ? p : 0, k === 'left' ? -1 : 1]; return null; };
+  const bare = (code) => (!(app.game && app.game.mode === 'two') ? (catalog.NOT_KEYS.test(code) ? -1 : 0) : catalog.HALVES.findIndex((h) => h.includes(code)));
   const onKey = (down) => (e) => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (app.ui) { if (app.ui.key && safe(() => app.ui.key(e), 'ui.key') === true) e.preventDefault(); return; }
-    if (!down) return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { app.pause(); return; }
+    if (!down || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (catalog.PAUSE_KEYS.includes(e.code)) { app.pause(); return; }
     if (app.stage && app.stage.state && app.stage.state.busy) { app.skip(); return; }
-    const hit = bare(e.code); if (!hit || e.repeat) return; e.preventDefault(); app.steer(hit[0], hit[1]);
+    const hit = bare(e.code); if (hit < 0) return; e.preventDefault(); if (!e.repeat) app.flip(hit);
   };
   window.addEventListener('keydown', onKey(true)); window.addEventListener('keyup', onKey(false));
   glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());

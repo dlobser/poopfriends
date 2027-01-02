@@ -2,9 +2,9 @@
 import * as catalog from '../js/core/catalog.js';
 import { createUI } from '../js/ui/index.js';
 const { VIEW, ZONES } = catalog, P = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), sheet = $('sheet'), overlay = $('overlay'), ctx = overlay.getContext('2d');
-const app = window.app = { catalog, log: [], save: { best: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, seen: P.has('seen') ? { waggle: 1 } : {}, last: { mode: 'one', diff: 'easy', cpu: 1, size: 'normal', friend: 'rabbit', friend2: 'penguin', seed: 0 } }, art: { icons: {} }, view: {}, race: null, stage: null, game: null, result: null };
+const app = window.app = { catalog, log: [], save: { best: {}, vol: { music: 0.7, fx: 0.8 }, quality: 1, seen: P.has('seen') ? { flip: 1 } : {}, last: { mode: 'one', diff: 'easy', cpu: 1, size: 'normal', friend: 'rabbit', friend2: 'penguin', seed: 0 } }, art: { icons: {} }, view: {}, race: null, stage: null, game: null, result: null };
 const say = (n) => (...a) => { app.log.push([n, ...a]); };
-for (const n of ['saveNow', 'steer', 'skip', 'setVolume', 'setQuality']) app[n] = say(n);
+for (const n of ['saveNow', 'flip', 'skip', 'setVolume', 'setQuality']) app[n] = say(n);
 app.toSheet = (e) => [(e.clientX - app.view.left) / app.view.scale, (e.clientY - app.view.top) / app.view.scale];
 const W = innerWidth, H = innerHeight, up = H > W * 1.15; VIEW.w = up ? 900 : 1600; VIEW.h = up ? Math.max(1035, Math.min(2000, Math.round(900 * H / W))) : 900;
 const k = Math.min(W / VIEW.w, H / VIEW.h); app.view = { left: (W - VIEW.w * k) / 2, top: (H - VIEW.h * k) / 2, width: VIEW.w * k, height: VIEW.h * k, scale: k, dpr: 1, upright: up };

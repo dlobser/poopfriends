@@ -3,7 +3,7 @@
 import { TUNE } from '../core/catalog.js';
 import { Spring, BUB, DROP, PUFF, SKID, clamp, num, rgb, shade, short, pooOf, playerTint } from './util.js';
 
-const BODY = 0.86, TRAIL = 30, BLINK = 0.11;      // BODY: 64 x 44 at 0.86 is a little bigger than the circle that hits things, so a near miss looks like one
+const BODY = 0.86, TRAIL = 30, BLINK = 0.11, ARC = TUNE.speed / TUNE.turn;      // BODY: 64 x 44 at 0.86 is a little bigger than the circle that hits things, so a near miss looks like one
 
 export class Poop {
   constructor(st, p) {
@@ -48,7 +48,14 @@ export class Poop {
     const face = D.add(this.happy ? 'face.win' : out ? 'face.out' : sq > 0.2 || q.state === 'stall' ? 'face.ouch' : q.boost > 0 || q.flush > 0 ? 'face.zoom' : q.state === 'bowl' || !q.steer ? 'face.swim' : L < 0 ? 'face.left' : 'face.right', x, y, a, body.k, 2, up, v);
     face.kx = kx; face.ky = ky; face.al = body.al;
     if (q.shield && !F) { const b = D.add('shield', x, y, Math.sin(T * 1.6) * 0.4, 0.95 + 0.04 * Math.sin(T * 5), 3, up, v); b.al = 0.85; }
-    // The lean: an arrow in the player's colour on the side it is veering to. It flips the moment the button goes down. Nobody has steered yet: it points dead ahead
-    if (big && (swim || q.state === 'stall') && !(q.flush > 0)) { const to = Math.sign(num(q.steer)), dir = this.a - to * (0.95 - 0.35 * this.flip), r = (own ? 48 : 44) + 5 * this.flip, o = D.add('arrow', x + Math.cos(dir) * r, y + Math.sin(dir) * r, dir - to * 0.35, big * (0.95 + 0.5 * this.flip), 3, up, v); o.tint = this.ring; o.al = fade; o.glow = 0.4 * this.flip; }
+    // Which way it is turning: arrows in the player's colour along the circle it is swimming, the nearest the biggest. They jump to the other side the moment the button goes
+    // down (one button: 2027-01-01). Nobody has pressed yet: they point dead ahead, and a faint one shows the side the first press goes to
+    if (big && (swim || q.state === 'stall') && !(q.flush > 0)) {
+      const to = Math.sign(num(q.steer)), pop = this.flip;
+      for (let i = own ? 2 : 0; i >= 0; i--) { const d = 50 + i * 27 + 5 * pop, c = -to * d / ARC, side = -to * ARC * (1 - Math.cos(c)) - to * (10 - 3 * i), on = to ? ARC * Math.abs(Math.sin(c)) : d; this.arrow(D, v, up, x, y, on, side, c, big * (1.05 - 0.24 * i) * (1 + 0.4 * pop), fade * (1 - 0.22 * i), 0.4 * pop); }
+      if (!to && own) { const n = num(q.next, -1); this.arrow(D, v, up, x, y, 22, -n * 46, -n * 1.1, big * 0.8, 0.45, 0); }
+    }
   }
+  /** an arrow `on` units ahead of the poop and `side` units across (towards +90 degrees), turned by `turn` from its heading */
+  arrow(D, v, up, x, y, on, side, turn, k, al, glow) { const c = Math.cos(this.a), s = Math.sin(this.a), o = D.add('arrow', x + c * on - s * side, y + s * on + c * side, this.a + turn, k, 3, up, v); o.tint = this.ring; o.al = al; o.glow = glow; }
 }

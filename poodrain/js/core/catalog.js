@@ -17,6 +17,8 @@ export const DIFF_IDS = Object.keys(DIFFS);
 
 /* ------------------------------------------------------------------ the poop and how it steers */
 // "you're always veering to the left or right - ie, you can't just stop controlling it, you always have to be steering."
+// ONE BUTTON (2027-01-01, the owner: "any key changes your direction (instead of left for left, right for right)"): a press swaps the lean, race.flip(p). Nobody chooses a
+// side any more: which way the next press goes is race.poops[p].next, and the first press after GO goes the way the first bend goes.
 // A poop has steer = -1 (left) or +1 (right). There is no straight ahead: to go straight you waggle. The one exception is the start (the owner, 2026-12-30: "The poops
 // should start off going straight"): steer is 0, dead ahead, from GO until its player's first press. It never comes back to 0.
 // (2026-12-29: the camera now stands still unless Settings says Turning; see stage/camera.js. The sign below is unchanged.)
@@ -145,11 +147,22 @@ export const ANIMAL_IDS = Object.keys(ANIMALS);
 export const PLAYER_COLORS = [[240, 34, 122], [40, 154, 156]];      // player 1 hot pink, player 2 teal: rings, arrows, HUD
 
 /* ------------------------------------------------------------------ the keys (KeyboardEvent.code) */
-// Two buttons each. Two players: the left hand and the right hand of one keyboard. One player: any of them.
-export const KEYS = [
-  { left: ['KeyA'], right: ['KeyD'] },
-  { left: ['ArrowLeft', 'KeyJ'], right: ['ArrowRight', 'KeyL'] },
+// In a race ANY key swaps the way a poop is turning. One player: every key there is but the ones in NOT_KEYS. Two players share one keyboard: HALVES[0] is player 1's (the left
+// hand's side), HALVES[1] player 2's (the right hand's, with the arrows and the number pad). They are places on the keyboard, so the letters on the caps do not matter.
+// The space bar lies under both players' thumbs: with two it is nobody's.
+const keys = (s) => s.trim().split(/\s+/);
+export const HALVES = [
+  keys(`Backquote Digit1 Digit2 Digit3 Digit4 Digit5   KeyQ KeyW KeyE KeyR KeyT   KeyA KeyS KeyD KeyF KeyG   IntlBackslash KeyZ KeyX KeyC KeyV KeyB`),
+  keys(`Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal IntlYen Backspace   KeyY KeyU KeyI KeyO BracketLeft BracketRight Backslash   KeyH KeyJ KeyK KeyL Semicolon Quote Enter
+    KeyN KeyM Comma Period Slash IntlRo   ArrowLeft ArrowRight ArrowUp ArrowDown   Insert Delete Home End PageUp PageDown
+    Numpad0 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 NumpadAdd NumpadSubtract NumpadMultiply NumpadDivide NumpadDecimal NumpadEqual NumpadComma NumpadEnter`),
 ];
+/** These pause. */
+export const PAUSE_KEYS = ['Escape', 'KeyP'];
+/** Never a swap, and never kept from the browser or the site: Tab, F1 to F12 (F2 is the site's "like this game"), keys that only change other keys, locks, media keys. */
+export const NOT_KEYS = /^(Escape|Tab|F\d+|Shift.*|Control.*|Alt.*|Meta.*|OS.*|Fn.*|Hyper|Super|CapsLock|NumLock|ScrollLock|PrintScreen|Pause|ContextMenu|Audio.*|Media.*|Volume.*|Brightness.*|Browser.*|Launch.*|Power|Sleep|WakeUp|Eject|Unidentified|)$/;
+/** In the menus left and right are still left and right: these turn a player's own poop on the setup screen. */
+export const MENU_KEYS = [{ left: ['KeyA'], right: ['KeyD'] }, { left: ['ArrowLeft', 'KeyJ'], right: ['ArrowRight', 'KeyL'] }];
 
 /* ------------------------------------------------------------------ the views: who is seen where, and the camera's sums */
 // stage.views = [{ player, x, y, w, h (its rectangle on the sheet), ax, ay (the point of the sheet the camera's place is drawn at),

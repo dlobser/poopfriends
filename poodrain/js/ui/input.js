@@ -1,66 +1,53 @@
-// Everything a hand does in a race, as app.steer(p, dir). Two buttons a player, and only the moment a button goes DOWN counts: the newest press
-// wins, letting go does nothing (a poop always veers one way or the other). Keys come from index.js (main hands it every keydown), controllers
-// through /menu/pad.js (index.js), fingers and the mouse are listened for here.
-//   touch: the left half of a player's own view is left, the right half right; with one player the whole sheet is theirs. A finger that slides
-//   across the middle counts as a press on the other side, so one thumb can rock from side to side.
-//   A press during the count does nothing: every poop starts off straight, and leans from its player's first press after GO (the owner, 2026-12-30).
-import { VIEW, KEYS } from '../core/catalog.js';
+// Everything a hand does in a race, as app.flip(p). ONE button a player (the owner, 2027-01-01: "any key changes your direction (instead of left for left, right for right)"): each
+// press swaps the way the poop is turning. Only the moment of a press counts: holding does nothing more, letting go does nothing. Keys come from index.js (main hands it every
+// keydown), controllers through /menu/pad.js (index.js), fingers and the mouse are listened for here.
+//   keys: one player has the whole keyboard, two have half each (catalog HALVES, NOT_KEYS)
+//   touch: one player anywhere, two each their own view (the screen's halves). Every finger that comes down is a press
+//   A press during the count does nothing: every poop starts off straight, and turns from its player's first press after GO (the owner, 2026-12-30).
+import { HALVES, NOT_KEYS, MENU_KEYS } from '../core/catalog.js';
 import { num, safely } from './dom.js';
 
-const CROSS = 26;            // sheet units past the middle before a sliding finger has changed sides
-const SKIP_WAIT = 700;       // ms of the end scene before a press can end it: the hands are still steering when the race is over
+const SKIP_WAIT = 1200;      // ms of the end scene before a press can end it: the hands are still at it when the race is over
 
-const CODES = new Map(); KEYS.forEach((k, p) => { for (const c of k.left) CODES.set(c, [p, -1]); for (const c of k.right) CODES.set(c, [p, 1]); });
-/** [set, dir] of a KeyboardEvent.code, or undefined */
-export const findKey = (code) => CODES.get(code);
+const OWNER = new Map(); HALVES.forEach((h, p) => { for (const c of h) OWNER.set(c, p); });
+/** whose button a KeyboardEvent.code is in a race: 0, 1, or -1 (nobody's) */
+export const keyOwner = (code, two) => (NOT_KEYS.test(code || '') ? -1 : !two ? 0 : OWNER.has(code) ? OWNER.get(code) : -1);
+const MENU = new Map(); MENU_KEYS.forEach((k, p) => { for (const c of k.left) MENU.set(c, [p, -1]); for (const c of k.right) MENU.set(c, [p, 1]); });
+/** in a menu: [set, dir] of a left or right key, or undefined */
+export const menuKey = (code) => MENU.get(code);
 
 export function createInput(app) {
-  let on = false, two = false, busySince = 0; const fingers = new Map();
-  /** presses each player has made in this race */
-  const did = [0, 0];
+  let on = false, two = false, busySince = 0;
   const busy = () => !!(app.stage && app.stage.state && app.stage.state.busy) && !!(app.race && app.race.state && app.race.state.phase === 'over');
   function skip() { if (busySince && performance.now() - busySince > SKIP_WAIT && app.skip) safely(() => app.skip()); }
-  function steer(p, dir) {
-    if (!on) return; if (busy()) { skip(); return; }
-    p = two ? p : 0; did[p]++; if (app.steer) app.steer(p, dir);
-  }
+  function press(p) { if (!on) return; if (busy()) { skip(); return; } if (app.flip) app.flip(two ? p : 0); }
 
-  /** a keydown while the race is on screen; true = used */
+  /** a keydown while the race is on screen; true = used (the browser does not get it) */
   function key(e) {
-    if (!on || e.ctrlKey || e.metaKey || e.altKey) return false; const k = CODES.get(e.code);
-    if (busy()) { if (!e.repeat) skip(); return !!k || e.code === 'Space' || e.code === 'Enter'; }
-    if (!k) return e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown';      // (used by nothing, but the page must not scroll)
-    if (!e.repeat) steer(k[0], k[1]); return true;
+    if (!on || e.ctrlKey || e.metaKey || e.altKey || NOT_KEYS.test(e.code || '')) return false;
+    if (busy()) { if (!e.repeat) skip(); return true; }
+    const p = keyOwner(e.code, two); if (p >= 0 && !e.repeat) press(p); return true;      // (also the space bar between two players: nobody's, but the page must not scroll)
   }
 
   /* ---- fingers */
   /** whose view a place on the sheet is in: the nearest one, so a finger on the gauge or beyond the edge still counts */
   function viewAt(x, y) {
-    if (!two) return null; const V = app.stage && app.stage.layout && app.stage.layout.views || (app.stage && app.stage.views) || []; let best = null, bd = Infinity;
+    const V = app.stage && app.stage.layout && app.stage.layout.views || (app.stage && app.stage.views) || []; let best = null, bd = Infinity;
     for (const v of V) { const dx = Math.max(v.x - x, 0, x - v.x - v.w), dy = Math.max(v.y - y, 0, y - v.y - v.h), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = v; } }
     return best;
   }
-  function down(e) {
+  addEventListener('pointerdown', (e) => {
     if (!on || (e.target && e.target.closest && e.target.closest('button,a,input'))) return; if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (busy()) { skip(); return; }
-    const [x, y] = app.toSheet(e), v = viewAt(x, y), mid = v ? v.x + v.w / 2 : VIEW.w / 2, p = v ? num(v.player) : 0, dir = x < mid ? -1 : 1;
-    fingers.set(e.pointerId, { p, mid, dir }); steer(p, dir);
-  }
-  function move(e) {
-    const f = fingers.get(e.pointerId); if (!f) return; const x = app.toSheet(e)[0], d = x - f.mid;
-    if (d * f.dir < -CROSS) { f.dir = -f.dir; steer(f.p, f.dir); }
-  }
-  const up = (e) => { fingers.delete(e.pointerId); };
-  addEventListener('pointerdown', down, true); addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  addEventListener('blur', () => fingers.clear());
+    const v = two ? viewAt(...app.toSheet(e)) : null; press(v ? num(v.player) : 0);
+  }, true);
 
   return {
-    key, steer, did,
+    key, press,
     /** the play screen is up (or not), for one player or two */
-    setOn(v, isTwo = two) { on = !!v; two = !!isTwo; if (!on) fingers.clear(); },
+    setOn(v, isTwo = two) { on = !!v; two = !!isTwo; },
     get two() { return two; },
     /** a new race */
-    fresh() { did[0] = did[1] = 0; busySince = 0; },
+    fresh() { busySince = 0; },
     /** every frame: the end scene has begun or ended */
     tick() { if (!busy()) busySince = 0; else if (!busySince) busySince = performance.now(); },
   };

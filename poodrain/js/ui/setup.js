@@ -1,9 +1,10 @@
 // Before a race: easy or hard, whose poop, how sharp the computer is (one player), how long a drain and which one. Everything is as it was last
 // time, except that the drain is a new one: straight to GO is one press.
 import { ANIMAL_IDS, ANIMALS, DIFFS, DIFF_IDS, SIZES, SIZE_IDS } from '../core/catalog.js';
-import { el, btn, num, clamp, cap, coarse, setText, setOn, setHidden, ICON } from './dom.js';
+import { el, btn, num, clamp, coarse, setText, setOn, setHidden, ICON } from './dom.js';
 import { setPic, friendName } from './art.js';
-import { findKey } from './input.js';
+import { menuKey } from './input.js';
+import { keysPic } from './hud.js';
 
 const SHARP = [['Dozy', 'scrapes along'], ['Awake', 'knows pipes'], ['Sharp', 'was born in one']];
 const seg = (name, list) => `<div class="rb-seg pf-seg" role="group" aria-label="${name}">${list.join('')}</div>`;
@@ -29,7 +30,7 @@ export function createSetup(app) {
     for (const b of all('[data-size]')) { const on = b.dataset.size === size; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     setHidden(q('.rb-sharp'), two); setHidden(cards[1], !two); const pads = window.pfPad ? window.pfPad.connected : 0;
     for (const p of [0, 1]) {
-      const c = cards[p], k = pads > p ? 'controller ' + (p + 1) : coarse() ? '' : p ? cap(ICON.goL) + cap(ICON.goR) : cap('A') + cap('D'); setText(c.querySelector('header'), two ? `Player ${p + 1}` : 'Your poop'); setPic(c.querySelector('.rb-pic'), 'poo.' + pick[p]); setText(c.querySelector('h2'), friendName(pick[p]));
+      const c = cards[p], k = pads > p ? 'controller ' + (p + 1) : coarse() ? 'tap your own view' : keysPic(p) + (p ? 'right half' : 'left half'); setText(c.querySelector('header'), two ? `Player ${p + 1}` : 'Your poop'); setPic(c.querySelector('.rb-pic'), 'poo.' + pick[p]); setText(c.querySelector('h2'), friendName(pick[p]));
       const s = c.querySelector('small'), html = two ? k : ANIMALS[pick[p]].animal; if (s._t !== html) { s._t = html; s.innerHTML = html; }
     }
     if (document.activeElement !== box) box.value = seed;
@@ -53,7 +54,7 @@ export function createSetup(app) {
     leave() { box.blur(); },
     /** what to start */
     get choice() { take(); typed = false; return { mode: two ? 'two' : 'one', friends: two ? pick.slice() : [pick[0]], cpu, diff, size, seed }; },
-    /** the steering keys turn each player's own poop */
-    key(e) { const k = findKey(e.code); if (!k) return false; if (!e.repeat) turn(two ? k[0] : 0, k[1]); return true; },
+    /** left and right (A D, the arrows, J L) turn each player's own poop */
+    key(e) { const k = menuKey(e.code); if (!k) return false; if (!e.repeat) turn(two ? k[0] : 0, k[1]); return true; },
   };
 }

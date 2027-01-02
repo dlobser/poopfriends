@@ -1,10 +1,11 @@
 // Every screen and the HUD, as DOM in #ui, and the input (CONTRACT.md section 6). This file is the flow: which screen is up, what the buttons do,
-// what the keys mean there. main owns the game: ui calls app.start / again / next / menu / pause / steer / skip.
+// what the keys mean there. main owns the game: ui calls app.start / again / next / menu / pause / flip / skip.
 //   title -> setup -> play <-> pause, play -> result -> play | setup | title;  'how' and 'settings' open from title or pause and go back there.
 // Nothing here runs by itself: no timers, no loops, no endless animation (HEAT, CONTRACT.md 0.1).
 import { el, num, safely, coarse, onCoarse } from './dom.js';
 import { useApp, redrawPics } from './art.js';
 import { createInput } from './input.js';
+import { PAUSE_KEYS } from '../core/catalog.js';
 import { createHud } from './hud.js';
 import { createLoading, createTitle, createPause, createResult, createHow, createSettings } from './screens.js';
 import { createSetup } from './setup.js';
@@ -100,7 +101,7 @@ export function createUI(app) {
     /** main asks here first, for every keydown and keyup; true = used. */
     key(e) {
       if (e.type === 'keyup') return false; const c = e.code;
-      if (screen === 'play') { if (c === 'Escape' || c === 'KeyP') { if (!e.repeat) act('pause'); return true; } return input.key(e); }
+      if (screen === 'play') { if (PAUSE_KEYS.includes(c) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) act('pause'); return true; } return input.key(e); }
       const s = screens[screen]; if (!s || screen === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return false;
       if (c === 'Escape' || (c === 'KeyP' && screen === 'pause')) { if (!e.repeat && s.back) act(s.back); return screen !== 'title'; }
       const focused = document.activeElement && document.activeElement !== document.body && root.contains(document.activeElement);
@@ -110,18 +111,18 @@ export function createUI(app) {
     input, hud,
   };
 
-  const early = () => screen === 'result' && performance.now() - since < 600;      // the hands are still steering when the result comes up
-  /* Controllers (/menu/pad.js): its mark walks the menus, A presses, B backs out, Start is what Enter does; in a race the stick, the d-pad and the bumpers
-     steer. Controller 1 is player 1, controller 2 player 2; with one player every controller is theirs. */
+  const early = () => screen === 'result' && performance.now() - since < 1200;      // the hands are still at it when the result comes up, and now Enter and Space are theirs too
+  /* Controllers (/menu/pad.js): its mark walks the menus, A presses, B backs out, Start is what Enter does; in a race every button but Start and Select
+     is the one button (the d-pad too; not the sticks: a stick has a left and a right, and no press). Controller 1 is player 1, controller 2 player 2; with one player every controller is theirs. */
   if (window.pfPad) {
-    const lean = (dir) => (down, k) => { if (down) input.steer(input.two ? Math.min(k, 1) : 0, dir); }, L = lean(-1), R = lean(1), any = (down) => { if (down && app.stage && app.stage.state && app.stage.state.busy) input.steer(0, 1); }; let pads = -1;
+    const any = (down, k) => { if (down) input.press(Math.min(k, 1)); }; let pads = -1;
     window.pfPad.setup({
       playing: () => screen !== 'loading',
       menu: () => (screen === 'play' ? null : (screens[screen] || {}).node),
       home: () => { const s = screens[screen]; return s && s.primary ? s.node.querySelector(`[data-act="${s.primary}"]`) : null; },
       onPress: () => !early(),
       menuKeys: { start: (down) => { const s = screens[screen]; if (down && !early() && s && s.primary) act(s.primary); } },
-      keys: { dleft: L, dright: R, lleft: L, lright: R, lb: L, rb: R, a: any, b: any, start: (down) => { if (down) act('pause'); } },
+      keys: { a: any, b: any, x: any, y: any, lb: any, rb: any, lt: any, rt: any, dleft: any, dright: any, dup: any, ddown: any, start: (down) => { if (down) act('pause'); } },
       onPads: (n) => { if (n < pads && screen === 'play') act('pause'); pads = n; paintHands(); },      // its battery died, or somebody tripped over the cable
     });
   }

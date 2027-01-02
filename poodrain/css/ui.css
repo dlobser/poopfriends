@@ -31,6 +31,8 @@
 .rb-lt{filter:var(--pf-emboss,drop-shadow(.02em .03em 0 rgba(48,14,40,.7)))}.rb-lt text{font-weight:900;font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;text-anchor:middle}
 .rb-title-go{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u) * 16);width:min(100%,calc(var(--u) * 640))}.rb-more{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:inherit}
 
+.rb-say{font-weight:900;font-size:1.05em;text-align:center}
+
 /* setting up a race */
 .rb-setup{display:grid;grid-template:"h h" auto "diff diff" auto "who opts" minmax(0,1fr) "foot foot" auto/calc(var(--u) * 330) minmax(0,1fr);gap:calc(var(--u) * 14) calc(var(--u) * 20);max-width:calc(var(--u) * 1080);margin:0 auto;padding:calc(var(--u) * 14) calc(var(--u) * 30) calc(var(--u) * 26)}
 .rb-setup.is-two{grid-template-columns:calc(var(--u) * 500) minmax(0,1fr)}
@@ -87,8 +89,9 @@
 .rb-work{width:calc(var(--f) * 58);padding:calc(var(--f) * 5);border-radius:calc(var(--f) * 13);background:rgba(42,16,38,.72)}.rb-work .rb-pic{width:calc(var(--f) * 40);height:calc(var(--f) * 40);margin:0 auto}
 .rb-work u{display:block;height:calc(var(--f) * 8);margin-top:calc(var(--f) * 4);border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}.rb-work i:not(.rb-pic){display:block;height:100%;border-radius:99px;background:var(--pf-yel);transform-origin:0 50%}
 .rb-hands{position:absolute}
-.rb-hand{position:absolute;top:64%;left:25%;transform:translate(-50%,-50%);display:none;justify-items:center;gap:calc(var(--f) * 6);min-width:calc(var(--f) * 118);padding:calc(var(--f) * 10) calc(var(--f) * 12) calc(var(--f) * 13);border-radius:calc(var(--f) * 24) calc(var(--f) * 28) calc(var(--f) * 22) calc(var(--f) * 30);background:var(--pink);font-weight:900;font-size:calc(var(--f) * 24);box-shadow:inset 2px 2px 2px rgba(255,250,232,.5),inset -3px -4px 5px rgba(62,18,50,.35),2px 4px 4px rgba(48,14,40,.45)}.rb-hand.is-right{left:75%}.rb-hands.is-p1 .rb-hand{background:var(--p2)}.is-count .rb-hand{display:grid}
-.rb-hand>.pf-ico{width:calc(var(--f) * 58);height:calc(var(--f) * 58)}.rb-hand span{display:flex;white-space:nowrap}
+.rb-hand{position:absolute;top:62%;left:50%;transform:translate(-50%,-50%);display:none;justify-items:center;gap:calc(var(--f) * 3);padding:calc(var(--f) * 12) calc(var(--f) * 22) calc(var(--f) * 15);border-radius:calc(var(--f) * 24) calc(var(--f) * 28) calc(var(--f) * 22) calc(var(--f) * 30);background:var(--pink);font-weight:900;font-size:calc(var(--f) * 23);line-height:1.15;white-space:nowrap;text-shadow:0 .06em .03em rgba(48,14,40,.5);box-shadow:inset 2px 2px 2px rgba(255,250,232,.5),inset -3px -4px 5px rgba(62,18,50,.35),2px 4px 4px rgba(48,14,40,.45)}.rb-hands.is-p1 .rb-hand{background:var(--p2)}.is-count .rb-hand{display:grid}
+.rb-hand b{font-size:1.25em}.rb-hand i{display:flex;gap:calc(var(--f) * 10)}.rb-hand .pf-ico{width:calc(var(--f) * 48);height:calc(var(--f) * 48)}.rb-hand .rb-keys{height:calc(var(--f) * 58);width:auto}
+.rb-keys{display:block;height:1.9em;flex:none}.rb-who small .rb-keys{margin-right:.5em}.rb-line .rb-keys{display:inline-block;vertical-align:middle;height:1.5em}
 .rb-hud .rb-advice{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);animation:none;width:max-content;max-width:94%;text-align:center;font-size:calc(var(--f) * 27)}
 .rb-hud .rb-skip{position:absolute;left:50%;bottom:calc(var(--s) * 22);transform:translateX(-50%);animation:none;font-size:calc(var(--f) * 21)}
 .rb-pausebtn{position:absolute;transform:translate(-50%,-50%)!important;width:calc(var(--f) * 58);height:calc(var(--f) * 58);font-size:calc(var(--f) * 24)}

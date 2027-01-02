@@ -10,6 +10,7 @@ import { createCpu } from './cpu.js';
 import { plan } from './plan.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), P = { x: 0, y: 0, a: 0 };
+const firstBend = (D) => { let g = D.segs[0]; for (let c = 0; c < 4; c++) { for (let i = 0; i < g.n; i++) if (Math.abs(g.k[i]) > 1e-4) return g.k[i] > 0 ? -1 : 1; if (!g.next.length) break; g = D.segs[g.next[0]]; } return -1; };      // the way the first bend goes: -1 left, 1 right
 const START = 18;            // units to either side of the middle the two poops drop in at
 const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -21,11 +22,11 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     if ((hard || pair) && th.kind === 'roll') { const id = th.id, n = makeThing(id, 'bubble', segs[th.seg], th.i, th.side); Object.assign(th, n); }      // one life is one life, and two people have none to add to: a bubble instead
     if (N < 2 && th.kind === 'clog') th.state = 'gone';
   }
-  const by = listThings(D, things), movers = things.filter((t) => t.move);
+  const first = firstBend(D), by = listThings(D, things), movers = things.filter((t) => t.move);
   const lives = (DIFFS[diff] || DIFFS.easy).lives, poops = [], own = [];
   for (let p = 0; p < N; p++) {
     const c = players[p] || {}, side = p ? START : -START;
-    poops.push({ friend: c.friend || 'rabbit', name: c.name || '', cpu: c.cpu | 0, x: 0, y: 0, a: 0, v: TUNE.speed, turn: 0, steer: 0, r: TUNE.r, seg: 0, i: 0, s: 0, depth: 0, side, zone: 0,
+    poops.push({ friend: c.friend || 'rabbit', name: c.name || '', cpu: c.cpu | 0, x: 0, y: 0, a: 0, v: TUNE.speed, turn: 0, steer: 0, next: first, r: TUNE.r, seg: 0, i: 0, s: 0, depth: 0, side, zone: 0,
       lives, shield: false, safe: 0, boost: 0, small: 0, flush: 0, slow: false, state: 'bowl', stateT: 0, hits: 0, picks: 0, time: 0, place: 0, wall: 0, rub: 0,
       k: 0, k2: 0, alt: -1, w: segs[0].w[0], room: segs[0].w[0] });
     own.push({ px: 0, py: 0, near: 0, slowT: 0, jet: null, fx: 0, fy: 0, fa: 0, tx: 0, ty: 0, ta: 0, back: 0, backSeg: 0, brain: c.cpu > 0 ? createCpu(D, clamp(c.cpu | 0, 1, 3), mix(seed, 17, p)) : null, forked: -1, slide: 0 });
@@ -140,7 +141,7 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     if (q.small > 0 && (q.small -= H) <= 0) { q.small = 0; on(p, 'small', false); }
     if (q.boost > 0 && (q.boost -= H) <= 0) { q.boost = 0; on(p, 'boost', false); }
     if (q.flush > 0) { ridden(p); if (q.seg !== was) change(p, was); return; }
-    if (m.brain) { const d = m.brain.step(q, by, t, H); if (d) lean(p, d); }
+    if (m.brain) { const d = m.brain.step(q, by, t, H); if (d) lean(p, q.next); }      // (the computer has the same one button)
     const mul = (q.boost > 0 ? TUNE.boost : 1) * (1 - cost.drag * q.rub), e = advance(q, D, by, t, q.r, mul), th = HIT.th;
     if (q.slow) { if (m.slowT <= 0) on(p, 'slow', true); m.slowT = 0.12; } else if (m.slowT > 0 && (m.slowT -= H) <= 0) { m.slowT = 0; on(p, 'slow', false); }
     if (HIT.jet) { if (m.jet !== HIT.jet) { m.jet = HIT.jet; say('shove', p, { id: HIT.jet.id }); } } else if (m.jet && Math.abs(m.jet.s - q.s) > 130) m.jet = null;
@@ -197,7 +198,7 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
       const l = d > 14 ? 0 : d < -14 ? 1 : state.leader; if (l !== state.leader && state.phase === 'run') { const had = state.leader; state.leader = l; if (had >= 0 || t > 1.5) say('lead', l); }
     } else state.leader = 0;
   }
-  function lean(p, dir) { const q = poops[p]; dir = dir < 0 ? -1 : 1; if (q.steer === dir) return; q.steer = dir; say('lean', p, { dir }); }
+  function lean(p, dir) { const q = poops[p]; dir = dir < 0 ? -1 : 1; if (q.steer === dir) return; q.steer = dir; q.next = -dir; say('lean', p, { dir }); }
 
   /* ------------------------------------------------------------------ what the others call */
   let shownCount = false;
@@ -217,6 +218,9 @@ export function createRace({ drain, players = [], diff = 'easy', seed = 1 }) {
     show(acc);
   };
   let fresh = false;      // presses made between two steps are told in the next one's events
+  /** The one button: turn the other way. */
+  race.flip = (p) => { const q = poops[p]; if (q) race.steer(p, q.next); };
+  /** A lean by name: the tests and the planner's playback. No player's hand reaches this. */
   race.steer = (p, dir) => { const q = poops[p]; if (!q || own[p].brain || state.phase !== 'run' || q.state === 'out' || q.state === 'done' || q.state === 'bowl') return; if (!fresh) { events.length = 0; fresh = true; } lean(p, dir); };
   const debug = (fn) => (...a) => { if (!shownCount) for (let p = 0; p < N; p++) { poops[p].x = own[p].px; poops[p].y = own[p].py; } if (!fresh) { events.length = 0; fresh = true; } const r = fn(...a); show(acc); return r; };
   const start = () => { if (state.phase === 'count') { ticks = -1; tick(); } };

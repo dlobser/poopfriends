@@ -1,8 +1,8 @@
 // The small screens: loading, title, pause, result, how to play, settings. (Setting up a race is setup.js.) Still pictures, all of them (HEAT).
-import { el, btn, any, num, clamp01, coarse, onCoarse, ICON, setText, setHidden, clock } from './dom.js';
+import { el, btn, any, num, clamp01, onCoarse, ICON, setText, setHidden, clock } from './dom.js';
 import { fillPics, friendName, picTag, pooSVG } from './art.js';
 import { DIFFS, SIZES } from '../core/catalog.js';
-import { buttons, handOf } from './hud.js';
+import { press, rule, keysPic, handOf } from './hud.js';
 import { createLogo } from './logo.js';
 
 const SILLY = ['Lifting the lid', 'Rolling out the clay', 'Bending the pipes', 'Bending them again', 'Growing roots in the plumbing', 'Losing a toy car', 'Collecting hair', 'Asking the goldfish to move over', 'Holding it in', 'Counting the sheets. Two-ply'];
@@ -22,10 +22,10 @@ const FULL = `<button type="button" class="pf-btn icon sky rb-full" data-act="fu
 
 export function createTitle(app) {
   const node = el(`<section class="rb-screen rb-title"><div class="rb-title-name"></div>
-    <div class="rb-title-go">${btn('one', 'One player', 'pink lg')}${btn('two', 'Two players', 'yel lg')}<div class="rb-more">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div>${FULL}</section>`);
+    <div class="rb-title-go">${btn('one', 'One player', 'pink lg')}${btn('two', 'Two players', 'yel lg')}<div class="rb-more">${btn('how', 'How to play')}${btn('settings', 'Settings')}</div></div><p class="rb-say"></p>${FULL}</section>`), say = node.querySelector('.rb-say'), paint = () => setText(say, rule(handOf(0, false)));
   if (window.pfClay) node.prepend(window.pfClay.home());      // the way back to the main page: the kit's own, first thing in the menu
   node.querySelector('.rb-title-name').append(createLogo());
-  return { node, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' ? 'two' : 'one'; } };
+  return { node, enter: paint, repaint: paint, get primary() { return app.save && app.save.last && app.save.last.mode === 'two' ? 'two' : 'one'; } };
 }
 
 /* ------------------------------------------------------------------ pause */
@@ -36,7 +36,7 @@ export function createPause(app) {
   const whose = node.querySelector('.rb-whose');
   const paint = () => {
     const g = app.game || {}, two = g.mode === 'two';
-    whose.innerHTML = (two ? [0, 1] : [0]).map((p) => { const h = handOf(p, two), B = buttons(p, two, h); return `<span class="is-p${p}">${two ? `<b>${sideOf(p)}</b> ` : ''}${h === 'touch' ? `Tap the left or right half${two ? ' of your view' : ''}` : `${B[0]} left ${B[1]} right`}</span>`; }).join('') + `<span>Drain No. ${g.seed || '?'}</span>`;
+    whose.innerHTML = (two ? [0, 1] : [0]).map((p) => { const h = handOf(p, two); return `<span class="is-p${p}">${two ? `<b>${sideOf(p)}</b> ${press(p, two, h)}` : rule(h)}</span>`; }).join('') + `<span>Drain No. ${g.seed || '?'}</span>`;
   };
   return { node, primary: 'resume', back: 'resume', enter: paint, repaint: paint };
 }
@@ -80,16 +80,16 @@ const POO = (x, y, k = 0.42, id = 'rabbit', mood = '') => pooSVG(id, mood).repla
 const LINE = (d, c = '#ffd566', w = 7, more = '') => `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${more}/>`, DOTS = 'stroke-dasharray="1 13"';
 /** as in the race: the pipe runs down the picture */
 const CARDS = [
-  ['You always lean', 'You start off straight. From your first press you lean left or right, and letting go does nothing.', PIC(`${TUBE('M100-200V400', 178)}${LINE('M96 74Q92 126 50 146m20-18-20 18 25 9')}${LINE('M104 74Q108 126 150 146m-20-18 20 18-25 9', '#ff8fbe')}${POO(100, 60, 0.6)}`)],
-  ['Waggle to go straight', 'Left, right, left, right. Little taps.', PIC(`${TUBE('M100-200V400', 118)}${LINE('M100-8q-38 20 0 40t0 40 0 40', '#ffd566', 7, DOTS)}${POO(98, 146, 0.56)}`)],
-  ['Round a bend', 'Hold its side. Tap the other way before you hit the inside.', PIC(`${TUBE('M52-200V56Q52 138 134 138H400', 84)}${LINE('M54-6V50Q56 122 112 134', '#ffd566', 7, DOTS)}${POO(142, 136, 0.54)}`)],
+  ['One button', 'You start off straight. Every press turns you the other way: left, then right, then left.', PIC(`${TUBE('M100-200V400', 178)}${LINE('M96 74Q92 126 50 146m20-18-20 18 25 9')}${LINE('M104 74Q108 126 150 146m-20-18 20 18-25 9', '#ff8fbe')}${POO(100, 60, 0.6)}`)],
+  ['Tap tap tap goes straight', 'You are always turning. Quick presses keep you in the middle.', PIC(`${TUBE('M100-200V400', 118)}${LINE('M100-8q-38 20 0 40t0 40 0 40', '#ffd566', 7, DOTS)}${POO(98, 146, 0.56)}`)],
+  ['Round a bend', 'Turn into it and wait. Press before you hit the inside.', PIC(`${TUBE('M52-200V56Q52 138 134 138H400', 84)}${LINE('M54-6V50Q56 122 112 134', '#ffd566', 7, DOTS)}${POO(142, 136, 0.54)}`)],
   ['Walls hurt', 'Slide along one and it drags you slow. <b>Two players:</b> a bump only costs time, more on Hard. Nobody is ever out. <b>One player:</b> three lives; a scrape costs half of one. On Hard, one touch and you are stuck. Ducks count too.', PIC(`${TUBE('M122-200V400', 134)}${LINE('M94 72l12-22M112 98l26-4M98 124l18 18', '#ff6a52', 9)}${LINE('M150-6Q148 60 92 88', '#ffd566', 7, DOTS)}${POO(76, 98, 0.62, 'rabbit', 'out')}`)],
 ];
 const PICKS = [['life', 'a life (one player)'], ['shield', 'pops instead of you'], ['boost', 'faster'], ['small', 'smaller'], ['flush', 'a free ride'], ['clog', 'lands in their way']];
 export function createHow(app) {
   const node = el(`<section class="rb-screen rb-how"><h1 class="pf-plate big">How to play</h1><div class="rb-cards">${CARDS.map(([t, s, p]) => `<article class="pf-slab"><div class="rb-card-pic">${p}</div><h3>${t}</h3><p>${s}</p></article>`).join('')}</div>
     <div class="rb-picks pf-slab">${PICKS.map(([k, s]) => `<span>${picTag('icon.' + k)}${s}</span>`).join('')}</div><p class="rb-line"></p><div class="pf-row rb-foot">${btn('back', 'Got it', 'pink')}</div></section>`);
-  const line = node.querySelector('.rb-line'), paint = () => { const k = (B) => `${B[0]}${B[1]}`; line.innerHTML = handOf(0, false) === 'pad' ? `Stick, d-pad or ${k(buttons(0, false, 'pad'))}. First one out wins.` : coarse() ? 'Tap the left or right half of your view. First one out wins.' : `Player 1 ${k(buttons(0, true, 'keys'))} Player 2 ${k(buttons(1, true, 'keys'))} One player: either. First one out wins.`; };
+  const line = node.querySelector('.rb-line'), paint = () => { const h = handOf(0, false); line.innerHTML = `${rule(h)}. ` + (h === 'pad' ? 'Two players: a controller each. Start pauses.' : h === 'touch' ? 'Two players: tap your own view.' : `Two players: ${keysPic(0)} player 1, ${keysPic(1)} player 2. Esc or P pauses.`); };
   onCoarse(() => { if (!node.hidden) paint(); });
   return { node, primary: 'back', back: 'back', enter() { paint(); fillPics(node); }, repaint: paint };
 }
