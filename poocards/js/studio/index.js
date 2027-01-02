@@ -9,7 +9,7 @@ import { BEST } from './moments.js';
 
 const small = typeof navigator !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) <= 4);
 const LIMIT = (small ? 72 : 220) * 1048576, STICKER_MOST = small ? 900 : 1300, STEP = 4;      // bytes of sprites kept; px a sticker may be; sharpness goes in quarters of a doubling
-const BROWN = '#8a5630', POOP = /^(pile|pellet|cube|splat|drop)/;
+const BROWN = '#8a5630', POOP = /^(pile|pellet|cube|splat|drop|poo\.)/;
 /** the next step of sharpness up from ppu */
 const stepOf = (ppu) => Math.round(2 ** (Math.ceil(Math.log2(Math.min(64, Math.max(0.2, +ppu || 1))) * STEP - 0.02) / STEP) * 1000) / 1000;
 /** the clay that LOOKS like this colour once it is lit (a dark one comes out lighter than it is). The poop's own brown is given as it is: that is the Studio's poop */
@@ -77,10 +77,12 @@ export function createStudio({ onload = () => {} } = {}) {
   /* ---------- stickers: BOX is in the sculpture's own units, `size` says how tall the catalog wants it */
   const fit = (s) => { const d = STICKERS[s], b = BOX[s]; return d && b ? d.size / (b[3] - b[1]) : 1; };      // b: left, top, right, bottom, y down, from the sculpture's origin
   const clay = (s) => !!STICKERS[s] && !s.startsWith('cut.') && art.has(s);
-  const color = (s, tint) => (STICKERS[s].tint && tint ? tint : POOP.test(s) ? BROWN : null);
-  const stickerJob = (s, tint, step) => async () => {
+  const color = (s, tint) => (STICKERS[s].tint && tint ? tint : STICKERS[s].own || (POOP.test(s) ? BROWN : null));
+  /** the face to put on it: null = the one it was modelled with (a poop of js/art/poops.js has none of its own, so it gets the catalog's) */
+  const wear = (s, face) => (STICKERS[s].face == null ? null : face || (s.startsWith('poo.') ? STICKERS[s].face : null));
+  const stickerJob = (s, tint, step, face) => async () => {
     const b = BOX[s], r = [-b[0] + 3, -b[1] + 3, b[2] + 3, b[3] + 3], k = fit(s); let px = step * k; const most = STICKER_MOST / Math.max(r[0] + r[2], r[1] + r[3]), top = px > most; px = Math.min(px, most); const foot = STICKERS[s].anchor === 'foot';
-    const c = await art.sticker(s, tint ? rgb(tint) : null, px, r); if (!c) return null; stats.stickers++; return { img: c, ax: (r[0] + (b[0] + b[2]) / 2) * px, ay: (r[1] + (foot ? 0 : (b[1] + b[3]) / 2)) * px, ppu: px / k, top };
+    const c = await art.sticker(s, tint ? rgb(tint) : null, px, r, face); if (!c) return null; stats.stickers++; return { img: c, ax: (r[0] + (b[0] + b[2]) / 2) * px, ay: (r[1] + (foot ? 0 : (b[1] + b[3]) / 2)) * px, ppu: px / k, top };
   };
 
   /* ---------- sets */
@@ -108,8 +110,9 @@ export function createStudio({ onload = () => {} } = {}) {
       if (cam && cam.up && burst < 14) { const t0 = performance.now(), low = Math.min(step, stepOf(small ? 0.9 : 1.6)); let p = null; try { p = shoot(cam, S, low); } catch { p = null; } burst += performance.now() - t0; if (p) { put(S.key, low, p); if (low < step) ask(S.key, step, figureJob(S, step), false); return p; } }
       ask(S.key, step, figureJob(S, step), false); return null;
     },
-    sticker(s, tint, ppu) { if (off || !clay(s)) return Promise.resolve(null); const c = color(s, tint), step = stepOf(ppu), key = `${s} ${c}`, had = look(key, step); return had && !had.poor ? Promise.resolve(had.sprite) : ask(key, step, stickerJob(s, c, step), true); },
-    stickerNow(s, tint, ppu) { if (off || !clay(s)) return null; const c = color(s, tint), step = stepOf(ppu), key = `${s} ${c}`, had = look(key, step); if (!had || had.poor) ask(key, step, stickerJob(s, c, step), false); return had ? had.sprite : null; },
+    /** face: one of FACES, for the poops that can pull one; nothing = its own */
+    sticker(s, tint, ppu, face) { if (off || !clay(s)) return Promise.resolve(null); const c = color(s, tint), f = wear(s, face), step = stepOf(ppu), key = `${s} ${c} ${f}`, had = look(key, step); return had && !had.poor ? Promise.resolve(had.sprite) : ask(key, step, stickerJob(s, c, step, f), true); },
+    stickerNow(s, tint, ppu, face) { if (off || !clay(s)) return null; const c = color(s, tint), f = wear(s, face), step = stepOf(ppu), key = `${s} ${c} ${f}`, had = look(key, step); if (!had || had.poor) ask(key, step, stickerJob(s, c, step, f), false); return had ? had.sprite : null; },
     async scene(id, w, h) { if (off || !isSet(id)) return null; w = px(w); h = px(h); const T = stage(id, w, h), had = look(T.thing, T.tier), p = had && !had.poor ? had.sprite : await ask(T.thing, T.tier, setJob(T), true); return p ? cut(id, w, h, p) : null; },
     sceneNow(id, w, h) { if (off || !isSet(id)) return null; w = px(w); h = px(h); const T = stage(id, w, h), had = look(T.thing, T.tier); if (!had || had.poor) ask(T.thing, T.tier, setJob(T), false); return had ? cut(id, w, h, had.sprite) : null; },
     box(spec) {
@@ -117,6 +120,8 @@ export function createStudio({ onload = () => {} } = {}) {
       return { w: b[2] - b[0], h: b[3] - b[1], ax: -b[0], ay: b[3] };
     },
     stickerBox(s) { const b = BOX[s], d = STICKERS[s]; if (!b) { const h = d ? d.size : 50; return { w: h, h, ax: h / 2, ay: d && d.anchor === 'foot' ? h : h / 2 }; } const k = fit(s), w = (b[2] - b[0]) * k, h = (b[3] - b[1]) * k; return { w, h, ax: w / 2, ay: d && d.anchor === 'foot' ? -b[1] * k : h / 2 }; },
+    /** the part of a poop where its face is, as a box like stickerBox's: for the face picker */
+    faceBox(s) { const p = art.faceSpot(s), b = BOX[s]; if (!p || !b) return null; const k = fit(s), r = p.u * 4.1 * k, cx = (b[0] + b[2]) / 2, oy = STICKERS[s].anchor === 'foot' ? 0 : (b[1] + b[3]) / 2; return { w: r * 2, h: r * 2, ax: r - (p.x - cx) * k, ay: r + (p.y + oy - p.u * 0.35) * k }; },
     /** put the graphics memory away until the next question (poo painting opens a context of its own) */
     rest() { if (cam && !busy) { cam.close(); cam = null; } if (!busy) art.close(); sized.clear(); },
     /** for dev/studio-test.mjs */

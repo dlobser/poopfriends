@@ -16,7 +16,7 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
   /* ---------- small messages, and a question ---------- */
   let sayT = 0;
   function say(words, ms = 2600, act, f) { clearTimeout(sayT); says.textContent = ''; const t = el('div.pf-toast' + (act ? '' : '.still'), {}, words, act && el('button.pf-btn.sm.pink', { onclick: () => { says.textContent = ''; f(); } }, act)); says.append(t); sayT = setTimeout(() => { if (says.contains(t)) says.textContent = ''; }, ms); }
-  const ask = (words, yes) => new Promise((ok) => { const done = (v) => { w.remove(); ok(v); }, no = el('button.pf-btn', { onclick: () => done(false) }, 'No'), w = el('div.ask', { role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === w) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); } }, el('div.pf-slab', {}, el('p', {}, words), el('div.pf-row', {}, no, el('button.pf-btn.pink', { onclick: () => done(true) }, yes)))); document.body.append(w); no.focus(); });
+  const ask = (words, yes, nope = 'No') => new Promise((ok) => { const done = (v) => { w.remove(); ok(v); }, no = el('button.pf-btn', { onclick: () => done(false) }, nope), w = el('div.ask', { role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === w) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); } }, el('div.pf-slab', {}, [].concat(words).map((x) => el('p', {}, x)), el('div.pf-row', {}, no, el('button.pf-btn.pink', { onclick: () => done(true) }, yes)))); document.body.append(w); no.focus(); });
 
   /* ---------- the frame ---------- */
   const undoB = btn('undo', 'Undo (Ctrl+Z)', () => store.undo()), redoB = btn('redo', 'Redo (Ctrl+Y)', () => store.redo()), faces = el('nav.pf-seg', { id: 'faces', role: 'tablist', 'aria-label': 'The sides of the card' }), stageBox = el('main', { id: 'stage' }), strip = el('div', { id: 'strip' }), bar = el('nav', { id: 'bar', 'aria-label': 'Drawers' });
@@ -27,7 +27,7 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
   const stage = createStage({ host: stageBox, store, picture, onEdit: (it) => open(DRAWER_OF[it.t]) });
 
   /* ---------- the drawer ---------- */
-  const drawers = createDrawers({ store, studio, picture, paint, viewer, templates, stage, C, pumpOf: () => pump, tabs, again: () => build(true), say, wide, acts: { paintByHand, shop: toShop, saveFile, openFile, float, savePicture } });
+  const drawers = createDrawers({ store, io, ask, studio, picture, paint, viewer, templates, stage, C, pumpOf: () => pump, tabs, again: () => build(true), say, wide, acts: { paintByHand, shop: toShop, saveFile, openFile, float, savePicture } });
   function build(stay) {
     if (!drawer) return; const y = stay ? body.scrollTop : 0, t = drawers.tabsOf(drawer), now = drawers.tabNow(drawer); C.clear(); pump?.end(); head.textContent = '';
     headOf(t, now); const next = document.createDocumentFragment(), box = el('div.sheetin'); next.append(box); body.textContent = ''; body.append(next); pump = createPump(body, 2); drawers.draw[drawer](box); body.scrollTop = y; pump.soon();
@@ -57,8 +57,8 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
   function drawStrip() {
     strip.textContent = ''; const add = (...l) => strip.append(...l.filter(Boolean)), it = store.item;
     if (!it) { strip.append(el('span.tip', {}, store.items.some((i) => i.t !== 'pnt') ? 'Tap anything on the card to move it' : 'Nothing here yet: open a drawer')); return; }
-    const words = it.t === 'fig' ? 'Pose' : it.t === 'stk' ? 'Change' : 'Type';
-    add(el('button.pf-btn.sm.yel.main', { title: it.t === 'fig' ? CAST[it.who].name : it.t === 'stk' ? STICKERS[it.s].name : 'Type on the card', onclick: () => { if (it.t === 'txt') { if (!wide()) open('words'); stage.type(it.id); } else { tabs[DRAWER_OF[it.t]] = it.t === 'fig' ? 'pose' : 'look'; open(DRAWER_OF[it.t]); } } }, icon('pencil'), words),
+    const words = it.t === 'fig' ? 'Pose' : it.t === 'stk' || it.t === 'pic' ? 'Change' : 'Type';
+    add(el('button.pf-btn.sm.yel.main', { title: it.t === 'fig' ? CAST[it.who].name : it.t === 'stk' ? STICKERS[it.s].name : it.t === 'pic' ? it.name : 'Type on the card', onclick: () => { if (it.t === 'txt') { if (!wide()) open('words'); stage.type(it.id); } else { tabs[DRAWER_OF[it.t]] = it.t === 'fig' ? 'pose' : 'look'; open(DRAWER_OF[it.t]); } } }, icon('pencil'), words),
       it.t === 'txt' && el('button.pf-btn.sm.yel.main', { title: 'Choose another font', onclick: () => { tabs.words = 'font'; open('words'); } }, 'Font'), 'flip' in it && btn('flip', 'Turn it the other way', flip), btn('up', 'Bring it forward', () => order(1)), btn('down', 'Send it back', () => order(-1)), btn('copy', 'Another like it (Ctrl+D)', twin), btn('bin', 'Throw it away (Delete)', bin, '.binB'));
   }
 
@@ -67,7 +67,7 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
     if (w === 'card' || w === 'hist' || w === 'swap') { undoB.disabled = !store.canUndo; redoB.disabled = !store.canRedo; }
     if (w === 'sel' || w === 'face' || w === 'swap') {
       drawStrip(); if (w !== 'sel') drawFaces();
-      if (drawer) { const it = store.item, want = it && DRAWER_OF[it.t]; if (drawers.adding) { if (drawer === want && drawer === 'things') { headOf(drawers.tabsOf(drawer), drawers.tabNow(drawer)); return; } } else if (want === 'things' && w === 'sel') tabs.things = 'look'; if (want && want !== drawer && ['friends', 'things', 'words'].includes(drawer)) drawer = want; app.dataset.drawer = drawer; build(w === 'swap'); }
+      if (drawer) { const it = store.item, want = it && DRAWER_OF[it.t]; if (drawers.adding) { if (drawer === want && drawer === 'things') { headOf(drawers.tabsOf(drawer), drawers.tabNow(drawer)); drawers.fillFaces(); return; } } else if (want === 'things' && w === 'sel') tabs.things = 'look'; if (want && want !== drawer && ['friends', 'things', 'words'].includes(drawer)) drawer = want; app.dataset.drawer = drawer; build(w === 'swap'); }
     }
     if (w === 'typed' && drawer === 'words') build(true);
   });
@@ -103,7 +103,15 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
   function land() { const a = air; if (!a) return; air = null; try { a.close(); } catch { /* it has gone already */ } try { viewer?.hush?.(); } catch { /* no sound */ } over.hidden = true; over.textContent = ''; stage.layout(); }
   function float() {
     if (!viewer) { say('The floating card did not load. Open the page again to try once more.', 5000); return null; } if (air || busy) return air; store.flush(); store.select(null); over.textContent = ''; over.hidden = false;
-    try { air = viewer.open(clone(store.card), over, { shared: false, io, onClose: land }); return air; } catch (e) { console.error('Card Shop: the floating card', e); over.hidden = true; air = null; say('The card would not take off.'); return null; }
+    try { air = viewer.open(clone(store.card), over, { shared: false, io, onClose: land, onPrint: () => { land(); openPrint(); }, onPicture: saveWhole }); return air; } catch (e) { console.error('Card Shop: the floating card', e); over.hidden = true; air = null; say('The card would not take off.'); return null; }
+  }
+  /** every side in one picture, the inside opened out: what somebody can be sent instead of a link */
+  async function saveWhole() {
+    try {
+      const card = clone(store.card), [w, h] = facePx(1400), g = 50, top = card.size.fold === 'top', rows = card.size.fold === 'none' ? [['front'], ['back']] : [['front'], ['inL', 'inR'], ['back']], c = document.createElement('canvas'); c.width = g + rows.reduce((n, r) => n + g + w * (top ? 1 : r.length), 0); c.height = g * 2 + h * (top && rows.length > 2 ? 2 : 1); const x = c.getContext('2d'); x.fillStyle = '#F6EBD6'; x.fillRect(0, 0, c.width, c.height); let X = g;
+      for (const r of rows) { const W = w * (top ? 1 : r.length), H = h * (top ? r.length : 1), Y = (c.height - H) / 2; x.save(); x.shadowColor = 'rgba(40,10,34,.4)'; x.shadowBlur = 22; x.shadowOffsetY = 8; x.fillStyle = '#fff'; x.fillRect(X, Y, W, H); x.restore(); for (const [i, f] of r.entries()) x.drawImage(await picture.render(card, f, w, h), X + (top ? 0 : i * w), Y + (top ? i * h : 0)); X += W + g; }
+      const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!b) throw new Error('no picture'); download(b, fileName('png')); return true;
+    } catch (e) { console.error('Card Shop: the whole card', e); return false; }
   }
   async function savePicture() { say('Drawing it big...', 20000); try { const [w, h] = facePx(Math.min(2550, Math.max(...Object.values(faceInches(store.card))) * 300)), f = store.face, bare = store.card.faces[f].bg.id === 'none', c = await picture.render(clone(store.card), f, w, h, { bare }), b = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!b) throw new Error('no picture'); download(b, fileName('png', '-' + f)); say(bare ? 'Saved, with nothing behind it.' : 'Saved to your downloads.'); } catch (e) { console.error(e); say('The picture did not come out.', 5000); } }
 
@@ -116,5 +124,5 @@ export function createUI({ app, shopHost, over, says, store, studio, picture, pa
   /* ---------- the window: a keyboard on a phone takes half of it ---------- */
   const fit = () => { const v = window.visualViewport; app.style.height = v && v.height < innerHeight - 40 ? v.height + 'px' : ''; if (v && v.offsetTop) scrollTo(0, 0); if (!app.hidden) stage.layout(); };
   addEventListener('resize', fit); window.visualViewport?.addEventListener('resize', fit); app.addEventListener('focusin', (e) => { if (e.target.matches('#sheet .txt') && matchMedia('(pointer:coarse)').matches) { app.classList.add('kb'); fit(); } }); app.addEventListener('focusout', () => setTimeout(() => { if (!app.querySelector('#sheet .txt:focus')) { app.classList.remove('kb'); if (!app.hidden) stage.layout(); } }, 60));
-  return { stage, shop, edit, toShop, open, float, say, ask, build, get drawer() { return drawer; }, get pump() { return pump; }, loaded() { stage.redraw(); if (drawer) pump?.soon(); } };
+  return { stage, shop, edit, toShop, open, float, takeIn: drawers.takeIn, saveWhole, say, ask, build, get drawer() { return drawer; }, get pump() { return pump; }, loaded() { stage.redraw(); if (drawer) pump?.soon(); } };
 }

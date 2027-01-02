@@ -34,11 +34,27 @@ export const MOODS = ['happy', 'sad', 'angry', 'scared', 'smug', 'gross', 'manic
 
 /* ------------------------------------------------------------------ stickers */
 // clay: pressed by the Studio's art. cut: flat paper cut-outs drawn in 2D, sharp at any size. size: about how tall it is at scale 1, in units.
-// tint: the colour may be changed (item.tint). anchor: 'foot' = (x, y) is the bottom middle, otherwise the middle.
+// tint: the colour may be changed (item.tint). anchor: 'foot' = (x, y) is the bottom middle, otherwise the middle. own: the colour it has when none is given.
+// face: it can pull any of FACES (item.face); the one named is what it does when the card names none ('' = the face it was first modelled with).
+export const FACES = [
+  { id: 'happy', name: 'Happy' }, { id: 'laugh', name: 'Crying laughing' }, { id: 'love', name: 'In love' }, { id: 'cheeky', name: 'Cheeky' }, { id: 'smug', name: 'Smug' }, { id: 'sleepy', name: 'Sleepy' },
+  { id: 'shock', name: 'Shocked' }, { id: 'sad', name: 'Sad' }, { id: 'angry', name: 'Angry' }, { id: 'sick', name: 'Queasy' }, { id: 'none', name: 'No face' },
+];
+export const FACE_NAME = Object.fromEntries(FACES.map((f) => [f.id, f.name]));
 export const STICKER_GROUPS = [
   { id: 'poop', name: 'Poop', items: [
-    { s: 'pile.0', name: 'Small pile', size: 60, tint: true, anchor: 'foot' }, { s: 'pile.1', name: 'Pile', size: 90, tint: true, anchor: 'foot' }, { s: 'pile.2', name: 'Big pile', size: 130, tint: true, anchor: 'foot' },
-    { s: 'pile.huge', name: 'Mountain', size: 420, tint: true, anchor: 'foot' }, { s: 'pellet', name: 'Pellet', size: 26, tint: true }, { s: 'cube', name: 'Cube', size: 44, tint: true },
+    { s: 'poo.classic', name: 'Picture-book poop', size: 100, tint: true, anchor: 'foot', face: 'happy' }, { s: 'poo.tiny', name: 'Tiny plop', size: 48, tint: true, anchor: 'foot', face: 'shock' }, { s: 'poo.giant', name: 'Giant swirl', size: 170, tint: true, anchor: 'foot', face: 'smug' },
+    { s: 'poo.duo', name: 'Big one, little one', size: 92, tint: true, anchor: 'foot', face: 'love' }, { s: 'poo.log', name: 'Log', size: 60, tint: true, anchor: 'foot', face: 'sleepy' }, { s: 'poo.nuggets', name: 'Rabbit droppings', size: 72, tint: true, anchor: 'foot', face: 'cheeky' },
+    { s: 'poo.corn', name: 'Corn on the plop', size: 96, tint: true, anchor: 'foot', face: 'laugh' }, { s: 'poo.sparkly', name: 'Sparkly', size: 108, tint: true, anchor: 'foot', face: 'love' }, { s: 'poo.gold', name: 'Solid gold', size: 106, tint: true, own: '#F2B632', anchor: 'foot', face: 'smug' },
+    { s: 'poo.rainbow', name: 'Rainbow', size: 104, anchor: 'foot', face: 'happy' }, { s: 'poo.melting', name: 'Melting', size: 78, tint: true, anchor: 'foot', face: 'sick' }, { s: 'poo.dry', name: 'Dried out', size: 100, tint: true, own: '#B08A62', anchor: 'foot', face: 'angry' },
+    { s: 'poo.flies', name: 'With flies', size: 124, tint: true, anchor: 'foot', face: 'sad' }, { s: 'poo.splat', name: 'Splat with a face', size: 120, tint: true, face: 'shock' }, { s: 'poo.wiggler', name: 'Wiggler', size: 122, tint: true, anchor: 'foot', face: 'cheeky' },
+    { s: 'poo.heart', name: 'Heart', size: 94, tint: true, anchor: 'foot', face: 'love' }, { s: 'poo.nappy', name: 'In a nappy', size: 100, tint: true, anchor: 'foot', face: 'laugh' }, { s: 'poo.party', name: 'Party hat', size: 130, tint: true, anchor: 'foot', face: 'laugh' },
+    { s: 'poo.royal', name: 'Royal', size: 106, tint: true, anchor: 'foot', face: 'smug' }, { s: 'poo.iced', name: 'Iced, with a cherry', size: 126, tint: true, anchor: 'foot', face: 'happy' }, { s: 'poo.cone', name: 'In a cone', size: 166, tint: true, anchor: 'foot', face: 'cheeky' },
+    { s: 'poo.gift', name: 'With a bow', size: 108, tint: true, anchor: 'foot', face: 'happy' }, { s: 'poo.wrapped', name: 'Wrapped in loo roll', size: 99, tint: true, anchor: 'foot', face: 'shock' }, { s: 'poo.poorly', name: 'Poorly', size: 106, tint: true, anchor: 'foot', face: 'sick' },
+    { s: 'poo.clever', name: 'Clever', size: 94, tint: true, anchor: 'foot', face: 'smug' }, { s: 'poo.blooming', name: 'In bloom', size: 130, tint: true, anchor: 'foot', face: 'happy' }, { s: 'poo.woolly', name: 'Woolly hat and scarf', size: 112, tint: true, anchor: 'foot', face: 'sleepy' },
+    { s: 'poo.witchy', name: 'Witchy', size: 136, tint: true, anchor: 'foot', face: 'angry' },
+    { s: 'pile.0', name: 'Small pile', size: 60, tint: true, face: '', anchor: 'foot' }, { s: 'pile.1', name: 'Pile', size: 90, tint: true, face: '', anchor: 'foot' }, { s: 'pile.2', name: 'Big pile', size: 130, tint: true, face: '', anchor: 'foot' },
+    { s: 'pile.huge', name: 'Mountain', size: 420, tint: true, face: '', anchor: 'foot' }, { s: 'pellet', name: 'Pellet', size: 26, tint: true, face: 'none' }, { s: 'cube', name: 'Cube', size: 44, tint: true, face: '' },
     { s: 'splat.0', name: 'Splat', size: 70, tint: true }, { s: 'splat.1', name: 'Splat 2', size: 70, tint: true }, { s: 'splat.2', name: 'Splat 3', size: 70, tint: true }, { s: 'splat.3', name: 'Splat 4', size: 70, tint: true },
     { s: 'drop.0', name: 'Drop', size: 30, tint: true }, { s: 'drop.1', name: 'Drop 2', size: 30, tint: true }, { s: 'whiff', name: 'Whiff', size: 60 }, { s: 'steam', name: 'Steam', size: 60 }, { s: 'puff.0', name: 'Puff', size: 60 }, { s: 'puff.1', name: 'Puff 2', size: 60 }, { s: 'puff.2', name: 'Puff 3', size: 60 },
   ] },

@@ -1,6 +1,6 @@
 // Card Shop: what a card is. Plain data (JSON all the way down), so that a card can be saved, shared, undone and tested without a
 // browser. Nothing in here draws. See CONTRACT.md section 2 for the meaning of every field.
-import { SIZE, SIZE_DEFAULT, BACKDROP, FONT_DEFAULT, FONTS, CAST, POSES, MOODS, STICKERS, TEXT_BOXES, SOUND, SOUND_DEFAULT, inches } from './catalog.js';
+import { SIZE, SIZE_DEFAULT, BACKDROP, FONT_DEFAULT, FONTS, CAST, POSES, MOODS, STICKERS, FACE_NAME, TEXT_BOXES, SOUND, SOUND_DEFAULT, inches } from './catalog.js';
 
 export const VERSION = 1;
 let seq = 0;
@@ -39,7 +39,10 @@ export function newCard(sizeId = SIZE_DEFAULT, custom) {
 
 /* ---------- things on a face. x, y: where it is, 0..1 across and down the face. k: its scale. rot: degrees, clockwise. al: 0..1. ---------- */
 export const makeFigure = (o = {}) => ({ t: 'fig', id: uid(), who: 'rabbit', pose: 'idle', pt: null, mood: 'happy', turn: 0.6, flip: false, mess: 0, shadow: true, x: 0.5, y: 0.82, k: 3, rot: 0, al: 1, ...o });
-export const makeSticker = (o = {}) => ({ t: 'stk', id: uid(), s: 'pile.1', tint: null, flip: false, x: 0.5, y: 0.5, k: 3, rot: 0, al: 1, ...o });
+export const makeSticker = (o = {}) => ({ t: 'stk', id: uid(), s: 'pile.1', tint: null, face: null, flip: false, x: 0.5, y: 0.5, k: 3, rot: 0, al: 1, ...o });
+// a picture of the maker's own (js/io own pictures): key names it in this browser's store; w, h: its shape. Its long side is PIC_SIZE * k units.
+export const PIC_SIZE = 300;
+export const makePic = (o = {}) => ({ t: 'pic', id: uid(), key: '', name: 'My picture', w: 1, h: 1, flip: false, x: 0.5, y: 0.5, k: 1.4, rot: 0, al: 1, ...o });
 export const makeText = (o = {}) => ({ t: 'txt', id: uid(), text: 'Hello', font: FONT_DEFAULT, weight: 700, size: 110, color: '#432536', outline: null, shadow: false, align: 'center', lh: 1.1, ls: 0, wrap: 0, caps: false, arc: 0, box: 'none', boxColor: '#FFFFFF', tail: null, x: 0.5, y: 0.2, rot: 0, al: 1, ...o });
 export const makePaint = (o = {}) => ({ t: 'pnt', id: uid(), key: null, auto: null, al: 1, ...o });
 
@@ -48,7 +51,8 @@ function fixItem(it) {
   const base = { id: typeof it.id === 'string' && it.id ? it.id : uid(), x: num(it.x, 0.5, -1, 2), y: num(it.y, 0.5, -1, 2), rot: num(it.rot, 0, -3600, 3600), al: num(it.al, 1, 0, 1) };
   if (it.t === 'fig') return { ...makeFigure(), ...it, ...base, who: CAST[it.who] ? it.who : 'rabbit', pose: POSES.includes(it.pose) ? it.pose : 'idle', pt: it.pt == null ? null : num(it.pt, null, 0, 30), mood: MOODS.includes(it.mood) ? it.mood : 'happy',
     turn: num(it.turn, 0.6, -1, 1), flip: !!it.flip, mess: num(it.mess, 0, 0, 1), shadow: it.shadow !== false, k: num(it.k, 3, 0.2, 30) };
-  if (it.t === 'stk') return STICKERS[it.s] ? { ...makeSticker(), ...it, ...base, tint: col(it.tint, null), flip: !!it.flip, k: num(it.k, 3, 0.1, 40) } : null;
+  if (it.t === 'stk') return STICKERS[it.s] ? { ...makeSticker(), ...it, ...base, tint: col(it.tint, null), face: STICKERS[it.s].face != null && FACE_NAME[it.face] ? it.face : null, flip: !!it.flip, k: num(it.k, 3, 0.1, 40) } : null;
+  if (it.t === 'pic') return typeof it.key === 'string' && it.key ? { ...makePic(), ...base, key: it.key.slice(0, 80), name: String(it.name ?? 'My picture').slice(0, 80), w: num(it.w, 1, 1, 20000), h: num(it.h, 1, 1, 20000), flip: !!it.flip, k: num(it.k, 1.4, 0.05, 40) } : null;
   if (it.t === 'txt') return { ...makeText(), ...it, ...base, text: String(it.text ?? '').slice(0, 2000), font: FONTS[it.font] ? it.font : FONT_DEFAULT, weight: num(it.weight, 700, 100, 900), size: num(it.size, 110, 8, 1200), color: col(it.color, '#432536'),
     outline: it.outline && typeof it.outline === 'object' ? { c: col(it.outline.c, '#FFFFFF'), w: num(it.outline.w, 0.1, 0, 0.4) } : null, shadow: !!it.shadow, align: ['left', 'center', 'right'].includes(it.align) ? it.align : 'center',
     lh: num(it.lh, 1.1, 0.6, 2.5), ls: num(it.ls, 0, -0.1, 0.6), wrap: num(it.wrap, 0, 0, 4000), caps: !!it.caps, arc: num(it.arc, 0, -300, 300), box: TEXT_BOXES.includes(it.box) ? it.box : 'none', boxColor: col(it.boxColor, '#FFFFFF'),
@@ -75,6 +79,8 @@ export function normalize(raw) {
 export const face = (card, id) => card.faces[id] || card.faces.front;
 export const findItem = (card, faceId, itemId) => face(card, faceId).items.find((i) => i.id === itemId) || null;
 export const paintOf = (card, faceId) => face(card, faceId).items.find((i) => i.t === 'pnt') || null;
+/** how many pictures of the maker's own are on the sides this card has: those cannot travel in a link */
+export const ownPics = (card) => faceList(card).reduce((n, f) => n + card.faces[f.id].items.filter((i) => i.t === 'pic').length, 0);
 /** the colours a backdrop is drawn with: the card's own where it gives them, the catalog's otherwise */
 export const bgColors = (bg) => { const d = (BACKDROP[bg.id] || BACKDROP.none).colors; return d.map((c, i) => bg.colors[i] || c); };
 /** change a card's size; everything on it is placed in fractions of the face, so nothing has to move */

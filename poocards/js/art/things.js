@@ -2,6 +2,7 @@
 // little effects have it in the middle. y up, z toward us. Some of it began in Poo Golf (toilet, can, fly, splashes) and Backed Up (chili, donut).
 import { C, EN, en } from './clay.js';
 import { PROPS } from '../studio/catalog.js';
+import { pull, poopOf, spotOf } from './poops.js';
 const K = Math.cos, S = Math.sin, D = Math.PI / 180, TAU = Math.PI * 2;
 const MOUTH = [58, 16, 30], EYE = [26, 17, 25], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
@@ -85,7 +86,9 @@ export { heap };
 /* poop. Pale: the pooper's colour is multiplied in (icons are made in brown) */
 const PALE = [250, 243, 232];
 /** soft-serve, h tall: one long roll wound up into a peak. turns: how often it goes round */
-const pile = (h, turns, seed, mood) => (k, col = PALE) => {
+/** where a pile's face goes when another than its own is asked for (js/art/poops.js puts it on) */
+const pileSpot = (h) => { const q = h / 90, b = h > 200; return { x: 0, y: (b ? 40 : 38) * q, u: (b ? 5.4 : 7.6) * q, e: (b ? 10 : 13.5) * q }; };
+const pile = (h, turns, seed, mood) => (k, col = PALE, f = null) => {
   const o = { mat: 14, k: h * 0.022 }, q = h / 90, N = Math.round(turns * 7), pts = [], w0 = Math.min(20, 50 / turns), rad = (t) => (52 - w0) * q * Math.pow(1 - t, 0.86), wide = (t) => w0 * (1 - 0.55 * t) * q, dots = [];
   for (let i = 0; i <= N; i++) { const t = i / N, a = seed + t * turns * TAU; pts.push([K(a) * rad(t), 15 * q + 57 * q * Math.pow(t, 0.92), S(a) * rad(t), wide(t)]); }
   for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1], am = seed + (i + 0.5) / N * turns * TAU, r = rad((i + 0.5) / N) * 1.10; k.coil(a.slice(0, 3), [K(am) * r, (a[1] + b[1]) / 2, S(am) * r], b.slice(0, 3), a[3], b[3], col, o);
@@ -93,13 +96,14 @@ const pile = (h, turns, seed, mood) => (k, col = PALE) => {
   k.coil([0, 12 * q, 0], [0, 36 * q, 0], [0, 66 * q, 0], 31 * q, 9 * q, col, o); const e = pts[N]; k.coil([e[0], e[1], e[2]], [2 * q, 82 * q, 2 * q], [10 * q, 87.6 * q, 4 * q], 7.6 * q, 1.8 * q, col, o);
   k.box([0, -30 * q, 0], [90 * q, 30.6 * q, 90 * q], 1, col, { cut: 1, k: 3 * q, mat: 14 });
   const zf = (x, y) => { let z = 0; for (const p of dots) { const d = p[3] ** 2 - (x - p[0]) ** 2 - (y - p[1]) ** 2; if (d > 0) z = Math.max(z, p[2] + Math.sqrt(d)); } return z; };      // how far forward the roll comes there
-  if (mood) face(k, 0, (h > 200 ? 38 : 37) * q, zf, (h > 200 ? 4.6 : 6.4) * q, (h > 200 ? 10 : 12) * q, mood);
+  if (f) pull(k, { ...pileSpot(h), z: zf }, f, col); else if (mood) face(k, 0, (h > 200 ? 38 : 37) * q, zf, (h > 200 ? 4.6 : 6.4) * q, (h > 200 ? 10 : 12) * q, mood);
 };
-const huge = (k, col = PALE) => { pile(412, 4.6, 0.7, { smug: 1, low: 1.9, w: 1.3 })(k, col); const o = { mat: 14, k: 7 };
+const huge = (k, col = PALE, f = null) => { pile(412, 4.6, 0.7, { smug: 1, low: 1.9, w: 1.3 })(k, col, f); const o = { mat: 14, k: 7 };
   for (const [x, z, r, h] of [[-168, 40, 34, 30], [172, 30, 30, 26], [-120, 120, 30, 24], [110, 128, 34, 27], [10, 160, 30, 20]]) k.ball([x, h * 0.45, z], [r, h, r * 0.8], col, o); k.box([0, -60, 0], [300, 60.6, 300], 1, col, { cut: 1, k: 6, mat: 14 }); };
-const cube = (k, col = PALE) => { const L = mix(col, C.snow, 0.5), Dk = col.map((v) => v * 0.62); k.box([0, 0, 0], [28.6, 28.6, 24], 5, col, { mat: 14, rot: [12, -20, 0] }); k.on([0, 0, 0], [12, -20, 0]); for (const [x, y, a] of [[-18, 17, 20], [17, 19, -40], [-19, -17, 70], [19, -18, 10]]) k.rod([x - 4 * K(a * D), y - 4 * S(a * D), 24], [x + 4 * K(a * D), y + 4 * S(a * D), 24], 1.2, 0.9, L, { k: 0.5 });
+const cube = (k, col = PALE, f = null) => { const L = mix(col, C.snow, 0.5), Dk = col.map((v) => v * 0.62); k.box([0, 0, 0], [28.6, 28.6, 24], 5, col, { mat: 14, rot: [12, -20, 0] }); k.on([0, 0, 0], [12, -20, 0]); for (const [x, y, a] of [[-18, 17, 20], [17, 19, -40], [-19, -17, 70], [19, -18, 10]]) k.rod([x - 4 * K(a * D), y - 4 * S(a * D), 24], [x + 4 * K(a * D), y + 4 * S(a * D), 24], 1.2, 0.9, L, { k: 0.5 });
+  if (f) { pull(k, { x: 0, y: 5, u: 5.6, e: 10.4, z: () => 24.2 }, f, col); k.on(); return; }
   face(k, 0, 3, () => 24.2, 4.8, 9.4, { mouth: 0 }); k.rod([-4, -7.6, 24.8], [4, -7.6, 24.8], 1.3, 1.3, EYE, EN); for (const s of [-1, 1]) k.rod([s * 14, 11.4, 25], [s * 5, 9.2, 25], 1.5, 1.5, Dk, EN); k.on(); };
-const pellet = (k, col = PALE) => k.ball([0, 0, 0], [12.6, 11.4, 11.6], col, { mat: 14 }).ball([4, 3, 3], [8, 8, 8], col, { mat: 14, k: 3 });
+const pellet = (k, col = PALE, f = null) => { k.ball([0, 0, 0], [12.6, 11.4, 11.6], col, { mat: 14 }).ball([4, 3, 3], [8, 8, 8], col, { mat: 14, k: 3 }); if (f) pull(k, { x: 0, y: 2, u: 2.8, e: 5, z: (x, y) => Math.max(dome(12.6, 11.4, 11.6)(x, y), 3 + dome(8, 8, 8, 4, 3)(x, y)) }, f, col); };
 
 /* white things, to be tinted */
 const N = C.snow, wet = { mat: 3, k: 5 };
@@ -129,10 +133,15 @@ const THING = {
   whiff: (k) => { const G = [158, 196, 74]; for (const [x, h] of [[-14, 0.86], [0, 1.08], [14, 0.8]]) k.rope([[-4, -21], [5, -11], [-5, 0], [5, 11], [-1, 21]].map(([a, b]) => [x + a * 0.8, b * h, 0]), 3.3, G, en({ k: 1 })); },
 };
 
-/** name -> a function of the clay (and, for poop, its colour), or null */
-export function thingOf(name) {
+/** name -> a function of the clay (and, for poop, its colour), or null. wear: a face from js/art/poops.js, for the poops that can pull one */
+export function thingOf(name, wear = null) {
+  const b = plainOf(name, wear); return b && wear && /^(pile|pellet|cube)/.test(name) ? (k, col) => b(k, col, wear) : b;
+}
+/** where the face of a poop is, in its own units: { x, y, u }, u an eye's radius. null: it has none */
+export function faceSpot(name) { const [a, b] = name.split('.'); return a === 'poo' ? spotOf(b) : a === 'pile' ? pileSpot(b === 'huge' ? 412 : [59, 89, 128][+b]) : a === 'cube' ? { x: 0, y: 5, u: 5.6 } : a === 'pellet' ? { x: 0, y: 2, u: 2.8 } : null; }
+function plainOf(name, wear) {
   if (THING[name]) return THING[name]; const [a, b] = name.split('.');
-  if (a === 'prop') return PROP[b] || null; if (a === 'splat') return splat(+b % 4); if (a === 'puff') return puff(+b % 3);
+  if (a === 'poo') return poopOf(b, wear); if (a === 'prop') return PROP[b] || null; if (a === 'splat') return splat(+b % 4); if (a === 'puff') return puff(+b % 3);
   if (a === 'pile') return b === 'huge' ? huge : [pile(59, 2.3, 2.1, { low: 1.7 }), pile(89, 2.9, 0.5, { low: 1.6 }), pile(128, 3.2, 0.9, { mouth: 'open', low: 1.7 })][+b] || null;
   return a === 'pellet' ? pellet : a === 'cube' ? cube : null;
 }

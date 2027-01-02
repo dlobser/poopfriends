@@ -63,6 +63,8 @@ are in **units**: 1000 units = the short side of the face. Drawn `w x h` pixels,
 |---|---|
 | `t: 'fig'` a friend | `who` (CAST id), `pose`, `pt` (seconds into the pose; `null` = its best moment), `mood`, `turn` (-1 back to us, 0 side-on, 1 facing us), `flip` (false: faces right), `mess` 0..1, `shadow` (a soft ground shadow under the feet), `k`. `(x, y)` is the **point between the feet**. One world unit of the figure is drawn `k` units big, so a friend is about `171 * CAST[who].size * k` units tall. |
 | `t: 'stk'` a sticker | `s` (a `STICKERS` key), `tint` (`'#rrggbb'` or null), `flip`, `k`. `(x, y)` is the bottom middle for `anchor: 'foot'` stickers, the middle otherwise. It is about `STICKERS[s].size * k` units tall. |
+| (the same, since 2027-01-01) | `face`: for the poops of `STICKERS` that have a `face` of their own: one of `FACES` (`'happy'`, `'laugh'`, ... `'none'`), or null for the one it comes with. Old cards have none and look as they did |
+| `t: 'pic'` a picture of the maker's own | `key` (`'own.<hash>'` in `io.own`), `name`, `w`, `h` (its shape), `flip`, `k`. `(x, y)` is the middle; its long side is `PIC_SIZE * k` units. It is drawn flat, with no shadow. It can **not** travel in a link (`ownPics(card)` counts them) |
 | `t: 'txt'` lettering | `text` (line breaks are `\n`), `font`, `weight`, `size` (letter size in units), `color`, `outline: { c, w }` (w in ems, 0..0.4) or null, `shadow`, `align`, `lh` (line height), `ls` (letter spacing in ems), `wrap` (width in units to wrap at; 0 = only at `\n`), `caps`, `arc` (degrees the line bends: positive arches up like a rainbow, 0 straight), `box` (`TEXT_BOXES`: a shape drawn behind the words and sized to them), `boxColor`, `tail: { x, y }` (face fractions the tail of a `say`/`think`/`shout` bubble points at) or null. `(x, y)` is the middle of the block of words. |
 | `t: 'pnt'` poo paint | covers the whole face; not movable. `key` (an image in the image store) or `auto: { kind, seed, color, text }` (painted by the PAINT module when first needed, then kept under a key derived from it). At most one per face; where it is in `items` decides whether friends stand in front of it. |
 
@@ -82,7 +84,7 @@ studio.ok -> boolean                        // false: no WebGL2; every call belo
 Sprite = { img: canvas | ImageBitmap, ax, ay, ppu }   // (ax, ay): the anchor in img pixels; ppu: img pixels per world unit
 studio.figure(spec, ppu) -> Promise<Sprite>           // spec = { who, pose, pt, mood, turn, flip, mess }
 studio.figureNow(spec, ppu) -> Sprite | null          // what is in the cache now (a coarser one is better than none); starts the load
-studio.sticker(s, tint, ppu) -> Promise<Sprite>, studio.stickerNow(s, tint, ppu)   // clay stickers only (not 'cut.*')
+studio.sticker(s, tint, ppu, face) -> Promise<Sprite>, studio.stickerNow(s, tint, ppu, face), studio.faceBox(s) /* where its face is */   // clay stickers only (not 'cut.*')
 studio.scene(id, w, h) -> Promise<canvas>, studio.sceneNow(id, w, h)               // 'scene.forest' etc. as an opaque picture w x h px
 studio.poseTime(pose) -> seconds            // the moment used when item.pt is null
 studio.box(spec) -> { w, h, ax, ay }        // a figure's size and anchor in world units (for handles before the sprite is there)
@@ -203,6 +205,7 @@ SAYINGS -> { [occasion]: [{ front, inside }, ...] }      // words to offer when 
 // js/io/index.js
 createIO() -> io
 io.images.put(canvas | blob) -> Promise<key>, .get(key) -> Promise<canvas | ImageBitmap | null>, .now(key) -> the same or null (and it loads; io.images.onload), .remove(key)
+io.own.add(file) -> Promise<{ key, name, w, h, added, listed }>, .list(), .get(key), .blob(key), .unlist(key)   // js/io/own.js: the maker's own pictures, in a database of their own ('poocards-own'); io.images.get('own...') finds them too
 io.cards.list() -> Promise<[{ id, name, changed, thumb }]>, .load(id), .save(card, thumbCanvas), .remove(id), .last() / .setLast(id)
 io.file.save(card) -> Promise<Blob>         // one '.poocard' file (JSON, painted pictures inside as data URLs)
 io.file.open(file) -> Promise<card>
@@ -255,7 +258,7 @@ The page. Phone first (upright, one thumb), then wide screens.
 ```js
 createViewer({ render /* (card, faceId, w, h) -> Promise<canvas> */ }) -> viewer
 viewer.ok -> boolean                                   // WebGL; without it, a flat stand-in that still opens and sounds
-viewer.open(card, host, { shared, onMake, onEdit, onClose }) -> { close(), openCard(), shutCard(), step(dt) }
+viewer.open(card, host, { shared, onMake, onEdit, onClose, onPrint, onPicture }) -> { close(), openCard(), shutCard(), step(dt) }
     // fills host with the card floating in the air. shared: true = somebody was sent this (a big "Make your own" and a small
     // "Change this one"); false = the maker is looking at their own (Close, and the share buttons).
 viewer.sound(id) -> stops any other and plays that one (for the sound picker); viewer.hush()
@@ -282,6 +285,27 @@ viewer.link(card, io) -> { url, dropped: [text, ...] }  // the address to send, 
   clip (the Studio's recorder, `poostudio/js/film`, is the one to learn from; copy, never import). **Save the file** is the editor's.
 - Test hooks: `step(dt)` advances the scene without waiting for frames; `?mute` makes no sound at all (tests must never sound).
 
+### 3.8 Round two (the owner, 2027-01-01)
+
+> in the viewer, i want to be able to pinch to zoom and pan. / more variety of poop images please with a variety of facial expressions on
+> each. I also want to be able to import my own .png files as things (it's ok if png files i import can't be shared via a link, just make
+> that clear when importing).
+
+- **A closer look** (`js/view/zoom.js`, pure numbers; the scene puts it in the projection, the flat card in a CSS transform). Two fingers
+  pinch and move; the wheel zooms at the pointer (a trackpad's pinch too); the right or middle button, or Shift, drags it about; `+ - 0`
+  and the arrows. One finger and a tap do what they always did. A double tap (only when it is close: then a single tap waits 0.3 s) or
+  "Reset view" puts it back, and so does opening or shutting. 1 to 6 times; the middle of the window always has card under it. Close by,
+  the card hangs nearly still (`motion.near`) and the sides on show are drawn again, larger, once. The video never sees any of this.
+  The shop has no controller support, so there is none here.
+- **Poops** (`js/art/poops.js`): 28 sculptures, `poo.*`, and the faces (`pull`). A sculpture answers where its face goes, so any of the ten
+  faces, or none, goes on any poop; the piles, the pellet and the cube take them too. `face: null` is the one it comes with (`''` in the
+  catalog: the face it was first modelled with). A new poop: a body there, a row in `STICKERS`, its box (`node dev/poops-sheet.mjs
+  measure`), and its name at the END of `js/io/words.js` (that list is frozen: links are numbers into it).
+- **Own pictures**: "Mine" in the Things drawer. Before the file chooser opens a slab says what such a card can and cannot do. PNG, JPEG or
+  WebP, by what is in the file and not by its name; longest side 2400 (1600 on a small phone); always drawn anew, so what a camera wrote
+  into it is gone. Nothing is uploaded. A `.poocard` file carries them. Copy link and Share stop first and offer a video, a picture of
+  the whole card, print, or the link without them.
+
 ## 4. How to test, and what to hand back
 
 - The dev server is running at `http://127.0.0.1:8377/` (do not start or stop it). Your pages: `http://127.0.0.1:8377/poocards/dev/<yours>.html`.
@@ -301,3 +325,7 @@ viewer.link(card, io) -> { url, dropped: [text, ...] }  // the address to send, 
 - Write what you settled that this file did not decide into your own `js/<module>/NOTES.md` (short), and end with a plain report:
   what works and what you measured, what you did not check, what looks wrong, what the main session must know to join your module
   to the others (exact imports and calls), and anything in the core files you want changed.
+
+Round two's tools: `dev/poops-sheet.mjs` (every poop with every face), `dev/view-test.mjs zoom` (real touches, wheel and buttons),
+`dev/page-test.mjs own` (faces, a real file through the chooser, the share panel, four windows), `dev/io-test.mjs` (own pictures at the end).
+Any of them uses another server with `POOCARDS_BASE=http://127.0.0.1:<port>/poocards/`.

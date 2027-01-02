@@ -1,13 +1,14 @@
-// A headless Edge over DevTools for page checks. The dev server on 8377 must be running. Every page it opens is muted.
-// open({ tag }) : tag names the profile folder (poocards-<tag>-...), so each builder can find and remove only its own leftovers.
+// A headless Edge over DevTools for page checks. The dev server on 8377 must be running (or name another: POOCARDS_BASE=http://127.0.0.1:8441/poocards/). Every page it opens is muted.
+// open({ tag }) : tag names the profile folder (pf-poocards-<tag>-...), so each builder can find and remove only its own leftovers.
 // go(path, ready) : path is relative to /poocards/ (e.g. "dev/studio.html?x=1"), ready is a JS expression that is true when the page is up.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function open({ hz = 0, tag = 'x', base = 'http://127.0.0.1:8377/poocards/' } = {}) {
-  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'poocards-' + tag + '-'));
+export const BASE = process.env.POOCARDS_BASE || 'http://127.0.0.1:8377/poocards/';
+export async function open({ hz = 0, tag = 'x', base = BASE } = {}) {
+  const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync), dir = mkdtempSync(join(tmpdir(), 'pf-poocards-' + tag + '-'));
   const proc = spawn(exe, ['--headless=new', '--disable-gpu-sandbox', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--no-first-run', '--mute-audio', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
   let port; for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ } }
   const tab = (await (await fetch(`http://127.0.0.1:${port[0]}/json/list`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let id = 0; const errors = [];
@@ -34,6 +35,6 @@ export async function open({ hz = 0, tag = 'x', base = 'http://127.0.0.1:8377/po
     async heat(ms = 3000) { const ask = `return { ...__n, t: performance.now() }`, a = await run(ask); await sleep(ms); const b = await run(ask), s = (b.t - a.t) / 1000; return { calls: Math.round((b.raf - a.raf) / s), draws: Math.round((b.gl - a.gl) / s) }; },
     async shot(file, clip) { const jpg = /jpe?g$/.test(file), r = await send('Page.captureScreenshot', { format: jpg ? 'jpeg' : 'png', ...(jpg ? { quality: 86 } : {}), ...(clip ? { clip } : {}) }); writeFileSync(file, Buffer.from(r.data, 'base64')); },
     // the profile is a few hundred megabytes: wait for Edge to be gone and keep trying, or it stays in the temp folder for good (the owner, 2026-12-29: the disk filled up)
-    async close() { const gone = new Promise((r) => proc.once('exit', r)); proc.kill(); await Promise.race([gone, sleep(4000)]); await sleep(300); try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { console.log('could not remove the browser profile ' + dir); } },
+    async close() { const gone = new Promise((r) => proc.once('exit', r)); send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(10000)]); if (proc.exitCode === null) { proc.kill(); await Promise.race([gone, sleep(4000)]); } for (let i = 0; i < 40; i++) { await sleep(300 + i * 30); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); return; } catch { /* something still holds a file */ } } console.error('could not remove the browser profile ' + dir); },
   };
 }

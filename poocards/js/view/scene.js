@@ -89,12 +89,15 @@ export function createScene(canvas, { keep = false } = {}) {
     gl.uniform2fv(u.uO, O); gl.uniform2fv(u.uS, S); gl.uniform2fv(u.uT, T); gl.uniform4f(u.uBox, box[0], box[1], w, h); gl.uniform1f(u.uLen, len); gl.uniform2fv(u.uZ, o.z); gl.uniform1f(u.uBend, o.bend); gl.uniform4fv(u.uFlip, o.flip); gl.uniform1f(u.uShade, o.shade); gl.uniform1f(u.uFront, o.front); gl.uniform1f(u.uCrease, f === 'none' ? 0 : 1);
     [o.a, o.b].forEach((id, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, faces[id] || tex.white); }); gl.uniform2f(u.uHave, faces[o.a] ? 1 : 0, faces[o.b] ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, count);
   }
-  /** view = { W, H (pixels), top, bottom (pixels kept clear), side: [shut, open] share of the width it may fill, tall: [shut, open] of what is left of the height } */
+  /** view.zoom = { z, x, y } (zoom.js, in pixels); answers where the card is before that: { cx, cy, hw, hh } in pixels from the middle.
+   *  view = { W, H (pixels), top, bottom (pixels kept clear), side: [shut, open] share of the width it may fill, tall: [shut, open] of what is left of the height } */
   function draw(m, view) {
-    if (gl.isContextLost()) return; const { W, H } = view, { w, h, fold, T } = D, k = clamp(m.wide, 0, 1), bw = lerp(w, fold === 'side' ? 2 * w * 0.995 : w, k), bh = lerp(h, fold === 'top' ? 2 * h * 0.995 : h, k), asp = W / H;
+    if (gl.isContextLost()) return null; const { W, H } = view, { w, h, fold, T } = D, k = clamp(m.wide, 0, 1), bw = lerp(w, fold === 'side' ? 2 * w * 0.995 : w, k), bh = lerp(h, fold === 'top' ? 2 * h * 0.995 : h, k), asp = W / H;
     const top = lerp(view.top[0], view.top[1], k), bottom = lerp(view.bottom[0], view.bottom[1], k), free = Math.max(60, H - top - bottom), availH = free * lerp(view.tall[0], view.tall[1], k), availW = W * lerp(view.side[0], view.side[1], k), near = lerp(0.12, fold === 'none' ? 0.02 : 0.1, k) * (fold === 'top' ? h : w) + Math.abs(Math.sin(m.leaf)) * (fold === 'none' ? 0.42 * w : 0.55 * (fold === 'top' ? h : w));
     const dist = Math.max(bh / 2 / (FOV * availH / H), bw / 2 / (FOV * asp * availW / W)) + near, sy = (bottom - top) / H, n = 0.1, f = 30;
-    const Pm = new Float32Array([1 / (FOV * asp), 0, 0, 0, 0, 1 / FOV, 0, 0, 0, -sy, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]), cam = mul(Pm, move(0, 0, -dist)), eye = [0, 0, dist];
+    const Pm = new Float32Array([1 / (FOV * asp), 0, 0, 0, 0, 1 / FOV, 0, 0, 0, -sy, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]), Z = view.zoom;
+    if (Z) { Pm[0] *= Z.z; Pm[5] *= Z.z; Pm[8] = -2 * Z.x / W; Pm[9] = -sy * Z.z + 2 * Z.y / H; }
+    const cam = mul(Pm, move(0, 0, -dist)), eye = [0, 0, dist];
     if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     gl.useProgram(P.sky.p); const q = Math.min(W, H); gl.uniform2f(P.sky.u.uR, W / q * 0.75, H / q * 0.75); gl.uniform1f(P.sky.u.uC, sy); gl.bindVertexArray(vaoNone); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -114,6 +117,7 @@ export function createScene(canvas, { keep = false } = {}) {
     }
     gl.enable(gl.BLEND); gl.depthMask(false); quads(P.quad, mote(0, 9), cam, tex.bits);
     quads(P.quad, m.bits.filter((b) => b.age >= 0 && b.z < dist - 0.3).map((b) => { const c = Math.cos(b.a), s = Math.sin(b.a), f = b.kind === 1 ? Math.cos(b.f) : 1, l = b.kind === 1 ? 0.72 + 0.28 * Math.abs(f) : 1; return { p: [b.x, b.y, b.z], x: [c * b.s, s * b.s, 0], y: [-s * b.s * f, c * b.s * f, 0], cell: b.kind, c: b.c.map((v) => v * l), a: clamp((b.life - b.age) * 3, 0, 1) }; }), cam, tex.bits); gl.bindVertexArray(null);
+    return { cx: 0, cy: -sy * H / 2, hw: bw / 2 / (FOV * asp * dist) * W / 2, hh: bh / 2 / (FOV * dist) * H / 2 };
   }
   return {
     ok: true, gl, draw,

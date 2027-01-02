@@ -13,3 +13,4 @@
 - **Stand-ins** (`standins.js`) answer for a module that does not load, with a message; `?standins` forces them. The viewer has none: the Share drawer says so.
 - **Names on the bar** are short so that eight fit on a phone: "Scene" is Background, "Things" is Poop and things.
 - **Tests:** `node poocards/dev/page-test.mjs [desk] [phone] [doors] [standins]`; `doors` is paint mode, the file, the link, the keys and odd window sizes.
+- **`page-test.mjs own`** (2027-01-01): the poops' faces and a picture of the maker's own, in four windows.

@@ -1,17 +1,17 @@
 // What is in each drawer. A drawer is rebuilt when another thing is chosen or another tab is opened; between those its rows only read the
 // card again. Pictures come from the modules a few at a time (dom.js createPump).
-import { CAST, CAST_IDS, POSE_GROUPS, poseName, MOODS, STICKERS, STICKER_GROUPS, BACKDROPS, BACKDROP, FONT_GROUPS, FONTS, TEXT_BOXES, SIZES, OCCASIONS, PALETTE, POO_COLORS, SOUNDS, MM, inches } from '../core/catalog.js';
-import { makeFigure, makeSticker, makeText, makePaint, faceUnits, faceList, aspect, bgColors, paintOf, clone, resize, FACE_IDS } from '../core/model.js';
+import { CAST, CAST_IDS, POSE_GROUPS, poseName, MOODS, STICKERS, STICKER_GROUPS, FACES, BACKDROPS, BACKDROP, FONT_GROUPS, FONTS, TEXT_BOXES, SIZES, OCCASIONS, PALETTE, POO_COLORS, SOUNDS, MM, inches } from '../core/catalog.js';
+import { makeFigure, makeSticker, makeText, makePaint, makePic, ownPics, PIC_SIZE, faceUnits, faceList, aspect, bgColors, paintOf, clone, resize, FACE_IDS } from '../core/model.js';
 import { el, icon, canvas, fitSprite, dpr, clamp, keep } from './dom.js';
 import { fontStack, loadFont, nearestWeight } from './fonts.js';
 
 export const TITLES = { friends: 'Friends', things: 'Poop and things', ground: 'Background', paint: 'Poo paint', words: 'Words', size: 'Size', share: 'Share', menu: 'Card' };
-export const DRAWER_OF = { fig: 'friends', stk: 'things', txt: 'words' };
-const TABS = { friends: [['who', 'Who'], ['pose', 'Pose'], ['look', 'Look']], things: STICKER_GROUPS.map((g) => [g.id, g.name]).concat([['look', 'Change']]), words: [['say', 'Words'], ['font', 'Font'], ['look', 'Colour'], ['shape', 'Shape']] };
+export const DRAWER_OF = { fig: 'friends', stk: 'things', pic: 'things', txt: 'words' };
+const TABS = { friends: [['who', 'Who'], ['pose', 'Pose'], ['look', 'Look']], things: STICKER_GROUPS.map((g) => [g.id, g.name]).concat([['mine', 'Mine'], ['look', 'Change']]), words: [['say', 'Words'], ['font', 'Font'], ['look', 'Colour'], ['shape', 'Shape']] };
 const BOX_NAMES = { none: 'None', say: 'Speech', think: 'Thought', shout: 'Shout', plate: 'Plate', ribbon: 'Ribbon', burst: 'Burst', strip: 'Strip' }, WEIGHTS = { 400: 'Plain', 600: 'Firm', 700: 'Bold', 800: 'Heavy', 900: 'Black' };
 const rnd = () => 1 + Math.floor(Math.random() * 99999);
 
-export function createDrawers({ store, studio, picture, paint, viewer, templates, stage, C, pumpOf, tabs, again, say, acts, wide }) {
+export function createDrawers({ store, io, ask, studio, picture, paint, viewer, templates, stage, C, pumpOf, tabs, again, say, acts, wide }) {
   const ch = store.change, on = (f, live) => ch((c, i) => { if (i) f(i, c); }, live), items = () => store.items;
   const tileCanvas = (w, h) => { const s = dpr(), c = canvas(w * s, h * s); c.style.aspectRatio = w + '/' + h; return c; };
   const tile = (name, w, h, act, words) => { const cv = tileCanvas(w, h), b = el('button.tile', { title: name, 'aria-label': name, onclick: act }, cv, words && el('span', {}, words)); return [b, cv]; };
@@ -57,14 +57,53 @@ export function createDrawers({ store, studio, picture, paint, viewer, templates
     put(makeSticker({ s, x: 0.5 + ((n * 0.17) % 0.5) - (n % 2 ? 0.25 : 0), y: foot ? 0.86 : 0.42 + ((n * 0.11) % 0.2), k: high / d.size }));
   }
   function things(box) {
-    const it = store.item?.t === 'stk' ? store.item : null, tab = tabs.things === 'look' && !it ? 'poop' : tabs.things || 'poop';
-    if (tab === 'look') { const d = STICKERS[it.s]; box.append(el('p.hint', {}, d.name)); if (d.tint) box.append(C.colors('Colour', { get: () => store.item.tint, set: (v, live) => on((i) => { i.tint = v; }, live), done: store.commit, none: 'Its own colour', list: d.group === 'poop' ? [...POO_COLORS, ...PALETTE] : [...PALETTE, ...POO_COLORS] })); box.append(common()); return; }
+    const it = ['stk', 'pic'].includes(store.item?.t) ? store.item : null, tab = tabs.things === 'look' && !it ? 'poop' : tabs.things || 'poop'; faceBar = null;
+    if (tab === 'mine') { mine(box); return; }
+    if (tab === 'look' && it.t === 'pic') { box.append(el('p.hint', {}, it.name), el('p.hint', {}, STAYS), common()); return; }
+    if (tab === 'look') { const d = STICKERS[it.s]; box.append(el('p.hint', {}, d.name)); if (d.face != null) box.append(el('h3', {}, 'Its face'), faceTiles(it, 'div.tiles.faces')); if (d.tint) box.append(C.colors('Colour', { get: () => store.item.tint, set: (v, live) => on((i) => { i.tint = v; }, live), done: store.commit, none: 'Its own colour', list: d.group === 'poop' ? [...POO_COLORS, ...PALETTE] : [...PALETTE, ...POO_COLORS] })); box.append(common()); return; }
+    if (tab === 'poop') { faceBar = el('div.facebar'); box.append(faceBar); fillFaces(); }
     const g = el('div.tiles.stks');
     for (const d of STICKER_GROUPS.find((x) => x.id === tab).items) {
       const [b, cv] = tile(d.name, 76, 76, () => addThing(d.s), d.name); b.dataset.s = d.s; g.append(b);
       pumpOf().add(b, async () => { if (d.s.startsWith('cut.')) { const c = picture.cut(d.s, null, cv.width); if (c) { const k = Math.min(cv.width / c.width, cv.height / c.height) * 0.94; cv.getContext('2d').drawImage(c, (cv.width - c.width * k) / 2, (cv.height - c.height * k) / 2, c.width * k, c.height * k); } } else { const bx = studio.stickerBox?.(d.s), s = await studio.sticker(d.s, null, cv.height / (bx?.h || d.size)); if (s) fitSprite(cv, s, bx, 0.08); } b.classList.add('done'); });
     }
-    box.append(g);
+    box.append(g, tab === 'poop' ? '' : el('div.pf-row.foot', {}, el('button.pf-btn.sm.sky', { onclick: importPic }, icon('image'), 'Import a PNG')));
+  }
+  /** the faces this poop can pull, close up */
+  function faceTiles(it, kind) {
+    const d = STICKERS[it.s], g = el(kind), b = studio.faceBox?.(it.s), own = (d.face === '' ? [{ id: null, name: 'Its own' }] : []).concat(FACES);
+    for (const f of own) {
+      const [t, cv] = tile(f.name, 58, 58, () => { on((i) => { if (i.t === 'stk') i.face = f.id; }); C.refresh(); mark(); }, f.name); t.dataset.face = f.id || 'own'; t._f = f.id; g.append(t);
+      pumpOf().add(t, async () => { const s = await studio.sticker(it.s, it.tint, cv.height / (b?.h || d.size), f.id); if (s) fitSprite(cv, s, b, 0); t.classList.add('done'); });
+    }
+    const mark = () => { const i = store.item, now = i?.t === 'stk' ? i.face ?? (STICKERS[i.s].face || null) : 0; for (const t of g.children) { t.classList.toggle('on', t._f === now); t.setAttribute('aria-pressed', String(t._f === now)); } }; mark(); C.watch(mark); return g;
+  }
+  /** over the poops, always in sight: the face of the one just put on (or chosen) */
+  let faceBar = null;
+  function fillFaces() {
+    if (!faceBar) return; const it = store.item?.t === 'stk' && STICKERS[store.item.s].face != null ? store.item : null; faceBar.textContent = ''; faceBar.classList.toggle('full', !!it);
+    faceBar.append(...(it ? [el('b', {}, 'Its face'), faceTiles(it, 'div.facerow')] : [el('p.hint', {}, 'Tap a poop to put it on, then choose its face.')]));
+  }
+
+  /* ------------------------------------------------------------ pictures of the maker's own */
+  const STAYS = 'Your own pictures stay on this device. A card with one can be printed, or saved as a picture or a video, but it cannot be sent as a link.';
+  function addPic(r) { const f = shape(), n = items().filter((i) => i.t === 'pic').length, high = Math.min(f.h * 0.6, 520); put(makePic({ key: r.key, name: r.name, w: r.w, h: r.h, x: 0.5 + [0, -0.14, 0.14, 0.07, -0.07][n % 5], y: 0.48 + [0, 0.08, -0.08, 0.12, -0.12][n % 5], k: high / PIC_SIZE })); }
+  async function importPic() {
+    if (!io?.own) { say('This browser cannot keep pictures.'); return; }
+    if (!(await ask([el('b', {}, 'Import a picture of your own'), 'It stays on this device. Nothing is uploaded.', 'You can print a card that has it, or save it as a picture or a video.', el('b.warn', {}, 'You cannot share that card with a link.')], 'Choose a picture', 'Not now'))) return;
+    const f = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp', multiple: true, hidden: true, onchange: () => { takeIn([...f.files]); f.remove(); }, oncancel: () => f.remove() }); f.className = 'ownfile'; document.body.append(f); f.click();
+  }
+  async function takeIn(files) {
+    const id = store.card.id; let n = 0; say('Getting it ready...', 15000);
+    for (const f of files.slice(0, 12)) try { const r = await io.own.add(f); if (store.card?.id !== id) return; tabs.things = 'mine'; addPic(r); n++; } catch (e) { console.log('Card Shop: own picture', e); say(e.message || 'That picture would not come in.', 5000); }
+    if (n) { say(n > 1 ? 'They are on the card, and kept under "Mine".' : 'It is on the card, and kept under "Mine".', 3500); again(); }
+  }
+  function mine(box) {
+    const g = el('div.tiles.stks.minePics'), none = el('p.hint', { hidden: true }, 'Nothing here yet.'); box.append(el('button.pf-btn.pink', { onclick: importPic }, icon('image'), 'Import a PNG'), none, g, el('p.hint', {}, STAYS)); const P = pumpOf();
+    Promise.resolve(io?.own?.list() || []).then((l) => { none.hidden = !!l.length; for (const r of l) {
+      const [b, cv] = tile(r.name, 76, 76, () => addPic(r), r.name), off = el('button.offB', { title: 'Take it out of Mine', 'aria-label': 'Take ' + r.name + ' out of Mine', onclick: async () => { if (await ask('Take this picture out of "Mine"? Cards that have it keep it.', 'Take it out')) { await io.own.unlist(r.key); again(); } } }, icon('close')); b.dataset.key = r.key; g.append(el('div.ownT', {}, b, off));
+      P.add(b, async () => { const p = await io.images.get(r.key); if (p) { const k = Math.min(cv.width / p.width, cv.height / p.height) * 0.92, x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(p, (cv.width - p.width * k) / 2, (cv.height - p.height * k) / 2, p.width * k, p.height * k); } b.classList.add('done'); });
+    } }).catch((e) => { console.log(e); none.hidden = false; });
   }
 
   /* ------------------------------------------------------------ background */
@@ -164,6 +203,7 @@ export function createDrawers({ store, studio, picture, paint, viewer, templates
   function share(box) {
     const chosen = el('p.hint');
     box.append(el('button.pf-btn.lg.pink', { onclick: acts.float, disabled: !viewer }, icon('pair'), 'See it float'), el('p.hint', {}, viewer ? 'Your card hangs in the air; a tap opens it and it plays. From there: copy a link, share it, or save a video.' : 'The floating card did not load, so it cannot be shown or shared just now. Opening the page again may bring it. Printing and everything else works.'), el('h3', {}, 'What it plays when it opens'), chosen); C.watch(() => { chosen.textContent = 'Now: ' + (SOUNDS.find((s) => s.id === store.card.sound)?.name || 'nothing') + '.'; });
+    if (ownPics(store.card)) box.insertBefore(el('p.hint.warn', {}, STAYS), box.querySelector('h3'));
     const g = el('div.sounds');
     for (const s of SOUNDS) { const b = el('button.pf-item', { onclick: () => { ch((c) => { c.sound = s.id; }); C.refresh(); hear(s.id); } }, s.name); b.dataset.sound = s.id; C.watch(() => { const is = store.card.sound === s.id; b.classList.toggle('on', is); b.setAttribute('aria-pressed', String(is)); }); g.append(el('div.sound', {}, b, el('button.pf-btn.icon.mint', { title: 'Hear it', 'aria-label': 'Hear ' + s.name, disabled: !viewer || s.id === 'none', onclick: () => hear(s.id) }, icon('play')))); }
     box.append(g);
@@ -177,5 +217,5 @@ export function createDrawers({ store, studio, picture, paint, viewer, templates
     box.append(el('label.colors', {}, el('span.pf-label', {}, 'Its name'), name), el('div.acts', {}, b('plus', 'New card', acts.shop, '.pink'), b('cards', 'My cards', acts.shop), b('save', 'Save a file', acts.saveFile), b('open', 'Open a file', () => file.click()), b('image', 'Save a picture', acts.savePicture)), file,
       C.toggle('Show what a printer cannot reach', { get: () => stage.safe, set: (v) => stage.setSafe(v) }), el('p.hint', {}, 'Every change is kept on this device by itself.'));
   }
-  return { get adding() { return adding; }, draw: { friends, things, ground, paint: paints, words, size, share, menu }, tabsOf(id) { const it = store.item; if (id === 'friends') return it?.t === 'fig' ? TABS.friends : null; if (id === 'things') return it?.t === 'stk' ? TABS.things : TABS.things.slice(0, 3); if (id === 'words') return it?.t === 'txt' ? TABS.words : null; return null; }, tabNow(id) { return tabs[id] || (id === 'friends' ? 'pose' : id === 'things' ? 'poop' : 'say'); } };
+  return { get adding() { return adding; }, fillFaces, takeIn, draw: { friends, things, ground, paint: paints, words, size, share, menu }, tabsOf(id) { const it = store.item; if (id === 'friends') return it?.t === 'fig' ? TABS.friends : null; if (id === 'things') return it?.t === 'stk' || it?.t === 'pic' ? TABS.things : TABS.things.slice(0, -1); if (id === 'words') return it?.t === 'txt' ? TABS.words : null; return null; }, tabNow(id) { return tabs[id] || (id === 'friends' ? 'pose' : id === 'things' ? 'poop' : 'say'); } };
 }

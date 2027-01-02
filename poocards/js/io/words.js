@@ -11,6 +11,8 @@ export const NAMES = (
   'yo|scene.forest|scene.cave|scene.space|scene.stage|Fredoka|Baloo 2|Grandstander|Sniglet|Chewy|Luckiest Guy|Lilita One|Titan One|Bubblegum Sans|Henny Penny|Mouse Memoirs|Patrick Han' +
   'd|Schoolbell|Gaegu|Kalam|Caveat|Short Stack|Amatic SC|Andika|Atkinson Hyperlegible|Lexend|Nunito|Quicksand|Comic Neue|Mali|Literata|Lora|EB Garamond|Merriweather|Playfair Display|s' +
   'ay|think|plate|ribbon|strip|half-letter|half-letter-top|quarter-letter|a7|a7-top|a6|a2|square|a5|a5-top|a6-iso|dl|post-4x6|post-5x7|post-a6|custom|fanfare|birthday|plop|choir|party' +
-  '|kiss|spooky|jingle|lullaby|drumroll|left|right'
+  '|kiss|spooky|jingle|lullaby|drumroll|left|right' +
+  // 2027-01-01: the poops of js/art/poops.js and their faces
+  '|poo.classic|poo.tiny|poo.giant|poo.duo|poo.log|poo.nuggets|poo.corn|poo.sparkly|poo.gold|poo.rainbow|poo.melting|poo.dry|poo.flies|poo.splat|poo.wiggler|poo.heart|poo.nappy|poo.party|poo.royal|poo.iced|poo.cone|poo.gift|poo.wrapped|poo.poorly|poo.clever|poo.blooming|poo.woolly|poo.witchy|sleepy|cheeky|sick'
 ).split('|');
 export const COLOURS = '#432536#f6ebd6#ffffff#f0307f#e07a93#f3b3bc#d93a32#e27b3a#f8bc34#a9c64c#6cc08c#5d9c52#1e9196#3d9dc8#7cc4e8#73397a#bc97cc#2b1e4a#6b3b26#96603c#c98f5c#dcc6a2#75808c#000000#683e22#4a2a16#8a5630#688434#e27896#ece8dc#1b1b1b'.match(/#[0-9a-f]{6}/g);

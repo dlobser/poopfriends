@@ -1,13 +1,14 @@
 // Where cards live: this browser's IndexedDB ('poocards'), or memory where that is refused (private windows); one-file saving; and links.
+import { createOwn } from './own.js';
 import { normalize, uid, clone, FACE_IDS } from '../core/model.js';
 import { pack, unpackRaw } from './link.js';
 export { createHistory } from './history.js';
 
-const STORES = ['cards', 'thumbs', 'pictures'], FULL = 'There is no room left to save in this browser. Use "Save a file" to keep this card.', LOST = 'This browser would not save the card. Use "Save a file" to keep it.';
+const MAIN = ['cards', 'thumbs', 'pictures'], FULL = 'There is no room left to save in this browser. Use "Save a file" to keep this card.', LOST = 'This browser would not save the card. Use "Save a file" to keep it.';
 const why = (e) => new Error(e && e.name === 'QuotaExceededError' ? FULL : LOST, { cause: e });
 const NOT_OURS = 'That file is not a Card Shop card.', BROKEN = 'That card file is damaged and cannot be opened.';
 
-function openStore(name, onlose) {
+function openStore(name, onlose, STORES = MAIN) {
   const mem = Object.fromEntries(STORES.map((s) => [s, new Map()])); let kept = true;
   const db = new Promise((yes) => {
     const no = () => { if (!kept) return; kept = false; yes(null); queueMicrotask(onlose); };
@@ -33,6 +34,7 @@ function openStore(name, onlose) {
 }
 
 const keysOf = (card) => FACE_IDS.flatMap((f) => (card.faces?.[f]?.items || []).filter((i) => i.t === 'pnt' && i.key).map((i) => i.key));
+const ownKeys = (card) => FACE_IDS.flatMap((f) => (card.faces?.[f]?.items || []).filter((i) => i.t === 'pic').map((i) => i.key));
 const toBlob = (c, type = 'image/png', q) => (c instanceof Blob ? Promise.resolve(c) : c.convertToBlob ? c.convertToBlob({ type, quality: q }) : new Promise((yes, no) => c.toBlob((b) => (b ? yes(b) : no(new Error('The picture could not be saved.'))), type, q)));
 const toUrl = async (blob) => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return `data:${blob.type || 'image/png'};base64,${btoa(s)}`; };
 const fromUrl = (url) => { const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(url); return m ? new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] }) : null; };
@@ -71,9 +73,12 @@ export function createIO({ name = 'poocards', roomFor = 90e6 } = {}) {
       return null;
     },
     /** the picture as it is stored (a PNG blob), or null */
-    async blob(key) { return spare.get(key) || (await store.get('pictures', key).catch(() => null)) || null; },
+    async blob(key) { if (/^own\./.test(key)) return io.own.blob(key); return spare.get(key) || (await store.get('pictures', key).catch(() => null)) || null; },
     async remove(key) { open.delete(key); asked.delete(key); spare.delete(key); gone.add(key); await store.del([['pictures', key]]).catch(() => {}); },
   };
+
+  /* ---------- pictures of the maker's own (own.js): in a database of their own, so that the cards' one need not change */
+  io.own = createOwn({ open: () => openStore(name + '-own', () => {}, ['pics']), why, uid, onput: (key) => { gone.delete(key); } });
 
   /* ---------- cards */
   const thumbOf = async (c) => { if (!c) return null; try { return typeof c === 'string' ? c : await toUrl(await toBlob(c, 'image/jpeg', 0.82)); } catch { return null; } };
@@ -93,7 +98,7 @@ export function createIO({ name = 'poocards', roomFor = 90e6 } = {}) {
     setLast(id) { try { if (id) localStorage.setItem(name + '.last', id); else localStorage.removeItem(name + '.last'); } catch { /* no matter */ } },
   };
   /** throw away pictures no saved card uses (paint that was painted over). Only at the start, before a card is opened: undo may still want them later. */
-  io.tidy = async () => { const used = new Set((await store.all('cards')).flatMap(keysOf)), old = (await store.keys('pictures')).filter((k) => !used.has(k)); await store.del(old.map((k) => ['pictures', k])); return old.length; };
+  io.tidy = async () => { const cards = await store.all('cards'); io.own.tidy(new Set(cards.flatMap(ownKeys))).catch(() => {}); const used = new Set(cards.flatMap(keysOf)), old = (await store.keys('pictures')).filter((k) => !used.has(k)); await store.del(old.map((k) => ['pictures', k])); return old.length; };
   io.ready = store.ready.then(() => {});
   Object.defineProperty(io, 'kept', { get: () => store.kept });      // false: nothing outlives the page
 
@@ -107,6 +112,8 @@ export function createIO({ name = 'poocards', roomFor = 90e6 } = {}) {
           if (!keys.has(it.key)) { const u = want(it.key), b = typeof u === 'string' ? fromUrl(u) : null; keys.set(it.key, b ? await images.put(b) : null); }
           it.key = keys.get(it.key); if (!it.key && !it.auto) continue;
         }
+        // the maker's own picture: put it with theirs, or find it there already; without it there is nothing to show
+        if (it.t === 'pic') { const u = want(it.key), b = typeof u === 'string' ? fromUrl(u) : null, r = b ? await io.own.keep(b, { name: it.name }).catch(() => null) : await io.own.get(it.key); if (!r) continue; it.key = r.key; it.w = r.w; it.h = r.h; }
         out.push(it);
       }
       card.faces[f].items = out;
@@ -116,7 +123,7 @@ export function createIO({ name = 'poocards', roomFor = 90e6 } = {}) {
   /* ---------- one file */
   io.file = {
     async save(card) {
-      const pictures = {}; for (const k of new Set(keysOf(card))) { const b = await images.blob(k); if (b) pictures[k] = await toUrl(b); }
+      const pictures = {}; for (const k of new Set([...keysOf(card), ...ownKeys(card)])) { const b = await images.blob(k); if (b) pictures[k] = await toUrl(b); }
       return new Blob([JSON.stringify({ app: 'poocard', v: 1, card, pictures })], { type: 'application/json' });
     },
     /** a file (or blob) -> a fresh card, never the one already in the store. Rejects with words to show. */

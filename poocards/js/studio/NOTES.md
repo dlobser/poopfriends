@@ -10,3 +10,4 @@
 - **Tints** mean the colour the clay looks like once lit. Default poop is the Studio's brown.
 - **Shaders** differ from the Studio's: more steps and samples, because a print shows holes and grain that a moving picture hides. The sets have no vignette and need no renderer.
 - Test: `node poocards/dev/studio-test.mjs` (`quick`: no pictures).
+- **Faces** (2027-01-01): a sprite is kept per thing, colour and face. The boxes in `boxes.js` are measured with the widest faces on, so a poop does not change size when its face does.

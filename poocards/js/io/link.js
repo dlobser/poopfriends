@@ -5,7 +5,7 @@ import { normalize, makeFigure, makeSticker, makeText, FACE_IDS } from '../core/
 import { NAMES, COLOURS } from './words.js';
 
 // field: [letter, what one step is worth] for numbers; no step: a name or colour or yes/no
-const FIELDS = { x: ['x', 1e3], y: ['y', 1e3], k: ['k', 100], rot: ['r', 10], al: ['a', 100], who: ['w'], pose: ['p'], pt: ['m', 100], mood: ['o'], turn: ['t', 100], flip: ['f'], mess: ['e', 100], shadow: ['h'], s: ['s'], tint: ['c'], font: ['n'], weight: ['g', 1], size: ['z', 10], color: ['c'],
+const FIELDS = { x: ['x', 1e3], y: ['y', 1e3], k: ['k', 100], rot: ['r', 10], al: ['a', 100], who: ['w'], pose: ['p'], pt: ['m', 100], mood: ['o'], turn: ['t', 100], flip: ['f'], mess: ['e', 100], shadow: ['h'], s: ['s'], tint: ['c'], face: ['F'], font: ['n'], weight: ['g', 1], size: ['z', 10], color: ['c'],
   align: ['l'], lh: ['i', 100], ls: ['j', 100], wrap: ['v', 1], caps: ['d'], arc: ['b', 10], box: ['B'], boxColor: ['C'] };
 const KINDS = [['fig', makeFigure], ['stk', makeSticker], ['txt', makeText]], HEX = /^#[0-9a-f]{6}$/i;
 const nameNo = new Map(NAMES.map((n, i) => [n, i])), colNo = new Map(COLOURS.map((n, i) => [n, i]));

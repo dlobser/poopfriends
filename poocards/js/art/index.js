@@ -1,18 +1,18 @@
 // Card Shop: the clay that is not a friend. From poostudio/js/art/index.js: the same sculptures (things.js), sets (rooms.js, places.js) and darkroom (clay.js), but no atlas.
 // Every sticker is photographed by itself, lit, on a clear ground, as big as it is wanted; every set is baked for the shape and sharpness it is wanted in and put together in plain 2D.
 //   art = createArt()
-//   art.sticker(name, [r, g, b] | null, px, box) -> Promise<canvas>      box: [left, up, right, down] units round the sculpture's own origin that are in the picture; px: pixels to a unit
+//   art.sticker(name, [r, g, b] | null, px, box, face) -> Promise<canvas>      face: one of the FACES of the catalog, or null for its own. box: [left, up, right, down] units round the sculpture's own origin that are in the picture; px: pixels to a unit
 //   art.set(theme, W, H, fine, w, h) -> Promise<canvas>                    W x H: the stage in units; fine: 1 as sharp as the Studio's; w x h: the finished picture
 // One darkroom (a WebGL context of its own) is opened when it is needed and put away a few seconds later.
 import { solid, sum, createDarkroom } from './clay.js';
-import { thingOf } from './things.js';
+import { thingOf, faceSpot } from './things.js';
 import { roomOf, hasSet } from './rooms.js';
 
-const stands = /^(prop|pile)\./, flat = /^(prop\.(sign|chili|donut|duck|fly|flower|roll|beans))/, white = /^(splat|drop)/;
+const stands = /^(prop|pile|poo)\./, flat = /^(poo\.(splat|heart)|prop\.(sign|chili|donut|duck|fly|flower|roll|beans))/, white = /^(splat|drop)/;
 const hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 /** what a thing is made of, and how it is turned to the camera: what stands on the floor is seen a little from above */
-function sculpture(name, color) {
-  const b = thingOf(name); if (!b) return null; const pile = name.startsWith('pile'), big = name === 'pile.huge';
+function sculpture(name, color, face) {
+  const b = thingOf(name, face); if (!b) return null; const pile = /^(pile|poo)\./.test(name), big = name === 'pile.huge';
   const look = { cell: big ? 60 : pile ? 30 : name.startsWith('prop') ? 30 : 22, lump: big ? 3 : name.startsWith('puff') || name === 'steam' ? 1.4 : pile ? 0.9 : 0.6, rot: name === 'prop.toilet' || !stands.test(name) ? undefined : [flat.test(name) ? 5 : 11, 0, 0], seed: 1.3 + (hash(name) % 97) * 0.37 };
   const o = (at, more) => { const s = solid(color && !white.test(name) ? (k) => b(k, color) : b, at, { ...look, ...more }); if (color && white.test(name)) { const c = color.map((v) => Math.pow(v / 255, 2.2)); for (let i = 0; i < s.n; i++) for (let j = 0; j < 3; j++) s.L[i * 24 + 12 + j] = c[j]; } return s; };      // the splashes are modelled in white only: dyed here
   return o;
@@ -56,9 +56,9 @@ const plot = (theme, shape, W, H, fine = 1, fronts = true) => {
 
 export function createArt() {
   return {
-    has: (name) => !!thingOf(name), hasSet,
-    async sticker(name, color, px, [l, u, r, d]) {
-      const make = sculpture(name, color); if (!make) return null;
+    has: (name) => !!thingOf(name), hasSet, faceSpot,
+    async sticker(name, color, px, [l, u, r, d], face = null) {
+      const make = sculpture(name, color, face); if (!make) return null;
       return canvasOf(await withRoom((room) => room.picture({ w: l + r, h: u + d, px, ss: 2, objs: [make([l, u, 0])], key: [2.15, 1.95, 1.7], sky: [0.50, 0.50, 0.56], ground: [0.40, 0.32, 0.30], ao: 11 })));
     },
     async set(theme, W, H, fine, w, h) {

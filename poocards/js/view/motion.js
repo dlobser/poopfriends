@@ -1,6 +1,7 @@
 // How the card moves: floating, turning, opening, shutting, the confetti. Pure numbers with a clock of its own (step(dt)), so the live
 // view, the video and the tests all see the same movement. The scene draws what is in `m`; nothing in here touches the page.
 //   leaf    0 shut .. PI open: the front leaf's angle on the fold (a flat card: how far it has flipped)
+//   near    0..1: somebody is looking closely (zoom.js): it hangs nearly still and does not twirl, or it could not be read
 //   wide    0..1: how much room it wants, one face or two     spin, tip, roll: how the whole card is turned
 import { rngFrom } from './dsp.js';
 
@@ -10,7 +11,7 @@ const COLORS = [[0.94, 0.19, 0.5], [0.97, 0.74, 0.2], [0.42, 0.75, 0.55], [0.24,
 
 export function createMotion({ fold = 'side', w = 0.65, h = 1, calm = false, seed = 5 } = {}) {
   const flat = fold === 'none', r = rngFrom(seed), shut = flat ? 0 : AJAR, wideOpen = flat ? Math.PI : OPEN;
-  const m = { t: 0, leaf: shut, bend: 0, wide: 0, spin: 0, tip: 0, roll: 0, x: 0, y: 0, z: 0, intro: calm ? 1 : 0, open: false, moved: true, bits: [], flat, fold };
+  const m = { t: 0, leaf: shut, bend: 0, wide: 0, spin: 0, tip: 0, roll: 0, x: 0, y: 0, z: 0, intro: calm ? 1 : 0, open: false, moved: true, bits: [], near: 0, flat, fold };
   let v = 0, ramp = 0, wv = 0, sv = 0, goal = 0, own = 0, tipOwn = 0, held = false, let_go = -99, spinV = 0, started = false, nextTwirl = 9, lean = [0, 0], aim = [0, 0], amp = 1;
 
   const spring = (x, vel, to, k, c, dt) => { vel += ((to - x) * k - vel * c) * dt; return [x + vel * dt, vel]; };
@@ -28,13 +29,13 @@ export function createMotion({ fold = 'side', w = 0.65, h = 1, calm = false, see
     if (calm) { v = (g - m.leaf) / dt; m.leaf = g; m.bend = 0; } else { [m.leaf, v] = spring(m.leaf, v, g, 120, 12.5, dt); if (!flat && m.leaf < 0.02) { m.leaf = 0.02; v = Math.abs(v) * 0.25; } if (!flat && m.leaf > Math.PI - 0.02) { m.leaf = Math.PI - 0.02; v = -Math.abs(v) * 0.25; } m.bend += (clamp(-v * 0.016, -0.09, 0.09) - m.bend) * Math.min(1, dt * 14); }
     [m.wide, wv] = calm ? [smooth(ramp), 0] : spring(m.wide, wv, smooth(ramp), 60, 15.5, dt);
     // turning: what the hand did, then home again after a while; and now and then once round, to show the back
-    if (!calm && started && !m.open && !held && now > nextTwirl && now - let_go > 5) { goal += TAU; nextTwirl = now + 17; }
+    if (!calm && started && !m.open && !held && m.near < 0.1 && now > nextTwirl && now - let_go > 5) { goal += TAU; nextTwirl = now + 17; }
     if (held) { spinV *= Math.exp(-dt * 10); } else if (now - let_go < 2.4 && !m.open) { own += spinV * dt; spinV *= Math.exp(-dt * 2.2); goal = own; } else {
       if (let_go > 0) { goal = Math.round(own / TAU) * TAU; let_go = -99; tipOwn = 0; sv = 0; }
       if (calm) { own += (goal - own) * Math.min(1, dt * 14); } else { const lim = m.open || Math.abs(goal - own) < 1 ? 12 : 2.7; sv += clamp((goal - own) * 22 - sv * 9.4, -40, 40) * dt; sv = clamp(sv, -lim, lim); own += sv * dt; }
     }
     for (const i of [0, 1]) lean[i] += (aim[i] - lean[i]) * Math.min(1, dt * 5);
-    amp += ((m.open ? 0.16 : 1) - amp) * Math.min(1, dt * 3); const s = calm ? 0 : amp, e = m.intro >= 1 ? 1 : 1 - Math.pow(1 - m.intro, 3), back = m.intro >= 1 ? 0 : Math.sin(m.intro * Math.PI) * 0.06, L = m.open ? 0.4 : 1;
+    amp += ((m.open ? 0.16 : 1) - amp) * Math.min(1, dt * 3); const far = 1 - 0.94 * m.near, s = calm ? 0 : amp * far, e = m.intro >= 1 ? 1 : 1 - Math.pow(1 - m.intro, 3), back = m.intro >= 1 ? 0 : Math.sin(m.intro * Math.PI) * 0.06, L = (m.open ? 0.4 : 1) * far;
     m.spin = own + s * (0.34 * Math.sin(now * 0.72 + 0.4) - 0.1) + lean[0] * 0.3 * L - (1 - e) * 2.6; m.tip += ((tipOwn + s * 0.075 * Math.sin(now * 0.53 + 1) + 0.03 * s + lean[1] * 0.2 * L) - m.tip) * Math.min(1, dt * 12); m.roll = s * 0.028 * Math.sin(now * 0.61);
     m.y = s * 0.022 * Math.sin(now * 1.15) - (1 - e) * 1.5 + back; m.x = s * 0.008 * Math.sin(now * 0.47); m.z = -(1 - e) * 0.9;
     for (const b of m.bits) { b.age += dt; if (b.age < 0) continue; const drag = b.kind === 1 ? 2.1 : 0.25; b.vx *= Math.exp(-dt * drag); b.vy = b.vy * Math.exp(-dt * drag) - (b.kind === 1 ? 1.05 : 2.5) * dt; b.vz *= Math.exp(-dt * drag); b.x += b.vx * dt + (b.kind === 1 ? Math.sin(b.f * 0.7) * 0.05 * dt : 0); b.y += b.vy * dt; b.z += b.vz * dt; b.a += b.va * dt; b.f += b.vf * dt; }

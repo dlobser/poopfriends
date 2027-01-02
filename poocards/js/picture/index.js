@@ -1,7 +1,7 @@
 // Card Shop, PICTURE: one face of a card as pixels, in plain Canvas 2D (CONTRACT.md 3.2). Friends and clay stickers are the Studio's
 // pictures, paint layers come from the image store or the PAINT module; backdrops, cut-outs and lettering are drawn here.
 import { STICKERS } from '../core/catalog.js';
-import { face as faceOf, unit, faceInches, bgColors } from '../core/model.js';
+import { face as faceOf, unit, faceInches, bgColors, PIC_SIZE } from '../core/model.js';
 import { mk, free, paint as paintPieces, grain, shadowOf } from './kit.js';
 import { backdrop } from './backdrops.js';
 import { cutPieces } from './cutouts.js';
@@ -39,7 +39,8 @@ export function createPicture({ studio = null, images = null, paint = null } = {
   function need(it, w, h) {
     const U = unit(w, h);
     if (it.t === 'fig' && up()) { const s = spec(it), p = step(it.k * U); return { now: studio.figureNow(s, p), key: 'f|' + JSON.stringify(s) + p, ask: () => studio.figure(s, p) }; }
-    if (it.t === 'stk' && !it.s.startsWith('cut.') && up()) { const p = step(it.k * U); return { now: studio.stickerNow(it.s, it.tint, p), key: 's|' + it.s + it.tint + p, ask: () => studio.sticker(it.s, it.tint, p) }; }
+    if (it.t === 'stk' && !it.s.startsWith('cut.') && up()) { const p = step(it.k * U); return { now: studio.stickerNow(it.s, it.tint, p, it.face), key: 's|' + it.s + it.tint + it.face + p, ask: () => studio.sticker(it.s, it.tint, p, it.face) }; }
+    if (it.t === 'pic') { if (!images) return null; const now = images.now(it.key); return { now, key: 'p|' + it.key, ask: now ? null : () => images.get(it.key) }; }
     if (it.t === 'pnt') { if (it.key && images) { const now = images.now(it.key); return { now, key: 'p|' + it.key, ask: now ? null : () => images.get(it.key) }; } if (it.auto && paint && paint.ok !== false) return autoPaint(it.auto, w, h); }
     return null;
   }
@@ -86,12 +87,15 @@ export function createPicture({ studio = null, images = null, paint = null } = {
     const d = x.getImageData(0, 0, W, H).data; m = { W, H, a: new Uint8Array(W * H), x0: W, y0: H, x1: 0, y1: 0 }; for (let i = 0; i < W * H; i++) if ((m.a[i] = d[i * 4 + 3]) > 24) { const p = i % W, q = (i / W) | 0; m.x0 = Math.min(m.x0, p); m.x1 = Math.max(m.x1, p + 1); m.y0 = Math.min(m.y0, q); m.y1 = Math.max(m.y1, q + 1); }
     if (m.x0 >= m.x1) { m.x0 = m.y0 = 0; m.x1 = W; m.y1 = H; } m.fx = img.width / W; m.fy = img.height / H; masks.set(img, m); return m;
   }
+  /** a picture of the maker's own: its long side is PIC_SIZE k units */
+  const picSize = (it, U) => { const s = PIC_SIZE * it.k * U / Math.max(it.w, it.h); return { w: it.w * s, h: it.h * s }; };
   const mirror = (b) => ({ x0: -b.x1, y0: b.y0, x1: -b.x0, y1: b.y1 });
   /** a thing's box in px round its anchor, before it is turned */
   function boxOf(it, w, h) {
     const U = unit(w, h), k = (it.k || 1) * U;
     if (it.t === 'txt') { const { L, B } = lettering(it, w, h), b = { ...L.ink }; if (B) { b.x0 = Math.min(b.x0, B.box.x0); b.y0 = Math.min(b.y0, B.box.y0); b.x1 = Math.max(b.x1, B.box.x1); b.y1 = Math.max(b.y1, B.box.y1); } return { x0: b.x0 * U, y0: b.y0 * U, x1: b.x1 * U, y1: b.y1 * U }; }
     if (it.t === 'stk' && it.s.startsWith('cut.')) { const b = cutBox(it, U); return it.flip ? mirror(b) : b; }
+    if (it.t === 'pic') { const s = picSize(it, U); return { x0: -s.w / 2, y0: -s.h / 2, x1: s.w / 2, y1: s.h / 2 }; }
     if (it.t !== 'fig' && it.t !== 'stk') return null;
     const n = need(it, w, h)?.now; let b = null;
     if (n) { try { const m = maskOf(n.img), q = k / n.ppu; b = { x0: (m.x0 * m.fx - n.ax) * q, y0: (m.y0 * m.fy - n.ay) * q, x1: (m.x1 * m.fx - n.ax) * q, y1: (m.y1 * m.fy - n.ay) * q }; } catch { /* its picture has just been thrown out */ } }
@@ -130,7 +134,7 @@ export function createPicture({ studio = null, images = null, paint = null } = {
         } else if (it.t === 'stk' && it.s.startsWith('cut.')) { const o = cutSprite(it.s, it.tint, STICKERS[it.s].size * it.k * U, U, keep, !keep); put(ctx, it, o, w, h, it.flip); if (!keep) { free(o.img); free(o.sh.img); } }
         else {
           const n = need(it, w, h), v = got?.get(it.id) || n?.now; if (n?.ask && !got && want(n.key, n.ask, onload, !n.now)) pending = true;
-          if (it.t === 'pnt') { if (v) ctx.drawImage(v, 0, 0, w, h); } else { if (it.t === 'fig' && it.shadow && v) groundShadow(ctx, it, w, h); if (v) put(ctx, it, { img: v.img, x: -v.ax, y: -v.ay, k: it.k * U / v.ppu }, w, h, it.flip && it.t !== 'fig'); }
+          if (it.t === 'pnt') { if (v) ctx.drawImage(v, 0, 0, w, h); } else if (it.t === 'pic') { if (v) put(ctx, it, { img: v, x: -v.width / 2, y: -v.height / 2, k: picSize(it, U).w / v.width }, w, h, it.flip); } else { if (it.t === 'fig' && it.shadow && v) groundShadow(ctx, it, w, h); if (v) put(ctx, it, { img: v.img, x: -v.ax, y: -v.ay, k: it.k * U / v.ppu }, w, h, it.flip && it.t !== 'fig'); }
         }
       } catch (e) { pending = true; if (!compose.said) { compose.said = true; console.warn('Card Shop: could not draw', it.t, it.s || it.who || '', e); } }
       ctx.restore();
@@ -173,7 +177,7 @@ export function createPicture({ studio = null, images = null, paint = null } = {
         if (it.t === 'txt') { if (inside) return it; if (it.box !== 'none' && it.tail) { const o = wordSprite(it, w, h, true); if (stuck(o.img, x / o.k - o.x, y / o.k - o.y, r * 0.6 / o.k)) return it; } continue; }
         if (!inside) continue; const X = it.flip && it.t !== 'fig' ? -x : x;
         if (it.t === 'stk' && it.s.startsWith('cut.')) { const o = cutSprite(it.s, it.tint, STICKERS[it.s].size * it.k * U, U, true); if (stuck(o.img, X / o.k - o.x, y / o.k - o.y, r / o.k)) return it; continue; }
-        const n = need(it, w, h)?.now; if (!n) return it; try { const q = n.ppu / (it.k * U); if (stuck(n.img, X * q + n.ax, y * q + n.ay, r * q)) return it; } catch { return it; }
+        const n = need(it, w, h)?.now; if (!n) return it; try { if (it.t === 'pic') { const q = n.width / (b.x1 - b.x0); if (stuck(n, X * q + n.width / 2, y * q + n.height / 2, r * q)) return it; continue; } const q = n.ppu / (it.k * U); if (stuck(n.img, X * q + n.ax, y * q + n.ay, r * q)) return it; } catch { return it; }
       }
       return null;
     },

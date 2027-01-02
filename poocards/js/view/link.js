@@ -1,6 +1,6 @@
 // The address of a card. Everything on it rides in the address itself (io.link.pack) but poo painted by hand, which is a picture: a small
 // copy of it goes along, as large as the budget allows, and is soft when the card is seen big. What did not fit is said.
-import { faceList, FACE_IDS } from '../core/model.js';
+import { faceList, ownPics, FACE_IDS } from '../core/model.js';
 
 /** characters all the small pictures of one card may take in the address (4 characters carry 3 bytes) */
 export const PAINT_BUDGET = 6000;
@@ -17,6 +17,8 @@ export async function makeLink(card, io, { budget = PAINT_BUDGET, origin = locat
   const pictures = {}, dropped = [], softened = [], shown = new Map(faceList(card).map((f) => [f.id, f.name])), seen = FACE_IDS.filter((f) => shown.has(f));
   // the faces of a folded card that this fold does not have are not looked at, and need not travel
   const trim = { ...card, faces: Object.fromEntries(FACE_IDS.map((f) => [f, shown.has(f) ? card.faces[f] : { bg: { id: 'none', colors: [], seed: 1 }, items: [] }])) };
+  // pictures of the maker's own never travel: an address has no room for them, and nothing is ever sent anywhere
+  const own = ownPics(card); if (own) { for (const f of seen) trim.faces[f] = { ...trim.faces[f], items: trim.faces[f].items.filter((i) => i.t !== 'pic') }; dropped.push(own > 1 ? `Your ${own} own pictures were left out: they cannot go in a link.` : 'Your own picture was left out: it cannot go in a link.'); }
   const paint = seen.flatMap((f) => trim.faces[f].items.filter((i) => i.t === 'pnt' && i.key && !i.auto).map((i) => ({ key: i.key, name: shown.get(f) })));
   let left = budget; for (const [n, p] of paint.entries()) {
     let pic = null; try { pic = await io.images.get(p.key); } catch { /* it is gone */ } const share = left / (paint.length - n); let url = null;
