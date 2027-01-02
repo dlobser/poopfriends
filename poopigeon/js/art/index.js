@@ -1,8 +1,10 @@
 // Look Out Below: the clay pictures. Sculpted, ray-marched and lit once, then kept in the browser's cupboard (IndexedDB `poopigeon-art`).
-// The darkroom (clay.js) and the cupboard are copies from poohockey/js/art. Four pictures: people and birds, the park, and two stretches of ground.
+// The darkroom (clay.js) and the cupboard are copies from poohockey/js/art. One picture of the people, and for each world one of what stands there and two or three of its ground (baked the first time somebody flies there).
 //   art.pages[i]   ImageData;   art.frames[name] = { page, x, y, w, h (px in it), cx, cy, hw, hh (its middle and half its size in world units, from its origin) }
 import { solid, sum, createDarkroom } from './clay.js';
-import { PAGES, GROUND, lawn, street } from './things.js';
+import { PEOPLE, STRIPS, sceneryOf } from './things.js';
+import { GROUND } from './worlds.js';
+import { WORLDS } from '../core/worlds.js';
 
 const WIDE = 1010, GAP = 7, MARGIN = 24, LIGHT = { key: [2.05, 1.88, 1.66], sky: [0.46, 0.46, 0.54], ground: [0.36, 0.30, 0.30] };
 /** the same number of px for a unit everywhere on a page; a big thing is made smaller by its own scale */
@@ -38,10 +40,16 @@ async function picture(name, scene, cache, say) {
   const key = sum(scene.objs, [scene.w, scene.h, scene.px, scene.ss, scene.ao, scene.pad || 0, ...scene.key, ...scene.sky, ...scene.ground]), old = cache ? await kept(name, key) : null; if (old) return old;
   const im = await (await (room ||= createDarkroom())).picture(scene, say); if (cache) keep(name, key, im); return im;
 }
-/** opts: { progress(fraction, label), cache = true } */
-export async function bakeArt({ progress = () => {}, cache = true } = {}) {
-  const T0 = performance.now(), frames = {}, scenes = [['park', page(PAGES[1], 1, frames, 1), 'Planting the trees'], ['people', page(PAGES[0], 0, frames, 1.35), 'Rolling the people'], ['lawn', groundScene(lawn, 1.3), 'Mowing the lawn'], ['street', groundScene(street, 2.7), 'Sweeping the street']], share = [0.4, 0.4, 0.1, 0.1], out = {}; let done = 0;
-  try { for (let i = 0; i < scenes.length; i++) { const [name, scene, say] = scenes[i]; progress(done, say); const from = done; out[name] = await picture(name, scene, cache, (f) => progress(from + share[i] * f, say)); done += share[i]; } } finally { if (room) { const r = room; room = null; r.then((q) => q.close(), () => {}); } }
-  const L = widen(out.lawn), S = widen(out.street), g = (n) => ({ page: n, x: 0, y: 0, w: L.width, h: L.height, cx: GROUND.P / 2, cy: (GROUND.top + GROUND.low) / 2, hw: GROUND.P / 2 + MARGIN, hh: (GROUND.top - GROUND.low) / 2 }); frames.lawn = g(2); frames.street = g(3);
-  return { pages: [out.people, out.park, L, S], frames, ms: Math.round(performance.now() - T0) };
+const SAY = { park: 'Planting the trees', tokyo: 'Plugging in the neon', village: 'Waking the goats', brooklyn: 'Sweeping the stoops', suburbs: 'Filling the pool' };
+let folk = null; const worlds = new Map();
+/** the pictures of one world. opts: { world, progress(fraction, label), cache = true }. What has been baked or fetched once is kept in memory as long as the page lives, the people once and the last two worlds */
+export async function bakeArt({ world = 'park', progress = () => {}, cache = true } = {}) {
+  const T0 = performance.now(), W = WORLDS[world] || WORLDS.park, strips = [...new Set([W.ground, ...W.streets.map((q) => q[2])])], had = worlds.get(W.id), frames = {}, todo = [];
+  if (!folk) { const f = {}; todo.push(['people', page(PEOPLE, 0, f, 1.35), 'Rolling the people', 0.45, (im) => { folk = { im, frames: f }; }]); }
+  const mine = had || { im: null, frames: {}, ground: [] }; if (!had) { todo.push(['at-' + W.id, page(sceneryOf(W.id), 1, mine.frames, 1), SAY[W.id], 0.4, (im) => { mine.im = im; }]); strips.forEach((n, i) => todo.push(['ground-' + n, groundScene(STRIPS[n], 1.3 + i * 1.4), 'Laying the ground', 0.08, (im) => { mine.ground[i] = widen(im); }])); }
+  const all = todo.reduce((a, t) => a + t[3], 0) || 1; let done = 0;
+  try { for (const [name, scene, say, share, then] of todo) { progress(done / all, say); then(await picture(name, scene, cache, (f) => progress((done + share * f) / all, say))); done += share; } } finally { if (room) { const r = room; room = null; r.then((q) => q.close(), () => {}); } }
+  worlds.delete(W.id); worlds.set(W.id, mine); if (worlds.size > 2) worlds.delete(worlds.keys().next().value);
+  Object.assign(frames, folk.frames, mine.frames); strips.forEach((n, i) => { const L = mine.ground[i]; frames[n] = { page: 2 + i, x: 0, y: 0, w: L.width, h: L.height, cx: GROUND.P / 2, cy: (GROUND.top + GROUND.low) / 2, hw: GROUND.P / 2 + MARGIN, hh: (GROUND.top - GROUND.low) / 2 }; });
+  return { world: W.id, pages: [folk.im, mine.im, ...mine.ground], frames, ms: Math.round(performance.now() - T0) };
 }

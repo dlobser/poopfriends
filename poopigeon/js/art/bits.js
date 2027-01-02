@@ -1,0 +1,8 @@
+// The colours and the small helpers every sculpture here uses (things.js, gear.js, worlds.js).
+export const W = [250, 248, 240], INK = [40, 26, 38], EN = { mat: 3 }, en = (o) => ({ mat: 3, ...o }), K = Math.cos, S = Math.sin, TAU = Math.PI * 2, EYE = { mat: 1 };
+export const BROWN = [122, 76, 48], BARK = [128, 84, 60], STEEL = [170, 182, 196], IRON = [62, 74, 88], CREAM = [250, 238, 214], PINK = [240, 60, 130], GOLD = [246, 190, 60], TEAL = [36, 150, 154], GLASS = [70, 96, 130], RED = [226, 58, 50], STONE = [204, 196, 186];
+export const arc = (k, x, y, z, r, a0, a1, th, c, o) => { const p = (a) => [x + K(a) * r, y + S(a) * r, z], m = (a0 + a1) / 2, a = p(a0), b = p(a1), q = p(m), h = q.map((v, i) => 2 * v - (a[i] + b[i]) / 2); return k.coil(a, h, b, th, th, c, o); };
+export const eyes = (k, y = 4, s = 1, dx = 11.5) => { for (const u of [-1, 1]) k.ball([u * dx, y, 28], [5.6 * s, 7.4 * s, 4], INK, EYE).ball([u * dx - 1.8, y + 2.8 * s, 31.6], [1.9, 2.1, 1], [255, 255, 255], EN); };
+export const box = (k, x0, x1, y0, y1, z, d, r, c, o) => k.box([(x0 + x1) / 2, (y0 + y1) / 2, z], [(x1 - x0) / 2, (y1 - y0) / 2, d], r, c, o);
+export const rnd = (i, j = 0) => { const s = S(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+export const awning = (k, x0, x1, y, h, a, b, z = 20, dep = 40) => { const n = Math.round((x1 - x0) / 48), w = (x1 - x0) / n; for (let i = 0; i < n; i++) { const c = i & 1 ? b : a, x = x0 + (i + 0.5) * w; k.box([x, y + h / 2, z], [w / 2 + 1, h / 2, dep], 9, c, en({ rot: [-24, 0, 0], k: 1 })).ball([x, y - 2, z + dep * 0.72], [w / 2, 13, 9], c, en({ k: 2 })); } };

@@ -3,29 +3,30 @@
 import { TUNE, VIEW, ZOOM_NAMES } from '../core/catalog.js';
 import { el, coarse, setText, setHidden, setOn, ICON, cap } from './dom.js';
 import { dropSVG } from './art.js';
+import { portrait } from './portrait.js';
 
 /** what the player holds: 'touch' | 'pad' | 'keys' */
 export function handOf() { const P = window.pfPad; if (P && P.connected && P.active) return 'pad'; return coarse() ? 'touch' : 'keys'; }
 const keys = (...k) => k.map(cap).join('');
 /** the hands in words and key caps, one line each */
 export function howTo(hand = handOf()) {
-  if (hand === 'pad') return [`${keys('Left stick')} <b>head there, up flaps, down dives</b>`, `${keys('A')} <b>poop. Hold it to aim</b>`, `${keys('LB', 'RB')} <b>zoom</b> ${keys('Select')} <b>the whole park</b>`];
+  if (hand === 'pad') return [`${keys('Left stick')} <b>head there, up flaps, down dives</b>`, `${keys('A')} <b>poop. Hold it to aim</b>`, `${keys('LB', 'RB')} <b>zoom</b> ${keys('Select')} <b>the map</b>`];
   if (hand === 'touch') return ['<b>Left thumb</b> head there, up flaps, down dives', '<b>Right thumb</b> poop. Hold to aim'];
-  return [`${keys('A', 'D')} <b>head there</b> ${keys('W')} <b>flap</b> ${keys('S')} <b>dive</b>`, `${keys('Space')} <b>poop. Hold it to aim</b>`, `${keys('-', '=')} <b>zoom</b> ${keys('M')} <b>the whole park</b>`];
+  return [`${keys('A', 'D')} <b>head there</b> ${keys('W')} <b>flap</b> ${keys('S')} <b>dive</b>`, `${keys('Space')} <b>poop. Hold it to aim</b>`, `${keys('-', '=')} <b>zoom</b> ${keys('M')} <b>the map</b>`];
 }
-export const PRE = { coffee: 'Poop in', tuba: 'Poop in' };
+export const PRE = { coffee: 'Poop in', tuba: 'Poop in', noodles: 'Poop in', horn: 'Poop in', sax: 'Poop in', pool: 'Poop in' };
 const SAID = { head: 'Bullseye!', body: "Got 'em!", named: 'Right in it!', wrong: 'Wrong one!', late: 'Too slow!' };
 const EYE = '<svg class="pf-ico" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13l11-4 12 5 11-4v25l-11 4-12-5-11 4zM18 9v25M30 14v25"/></svg>';
 export function createHud(app, act) {
-  const node = el(`<div class="pg-hud" hidden><div class="pg-card pf-slab"><span class="pg-n"></span><p></p><strong class="pg-clock"></strong></div>
+  const node = el(`<div class="pg-hud" hidden><div class="pg-card pf-slab"><canvas class="pg-who" width="176" height="176"></canvas><div class="pg-what"><span class="pg-n"></span><p></p></div><strong class="pg-clock"></strong></div>
     <div class="pg-score"><b>0</b><div class="pg-belly">${'<i></i>'.repeat(TUNE.belly)}</div></div>
-    <div class="pg-btns"><button type="button" tabindex="-1" class="pf-btn icon" data-act="pause" aria-label="Pause">${ICON.pause}</button><button type="button" tabindex="-1" class="pf-btn icon sky pg-map" aria-label="The whole park, while held">${EYE}</button><button type="button" tabindex="-1" class="pf-btn icon" data-act="closer" aria-label="Closer">${ICON.plus}</button><button type="button" tabindex="-1" class="pf-btn icon" data-act="wider" aria-label="Wider">${ICON.minus}</button></div>
+    <div class="pg-btns"><button type="button" tabindex="-1" class="pf-btn icon" data-act="pause" aria-label="Pause">${ICON.pause}</button><button type="button" tabindex="-1" class="pf-btn icon sky pg-map" aria-label="The map, while held">${EYE}</button><button type="button" tabindex="-1" class="pf-btn icon" data-act="closer" aria-label="Closer">${ICON.plus}</button><button type="button" tabindex="-1" class="pf-btn icon" data-act="wider" aria-label="Wider">${ICON.minus}</button></div>
     <div class="pg-hands pf-slab" hidden></div><div class="pg-zoom pf-toast" hidden></div><div class="pg-stick" hidden><i></i></div><div class="pg-poop" hidden>${dropSVG}<span></span></div></div>`), q = (s) => node.querySelector(s);
-  const card = q('.pg-card'), text = q('.pg-card p'), nr = q('.pg-n'), clock = q('.pg-clock'), score = q('.pg-score b'), belly = [...node.querySelectorAll('.pg-belly i')], hands = q('.pg-hands'), zoom = q('.pg-zoom'), stick = q('.pg-stick'), knob = q('.pg-stick i'), poop = q('.pg-poop'), left = q('.pg-poop span'), map = q('.pg-map'); belly.forEach((b) => { b.innerHTML = dropSVG; });
+  const card = q('.pg-card'), text = q('.pg-card p'), who = q('.pg-who'), nr = q('.pg-n'), clock = q('.pg-clock'), score = q('.pg-score b'), belly = [...node.querySelectorAll('.pg-belly i')], hands = q('.pg-hands'), zoom = q('.pg-zoom'), stick = q('.pg-stick'), knob = q('.pg-stick i'), poop = q('.pg-poop'), left = q('.pg-poop span'), map = q('.pg-map'); belly.forEach((b) => { b.innerHTML = dropSVG; });
   let handsT = 0, zoomT = 0, key = '', shown = null, pop = 0; for (const b of node.querySelectorAll('button[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
   map.addEventListener('pointerdown', (e) => { app.map(true); try { map.setPointerCapture(e.pointerId); } catch { /* gone already */ } }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) map.addEventListener(t, () => app.map(false));
   function paintHands() { const h = handOf(), k = h; if (k !== key) { key = k; hands.innerHTML = howTo(h).map((l) => `<p>${l}</p>`).join(''); } const t = coarse(); setHidden(poop, !t); setOn(node, 'is-touch', t); if (!t) setHidden(stick, true); }
-  function deal(c) { shown = c; setText(text, `${PRE[c.what] || 'Poop on'} ${c.text}`); setText(nr, `${c.n + 1} of 6`); card.className = 'pg-card pf-slab'; void card.offsetWidth; card.classList.add('is-new'); pop = 1.1; }
+  function deal(c) { shown = c; setText(text, `${PRE[c.what] || 'Poop on'} ${c.text}`); setText(nr, `${c.n + 1} of 6, ${app.run.world.where}`); let seen = false; try { seen = portrait(who, app, c); } catch (e) { console.warn('ui: no picture for the card', e); } setHidden(who, !seen); card.className = 'pg-card pf-slab'; void card.offsetWidth; card.classList.add('is-new'); pop = 1.1; }
   return {
     node, hands: paintHands,
     setGame() { shown = null; handsT = 6; key = ''; paintHands(); setHidden(hands, false); setHidden(zoom, true); setText(score, '0'); if (app.run && app.run.card) deal(app.run.card); this.handle([], app.run, 0); },

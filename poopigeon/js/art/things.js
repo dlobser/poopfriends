@@ -1,10 +1,9 @@
 // Look Out Below: what is sculpted (the tools are clay.js's). World units; x right, y UP, z toward us, seen from the side.
 // name: [x0, y0, x1, y1 (the box round it, from its own origin), scale in the picture, how it is made]. A person's parts have their origin at the joint
 // they turn about; scenery stands on 0, 0. Things that are tinted are pale: the stage multiplies a colour in.
-const W = [250, 248, 240], INK = [40, 26, 38], EN = { mat: 3 }, en = (o) => ({ mat: 3, ...o }), K = Math.cos, S = Math.sin, TAU = Math.PI * 2, EYE = { mat: 1 };
-const BROWN = [122, 76, 48], BARK = [128, 84, 60], STEEL = [170, 182, 196], IRON = [62, 74, 88], CREAM = [250, 238, 214], PINK = [240, 60, 130], GOLD = [246, 190, 60], TEAL = [36, 150, 154], GLASS = [70, 96, 130], RED = [226, 58, 50], STONE = [204, 196, 186];
-const arc = (k, x, y, z, r, a0, a1, th, c, o) => { const p = (a) => [x + K(a) * r, y + S(a) * r, z], m = (a0 + a1) / 2, a = p(a0), b = p(a1), q = p(m), h = q.map((v, i) => 2 * v - (a[i] + b[i]) / 2); return k.coil(a, h, b, th, th, c, o); };
-const eyes = (k, y = 4, s = 1, dx = 11.5) => { for (const u of [-1, 1]) k.ball([u * dx, y, 28], [5.6 * s, 7.4 * s, 4], INK, EYE).ball([u * dx - 1.8, y + 2.8 * s, 31.6], [1.9, 2.1, 1], [255, 255, 255], EN); };
+import { W, INK, EN, en, K, S, TAU, EYE, BROWN, BARK, STEEL, IRON, CREAM, PINK, GOLD, TEAL, GLASS, RED, STONE, arc, eyes, box, rnd, awning } from './bits.js';
+import { gear } from './gear.js';
+import { GROUND, places, strips } from './worlds.js';
 
 const people = {
   head: [-37, -36, 37, 36, 1, (k) => k.ball([0, 0, 0], [31, 30, 27], W, en({ k: 2 })).ball([-30, -2, 0], [5, 7, 5], W, en({ k: 3 })).ball([30, -2, 0], [5, 7, 5], W, en({ k: 3 }))],
@@ -75,9 +74,6 @@ const bits = {
 };
 
 /* ------------------------------------------------------------------ the park: smaller in the picture, they are big */
-const box = (k, x0, x1, y0, y1, z, d, r, c, o) => k.box([(x0 + x1) / 2, (y0 + y1) / 2, z], [(x1 - x0) / 2, (y1 - y0) / 2, d], r, c, o);
-const rnd = (i, j = 0) => { const s = S(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-const awning = (k, x0, x1, y, h, a, b, z = 20, dep = 40) => { const n = Math.round((x1 - x0) / 48), w = (x1 - x0) / n; for (let i = 0; i < n; i++) { const c = i & 1 ? b : a, x = x0 + (i + 0.5) * w; k.box([x, y + h / 2, z], [w / 2 + 1, h / 2, dep], 9, c, en({ rot: [-24, 0, 0], k: 1 })).ball([x, y - 2, z + dep * 0.72], [w / 2, 13, 9], c, en({ k: 2 })); } };
 const scenery = {
   crown: [-260, -240, 260, 240, 0.5, (k) => { for (let i = 0; i < 26; i++) { const a = i * 2.399, r = 172 * Math.sqrt((i + 0.4) / 26); k.ball([K(a) * r * 1.06, S(a) * r * 0.96, 70 * (1 - r / 220) + 30 * rnd(i)], 58 + 22 * rnd(i, 3), W, { k: 14 }); } }],
   trunk: [-120, -20, 120, 640, 0.42, (k) => { k.coil([0, 0, 0], [-16, 280, 0], [6, 620, 0], 52, 30, BARK, { k: 8 }); for (const [x, r] of [[-66, 20], [58, 22], [-16, 24]]) k.rod([0, 50, 14], [x, 4, 22], 26, r * 0.7, BARK, { k: 18 }); k.rod([0, 420, 0], [-92, 560, 0], 20, 13, BARK, { k: 12 }).rod([4, 460, 0], [84, 590, 0], 18, 12, BARK, { k: 12 }).ball([-10, 250, 44], [14, 19, 8], [84, 50, 38], { k: 4 }); }],
@@ -108,8 +104,7 @@ const scenery = {
   tuft: [-34, -8, 34, 40, 0.8, (k) => { for (let i = -3; i < 4; i++) k.rod([i * 6, 0, 0], [i * 9 + 3 * S(i * 3), 26 - Math.abs(i) * 3, 3], 5, 1.8, [118, 172, 74], { k: 2 }); k.ball([-14, 26, 8], [7, 7, 5], [255, 240, 230], EN).ball([-14, 26, 13], [3, 3, 2], GOLD, EN).ball([15, 22, 8], [7, 7, 5], PINK, EN).ball([15, 22, 13], [3, 3, 2], GOLD, EN); }],
 };
 
-/* the ground, one stretch of it that repeats: P long, from 62 above the path down to 238 below. Seen a little from above */
-export const GROUND = { P: 1200, top: 62, low: -238 };
+/* the park's two strips of ground (the others are in worlds.js) */
 const GRASS = [126, 172, 82], GRASS2 = [104, 152, 72], PATH = [232, 204, 164];
 /** at x (0..P and a bit more), y up; builds what lies between x0 and x1, the same again every P */
 export const lawn = (k) => {
@@ -121,4 +116,11 @@ export const street = (k) => {
   const P = GROUND.P, R = [122, 112, 128]; for (let n = -1; n < 3; n++) { const X = n * P; if (n < 2) k.box([X + P / 2, -88, -34], [P / 2 + 20, 160, 12], 4, R, { k: 1 });
     for (let i = 0; i < 10; i++) { const x = X + i * 120 + 60; if (x < -90 || x > P + 220) continue; k.box([x, 38, -14], [57.5, 20, 10], 8, [206, 196, 190].map((c) => c * (0.94 + 0.1 * rnd(i))), en({ k: 1 })); if (i % 2) k.box([x, -96, -22], [56, 7, 4], 4, [250, 232, 190], en({ k: 1 })); } }
 };
-export const PAGES = [{ ...people, ...items, ...bird, ...bits }, scenery];
+const PARK = ['cafe', 'fountain', 'statue', 'bandstand', 'open', 'arch', 'cake', 'shelter', 'stall', 'roof', 'counter'], ALWAYS = ['crown', 'trunk', 'branch', 'lamp', 'bench', 'bin', 'bush', 'table', 'chair', 'parasol', 'car', 'cloud', 'house', 'far', 'tuft'];
+const ALSO = { park: PARK, tokyo: [], village: ['stall', 'roof', 'counter'], brooklyn: ['cafe', 'bandstand'], suburbs: ['open'] };
+/** page 0: the people and everything on them; then, for each world, what stands there */
+export const PEOPLE = { ...people, ...items, ...gear, ...bird, ...bits };
+export const sceneryOf = (id) => ({ ...Object.fromEntries([...ALWAYS, ...(ALSO[id] || PARK)].map((n) => [n, scenery[n]])), ...places.all, ...places[id] });
+
+/** every strip of ground by its name, and which a world needs */
+export const STRIPS = { lawn, street, ...strips };

@@ -14,7 +14,7 @@ export function createPose() {
 /** size and y may be other than the bird's own on the map */
 export function drawBird(stage, b, { put, shape }, P, size = 1, bx = b.x, by = b.y) {
   const side = b.h < 0 ? -1 : 1, w = side * Math.max(0.36, Math.abs(b.h)), k = 1.12 * size, R = (b.sat ? P.tilt : b.g * 0.92) * side, c = Math.cos(R), s = Math.sin(R), dizzy = b.dizzy > 0 ? Math.sin(P.t * 40) * 0.15 : 0, x = bx, y = by + (b.flapping && !b.sat ? -Math.cos(b.beat * 6.283) * 5 : 0);
-  if (by < 700 && !b.sat && size === 1) { const h = clamp(1 - by / 700, 0, 1); shape(2, x, -8, 46 + 30 * (1 - h), 9 + 4 * (1 - h), 0.1, 0.06, 0.12, 0.34 * h); }
+  const gy = stage.ground(x); if (by - gy < 700 && !b.sat && size === 1) { const h = clamp(1 - (by - gy) / 700, 0, 1); shape(2, x, gy - 8, 46 + 30 * (1 - h), 9 + 4 * (1 - h), 0.1, 0.06, 0.12, 0.34 * h); }
   const part = (n, lx, ly, sx, sy, r, v = 1) => put(n, x + (c * lx * w - s * ly) * k, y + (s * lx * w + c * ly) * k, sx * w * k, sy * k, R + (r + dizzy) * side, v, v, v), open = 1 - P.fold;
   part('ptail', -38, 1 + P.push * 4, 1, P.tail, P.push * 0.35 - 0.05); if (open > 0.2) part('pwing', 6, 10, 0.94 * open, P.wing * 1.02 * open + 0.06, 0.32 - 0.1 * P.wing, 0.72);
   if (b.sat || (b.flapping && b.s < 560)) part('pfeet', 2, -17, 1, 1, b.sat ? -P.tilt : -0.5);

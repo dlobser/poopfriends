@@ -69,6 +69,7 @@ export function createUI(app) {
       case 'one': show('setup'); break;
       case 'go': { const c = screens.setup.choice; begin(() => app.start(c)); break; }
       case 'again': begin(() => app.again()); break;
+      case 'onward': begin(() => app.onward()); break;
       case 'setup': { if (app.menu) app.menu('setup'); else show('setup'); break; }
       case 'title': case 'menu': if (screen === 'setup') show('title'); else if (app.menu) app.menu('title'); else show('title'); break;
       case 'how': case 'settings': show(what); break;

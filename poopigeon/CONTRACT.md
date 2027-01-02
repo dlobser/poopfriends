@@ -11,6 +11,14 @@ owner's words, all of them:
 
 > (2026-12-30, after seeing it) "the bird in the pooping on people game needs to be a poop friend of course, not an actual bird"
 
+> (2027-01-01, after playing) "Look out below: to start, make the navigable area a bit smaller and the characters you should poop on should
+> be in a more constrained area. In general, the targets need to be a little easier to identify and more clearly different than other
+> non-poopable characters. Please add some different environments and worlds: tokyo, mountain village, park slope brooklyn (half city half
+> park), the suburbs."
+
+What came of that is section 5. **Where section 5 and sections 1 to 4 differ, section 5 holds** (the size of the world, "no arrow, no
+picture" on a card, one park only).
+
 So the flier is Splat, the friend in the bird suit (the redesigned cast: teal hood with the face in it, a crest, a band round the chest, coral
 feet), and what it drops is brown. "Pigeon" in this file and in the code's names means that friend. The people below stay people.
 
@@ -241,3 +249,28 @@ Newest last.
 - Sound: this game's own effects and its own tune for the run; the title and result tunes and the voices are the shared ones. Measured by
   `dev/audio-test.mjs`, listened to by nobody.
 - `dev/tile.mjs` takes `dev/tile.jpg`.
+
+## 5. Five worlds, a smaller area, and targets you can see (2027-01-01)
+
+- **Worlds are data**: `js/core/worlds.js` (size, the stretch for targets, ground and hills, what stands where, who is there, what counts as a
+  special, what moves, the sky and what is far off). Their scenery and ground strips are in `js/art/worlds.js`, costumes and props in
+  `js/art/gear.js`. The park; Tokyo (dusk, signs with made-up marks, crossing, vending machines, shrine gate, a train overhead); Mountain
+  Village (the path goes up and down, chalets, church, goats, cable car, snow at the far end); Park Slope (brownstones and stoops up to the
+  arch at x 7000, meadow and pond beyond it: half and half); The Suburbs (houses, drives, cul-de-sac, pool, barbecue, sprinklers).
+- **Sizes**: 13600 to 14000 wide and 1300 to 1400 high (was 22400 x 1800). Everybody and everything a card can name stays between two
+  flags, 5250 to 5900 apart (was about 21000). `dev/find-test.mjs`, a made-up flyer with a picture 1600 wide: 2.2 to 2.9 s to a target (was 16.5).
+- **Two sorts of people.** `mark`: a card can name them; bright coats, and outside the park a costume or a big prop each. The others: grey and
+  brown coats and hair, no hats, a little paler, and fewer of them between the flags.
+- **The one the card means** has, all at once: a yellow rim inside a dark one, a bobbing yellow arrow, a light on the ground, and a strut with a
+  hop. Their picture is on the card (`js/ui/portrait.js`, drawn once a card). A thing gets the arrow and a ring. All of it is on the map too.
+  Settings, "Mark the target: No" takes the marks away and leaves the picture.
+- **Running order**: the result has "Next: <place>", round and round; every place is open from the start. Bests are kept for each place and
+  pace; the old bests became the park's.
+- **Specials are each world's own** (6 to 9). Train, cable car, swan boat and mower carry the splats they get.
+- A target is hit 9 units wider than a bystander (`TUNE.kind`).
+- Three bumps in a row let the pigeon slip through for 0.7 s: between an awning and a parasol it could be wedged for good.
+- The map is two rows lying down, four upright. Heights are measured from the ground under the pigeon (`world.at(x)`).
+- Pictures are baked a world at a time, the first time it is flown, and kept; only the last two worlds stay in memory.
+- `?world=park|tokyo|village|brooklyn|suburbs`. `dev/worlds.mjs` takes the pictures for the page of places (`worlds/*.jpg`; then count `PICS` in
+  `js/ui/setup.js` up). Tests on another port: `PIGEON=http://127.0.0.1:8491/poopigeon/`.
+- Nobody has flown the new worlds by hand, heard them, or held them on a real phone or a real controller.

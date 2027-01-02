@@ -43,7 +43,7 @@ export function createAudio({ context = null } = {}) {
     card: () => make('card', MID, { spread: 0 }), go: () => ask('play'), tick: (e) => make('tick', MID, { spread: 0, step: num(e.a) <= 3 ? 1 : 0, gain: .5 + .5 * (1 - num(e.a) / 10) }),
     flap: () => make('flap', MID, { gain: .7, spread: .08 }), takeoff: () => make('takeoff', MID), dive: () => make('dive', MID, { gain: .7 }), swoop: () => make('swoop', MID, { gain: .7 }), bump: () => make('bump', MID), empty: () => make('empty', MID), full: () => make('full', MID, { spread: 0 }), drop: () => make('drop', MID),
     splat: (e) => { const s = e.a === 'held' ? 2 : e.a === 'person' ? 1 : 0; const w = side(e.x); make('splat', w, { step: s, gain: (.6 + .4 * Math.min(1, num(e.b) / 1500)) * near }); if (s) make('groan', w, { step: voice(lastHit++), gain: .75 * near, delay: .28 }); },
-    special: (e) => { make(e.a === 'tuba' ? 'tuba' : 'special', MID, { spread: 0, delay: .1 }); }, settle: (e) => { if (e.a === 'wrong' || e.a === 'late') make('wrong', MID, { spread: 0, delay: e.a === 'wrong' ? .35 : 0 }); else { make('hit', MID, { step: e.a === 'body' ? 0 : 1 }); make('good', MID, { spread: 0, delay: .25 }); desk.duck(.5, 1); } },
+    special: (e) => { make(e.a === 'tuba' || e.a === 'horn' || e.a === 'sax' ? 'tuba' : 'special', MID, { spread: 0, delay: .1 }); }, settle: (e) => { if (e.a === 'wrong' || e.a === 'late') make('wrong', MID, { spread: 0, delay: e.a === 'wrong' ? .35 : 0 }); else { make('hit', MID, { step: e.a === 'body' ? 0 : 1 }); make('good', MID, { spread: 0, delay: .25 }); desk.duck(.5, 1); } },
     notice: (e) => make('groan', side(e.x), { step: voice(e.a), gain: .35 * near }), over: () => hush(1),
   };
 
