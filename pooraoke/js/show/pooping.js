@@ -30,9 +30,15 @@ export function createPooping(S) {
     const gush = flood ? 1 : db < 0.6 ? 1.35 : u < 0.7 ? 0.95 : 0.2;      // the bum is thrown up on the beat it comes, for half a beat: the most of it then
     j.acc += h * (flood ? 110 : S.jets > 2 ? 84 : 104) * gush * j.k * (0.4 + 0.6 * left); a.shake = flood ? 1.4 : 0;
     const swing = Math.sin(Math.PI * 2 * db * 0.5 + (a.face < 0 ? Math.PI : 0)) * 0.75 + Math.sin(Math.PI * 2 * db * 2) * 0.22;
+    const C = S.goo.clods, Q = C && C.R, tone = C ? 0.40 + 0.30 * Math.sin(db * 5.3) * Math.sin(db * 2.1 + 1) + (flood ? 0 : 0.06) : 0;      // the new poop: a squirt is mostly water, a flood is soup with everything in it
     while (j.acc >= 1) {
       j.acc--; let vx, vy; if (flood) { vx = (swing * 330 + R.range(-90, 90)) * U; vy = -(150 + 130 * Math.sin(db * 5) + R.range(-60, 60)) * U; } else { const e = (0.7 + 0.3 * left) * (1.1 - 0.42 * u); vx = (j.side ? j.side * 330 + swing * 120 : swing * 370) * U * e + R.range(-34, 34) * U; vy = -(560 + 60 * Math.sin(db * 9)) * U * e + R.range(-46, 30) * U; }
-      pool.spit(q.x + R.range(-4, 4) * U, q.y, vx * p, vy * p, (flood ? R.range(10, 15) : R.next() < 0.25 ? R.range(4.5, 7) : R.range(8, 11.5)) * U * p, (flood ? 75 : 25) * U * U, a);
+      const r = (flood ? R.range(10, 15) : R.next() < 0.25 ? R.range(4.5, 7) : R.range(8, 11.5)) * U * p, x = q.x + R.range(-4, 4) * U, m = C ? Q.range(0.9, 1.1) : 1;
+      pool.spit(x, q.y, vx * p * m, vy * p * m, C ? r * (flood ? 0.92 : Q.range(0.5, 0.88)) : r, (flood ? 75 : 25) * U * U, a, C ? tone + Q.range(-0.16, 0.16) : undefined);
+      if (C) {
+        if (Q.next() < (flood ? 0.12 : 0.05)) C.add(Q.next() < 0.06 ? 2 : 0, x, q.y, vx * p * Q.range(0.8, 1.1), vy * p * Q.range(0.85, 1.1), (flood ? (Q.next() < 0.3 ? Q.range(13, 19) : Q.range(5, 11)) : Q.range(3, 7)) * U * p, pool, { from: a });
+        if (Q.next() < (flood ? 0.25 : 0.42)) C.add(1, x, q.y, vx * p * Q.range(0.6, 1.3) + Q.range(-60, 60) * U, vy * p * Q.range(0.7, 1.16), Q.range(1.5, 3.6) * U * p, pool, { from: a });
+      }
     }
     if (R.next() < 0.3 * gush) S.fx.part(DROP[R.int(2)], q.x, q.y, R.range(-360, 360), -R.range(120, 520), 0.6, 0.5, 0.2, shade(a.color, 0.08), 1400, 0.2, 1, 3).floor = S.gooY + 8 * U;
   }
@@ -40,7 +46,8 @@ export function createPooping(S) {
   function squeeze(a, s, k) {
     const q = butt(a), dir = a.x < S.W / 2 ? -1 : 1, t = S.turds.add(s, q.x, q.y, 0, 0, a.color, { k, grow: 0.12, z: clamp(a.z - 40, 4, 60), made: true, from: a }); t.dir = dir; return t;
   }
-  function hang(a, t, u) { const q = butt(a), e = easeOut(clamp(u, 0, 1)); t.grow = mix(0.12, 1, e); t.x = q.x; t.y = Math.min(t.dy - 1, q.y + S.turds.tall(t) * 0.6 * e); a.sq = Math.min(a.sq, -0.05 * Math.sin(e * Math.PI)); }
+  function hang(a, t, u) { const q = butt(a), e = easeOut(clamp(u, 0, 1)); t.grow = mix(0.12, 1, e); t.x = q.x; t.y = Math.min(t.dy - 1, q.y + S.turds.tall(t) * 0.6 * e); a.sq = Math.min(a.sq, -0.05 * Math.sin(e * Math.PI));
+    const C = S.goo.clods; if (C && C.R.next() < 0.13) C.add(C.R.next() < 0.45 ? 1 : 0, q.x + C.R.range(-9, 9) * S.U, q.y + 6 * S.U, C.R.range(-70, 70) * S.U, C.R.range(0, 90) * S.U, C.R.range(2, 5.5) * S.U, S.goo.of(a.color), { from: a, fy: t.dy + C.R.range(-3, 10) * S.U }); }      // crumbs and drips come down first
   const lets = (t) => { if (t && t.state === 'made') { t.state = 'fly'; t.t = 0; t.grow = Math.max(0.5, t.grow); t.vy = 90 * S.U; t.vx = t.dir * 26 * S.U; } };
   const proud = (a) => { a.lookY = 0.6; if (S.R.next() < 0.5) S.fx.sign('star', a.hx + a.hr, a.hy - a.hr, 30, -90, 0.8, 0.2, 0.4, 20); };
   const cheekOut = (a) => (a.x < S.W / 2 ? 1 : -1);      // he faces the middle, so it goes to the outside
@@ -114,7 +121,7 @@ export function createPooping(S) {
       for (let i = 0; i < a.jets.length; i++) { const j = a.jets[i]; if (S.B >= j.b1) { a.jets.splice(i--, 1); a.shake = 0; continue; } if (S.B >= j.b0 && !S.halted) pour(a, j, h); }
       if (a.pulls && a.pulls.t.state === 'made') hang(a, a.pulls.t, (S.B - a.pulls.b0) / Math.max(0.01, a.pulls.b1 - a.pulls.b0));
       const H = a.heap; if (H) {
-        const k = clamp((S.B - H.b0) / (H.b1 - H.b0), 0, 1), t = H.t; t.grow = clamp(mix(0.05, 1, ease(k + Math.sin(k * Math.PI * 6) * 0.035 * (1 - k))), 0.05, 1); if (k < 1) { t.wob = Math.sin(S.time * 17) * 0.03; if (S.R.next() < 0.25) S.fx.part(DROP[S.R.int(2)], a.x + S.R.range(-20, 20) * S.U, a.y - a.up, S.R.range(-260, 260), -S.R.range(40, 220), 0.7, 0.7, 0.3, shade(a.color, 0.08), 1400, 0.2, 1, 3).floor = S.gooY; }
+        const k = clamp((S.B - H.b0) / (H.b1 - H.b0), 0, 1), t = H.t; t.grow = clamp(mix(0.05, 1, ease(k + Math.sin(k * Math.PI * 6) * 0.035 * (1 - k))), 0.05, 1); if (k < 1) { const C = S.goo.clods; if (C && C.R.next() < 0.3) C.add(0, a.x + C.R.range(-60, 60) * S.U * (0.4 + k), a.y - S.turds.tall(t) * C.R.range(0.3, 0.9), C.R.range(-150, 150) * S.U, -C.R.range(0, 120) * S.U, C.R.range(4, 12) * S.U, S.goo.of(a.color), { from: a }); t.wob = Math.sin(S.time * 17) * 0.03; if (S.R.next() < 0.25) S.fx.part(DROP[S.R.int(2)], a.x + S.R.range(-20, 20) * S.U, a.y - a.up, S.R.range(-260, 260), -S.R.range(40, 220), 0.7, 0.7, 0.3, shade(a.color, 0.08), 1400, 0.2, 1, 3).floor = S.gooY; }
         const high = S.turds.tall(t) * 0.9 * (1 + t.wob), q = clamp((S.B - H.down) / (H.b2 - H.down), 0, 1); a.up = q > 0 ? high * (1 - q * q) + 4 * q * (1 - q) * 30 * S.U : high;
       }
     }

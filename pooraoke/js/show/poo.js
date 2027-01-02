@@ -2,6 +2,7 @@
 // (poostudio/js/stage/poo.js); its thrown and carried turds, toilets and boxes are gone. New here: everything has a depth `z` of its own, old
 // piles sink into the floor when there are too many, and the mop.
 // Caps: 12 piles and cubes, 36 pellets, 10 smears, 1 mountain, 3 flies.
+import { solid } from '../core/look.js';
 import { clamp, num, ease, pop, rgb, shade, DROP, PUFF, TAU } from './parts.js';
 
 export const TALL = { 'pile.0': 60, 'pile.1': 90, 'pile.2': 130, 'pile.huge': 420, pellet: 26, cube: 60 };
@@ -16,7 +17,7 @@ export class Turds {
     const S = this.S, pellet = s === 'pellet'; let n = 0; for (const t of this.list) if (!t.sinks && (t.s === 'pellet') === pellet) n++;
     if (n >= (pellet ? CAPS.pellets : CAPS.piles)) { const old = this.list.find((t) => !t.sinks && (t.s === 'pellet') === pellet && t.state === 'rest'); if (old) old.sinks = 1; }
     if (this.list.length >= CAPS.piles + CAPS.pellets + 12) { const i = Math.max(0, this.list.findIndex((t) => t.sinks)); this.pool.push(this.list.splice(i, 1)[0]); }
-    const t = this.pool.pop() || {}; t.id = ++this.id; t.s = s; t.x = x; t.y = y; t.vx = vx; t.vy = vy; t.a = 0; t.av = num(o.av); t.color = color; t.tint = s === 'cube' ? shade(color, 0.05) : rgb(color);
+    const t = this.pool.pop() || {}; t.id = ++this.id; t.s = s; t.x = x; t.y = y; t.vx = vx; t.vy = vy; t.a = 0; t.av = num(o.av); t.color = color; t.tint = s === 'cube' ? shade(solid(color), 0.05) : rgb(solid(color));
     t.z = num(o.z, S.R.range(0, 26)); t.p = S.near(t.z); t.k = num(o.k, 1) * t.p; t.dy = S.line(t.z);
     t.wob = 0; t.wv = 0; t.state = o.made ? 'made' : 'fly'; t.on = null; t.ox = 0; t.t = 0; t.rest = 0; t.grow = num(o.grow, 1); t.hits = 0; t.face = S.R.next() < 0.5 ? -1 : 1; t.lean = 0; t.lv = 0; t.pv = 0; t.gone = false; t.sinks = 0; t.sink = 0; t.from = o.from || null;
     this.list.push(t); return t;
@@ -36,6 +37,7 @@ export class Turds {
     if (t.s === 'pellet') { if (v > 130 && t.hits < 6) { t.vy = -t.vy * S.R.range(0.34, 0.5); t.vx *= 0.72; t.av = S.R.range(-12, 12); if (t.hits < 3) S.emit('plop', t.x, { size: 0.3, bounce: t.hits }); return; } }
     else if (t.s === 'cube') { if (v > 130 && t.hits < 4) { t.vy = -t.vy * 0.3; t.vx *= 0.6; t.av = (t.hits & 1 ? 1 : -1) * 2.4 / t.hits; S.emit('plop', t.x, { size: 0.8 / t.hits }); S.fx.burst(PUFF, t.x, y, 3, 120, 0.4, 0.3, 0.6, 0xe9ddc6, 0, 3, 0.6, 20); return; } t.a = Math.round(t.a / (Math.PI / 2)) * (Math.PI / 2); }
     t.state = 'rest'; t.rest = 0; t.vx = t.vy = t.av = 0; if (who) { t.on = who; t.ox = t.x - who.x; t.rest = 0; }
+    if (pile && S.goo.clods && !who) { const p = S.goo.of(t.color), k = TALL[t.s] / 90; p.pour(t.x, 420 * k * U * U, 0.3); p.pour(t.x + 34 * k * U, 120 * k * U * U, 0.5); p.pour(t.x - 38 * k * U, 90 * k * U * U, 0.5); S.goo.clods.burst(t.x, y, Math.round(7 + 5 * k), 250, p, 0.8 + 0.3 * k, t.dy); }      // it does not come alone: lumps, crumbs and some of the thin stuff
     if (pile) { t.a = 0; t.wv = -clamp(v * 0.012, 2.5, 9); S.emit(who ? 'splat' : 'plop', t.x, { size: TALL[t.s] / 90 }); S.fx.burst(DROP, t.x, y - 6 * U, 5 + Math.round(v * 0.006), 230, 0.5, 0.7, 0.3, t.tint, 1500, 0.3, 1, 150, 3, S.gooY + 6 * U); }
   }
   step(dt) {

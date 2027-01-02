@@ -16,6 +16,8 @@ import { lensOf } from '../art/lens.js';
 import { helpers } from './gl.js';
 import { BACK_FS, SPR_VS, SPR_FS, MASK_FS, FLAT_FS, BLUR_FS, QUAD_FS, WORD_VS } from './shaders.js';
 import { createFluids } from './fluid.js';
+import { MUD } from './muck.js';
+import { OLD_POO } from '../core/look.js';
 
 const VIEW = CAT.VIEW;                                       // LIVE: { w, h } of the frame. Never keep a copy
 const WORDS = 18, EXT = 1.14;                                // EXT: how much more than the screen the shadow mask covers
@@ -31,11 +33,12 @@ const MATS = Object.entries({
   ball: [0.16, 0.95, 0.75, 0.1], 'prop.mic': [0.3, 0.7, 0.35, 0.3], 'prop.speaker': [0.6, 0.35, 0.05, 0.3], note: [0.3, 0.6, 0.3, 0.6], confetti: [0.5, 0.4, 0.1, 0.7],
   splat: [0.25, 0.8, 0.5, 0.35], drop: [0.18, 0.9, 0.8, 0.4], puff: [1, 0, 0, 1], steam: [1, 0, 0, 1], spark: [0.3, 0.6, 0.3, 0.6], star: [0.3, 0.6, 0.3, 0.45],
 }).sort((a, b) => b[0].length - a[0].length);
+if (!OLD_POO) for (const m of MATS) { const v = { pile: [0.82, 0.22, 0, 0.3], pellet: [0.85, 0.2, 0, 0.3], cube: [0.85, 0.2, 0, 0.25], splat: [0.7, 0.3, 0.04, 0.3], drop: [0.62, 0.35, 0.05, 0.3] }[m[0]]; if (v) m[1] = v; }      // nothing that comes out of anybody is glazed
 const matOf = (name) => (MATS.find((m) => name.startsWith(m[0])) || MATS[MATS.length - 1])[1].map((v) => Math.round(v * 255));
 
 /** size of a thing the art does not know */
 const boxOf = (name) => { const p = CAT.PROPS[String(name).slice(5)]; return p ? [p.w, p.h] : [44, 44]; };
-const POO = 0x8a5630, BROWN = /^(pile|pellet|cube|splat)/;                                              // poop nobody gave a colour
+const POO = 0x8a5630, BROWN = /^(pile|pellet|cube|splat)/, MUCKY = OLD_POO ? /^$/ : /^(pile|pellet|cube|splat|drop)/;                                              // poop nobody gave a colour
 const NOBODY = { items: [], itemN: 0, figures: [], fluids: [], fx: {}, theme: 'club' };                     // drawn while there is no stage
 
 export function createRenderer(canvas, opts = {}) {
@@ -63,7 +66,7 @@ export function createRenderer(canvas, opts = {}) {
     if (opts.figures) { try { figures = opts.figures(gl) || null; } catch (e) { console.warn('[render] figures:', e); } H.tidy(); }
   }
   const tellFigures = () => { const f = figures; if (!f) return; try { if (f.setQuality) f.setQuality(quality); if (f.setLight && theme) f.setLight(theme.key); } catch (e) { console.warn('[render] figures:', e); } H.tidy(); };   // both are optional
-  const sprite = () => P.spr[quality] || (P.spr[quality] = H.program('sprite', SPR_FS(QUALITY[quality].relief), SPR_VS));
+  const sprite = () => P.spr[quality] || (P.spr[quality] = H.program('sprite', SPR_FS(QUALITY[quality].relief, OLD_POO ? '' : MUD), SPR_VS));
 
   /** The atlas. albedo: straight alpha, sRGB, row 0 at the top. relief: the normal as n*.5+.5 in rgb, x right, y DOWN the picture (a face that
       looks up has g < .5), its length saying how glazed the spot is (1 matt .. .7 glazed); height in a (0..1 = 50 units, .5 = the plane of play). Both are multiplied by the cover here, so
@@ -109,7 +112,7 @@ export function createRenderer(canvas, opts = {}) {
     let f = frames.get(name); if (f) return f;
     const s = String(name), src = art && art.frames && art.frames[s];
     if (src && src.w > 0 && src.h > 0 && atlasA !== blank) {
-      const k = src.s || 1; f = { mode: 0, u: src.x / atlasW, v: src.y / atlasH, du: src.w / atlasW, dv: src.h / atlasH, w: src.w * k, h: src.h * k, ax: num(src.ax, src.w / 2) * k, ay: num(src.ay, src.h / 2) * k, mat: matOf(s), brown: BROWN.test(s) };
+      const k = src.s || 1; f = { mode: 0, u: src.x / atlasW, v: src.y / atlasH, du: src.w / atlasW, dv: src.h / atlasH, w: src.w * k, h: src.h * k, ax: num(src.ax, src.w / 2) * k, ay: num(src.ay, src.h / 2) * k, mat: matOf(s), brown: BROWN.test(s), mud: MUCKY.test(s) };
     } else {
       const b = boxOf(s); f = { mode: 6, u: 0, v: 0, du: 1, dv: 1, w: b[0], h: b[1], ax: b[0] / 2, ay: /^(prop|pile)/.test(s) ? b[1] : b[1] / 2, mat: matOf('') }; missing.add(s);
     }
@@ -148,7 +151,7 @@ export function createRenderer(canvas, opts = {}) {
     const glow = num(it.glow, 0), tint = it.tint ? it.tint : f.brown ? POO : 0xffffff, a = num(it.a, 0), flip = it.fx < 0 ? -1 : 1;
     if (glow > 0.01) { const R = (Math.min(f.w, f.h) * 0.62 + 34) * k; put(x, y, 0, 1, 0, 0, 1, 1, 2 * R, 2 * R, R, R, Math.min(glow, 1), 0, 0, 40 + ly, it.tint || 0xffc46a, al, PIP); }
     const off = Math.abs(it.z) > 8 && ly > 0 ? behind(x - f.ax * qx, x + (f.w - f.ax) * qx, y - f.ay * qy, +it.z, al) : 0;
-    put(x, y, a, flip, f.u, f.v, f.du, f.dv, f.w * qx, f.h * qy, f.ax * qx, f.ay * qy, glow < 0 ? 0 : glow, off, f.own, f.mode * 8 + ly, tint, al, f.mat);
+    put(x, y, a, flip, f.u, f.v, f.du, f.dv, f.w * qx, f.h * qy, f.ax * qx, f.ay * qy, f.mud ? -1 : glow < 0 ? 0 : glow, off, f.own, f.mode * 8 + ly, tint, al, f.mat);
     stats.sprites++;
   }
   const layerOf = (it) => { const l = it.layer; return l >= 0 && l <= 4 ? l | 0 : l < 0 ? 0 : l > 4 ? 4 : 1; };
@@ -282,8 +285,8 @@ export function createRenderer(canvas, opts = {}) {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); gl.bindVertexArray(null); stats.draws++;
     };
     const o = { V: [cx, cy, 2 / vw, -2 / vh], mk: [cx, cy, mx, my], mask: mask.t, mir: mirror && QUALITY[quality].mirror ? mirror.t : null, floor: CAT.STAGE.floor * VIEW.h, px, time, light: (p) => dark(light(p)), w: W, h: Hc }; let from = 0;
-    for (let l = 0; l < 5; l++) { const F = w.fluids; let any = false; if (F) for (let i = 0; i < F.length && i < 8; i++) if (F[i] && (F[i].layer >= 0 ? Math.min(4, F[i].layer | 0) : 2) === l) any = true;
-      if (!any) continue; run(from, ends[l] - from); from = ends[l]; stats.draws += wet.draw(F, l, o); }
+    for (let l = 0; l < 5; l++) { const F = w.fluids; let any = false; if (F) for (let i = 0; i < F.length && i < 8; i++) if (F[i] && (F[i].layer >= 0 ? Math.min(4, F[i].layer | 0) : 2) === l) any = true; const lumps = !OLD_POO && w.clods && w.clods.n > 0 && l === (w.clods.layer === undefined ? 2 : w.clods.layer);
+      if (!any && !lumps) continue; run(from, ends[l] - from); from = ends[l]; if (any) stats.draws += wet.draw(F, l, o); if (lumps) stats.draws += wet.clods(w.clods, l, o); }
     run(from, n - from);
 
     for (const l of fronts) { // seen through the same camera; one that comes close has gone past them

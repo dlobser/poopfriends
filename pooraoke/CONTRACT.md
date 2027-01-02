@@ -527,3 +527,29 @@ each other: a bouncy one (about 120), a slow big ballad (about 76), a fast one (
   - `js/songs/rescue.js` saved the list of a page that was already open on the older code (run from the console). Kept for the record.
   - Tests: `dev/main-list.mjs` (16 checks in the real page on a made-up folder), `dev/main-rescue.mjs`, `dev/main-real.mjs <folder>`
     (a real folder dropped with the browser's test interface, numbers only), `dev/main-names.mjs <folder>` (how file names give artists).
+
+## 13. What the poop is made of (2027-01-01)
+
+The owner: "the 2d liquidy poo that the characters poop feels less like poop and more like plastic [...] improve the look and consider
+that maybe it can be a mix of liquidy and clumpy." Only the poop changed. It had been one flat colour a friend, a clear coat with a window
+mirrored in it, a lit rim all round, outlines without a bump, and one thickness moving as one.
+
+- **`?poop=old`** in the address of either window brings the first look back (`js/core/look.js`, `OLD_POO`): old code paths are kept as
+  they were in `goo.js`, `fluid.js`, `index.js` (render), `shaders.js`, `figure/shaders.js`. The pop-out button passes it on.
+- **Colours.** `earthy(c)`: what comes out is a good part brown, and keeps a tint of whose it is (rosy, olive, pale). `lumpy(c)`: lumps are
+  browner still. `solid(c)`: the tint of piles, pellets and cubes (`t.tint` only; `t.color` still says which pool). `catalog.ANIMALS[].poo.color` is not changed.
+- **Liquid** (`goo.js`, `paint`): every blob has a `tone` (which brown, 0..1); on the floor tone and age flow with it (`tm`, `am`: times
+  the thickness). `fluid.mat`, four bytes a cell: tone, age (0 fresh, 1 stood 20 s), film (what the mop or a sliding lump left on the
+  boards), spare. `fluid.from`: the rows above it are empty and are not
+  sent again. A fluid without `mat` is drawn as fresh and of one tone. `fluid.floor`: from that y down it is seen from above.
+  Drawn by `MUCK_FS` (`render/muck.js`): rough edges, slurry knobs, crumbs, see-through where thin, soaked boards round it, a dark rim and a
+  duller middle with age, wet light only in small broken bits. Nothing in it moves by itself: a pattern that scrolls tears where air meets floor.
+- **Lumps, drops and sweetcorn** (`show/clods.js`): `stage.clods = { n, buf, layer: 2 }`, 16 numbers each (see `Clods.draw`), one instanced draw
+  after the liquid of their layer (`CLOD_FS`). They tumble, stick to somebody and slide with a smear above them, bounce, roll, sit in the
+  pool up to a waterline, and fall apart into it after 26 to 60 s. At most 150. They have a chance of their own, not `S.R`.
+- **Each cue:** a squirt is thin, streaky, with single drops and few small lumps; a pile comes with crumbs before it, lumps round it and a little
+  puddle; a flood is soup with big lumps; pellets, cubes and the mountain have the matt grainy surface (`MUD`, a record whose glow is -1),
+  and lumps roll off the mountain; the mop pushes lumps along and leaves streaks on the boards that fade in about 20 s.
+- **Somebody who was hit** has matt smears in several browns (`figure/shaders.js`).
+- **Look and measure:** `node dev/poop-look.mjs` (sheets old against new: `dev/shots/poop-before-after.jpg`, `poop-before-after-close.jpg`),
+  `node dev/poop-look.mjs new <folder>` (single pictures), `node dev/poop-look.mjs time 1920x1080` (frame times at a flood, both windows).

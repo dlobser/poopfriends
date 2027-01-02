@@ -92,7 +92,7 @@ export function createShow({ point, lens } = {}) {
   const dirt = () => S.goo.lying / 1800 + S.turds.count * 0.35 + S.turds.smears.length * 0.2;
   function mopUp() { if (mop.on) return; mop.on = true; mop.t = 0; mop.dir = S.R.next() < 0.5 ? -1 : 1; mop.x = mop.dir > 0 ? S.camera.left - 90 * S.U : S.camera.right + 90 * S.U; mop.seen = new Set(); S.emit('mop', S.W / 2, { dur: 3.6 }); }
   function mopStep(h) {
-    if (!mop.on) return; const U = S.U, C = S.camera, v = mop.dir * Math.max(340 * U, (C.right - C.left + 180 * U) / 3.3), was = mop.x; mop.t += h; mop.x += v * (1 + 0.35 * Math.sin(mop.t * 9)) * h; const a = Math.min(was, mop.x) - 42 * U, b = Math.max(was, mop.x) + 42 * U, wet = mop.dir > 0 ? S.goo.wipe(a, b) : S.goo.wipe(b, a); S.turds.wipe(a, b, v); if (wet > 300 * U * U && S.R.next() < 0.3) S.splash(mop.x + mop.dir * 60 * U, 2);
+    if (!mop.on) return; const U = S.U, C = S.camera, v = mop.dir * Math.max(340 * U, (C.right - C.left + 180 * U) / 3.3), was = mop.x; mop.t += h; mop.x += v * (1 + 0.35 * Math.sin(mop.t * 9)) * h; const a = Math.min(was, mop.x) - 42 * U, b = Math.max(was, mop.x) + 42 * U, wet = mop.dir > 0 ? S.goo.wipe(a, b) : S.goo.wipe(b, a); S.turds.wipe(a, b, v); if (S.goo.clods) S.goo.clods.wipe(a, b, v); if (wet > 300 * U * U && S.R.next() < 0.3) S.splash(mop.x + mop.dir * 60 * U, 2);
     for (const f of S.cast) if (!mop.seen.has(f) && (mop.x - f.x) * mop.dir > -85 * U) { mop.seen.add(f); f.mess *= 0.55; if (f.free && !(f === S.singer && S.now.singing)) f.play(1, [{ pose: 'jump', b0: S.B, b1: S.B + 0.62 / S.spb, len: 0.96, face: f.face, turn: 0.8, mood: 'happy' }], [{ b: S.B, f: () => S.emit('boing', f.x, { who: f.id, size: 0.4 }) }], null, 'hop'); }
     if (mop.dir > 0 ? mop.x > Math.max(C.right, S.W) + 100 * U : mop.x < Math.min(C.left, 0) - 100 * U) mop.on = false;
   }
@@ -168,7 +168,7 @@ export function createShow({ point, lens } = {}) {
     mopStep(h); S.turds.step(h); S.goo.step(h); S.fx.step(h); S.lights.step(h); S.camera.step(h);
   }
   function slip(a) {
-    const s = (q) => q / S.spb, b = S.B; a.play(3, [{ pose: 'slip', b0: b, b1: b + s(0.95), turn: 0.2 }, { pose: 'down', b0: b + s(0.95), b1: b + s(1.7), turn: 0.2, mood: 'gross' }, { pose: 'getup', b0: b + s(1.7), b1: Math.ceil(b + s(2.6)), turn: 0.6 }], [{ b, f: () => { S.emit('slip', a.x, { who: a.id }); S.watch(a, 2, 1); } }, { b: b + s(MOMENTS.slip), f: () => { let c = null, m = 0; for (const p of S.goo.pools) if (p.at(a.x) > m) { m = p.at(a.x); c = p.color; } a.thump(1); S.splash(a.x, 16); if (c) S.pooped(a, c, 0.4, 1); S.fx.burst(['star'], a.hx, a.y - a.tall * 0.35, 4, 200, 0.9, 0.4, 0.3, 0, 0, 1.5, 1, 60); S.camera.jolt(0.7); } }], null, 'slip');
+    const s = (q) => q / S.spb, b = S.B; a.play(3, [{ pose: 'slip', b0: b, b1: b + s(0.95), turn: 0.2 }, { pose: 'down', b0: b + s(0.95), b1: b + s(1.7), turn: 0.2, mood: 'gross' }, { pose: 'getup', b0: b + s(1.7), b1: Math.ceil(b + s(2.6)), turn: 0.6 }], [{ b, f: () => { S.emit('slip', a.x, { who: a.id }); S.watch(a, 2, 1); } }, { b: b + s(MOMENTS.slip), f: () => { let c = null, m = 0; for (const p of S.goo.pools) if (p.at(a.x) > m) { m = p.at(a.x); c = p.color; } a.thump(1); S.splash(a.x, 16); if (c) { S.pooped(a, c, 0.4, 1); if (S.goo.clods) S.goo.clods.burst(a.x, S.gooY, 7, 330, S.goo.of(c)); } S.fx.burst(['star'], a.hx, a.y - a.tall * 0.35, 4, 200, 0.9, 0.4, 0.3, 0, 0, 1.5, 1, 60); S.camera.jolt(0.7); } }], null, 'slip');
   }
   function begin() {      // a song starts
     S.finale = 0; quiet = 0; loud = wound = false; S.fresh = true; S.plan.reset(); S.plan.part = 0; S.pooping.fresh(); S.resting = false; for (const a of S.cast) if (a.act && a.act.rank < 4) a.stop();
@@ -195,7 +195,7 @@ export function createShow({ point, lens } = {}) {
     },
     resize() { if (S.W === VIEW.w && S.H === VIEW.h) return; layout(); S.fx.clear(); S.goo.clear(); while (S.turds.list.length) S.turds.list.pop(); S.turds.smears.length = S.turds.flies.length = 0; mop.on = false; for (const a of S.cast.slice()) { if (a.role === 'leaving') { S.cast.splice(S.cast.indexOf(a), 1); a.on = false; } else { a.goo = 0; a.gooOf = null; a.jets.length = 0; a.coming = false; a.up = 0; } } if (waiting.length) sort(); S.lights.x = 0; S.plan.form('put', S.plan.shape); for (const a of S.cast) a.geometry(); S.camera.clear(); compose(); },
     get cast() { return { singer: want ? want.singer : null, dancers: want ? want.dancers.slice() : [], set: theme }; },
-    events, light: S.lights.light, get fluidGrid() { return S.goo.grid; }, get theme() { return theme; }, get W() { return S.W; }, get H() { return S.H; }, cam: S.camera.cam, items: D.items, get itemN() { return D.n; }, fx: S.fx.out, figures, fluids: S.goo.fluids, bubbles: [], cards: [], signs: [], debug: S,
+    events, light: S.lights.light, get fluidGrid() { return S.goo.grid; }, get theme() { return theme; }, get W() { return S.W; }, get H() { return S.H; }, cam: S.camera.cam, items: D.items, get itemN() { return D.n; }, fx: S.fx.out, figures, fluids: S.goo.fluids, clods: S.goo.clods && S.goo.clods.out, bubbles: [], cards: [], signs: [], debug: S,
   };
   recast(); return show;
 }

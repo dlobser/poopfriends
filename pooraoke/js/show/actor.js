@@ -4,6 +4,7 @@
 //   motion  on the way to another place (on foot, or dancing across)
 //   move    the dance, or the way of singing
 // Lengths are world units; z is how far back he stands (units at 900). All times called b are the show's beats (S.B).
+import { earthy } from '../core/look.js';
 import { ANIMALS, STAGE } from '../core/catalog.js';
 import { clamp, num, mix, ease } from './parts.js';
 import { STRIDE, poseOf, poseOfMove, isDance, dance, fit } from './moves.js';
@@ -20,7 +21,7 @@ const MOOD = { twerk: 'smug', bumshake: 'manic', disco: 'smug', moonwalk: 'smug'
 
 export class Actor {
   constructor(S, id) {
-    this.S = S; this.id = id; this.role = 'dancer'; this.color = ANIMALS[id].poo.color; this.on = false;
+    this.S = S; this.id = id; this.role = 'dancer'; this.color = earthy(ANIMALS[id].poo.color); this.on = false;
     this.fig = { id, x: 0, y: 0, z: 0, face: 1, turn: 0.6, pose: 'idle', poseT: 0, beat: 0, mood: '', scale: 1, look: 0, lookY: 0, talk: 0, layer: 1, al: 1, holding: '', mess: 0, messColor: this.color.slice(), squash: 0, lean: 0, lift: true };
     this.messColor = null; this.clear();
   }

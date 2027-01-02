@@ -33,6 +33,6 @@ export async function open({ hz = 0, base = 'http://127.0.0.1:8377/pooraoke/', p
     async heat(ms = 3000) { const ask = `return { ...__n, t: performance.now() }`, a = await run(ask); await sleep(ms); const b = await run(ask), s = (b.t - a.t) / 1000; return { calls: Math.round((b.raf - a.raf) / s), draws: Math.round((b.gl - a.gl) / s) }; },
     async shot(file, clip) { const jpg = /jpe?g$/.test(file), r = await send('Page.captureScreenshot', { format: jpg ? 'jpeg' : 'png', ...(jpg ? { quality: 86 } : {}), ...(clip ? { clip } : {}) }); writeFileSync(file, Buffer.from(r.data, 'base64')); },
     // the profile is a few hundred megabytes: wait for Edge to be gone and keep trying, or it stays in the temp folder for good (the owner, 2026-12-29: the disk filled up)
-    async close() { const gone = new Promise((r) => proc.once('exit', r)); proc.kill(); await Promise.race([gone, sleep(4000)]); await sleep(300); try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { console.log('could not remove the browser profile ' + dir); } },
+    async close() { const gone = new Promise((r) => proc.once('exit', r)); await Promise.race([send('Browser.close').catch(() => {}), sleep(3000)]); await Promise.race([gone, sleep(5000)]); proc.kill(); await Promise.race([gone, sleep(15000)]); await sleep(600); for (let i = 0; ; i++) { try { rmSync(dir, { recursive: true, force: true }); break; } catch { if (i > 80) { console.log('could not remove the browser profile ' + dir); break; } await sleep(500); } } },
   };
 }

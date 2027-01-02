@@ -8,12 +8,12 @@ float vn(vec2 p){ vec2 i=floor(p),u=p-i; u=u*u*u*(u*(u*6.-15.)+10.); return mix(
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+17.; a*=.5; } return s/.9375; }
 `;
 
-const VIG = `
+export const VIG = `
 float vig(vec2 s){ s=s*2.-1.; return 1.-.13*smoothstep(.5,1.9,dot(s,s)); }
 `;
 
 /** How dark the room is. uSp: the round light on somebody (x, y, radius) and the dark, 0..1. uTn: the colour of the dark, and how much of it there is with the lights on */
-const NIGHT = `
+export const NIGHT = `
 uniform vec4 uSp,uTn;
 float ring(vec2 d){ return uSp.z>0.?smoothstep(1.,.25,length(d)/uSp.z):0.; }
 vec3 tone(float g){ return mix(vec3(1.),uTn.rgb,max(uTn.a,1.-g)); } // what is darker has more of the colour
@@ -22,7 +22,7 @@ vec3 night(vec3 c,float D,float glow){ float m=max(c.r,max(c.g,c.b)),k=glow*smoo
 
 /** One light for everything: a soft key from the upper left, sky above, ground below, a rim, a clear coat that mirrors a window.
     The window idea is poofighter/js/render/shade.js, the lobe is sketches/flushed/climb/render.js. */
-const LIGHT = `
+export const LIGHT = `
 const vec3 L=vec3(-.5298,-.5494,.6463);
 uniform vec3 uKey,uSky,uGnd;
 vec3 lin(vec3 c){ return c*(c*(c*.3053+.6822)+.0125); }
@@ -129,7 +129,8 @@ vec4 crack(vec2 p,float sd,float dmg){
   return vec4(bd,b*25.,smoothstep(0.,.18,dmg*1.25-h12(id+3.))); }
 `;
 
-export const SPR_FS = (relief) => `${VARY}${NOISE}${VIG}${LIGHT}${NIGHT}
+/** mud: what poop is made of (muck.js), or nothing: then it is glazed clay like the rest. A record whose glow is -1 is poop */
+export const SPR_FS = (relief, mud = '') => `${VARY}${NOISE}${VIG}${LIGHT}${NIGHT}${mud}
 uniform sampler2D uMask; uniform vec4 uMk; uniform vec2 uRes; out vec4 o;
 void main(){
   vec2 s=gl_FragCoord.xy/uRes; float vg=vig(s),al=vT.a; vec2 mq=(vW-uMk.xy)*uMk.zw+.5; vec3 spc,nt=vG.z*tone(vG.z);
@@ -138,7 +139,7 @@ void main(){
     vec2 u=clamp(uv,vB.xy,vB.zw); vec4 a,r; vec3 N; float h=.5,wet=0.;
     if(vK==0){ a=textureLod(uA,u,vLod); if(a.a<.004)discard; r=textureLod(uR,u,vLod)/a.a; a.rgb/=a.a; h=r.a; N=r.rgb*2.-1.; float ln=length(N); N/=max(ln,.05); wet=clamp((.93-ln)*5.,0.,1.)*(m_clear()?1.:smoothstep(.85,1.,a.a)); } // the art says with the normal's length how glazed a spot is: 1 matt, .7 glazed
     else { vec2 e=vS.xy*.5-abs(vL); float d=min(e.x,e.y); a=vec4(1.,.28,.62,smoothstep(0.,1.5,d)); if(fract((vL.x+vL.y)/22.)<.5)a.rgb*=.8; N.xy=(e.x<e.y?vec2(sign(vL.x),0.):vec2(0.,sign(vL.y)))*smoothstep(7.,0.,d)*.7; }
-    vec4 m=vM; m.xyz=mix(m.xyz,vec3(min(m.x,.16),max(m.y,.85),max(m.z,.7)),wet); vec3 t=vT.rgb; 
+${mud ? '    if(vG.x<-.5){ mud(a.rgb,N,vL,h,vS.x*.37); wet*=.10; }\n' : ''}    vec4 m=vM; m.xyz=mix(m.xyz,vec3(min(m.x,.16),max(m.y,.85),max(m.z,.7)),wet); vec3 t=vT.rgb; 
     float lz=min(dot(N.xy,N.xy),.98); N.z=sqrt(1.-lz); N.xy*=inversesqrt(max(dot(N,N),1e-4)); N.x*=vR.z; N.xy=vec2(vR.x*N.x-vR.y*N.y,vR.y*N.x+vR.x*N.y);
     vec4 mk=tx(uMask,mq-vec2(5.,8.)*uMk.zw);
     float over=vR.w<.5?mk.r*.75:vR.w<1.5?mk.g*.8:vR.w<2.5?mk.b*.85:0.;

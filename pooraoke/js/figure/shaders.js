@@ -3,6 +3,7 @@
 //   FEEL   the same tiles at a quarter of the size: how far a bundle of 4 x 4 rays can go before any of them could touch clay (halves the work)
 //   MARCH  tiles of the figure's box, each with the few lumps that can be seen in it -> depth + grain, normal, colour
 //   LIGHT  one soft key light from the upper left, contact shading, cast shadows, thumb marks, gloss -> premultiplied sRGB
+import { OLD_POO } from '../core/look.js';      // muck on somebody is matt, in several browns; ?poop=old: one colour, glazed
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
 `;
@@ -82,7 +83,7 @@ void main(){
     g=1.15*w-.62*smoothstep(.52,.86,vn3(q*.19+11.))+.30*vn3(q*.55)+.13*vn3(q*1.35); c.rgb*=.90+.20*w; }
   if(uMess.w>.01&&(c.w<.5||c.w>2.5)){ // smears: they stick to the lump they fell on, most of them high up and on what looks up
     vec3 q=lq+LP(id,4).z*7.+float(id)*.37; float v=.64*vn3(q*.10+40.)+.36*vn3(q*.27+9.)+.09*n.y+.16*(p.y/uTall-.6),th=mix(.86,.46,uMess.w),m=smoothstep(th-.025,th+.025,v);
-    c.rgb=mix(c.rgb,uMess.rgb*(.85+.3*vn3(q*.5)),m); if(m>.5) c.w=2.; g+=m; }
+    c.rgb=mix(c.rgb,${OLD_POO ? 'uMess.rgb*(.85+.3*vn3(q*.5)),m); if(m>.5) c.w=2.; g+=m; }' : 'uMess.rgb*mix(.34,1.45,.62*vn3(q*.34+5.)+.38*vn3(q*.9)),m); if(m>.5) c.w=0.; g+=m*(.7+.9*vn3(q*.62)+.4*vn3(q*1.5)); }'}
   oZ=vec4(p.z,g,0.,1.); oN=vec4(n*.5+.5,1.); oC=vec4(sqrt(clamp(c.rgb,0.,1.)),(c.w+1.)/8.); }`;
 
 export const LIGHT_FS = `

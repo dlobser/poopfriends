@@ -2,6 +2,7 @@
 // window (CONTRACT.md section 3). Owned by the main session.
 //   ?manual   no animation loop: app.step(n) advances n steps of 1/60 s (tests; a hidden tab gets no animation frames)
 //   ?fake     a made-up song (a steady 120, test words, no sound) so the show can be judged with no files; starts at ?t=<seconds>
+//   ?poop=old the poop of the first version (one smooth glossy liquid), to compare; the stage window gets it too
 //   ?fresh    ignore the save and save nothing       ?mute    no sound        ?q=0|1|2  picture quality
 //   ?bare     no UI: the stage alone, filling the window      ?debug   a stats line
 //   ?set= ?singer= ?dancers=a,b,c ?poop=0..3 ?energy=0..2 ?render=debug ?f=wide|square|upright
@@ -182,7 +183,7 @@ async function boot() {
   function rest(on) { theatre.active = !on; if (resting) resting.hidden = !on; if (!on) theatre.fit(); }
   app.popOut = () => {
     if (stageWin && !stageWin.closed) { try { stageWin.focus(); } catch { /* not ours any more */ } return stageWin; }
-    const keep = ['q', 'debug', 'render'].filter((k) => params.has(k)).map((k) => `${k}=${encodeURIComponent(params.get(k))}`).join('&');
+    const keep = ['q', 'debug', 'render', 'poop'].filter((k) => params.has(k)).map((k) => `${k}=${encodeURIComponent(params.get(k))}`).join('&');
     stageWin = window.open('stage.html' + (keep ? '?' + keep : ''), LINK.window, 'popup=yes,width=1280,height=720'); return stageWin;
   };
   app.fullscreen = (on = document.fullscreenElement !== sheet) => { try { return on ? sheet.requestFullscreen() : document.exitFullscreen(); } catch { return null; } };
