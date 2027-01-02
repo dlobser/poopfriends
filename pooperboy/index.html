@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#1d777c">
+  <meta name="description" content="Pedal down the block and fling poop into front-yard toilets. Play Pooperboy solo or race a friend on the same street.">
+  <title>Pooperboy · Poop Friends</title>
+  <link rel="icon" href="../favicon.svg">
+  <script src="../menu/inapp.js"></script>
+  <link rel="stylesheet" href="../menu/clay-ui.css?v=1">
+  <script src="../menu/clay-ui.js?v=1"></script>
+  <script src="../menu/pad.js?v=3"></script>
+  <link rel="stylesheet" href="css/app.css?v=1e1d57fa7f">
+</head>
+<body>
+  <canvas id="street" aria-label="A bicycle delivery route with toilets in the front yards"></canvas>
+  <main id="title" hidden>
+    <div class="backdrop pf-table"></div>
+    <div id="choices">
+      <h1><img src="art/logo.webp" alt="Pooperboy" draggable="false"></h1>
+      <button class="pf-btn pink" id="solo"><svg viewBox="0 0 24 24"><path d="M5 4Q5 1 8 3L21 10Q24 12 21 14L8 21Q5 23 5 20Z"/></svg>1 Player</button>
+      <button class="pf-btn yel" id="duo"><svg viewBox="0 0 26 24"><circle cx="8" cy="7" r="5"/><circle cx="19" cy="8" r="4"/><path d="M0 19Q0 13 8 13T16 19V22H0ZM15 14Q25 12 25 19V22H18Q19 17 15 14Z"/></svg>2 Players</button>
+      <button class="pf-btn paper" data-action="help">How to play</button>
+    </div>
+    <div class="corner">
+      <button class="pf-btn icon paper" data-action="sound" aria-label="Sound"></button>
+      <button class="pf-btn icon paper" id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+    </div>
+  </main>
+  <section id="hud" hidden aria-label="Route">
+    <div id="scores"></div>
+    <div id="distance" class="pf-plate paper"><span id="counter"></span><div><i></i></div></div>
+    <button class="pf-btn icon paper" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="6" height="18" rx="2"/><rect x="14" y="3" width="6" height="18" rx="2"/></svg></button>
+    <div id="tip"></div>
+    <div id="pads"></div>
+  </section>
+  <section id="overlay" hidden>
+    <div class="pf-slab paper" id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></div>
+  </section>
+  <div id="loading" class="pf-table"><img src="art/logo.webp" alt="Pooperboy"><span>Warming up the bikes…</span></div>
+  <noscript>Pooperboy needs JavaScript.</noscript>
+  <!--stamp--><script type="importmap">{"imports":{"./js/art/bikes.js":"./js/art/bikes.js?v=94093c67b2","./js/art/clay.js":"./js/art/clay.js?v=4c9427f7a8","./js/art/logo.js":"./js/art/logo.js?v=6a818a2fa6","./js/art/neighborhood.js":"./js/art/neighborhood.js?v=ae1b7daaf2","./js/art/targets.js":"./js/art/targets.js?v=fe74c5f287","./js/game.js":"./js/game.js?v=0fc2206e05","./js/main.js":"./js/main.js?v=87d6c2614a","./js/render.js":"./js/render.js?v=f814759742","./js/sound.js":"./js/sound.js?v=68be56afc5","./js/street.js":"./js/street.js?v=1fff96e28b"}}</script><!--/stamp-->
+<script type="module">import './js/main.js';</script>
+</body>
+</html>

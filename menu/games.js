@@ -23,6 +23,7 @@ export const GAMES = [
   { id: 'runs', cat: 'sport', name: 'The Runs', say: 'Race to the only free toilet.', href: '/poorace/', p: duo },
   { id: 'angry', cat: 'shots', name: 'Angry Poop 2', say: 'Knock it all into the bowl.', href: '/angrypoop2/', p: '1P', tag: 'NEW', shot: 'angry2' },      // the first one is at /angrypoop/, linked from this one's title screen
   { id: 'golf', cat: 'shots', name: 'Poo Golf', say: 'Endless. No clubs needed.', href: '/poogolf/', p: '1P' },
+  { id: 'pooperboy', cat: 'shots', name: 'Pooperboy', say: 'Pedal down the block. Fling poop into front-yard toilets.', href: '/pooperboy/', p: '1-2P', tag: 'NEW' },
   { id: 'painter', cat: 'make', name: 'Poopainter', say: 'Make art. Open a window.', href: '/poopainter/', p: '1P' },
   { id: 'studio', cat: 'make', name: 'The Studio', say: 'Type a little film.', href: '/poostudio/', p: '1P', tag: 'NEW' },
   { id: 'toones', cat: 'make', name: 'PooToones', say: 'The band, but gassier.', href: '/pootoones/', p: '1P' },
