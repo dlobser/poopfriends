@@ -15,14 +15,14 @@ import { KEYS, WEAR } from './score.js';
 
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d), R = (a, b) => a + Math.random() * (b - a);
 /** seconds that must pass before the same sound may start again, and who gives way when there are too many (higher stays) */
-const GAP = { bite: .06, splat: .05, gnaw: .13, plop: .07, strain: .4, push: 1.4, groan: .6, cheer: .6, coat: .03, full: 2.5, glint: .2, wake: .12 };
-const PRIO = { gnaw: 0, splat: 1, glint: 2, wake: 2, bite: 3, plop: 4, toot: 4, full: 4, strain: 4, push: 5, shed: 4, wash: 4, coat: 7, set: 8, nugget: 6, crack: 5, wobble: 9, fall: 8, land: 10, warn: 10, fizz: 9, ouch: 9, spare: 8, treat: 7 };
+const GAP = { bite: .06, splat: .05, gnaw: .13, plop: .07, strain: .4, push: 1.4, groan: .6, cheer: .6, coat: .03, full: 2.5, glint: .2, wake: .12, dash: .2, clink: .09, thud: .07, smash: .06, flow: 2.5, daze: .2, gulp: .2, boing: .1, shatter: .1, burst: .08 };
+const PRIO = { gnaw: 0, splat: 1, glint: 2, wake: 2, bite: 3, plop: 4, toot: 4, full: 4, strain: 4, push: 5, shed: 4, wash: 4, coat: 7, set: 8, nugget: 6, crack: 5, wobble: 9, fall: 8, land: 10, warn: 10, fizz: 9, ouch: 9, spare: 8, treat: 7, dash: 5, big: 8, ready: 4, smash: 6, bell: 7, take: 5, power: 7, boing: 5, thud: 5, fuse: 10, burst: 10, shatter: 6, daze: 5, clink: 5, split: 7, gulp: 5, aim: 10, flow: 1 };
 /** the chewing: how loud the first bite is, how far it sinks, over how many bites; and one jaw is a little higher and softer than the other */
 const MUNCH = { first: 1.12, low: .84, over: 18, jaw: [[1, .95], [.8, 1.07]] };
 
 export function createAudio({ context = null, light = !context && typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches } = {}) {
   const volumes = { music: .7, fx: .8 }, bank = createBank({ fixed: !!context }), desk = createEngine(volumes, { context, light }), band = createBand(desk, bank), last = {}, stats = { events: 0, handleMs: 0 };
-  let scene = '', paused = false, known = null, timer = 0, oops = 0, want = null, back = null, later = 0, tries = 0, total = 1, H = [], tick = 0; const held = { wobble: new Map(), fall: new Map(), warn: new Map(), fizz: new Map() }; band.world.light = light;
+  let scene = '', paused = false, known = null, timer = 0, oops = 0, want = null, back = null, later = 0, tries = 0, total = 1, H = [], tick = 0; const held = { wobble: new Map(), fall: new Map(), warn: new Map(), fizz: new Map(), fuse: new Map(), aim: new Map() }; band.world.light = light;
   if (!context) setTimeout(() => bank.stock(), 150);
 
   /* ---- the desk sleeps when nobody needs it ---- */
@@ -60,23 +60,30 @@ export function createAudio({ context = null, light = !context && typeof matchMe
     poop(e) { const h = H[e.k], t = desk.ctx ? desk.ctx.currentTime : 0, dry = 1 + .035 * Math.max(0, 8 - num(e.left, GUT.holds)); if (!h) return; const first = t - h.lastPoop > .6; h.lastPoop = t; if (!(first && make('toot', { gain: .95 * each(), rate: Math.min(1.25, dry), pan: pan(e), lane: e.k, spread: .06 }))) make('plop', { gain: .95 * each(), rate: dry, spread: .05, pan: pan(e), lane: e.k }); },
     strain(e) { make('strain', { step: e.why === 'blocked' ? 1 : 0, gain: .8 * each(), pan: pan(e), lane: e.k, spread: .05 }); make('push', { step: voice(e.k), gain: .75 * each(), pan: pan(e), lane: e.k, delay: .02 }); },
     lump: (e) => make('splat', { step: e.into === 'poop' ? 1 : /cake|crumb/.test(e.into) ? 0 : 2, gain: .2 + .4 * num(e.power), spread: .1, pan: pan(e), most: 3 }),
-    coat(e) { let_go('warn', e.c); if (e.step < 4) make('coat', tune({ step: e.step - 1, gain: .84 + .05 * e.step, pan: pan(e), lane: e.c })); },
+    coat(e) { let_go('warn', e.c); let_go('aim', e.c); if (e.step < 4) make('coat', tune({ step: e.step - 1, gain: .84 + .05 * e.step, pan: pan(e), lane: e.c })); },
     shed: (e) => make('shed', tune({ step: e.step, gain: .45, pan: pan(e), lane: e.c })), wash: (e) => make('wash', { gain: .55, pan: pan(e), lane: e.c }),
     set(e) { let_go('warn', e.c); let_go('fizz', e.c); make('set', tune({ step: e.band, gain: .62 + .3 * num(e.power), pan: pan(e) })); },
     nugget: (e) => make('nugget', tune({ gain: .85, pan: pan(e) })), nuggetGone: (e) => make('crack', { gain: .4, pan: pan(e) }), crumble: (e) => make('crack', { gain: .9, pan: pan(e) }),
-    wobble: (e) => hold('wobble', e.i, { gain: .92, spread: 0, rate: 1, pan: pan(e) }), settle: (e) => let_go('wobble', e.i, .05),
+    wobble: (e) => e.power < .3 ? null : hold('wobble', e.i, { gain: .92, spread: 0, rate: 1, pan: pan(e) }), settle: (e) => let_go('wobble', e.i, .05),
     fall(e) { let_go('wobble', e.i, .02); hold('fall', e.i, { gain: .8, spread: .01, pan: pan(e) }); },
     flat(e) { let_go('warn', e.c); let_go('fizz', e.c); make('splat', { step: 1, gain: .8, pan: pan(e), lane: 'flat' + e.count }); },
-    land(e) { let_go('fall', e.i, .015); const n = Math.min(3, Math.max(num(e.n), e.heroes ? 1 : 0)), p = num(e.power, .5); make('land', { step: n, gain: n ? 1.1 : .5 + .35 * p, rate: 1.06 - .1 * p, spread: .015, pan: pan(e) * .6 }); if (n) desk.duck(.35, .6); if (e.n > 1) band.sting('many', .12); },
-    wake: (e, w) => make('wake', { step: e.kind === 'fizzer' ? 1 : e.kind === 'borer' ? 2 : 0, gain: .3 + .3 * near(e, w), pan: pan(e), lane: e.c }),
+    land(e) { let_go('fall', e.i, .015); let_go('wobble', e.i, .02); const soft = e.what && !/boil|glass|nug/.test(e.what); const n = Math.min(3, Math.max(num(e.n), e.heroes ? 1 : 0)), p = num(e.power, .5); make(soft && !n ? 'thud' : 'land', { step: soft && !n ? 0 : n, gain: n ? 1.1 : .5 + .35 * p, rate: 1.06 - .1 * p, spread: .015, pan: pan(e) * .6 }); if (n) desk.duck(.35, .6); if (e.n > 1) band.sting('many', .12); },
+    wake: (e, w) => make('wake', { step: { fizzer: 1, scooter: 1, bit: 1, borer: 2, lurker: 2, snail: 2, guzzler: 2 }[e.kind] || 0, gain: .3 + .3 * near(e, w), pan: pan(e), lane: e.c }),
     last() { band.sting('last', .02, band.shift, .7); },
-    chew: (e, w) => make('gnaw', { step: e.kind === 'borer' ? 1 : 0, gain: (w.creatures.length === 1 ? .8 : .6) * near(e, w), spread: .1, pan: pan(e), lane: e.c, most: 2 }),
+    chew: (e, w) => make('gnaw', { step: /borer|guzzler|lurker/.test(e.kind) ? 1 : 0, gain: (w.creatures.length === 1 ? .8 : .6) * near(e, w), spread: .1, pan: pan(e), lane: e.c, most: 2 }),
     fizzWarn: (e) => hold('warn', e.c, { gain: 1, spread: 0, pan: pan(e) }), fizz(e) { let_go('warn', e.c, .02); hold('fizz', e.c, { gain: .9, pan: pan(e) }); }, fizzEnd: (e) => let_go('fizz', e.c, .05),
     hurt(e) { make('ouch', { step: e.by === 'fizz' ? 1 : e.by === 'sweet' ? 2 : 0, gain: 1, pan: pan(e), lane: e.k }); make('groan', { step: voice(e.k), gain: .9, pan: pan(e), delay: .16, lane: e.k }); desk.duck(.35, .9); },
     back: (e) => make('back', tune({ gain: .75, pan: pan(e), lane: e.k })), out: (e) => make('out', { gain: .8, pan: pan(e), delay: .1, lane: e.k }),
     treatSeen: (e) => make('glint', tune({ gain: .8, pan: pan(e) })), treat: (e) => make('treat', tune({ gain: .95, pan: pan(e) })),
     spare(e) { make('spare', tune({ gain: 1, pan: pan(e) * .5 })); make('cheer', { step: voice(e.k), gain: .75, pan: pan(e) * .5, delay: .5, lane: e.k }); },
     cleared(e, w) { for (const n in held) for (const id of [...held[n].keys()]) let_go(n, id, .06); band.stop(.05); band.sting('cleared', .06); w.heroes.forEach((h, k) => { if (h.lives > 0) make('cheer', { step: voice(k), gain: .7, delay: .55 + .12 * k, lane: k, pan: pan(h) }); }); },
+    dash: (e) => make('dash', { gain: .8 * each(), pan: pan(e), lane: e.k, spread: .06 }), big: (e) => make('big', { gain: 1, pan: pan(e), lane: e.k, spread: .05 }), ready: (e) => make('ready', tune({ gain: .7 * each(), pan: pan(e), lane: e.k })),
+    crack: (e) => make('smash', { step: 0, gain: .7, pan: pan(e), spread: .08 }), smash: (e) => make('smash', { step: 1, gain: .75, pan: pan(e), spread: .06 }), bell: (e) => make('bell', tune({ gain: .9, pan: pan(e) })), trap: (e) => make('splat', { step: 1, gain: .6, pan: pan(e) }),
+    pick: (e) => make('take', tune({ gain: .9, pan: pan(e) })), lift: (e) => make('take', tune({ gain: .8, pan: pan(e) })), letgo: (e) => make('take', tune({ step: 1, gain: .8, pan: pan(e) })), power: (e) => make('power', tune({ step: ['pepper', 'mouth', 'jelly'].indexOf(e.what), gain: .95, pan: pan(e) })),
+    saved(e) { make('boing', { gain: 1, pan: pan(e) }); make('splat', { step: 1, gain: .5, pan: pan(e), lane: 'saved' }); }, daze: (e, w) => make('daze', { gain: .4 + .5 * near(e, w), pan: pan(e), lane: e.c }), clink: (e) => make('clink', { gain: .8, pan: pan(e), lane: e.c, spread: .05 }),
+    split(e) { let_go('warn', e.c); make('split', tune({ gain: .95, pan: pan(e) })); }, gulp: (e, w) => make('gulp', { gain: .35 + .5 * near(e, w), pan: pan(e), lane: e.c }), aim: (e) => hold('aim', e.c, { gain: 1, spread: 0, pan: pan(e) }), lunge(e) { let_go('aim', e.c, .02); make('dash', { gain: .8, rate: .8, pan: pan(e), lane: e.c }); },
+    thud(e) { let_go('fall', e.i, .015); make(e.what === 'jelly' ? 'boing' : 'thud', { gain: .8, pan: pan(e), lane: e.i }); }, fuse: (e) => hold('fuse', e.i, { gain: 1, spread: 0, pan: pan(e) }), burst(e) { let_go('fuse', e.i, .015); make('burst', { gain: 1, pan: pan(e) * .6 }); desk.duck(.35, .6); if (e.n > 1) band.sting('many', .12); },
+    slick: (e) => make('shatter', { gain: .9, pan: pan(e) }), flow: (e, w) => make('flow', { gain: .25 + .35 * near(e, w), pan: pan(e) }),
     over() { for (const n in held) for (const id of [...held[n].keys()]) let_go(n, id, .1); band.stop(.35); },
   };
 

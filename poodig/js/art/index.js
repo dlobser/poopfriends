@@ -4,10 +4,10 @@
 import { ANIMAL_IDS } from '../core/catalog.js';
 import { solid, sum, createDarkroom } from './clay.js';
 import { friend } from './friends.js';
-import { BEASTS } from './beasts.js';
-import { THINGS } from './things.js';
+import { BEASTS, LITTER } from './beasts.js';
+import { THINGS, MORE } from './things.js';
 
-const PX = 2, WIDE = 1000, GAP = 3, PAGES = [ANIMAL_IDS.slice(0, 4), ANIMAL_IDS.slice(4)].map((l) => Object.assign({}, ...l.map(friend))).concat({ ...BEASTS, ...THINGS });      // the darkroom takes at most 127 sculptures at a time; the pages are laid one below the other in one sheet
+const PX = 2, WIDE = 1000, GAP = 3, PAGES = [ANIMAL_IDS.slice(0, 4), ANIMAL_IDS.slice(4)].map((l) => Object.assign({}, ...l.map(friend))).concat({ ...BEASTS, ...THINGS }, { ...LITTER, ...MORE });      // the darkroom takes at most 127 sculptures at a time; the pages are laid one below the other in one sheet
 function lay(all) {
   const at = {}, objs = []; let x = GAP, y = GAP, row = 0;
   for (const [n, [r]] of Object.entries(all).sort((a, b) => b[1][0] - a[1][0])) {

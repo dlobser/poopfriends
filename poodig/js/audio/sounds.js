@@ -128,6 +128,38 @@ export const SOUNDS = {
   spare: [(r) => { const o = buf(1.3); [[0, 72], [.1, 76], [.2, 79], [.3, 77], [.4, 81], [.5, 84], [.66, 88]].forEach(([t, m]) => { mallet(o, t, note(m), .8); chime(o, t, note(m), .45, .35); }); chime(o, .66, note(96), .4, .4); void r; return finish(o, .12, .6, .25); }, 1, 1],
   /** the cake is put down on its plate */
   plate: [(r) => { const o = buf(.8); mix(o, whoosh(r, .22, 300, 1100, 380, 1, .6), .5); clay(o, r, .16, .62, 1.6); ring(o, .16, [[1180, .16, .5], [1910, .12, .35], [2960, .07, .2]], .7, 1, .003); ring(o, .27, [[1180, .1, .25], [1910, .07, .15]], .7, 1, .003); return finish(o, .1, .56, .2); }, 1, 1],
+  // ---- the verbs, and what the newer cakes are made of
+  /** a dash: one short parp that runs upward, and the wind of it */
+  dash: [(r) => { const o = buf(.42); mix(o, parp(r, .17, (q) => 130 * lerp(1, 2.1, q), { rough: .05, breath: .12 }), .7); mix(o, whoosh(r, .34, 420, 1900, 600, 1.1, .3), .9, .01); return finish(o, .1, .5, .08); }, 3, 1],
+  /** the Big One leaves: low, wet and proud of itself */
+  big: [(r) => { const o = buf(.8); drop(o, 0, 190, 62, .09, .09, 1.2, .004); mix(o, parp(r, .5, (q) => 92 * lerp(1.3, .72, q), { lo: 330, hi: 760, rough: .08, breath: .08 }), .9, .01); mix(o, squelch(r, .3, 800, 260, 520, 3.4, 26), .7, .03); return finish(o, .15, .66, .14); }, 2, 1],
+  /** it is ready: two small notes */
+  ready: [(r) => { const o = buf(.35); mallet(o, 0, note(67), .7); mallet(o, .07, note(74), .8); void r; return finish(o, .06, .36, .1); }, 1, 1],
+  /** something hard breaks. step: 0 a crack in fondant, 1 biscuit to pieces */
+  smash: [(r, s) => { const o = buf(.3 + .3 * s); drop(o, 0, 260, 90, .05, .04 + .03 * s, .8, .003); puff(o, r, 0, .8, .003, .02 + .02 * s, 1300, 360, .8); ticks(o, r, Array.from({ length: 3 + 6 * s }, (_, i) => [.004 + i * .03 * (1 + r()), 1 - i * .09]), 1050 - 250 * s, .6, .018); return finish(o, .075 + .05 * s, .44 + .16 * s, .1); }, 2, 2],
+  /** the hand bell, swung four times */
+  bell: [(r) => { const o = buf(1.5); [0, .17, .34, .51].forEach((t, i) => ring(o, t, [[1568, .34, 1], [1568 * 2.02, .2, .4], [1568 * 2.74, .12, .25], [784, .25, .3]], .8 - .1 * i, 1, .004)); void r; return finish(o, .07, .42, .3); }, 1, 1],
+  /** he picks something up, or sets it down. step 1: lower */
+  take: [(r, s) => { const o = buf(.3); bubble(o, .003, s ? 300 : 440, .8, 1.4, 1.9); mallet(o, .05, note(s ? 67 : 76), .5); void r; return finish(o, .065, .4, .08); }, 1, 2],
+  /** food that does something: a swallow and three notes up. step: pepper, mouth, jelly */
+  power: [(r, s) => { const o = buf(.9); mix(o, bite(r, 1)[0], 3); [[72, 79, 84], [67, 72, 79], [76, 79, 83]][s].forEach((m, i) => { mallet(o, .1 + i * .07, note(m), .7); chime(o, .1 + i * .07, note(m + 12), .22, .3); }); return finish(o, .105, .54, .18); }, 1, 3],
+  /** rubber: a jelly bounces, or a bump that the jelly coat took */
+  boing: [(r) => { const o = buf(.5); mix(o, slide(.42, 150, 300, { r, vib: .22, breath: .02, shape: (k) => Math.sin(Math.PI * Math.min(1, k * 1.3)) }), .8); drop(o, 0, 220, 110, .04, .03, .7, .003); return finish(o, .1, .5, .1); }, 2, 1],
+  /** a soft heavy landing on the way */
+  thud: [(r) => { const o = buf(.35); drop(o, 0, 180, 62, .06, .06, 1.1, .003); puff(o, r, 0, .7, .004, .025, 700, 220, .7, 'lp'); return finish(o, .1, .5, .08); }, 2, 1],
+  /** a popper's fuse: a hiss with sparks in it that climbs */
+  fuse: [(r) => { const o = buf(.66), h = noise(.62, r); sweep(h, 'bp', (t) => glide(1800, 4200, t / .6), 1.2); each(h, (i, t) => h[i] * smooth(t / .03) * smooth((.62 - t) / .05)); mix(o, h, .7); for (let t = .02; t < .56; t += rand(r, .02, .06)) ticks(o, r, [[t, .7]], 2100, .3, .006); return finish(o, .07, .42, .04); }, 1, 1],
+  burst: [(r) => { const o = buf(1); drop(o, 0, 210, 46, .09, .13, 1.6, .003); puff(o, r, 0, 1, .003, .05, 1500, 260, .7); puff(o, r, .01, .7, .01, .18, 460, 150, .7, 'lp'); for (let i = 0; i < 12; i++) puff(o, r, .08 + r() * .5, .2 * rand(r, .3, 1), .003, .008, rand(r, 900, 2300), 700, 1); return finish(o, .2, .78, .2); }, 2, 1],
+  /** sugar glass goes to pieces: a small high rain */
+  shatter: [(r) => { const o = buf(.9); drop(o, 0, 240, 100, .04, .03, .5, .003); for (let i = 0; i < 16; i++) { const t = Math.pow(r(), 1.7) * .5; ring(o, t, [[rand(r, 1500, 3400), rand(r, .03, .09), 1], [rand(r, 3000, 5000), .02, .3]], rand(r, .2, .6) * (1 - t), 1, .002); } return finish(o, .075, .46, .2); }, 2, 1],
+  /** stars round its head: it lies there */
+  daze: [(r) => { const o = buf(.7); mix(o, slide(.5, 520, 300, { r, vib: .09 }), .7); [88, 91, 86].forEach((m, i) => chime(o, .05 + i * .11, note(m), .25, .16)); return finish(o, .065, .4, .12); }, 1, 1],
+  clink: [(r) => { const o = buf(.3), k = rand(r, .95, 1.06); ring(o, 0, [[880 * k, .09, 1], [2130 * k, .05, .4], [3300 * k, .02, .2]], .8, 1, .002); mix(o, squelch(r, .1, 900, 500, 300, 3, 30), .3, .02); return finish(o, .055, .36, .08); }, 3, 1],
+  split: [(r) => { const o = buf(.6); mix(o, squelch(r, .22, 700, 1600, 500, 3.4, 30), 1); [[.13, 76], [.2, 83]].forEach(([t, m]) => { bubble(o, t, note(m - 12), .7, 1.5, 1.6); mallet(o, t, note(m), .6); }); return finish(o, .1, .54, .12); }, 2, 1],
+  gulp: [(r) => { const o = buf(.5); mix(o, bite(r, 6)[0], 3); bubble(o, .17, 190, 1, .7, 2.2); drop(o, .25, 160, 90, .05, .05, .8, .005); return finish(o, .085, .5, .08); }, 2, 1],
+  /** a lurker draws breath, 0.5 s */
+  aim: [(r) => { const o = buf(.58); mix(o, slide(.5, 210, 560, { r, vib: .05, breath: .3, shape: (k) => k * k }), .8); ticks(o, r, [[.05], [.15], [.25], [.33], [.4], [.46]], 620, .4, .012); return finish(o, .1, .56, .04); }, 1, 1],
+  flow: [(r) => { const o = buf(.7); mix(o, squelch(r, .5, 420, 700, 300, 3, 16), .9); flecks(o, r, 9, .04, .5, 220, 620, .6); return finish(o, .06, .38, .15); }, 2, 1],
   // ---- voices: step = the friend
   ...Object.fromEntries(['cheer', 'groan', 'push'].map((n) => [n, [VOICES[n], 2, WHO.length]])),
 };
@@ -135,4 +167,4 @@ export const SOUNDS = {
 export const RECORDED = new Set(['toot']);
 export const ANIMALS = WHO, VOICED = ['cheer', 'groan', 'push'];
 /** what a cell is made of (MAT) -> step of `bite` */
-export const BITES = [0, 0, 1, 2, 3, 4, 5, 6, 5, 0];
+export const BITES = [0, 0, 1, 2, 3, 4, 5, 6, 5, 0, 6, 3, 3, 0, 0, 1, 3];

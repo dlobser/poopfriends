@@ -1,11 +1,11 @@
 // Helpers for the node tests: a whole game by computer players, and what is checked in every step of it.
 import { createWorld, createBot } from '../js/game/index.js';
 import { faults } from '../js/game/cake.js';
-import { FIELD as F, MAT, GUT } from '../js/core/catalog.js';
+import { FIELD as F, MAT, GUT, needOf } from '../js/core/catalog.js';
 /** the rules that hold in every step. -> words, or '' */
 export function broken(w) {
   for (const o of [...w.creatures, ...w.heroes]) { if (!(o.x >= o.r - 0.01 && o.x <= F.W - o.r + 0.01 && o.y >= F.air - o.r - 0.01 && o.y <= F.H - o.r + 0.01)) return `outside: ${o.kind || 'hero'} ${o.x} ${o.y}`; if (Math.hypot(o.x - o.px, o.y - o.py) > 60 && o.state !== 'up') return 'a jump'; }
-  for (const h of w.heroes) { if (h.gut.length > GUT.holds) return 'gut too full'; if (h.lives < 0) return 'lives below nothing'; if (h.state === 'up' && h.moving && w.grid.at(h.x, h.y) !== MAT.AIR) return 'a hero in the cake'; } for (const c of w.creatures) if (c.coat > 3 || c.coat < 0 || c.tints.length !== c.coat) return 'coat ' + c.coat; return '';
+  for (const h of w.heroes) { if (h.gut.length > GUT.holds) return 'gut too full'; if (h.lives < 0) return 'lives below nothing'; if (h.state === 'up' && h.moving && w.grid.at(h.x, h.y) !== MAT.AIR) return 'a hero in the cake'; } for (const c of w.creatures) if (c.coat >= needOf(c.kind) || c.coat < 0 || c.tints.length !== c.coat) return 'coat ' + c.coat; return '';
 }
 export function play({ seed, players = 1, cake = 1, cakes = 99, most = 900, drop = 0.85, slow = 5, each, lives }) {
   const w = createWorld({ players, seed, cake }), bots = w.heroes.map((h, k) => createBot({ world: w, k, seed, drop, slow })), r = { w, bad: [], lost: { touch: 0, fizz: 0, sweet: 0 }, steps: 0, stuck: false, lens: [] }; if (lives) for (const h of w.heroes) h.lives = lives; let bad = faults(w.cake, w.grid, players); r.bad.push(...bad); let since = 0;

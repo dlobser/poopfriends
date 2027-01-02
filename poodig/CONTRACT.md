@@ -4,6 +4,12 @@ The owner's words (2026-12-31), which outrank everything here:
 
 > how about a dig dug knock off - mechanics can be similar to flushed but the whole world is basically edible and you have to do similar things that one had to do in dig dug - we can call it - poop dig...
 
+And on 2027-01-01, after playing it:
+
+> poop dig: pretty good but needs a lot more variety of things you can do, more different enemies, different kinds of droppig things with different kinds of behavior, maybe some cakes can have maze like layers where the walls take a little longer to eat through, stuff like that.
+
+**What came of that is in "Round two" below; where it and an older paragraph disagree, round two is right.**
+
 **The line.** From the game he names we take only the genre: you tunnel through the ground of one screen, creatures that live in it come after you down your tunnels, you beat them with what you carry or by dropping something heavy on them, and when the last is gone the next, harder screen starts. NOT its creatures, its hero, its pump and the swelling up and bursting, its ghost eyes drifting through the earth, its colours, its level pictures, its tunes, its sounds, its score table, the bonus vegetables, or the last one running away. Everything below is ours. If you know that game well, do not reach for its details: when in doubt, do it differently.
 
 **From Flushed** (`sketches/flushed/climb`, the owner's platformer; read nothing there, another builder is at work in it) we take the heart of it: he **eats** the world, what he eats fills his **gut**, and he fires it out of his **butt** as poop the **colour of what he ate**, which **piles up and sets hard**.
@@ -11,6 +17,41 @@ The owner's words (2026-12-31), which outrank everything here:
 ## The game in one paragraph
 
 A giant layer cake, cut open and seen from the side. The hero is inside it. Pushing the stick into cake eats a tunnel as wide as he is, in any direction; there is no gravity for him. Eating fills his gut. Holding Poop fires poop **out of his back**, away from the way he faces, so you run from a creature and poop on it as it chases you down your own tunnel. Each lump that hits a creature stops it for a moment and cakes it one step more; four steps and it sets into a hard nugget and is beaten. Stop too soon and it shakes the coat off step by step. Poop that hits nothing sticks where it stops and fills the tunnel there: a plug, which creatures have to chew through slowly. Big hard sweets sit in the cake; eat the cake out from under one and it wobbles, then drops, and flattens anything under it, him included. Beat every creature and the next cake is served: more of them, faster, new kinds.
+
+## Round two (2027-01-01): verbs, creatures, things that drop, insides
+
+Everything is a number in `js/core/catalog.js` (`PUSH BIG TOOLS FOODS KINDS DROPS FONDANT DOUGH SLICK`), the cakes a table in `js/game/levels.js`, the one-line lessons `WORDS.hints`.
+
+**Two more buttons.** *Push*: a tap (under 0.4 s) is a **dash**, 0.2 s, 620 u/s in the open, 2.3 times faster than eating in cake, through creatures unhurt, 3 lumps, and its wind stops whoever is close behind for 0.6 s. Held until the ring is full (0.75 s) and let go it is the **Big One**: 8 lumps, flies 560, goes through creatures (two steps of coat each), turns a snail over, smashes biscuit, fondant and toffee, leaves a big plug in soft cake. *Use*: with something in his hands, uses it; with nothing, picks up a nugget within reach. One thing at a time; it is drawn over his head.
+
+- **Bell**: rings 5 s; every creature goes to it, sleepers in the cake too. **Sticky toffee**: lies 45 s, the first creature on it is stuck 4.5 s. **Nugget**: let go, it falls from his feet and flattens whom it meets (never him).
+- **Food that lasts** (eaten on touch): hot pepper 7 s (speed x 1.35), big mouth 8 s (bites almost twice as wide, 170 u/s through anything), jelly coat (the next bump does not count).
+
+**Creatures** (beside mite, fizzer, borer): **scooter** (188 u/s, never digs: plug the tunnel; it begins to dig only when nobody else is left), **guzzler** (eats what could drop, finds and nuggets first, a little faster with each), **snail** (nothing sticks from the front: behind, or the Big One), **lurker** (two eyes in the cake; within 165 it aims 0.55 s along a red line, jumps, and is tired 1.9 s), **doubler** (the fourth hit makes two halves of it, two hits each), **plasterer** (walks where he walked and fills the tunnel up behind it). `needOf(kind)` is how many hits. `daze > 0`: it lies there and hurts nobody.
+
+**What drops** (`sweets.js`): boiled sweet as before; **gobstopper** rolls on 3.6 s, away from him; **marshmallow** floats at 105 u/s, gathers creatures, never hurts him; **jelly** bounces once to the side; **toffee** stays as a sticky block; **popper** bursts 0.6 s after landing (clears 92 round it, two steps of coat on everybody within 125, hurts him within 78); **sugar glass** leaves a slippery patch 16 s (he slides, they fall over once); **beads** four on a string, one after another. New states `roll hop fuse`.
+
+**Insides** (`INSIDE` in `cake.js`): mousse (225 u/s), biscuit walls as a `maze`, `rings` or `shelves` (46), jam that runs into open tunnels (`flow` in `extras.js`), fondant bricks (the first bite cracks, the second eats), dough that grows back after 8 s but never within 10 of anybody, a hollow with the treats on an island. `grid.base` is the cake as baked, for dough, plasterers and the picture.
+
+| cake | inside | new creature | drops | finds |
+|---|---|---|---|---|
+| 1 Birthday cake | plain | mite | boiled sweet | pepper |
+| 2 Cloud cheesecake | mousse | scooter | gobstopper | pepper |
+| 3 Gingerbread maze | biscuit maze | fizzer | marshmallow | bell, pepper |
+| 4 Jammy lemon | running jam | guzzler | jelly, gobstopper | trap, pepper |
+| 5 Battenberg bricks | fondant, checked | borer | toffee | trap, bell, mouth |
+| 6 Rising banana bread | dough | snail | popper, marshmallow | bell, mouth |
+| 7 The hole in the road | hollow | lurker | sugar glass, popper | trap, pepper, jelly coat |
+| 8 Trembling trifle | jam and mousse | doubler | beads, jelly | trap, bell, jelly coat |
+| 9 Blueberry rings | biscuit rings | plasterer | toffee, glass, beads | bell, mouth, jelly coat |
+| 10 The works | fondant and jam | eight kinds | six kinds | four |
+| 11 on | one of ten mixes, never the same twice running | two mites and four kinds, 7 to 10 in all | four kinds | four |
+
+**Lessons**: one line at the foot of the cake the first time a thing matters, never again (`save.seen['hint ..']`), with the caps of whatever is being played with. Not for the computer player.
+
+**From the end screen** one can start again from the cake he got to (three lives, no points); "Play again" starts at cake 1.
+
+New events: `dash big charge ready blown smash crack bell bellEnd trap pick lift letgo nothing power powerEnd saved daze clink split gulp plaster aim lunge tired stuck thud fuse burst slick flow`. `land` has `what`. `serve` has `name, fresh`. Files: `js/game/levels.js`, `js/game/extras.js` are new. What a browser test leaves behind: `dev/browser.mjs` asks Edge to close, then ends it by its id, then keeps trying to remove the profile.
 
 ## What must feel good (the owner asked for the last game's driving to be "very satisfying"; hold this one to the same)
 
@@ -56,17 +97,18 @@ Units: `js/game` knows field units only (0, 0 top left, x right, y down, 1200 x 
 
 | file | job |
 |---|---|
-| `js/core/catalog.js` | every number, name, colour and word; `place()`, `aim()`, `toX`, `toY`, `tintOf`, `colorOf`, `mixOf`, `stopOf` |
+| `js/core/catalog.js` | every number, name, colour and word; `place()`, `aim()`, `toX`, `toY`, `tintOf`, `colorOf`, `needOf`, `stopOf` |
 | `js/core/input.js` | keys, controllers and the finger into `world.hands` |
 | `js/game/world.js` | the game: cakes, lives, points, phases, the order of a step |
 | `grid.js`, `cake.js`, `rng.js` | the cells; making a cake from a seed and checking it (`faults`); seeded numbers |
 | `hero.js`, `poop.js`, `creatures.js`, `sweets.js`, `nav.js` | he, his lumps, the creatures, the sweets, the creatures' way to him |
+| `levels.js`, `extras.js` | what is in cake n; finds, tools, food, slicks, jam and dough |
 | `bot.js` | the computer player |
 | `js/main.js` | boot, save, `app`, the frame loop |
 
 ## The state: `createWorld({ players, friends, seed, cake })` from `js/game/index.js`
 
-`world.step()` is 1/60 s; `world.events` holds what happened in that step only. **Nothing outside `js/game` may write to a world** except `world.hands[k] = { x, y, poop }`, through `js/core/input.js`. Everything that moves has `px, py` (last step) beside `x, y`.
+`world.step()` is 1/60 s; `world.events` holds what happened in that step only. **Nothing outside `js/game` may write to a world** except `world.hands[k] = { x, y, poop, push, use }`, through `js/core/input.js`. Everything that moves has `px, py` (last step) beside `x, y`.
 
 - `phase`: `'serve'` (0.9 s, a new cake is put down, nobody moves) | `'play'` | `'cleared'` (2.4 s, he may go on eating) | `'over'`; `t` seconds in it; `n` which cake; `secs` seconds of play on it; `cake { flavour, pockets, sweets, treats }` as it was baked; `time`, `tick`.
 - `heroes[k]`: `friend, x, y, a` (facing, jumps at once: smooth it for the picture), `r, vx, vy, lives, score, state` (`'up' | 'down' | 'out'`), `t` seconds down, `safe` seconds of safety left, `moving`, `eating` (cells this step, 0 = none), `load` (0..1, how much cake is in front), `taste` (material last eaten), `pooping`, `gut` (list of tints, oldest first, at most 30), `stats`.
@@ -121,10 +163,10 @@ Both write `LAY`: `x, y, z` (field to sheet: `toX, toY`), `win` (the part of the
 |---|---|---|
 | keys, player 1 | W A S D | Space or F |
 | keys, player 2 | arrows | Enter or right Shift |
-| controller | left stick or d-pad | A, X, LB or RB |
+| controller | left stick or d-pad | A or RB |
 | thumbs (one person) | left thumb, wherever it lands | the big button, or anywhere right of it |
 
-One person alone may use everything. With two, controllers go to player 1, 2 in the order they press something on the title; whoever is left gets the keys. Start or Escape pauses.
+Push: E, or `/` (numpad 0), X or LB, the small button. Use: Q, or `.` (numpad .), Y or B, the other small button. One person alone may use everything. With two, controllers go to player 1, 2 in the order they press something on the title; whoever is left gets the keys. Start or Escape pauses.
 
 ## Tests, hooks, addresses
 
@@ -132,7 +174,7 @@ Addresses are listed at the top of `js/main.js`: `?manual&start&auto&players=2&c
 
 - `node dev/feel-test.mjs`: the table below. After any change to a number of the game.
 - `node dev/game-test.mjs [N | quick]`: thousands of cakes, every rule, then N whole games of several kinds of computer player.
-- `node dev/page-test.mjs`: the page in a headless Edge (dev server on 8377); pictures in `dev/shots/`.
+- `node dev/page-test.mjs`: the page in a headless Edge (a server of the whole site on 8377, or on `PORT`); pictures in `dev/shots/`.
 - `node dev/look.mjs <folder> [w h] ["&query"] [steps,..]`: pictures of any moment.
 
 ## The feel: targets, and why
@@ -171,7 +213,13 @@ Addresses are listed at the top of `js/main.js`: `?manual&start&auto&players=2&c
 | sleepy (0.43 s) | 2 / 4 / 7 | 20 | 99% / 1% | 92 / 8 / 0% | 0.99 |
 | two together, a quarter of a second | 7 / 12 / 21 | 18 | 99% / 1% | 73 / 25 / 2% | 0.61 |
 
-Started afresh with 3 lives, the quarter-second one finishes cake 1 in 98% of tries, cake 6 in 93%, cake 10 in 87%, cake 16 in 90%.
+(That table is from before round two.) Since round two the quarter-second one gets to cake 2 / 10 / 15. Started afresh, every cake from 1 to 20 was finished in 12 of 12 tries when given the lives it takes, and with 3 lives in:
+
+| cake | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| % | 100 | 83 | 100 | 100 | 100 | 100 | 100 | 100 | 92 | 83 | 83 | 92 | 100 | 92 | 50 | 83 | 92 | 92 | 75 | 100 |
+
+Scooters, lurkers and plasterers do not hunt while others are left; alone, they come for him (`feel-test`: 90 of 90).
 
 ## Sound
 
@@ -197,7 +245,7 @@ Started afresh with 3 lives, the quarter-second one finishes cake 1 in 98% of tr
 
 ## The look
 
-**The pieces.** `js/art/` models every figure and thing once in the darkroom (`clay.js`) into one sheet (colour and relief, 2000 x 1088) and keeps it in the browser's store `poodig-art` (`?nocache` models afresh). `js/render/cake.js` shades the cake into a texture of its own. `js/render/index.js` draws wall, cake, stand and one batch of sprites, lit there, so the light stays upper left however a figure turns. No program reads more than 4 textures; no full-screen pass after the picture. `js/stage/` turns world and events into springs, bits, words and the shake; it never writes to the world.
+**The pieces.** `js/art/` models every figure and thing once in the darkroom (`clay.js`) into one sheet (colour and relief, 2000 x 1088) and keeps it in the browser's store `poodig-art` (`?nocache` models afresh). `js/render/cake.js` shades the cake into a texture of its own. `js/render/index.js` draws wall, cake, stand and one batch of sprites, lit there, so the light stays upper left however a figure turns. No program reads more than 4 textures (the cake's reads 5: `uD` is which inside a cell is of); no full-screen pass after the picture. `js/stage/` turns world and events into springs, bits, words and the shake; it never writes to the world.
 
 **The cake.** The cells go up as two small textures; blurring them and cutting at one half makes the round edges. Only squares of 60 units near a changed cell are shaded again. A new cake is shaded from the bottom up, two rows of squares a picture, while it falls in the first half of `serve`. Cells of a sweet or a nugget stay hollow in the picture; the sprite lies in the hollow and is cut by what is left of it.
 
@@ -224,7 +272,7 @@ Started afresh with 3 lives, the quarter-second one finishes cake 1 in 98% of tr
 - **Nobody has played it.** Whether the chase and the drop are fun needs hands.
 - **Dropping a sweet on purpose is the hard way.** The creature has to be about four body-lengths behind (a sweet lands 1.6 s after he starts under it). A lump or two on it while it is under the sweet holds it there. Even the quick computer player hits with well under half its tries, and the slower one hardly ever.
 - The computer player with quick wits is much better than a person; the one that thinks four times a second is a guess at a person.
-- After cake 11 nothing gets harder: eight creatures, top speed.
+- The mixes stop growing at ten creatures, and the speed at cake 11.
 - Two creatures can squeeze past each other in a tunnel; lumps that fly up into the open air fall back on the icing.
 - Only made-up controllers and fingers were tried, and no browser but Edge. No real phone.
 - `?start` shows the loading screen fading over the first moment.

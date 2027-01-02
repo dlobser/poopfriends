@@ -2,7 +2,7 @@
 // A moment is made by writing into the world, which only a test may do. `tile` also writes dev/tile.jpg.
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { open } from './browser.mjs';
+import { open, sleep } from './browser.mjs';
 const here = fileURLToPath(new URL('.', import.meta.url)), out = here + 'shots/look/', only = process.argv.slice(2), want = (n) => !only.length || only.every((o) => /^(lying|upright)$/.test(o)) || only.some((o) => o.split(',').includes(n)); mkdirSync(out, { recursive: true });
 let bad = 0; const ok = (good, what) => { console.log((good ? '  ok    ' : '  WRONG ') + what); if (!good) bad++; };
 
@@ -59,8 +59,8 @@ try {
     }
   }
   if (want('tile')) {      // for the main page: closer than the game ever shows it
-    await b.size(900, 1500); await b.go('&manual&start&nohold&seed=3&f=rabbit&q=2'); await b.run(KIT + `go(70); none(); bare(); dig(300, 590, 560, 590); dig(300, 590, 300, 690); put(h, 520, 590, 0); fill(h, 1, 1, 4); h.safe = 9; beast('mite', 424, 590, 0); const z = { i: 9, x: 500, y: 506, px: 500, py: 506, r: 30, state: 'rest', t: 0, vy: 0, tint: T + 5, cells: 0, left: 0, k: 0, y0: 0, flat: [] }; g.disc(z.x, z.y, 30, (k) => { g.set(k, 7, z.tint, 9); z.cells++; }); z.left = z.cells; w.sweets.push(z); hands(() => ({ x: 1, poop: true })); until('coat'); go(4); h.safe = 0; go(1)`);
-    await b.run("document.getElementById('veil').hidden = true; document.getElementById('ui').style.visibility = 'hidden'"); const at = await b.run('const L = app.catalog.LAY, h = app.world.heroes[0], s = app.view.scale; return [(L.x + (h.x - 72) * L.z) * s + app.view.left, (L.y + (h.y - 34) * L.z) * s + app.view.top]'), W = 533, H = 333; await b.shot(here + 'tile.jpg', { x: Math.max(0, at[0] - W / 2), y: at[1] - H / 2, width: W, height: H, scale: 640 / W }); console.log('  dev/tile.jpg');
+    await b.size(900, 1500); await b.go('&manual&start&nohold&seed=3&f=rabbit&q=2'); await b.run(KIT + `go(70); none(); bare(); dig(300, 590, 560, 590); dig(300, 590, 300, 690); put(h, 520, 590, 0); fill(h, 1, 1, 4); h.safe = 9; beast('mite', 424, 590, 0); const z = { i: 9, type: 'boil', D: {}, x: 500, y: 506, px: 500, py: 506, r: 30, state: 'rest', t: 0, vy: 0, tint: T + 5, cells: 0, left: 0, k: 0, y0: 0, flat: [] }; g.disc(z.x, z.y, 30, (k) => { g.set(k, 7, z.tint, 9); z.cells++; }); z.left = z.cells; w.sweets.push(z); hands(() => ({ x: 1, poop: true })); until('coat'); go(4); h.safe = 0; go(1)`);
+    await b.run("document.getElementById('veil').hidden = true; document.getElementById('ui').style.visibility = 'hidden'"); const at = await b.run('const L = app.catalog.LAY, h = app.world.heroes[0], s = app.view.scale; return [(L.x + (h.x - 72) * L.z) * s + app.view.left, (L.y + (h.y - 34) * L.z) * s + app.view.top]'), W = 533, H = 333; await sleep(1500); await b.run('app.draw()'); await sleep(500); await b.shot(here + 'tile.jpg', { x: Math.max(0, at[0] - W / 2), y: at[1] - H / 2, width: W, height: H, scale: 640 / W }); console.log('  dev/tile.jpg');
   }
   if (want('friends')) {
     await b.size(...LYING); await b.go('&manual&start&nohold&seed=3'); const n = await b.run(`const ids = Object.keys(app.catalog.ANIMALS); for (const id of ids) { await app.start({ players: 1, friends: [id, id === 'cow' ? 'goose' : 'cow'], seed: 3, auto: false }); app.step(75); if (app.world.heroes[0].friend !== id) return id; app.world.heroes[0].x = 640; app.world.heroes[0].y = 300; app.draw(); if (app.renderer.stats.items < 10) return id; } return ids.length`); ok(n === 8, 'every friend can be drawn: ' + n);

@@ -73,7 +73,8 @@ export function createUI(app) {
       case 'one': case 'two': going = what === 'two' ? 2 : 1; if (asked()) show('how', { first: true }); else begin(() => app.start({ players: going })); break;
       case 'go': begin(() => app.start({ players: going })); break;
       case 'friend0': case 'friend1': show('friends', { k: +what[6] }); break;
-      case 'again': begin(() => app.again()); break;
+      case 'again': begin(() => (screen === 'result' ? app.start({ ...app.game, seed: 0, cake: 1 }) : app.again())); break;
+      case 'carry': begin(() => app.start({ ...app.game, seed: 0, cake: app.result ? app.result.n : 1 })); break;      // three new lives and no points, in the cake he got to
       case 'title': case 'menu': if (screen === 'friends') show('title'); else if (app.menu) app.menu('title'); else show('title'); break;
       case 'how': case 'settings': show(what); break;
       case 'back': show(from, from === 'pause' ? app.game : from === 'result' ? app.result : undefined); break;

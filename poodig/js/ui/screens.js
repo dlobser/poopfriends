@@ -37,11 +37,11 @@ export function createPause(app) {
   const paint = () => { levels(); node.querySelector('.pd-ways').innerHTML = hands(app); }; return { node, primary: 'resume', back: 'resume', enter: paint, repaint: paint };
 }
 export function createResult(app) {
-  const node = el(`<section class="pc-screen pc-result"><div class="pc-result-in"><h1 class="pf-plate big"></h1><div class="pd-end pf-slab"></div><div class="pf-row pc-foot">${btn('again', W.again, 'pink lg')}${btn('title', W.quit)}</div></div></section>`), head = node.querySelector('h1'), body = node.querySelector('.pd-end');
+  const node = el(`<section class="pc-screen pc-result"><div class="pc-result-in"><h1 class="pf-plate big"></h1><div class="pd-end pf-slab"></div><div class="pf-row pc-foot">${btn('again', W.again, 'pink lg')}${btn('carry', W.carry, 'yel')}${btn('title', W.quit)}</div></div></section>`), head = node.querySelector('h1'), body = node.querySelector('.pd-end');
   const tile = (pic, n, say) => `<div class="pd-tile"><i>${pic}</i><strong>${n}</strong><small>${say}</small></div>`;
   return {
     node, primary: 'again', back: 'title', enter(r) {
-      r = r || app.result; if (!r) return; const two = r.players > 1, f = FLAVOURS[(app.world && app.world.cake ? app.world.cake.flavour : r.n - 1) % FLAVOURS.length], S = r.stats; setText(head, r.newBest ? W.newBest : W.over); setOn(head, 'pink', r.newBest); setOn(node, 'is-best', r.newBest); setOn(node, 'is-two', two);
+      r = r || app.result; if (!r) return; const on = node.querySelector('[data-act=carry]'); setHidden(on, r.n < 3); setText(on, `${W.carry} ${r.n}`); const two = r.players > 1, f = FLAVOURS[(app.world && app.world.cake ? app.world.cake.flavour : r.n - 1) % FLAVOURS.length], S = r.stats; setText(head, r.newBest ? W.newBest : W.over); setOn(head, 'pink', r.newBest); setOn(node, 'is-best', r.newBest); setOn(node, 'is-two', two);
       const was = r.newBest ? '' : r.best ? `${W.best} ${n1(r.best)}` : '';
       body.innerHTML = two ? `<div class="pd-pair">${S.map((s, k) => `<div class="pd-one is-p${k}"><i class="pc-face is-p${k}"></i><div><h2>${friendName(r.friends[k])}</h2><b class="pd-big">${n1(r.scores[k])}</b></div><p>${beast('mite', 4)} ${s.set} ${W.set} &nbsp; ${sweetPic()} ${s.flat} ${W.flat}</p></div>`).join('')}</div><p class="pd-say">${W.together} ${r.n}. ${r.winner < 0 ? W.even : `${friendName(r.friends[r.winner])} ${W.most}.`} ${was}</p>`
         : `<div class="pd-solo"><i class="pc-face is-p0"></i><div><b class="pd-big">${n1(r.scores[0])}</b><p class="pd-say">${was}</p></div>${r.newBest ? `<i class="pd-ros">${ROSETTE}</i>` : ''}</div><div class="pd-tiles">${tile(slice(f), `${W.cake} ${r.n}`, W.reached)}${tile(beast('mite', 4), S[0].set, W.set)}${tile(sweetPic(), S[0].flat, W.flat)}${tile(nugget(), S[0].nuggets, W.nuggets)}</div>`;
@@ -51,7 +51,7 @@ export function createResult(app) {
 }
 /** four pictures in a row, each with one line. first: on the way into the very first game */
 export function createHow(app) {
-  const node = el(`<section class="pc-screen pc-how"><h1 class="pf-plate big yel">${W.how}</h1><div class="pd-cards pf-slab">${W.tips.map(([t, s], i) => `<article><i class="pd-pic">${PICS[i]}</i><div><h3>${t}</h3><p>${s}</p></div></article>`).join('')}</div><div class="pd-ways"></div><p class="pd-stuck">${W.stuck}</p><div class="pf-row pc-foot">${btn('back', W.gotIt, 'pink lg')}</div></section>`), go = node.querySelector('.pc-foot button');
+  const node = el(`<section class="pc-screen pc-how"><h1 class="pf-plate big yel">${W.how}</h1><div class="pd-cards pf-slab">${W.tips.map(([t, s], i) => `<article><i class="pd-pic">${PICS[i]}</i><div><h3>${t}</h3><p>${s}</p></div></article>`).join('')}</div><div class="pd-ways"></div><p class="pd-stuck">${W.more}</p><p class="pd-stuck">${W.stuck}</p><div class="pf-row pc-foot">${btn('back', W.gotIt, 'pink lg')}</div></section>`), go = node.querySelector('.pc-foot button');
   const paint = () => { node.querySelector('.pd-ways').innerHTML = hands(app); };
   return { node, primary: 'back', back: 'back', enter(d) { const first = !!(d && d.first); this.primary = go.dataset.act = first ? 'go' : 'back'; setText(go, first ? W.letsEat : W.gotIt); app.save.seen.how = 1; app.saveNow(); paint(); }, repaint: paint };
 }
